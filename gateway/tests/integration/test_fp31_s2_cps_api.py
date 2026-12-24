@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT
+"""The CPS router inside the real gateway app: cookie login, roles, CSRF. SIMULATION only.
+
+The gateway does not mount the router yet (docs/fp31/s2/requests/002, Session 4); the test mounts it the way the
+request asks, so the binding is exercised against the gateway's own authentication."""
+from fastapi.testclient import TestClient
+
+from conftest import tokens_for
+from m17link_vgw.api import create_app
+from m17link_vgw.api.routers import cps
+from m17link_vgw.core.gateway import Gateway
+
+
+def mounted(cfg):
+    gw = Gateway(cfg)
+    app = create_app(gw)
+    find = {r.path: r for r in app.routes if hasattr(r, "path")}
+    # the gateway's own dependencies, taken from routes that use them
+    viewer = find["/api/v1/status"].dependant.dependencies[0].call
+    admin = find["/api/v1/radio/arm"].dependant.dependencies[0].call
+    app.include_router(cps.create(cfg.gateway.data_dir, viewer=viewer, admin=admin))
+    return gw, app
+
+
+def test_cps_routes_use_the_gateway_roles_and_csrf(make_cfg):
+    cfg = make_cfg(security={"auth_required": True, "api_rate_per_min": 100000})
+    gw, app = mounted(cfg)
+    ts = tokens_for(gw)
+    admin_token, viewer_token = ts.create("alice", "admin"), ts.create("victor", "viewer")
+    with TestClient(app) as c:
+        assert c.get("/api/v1/cps/targets").status_code == 401
+        csrf = c.post("/api/v1/auth/login", json={"token": admin_token}).json()["csrf"]
+        d = c.get("/api/v1/cps/targets/a/draft").json()
+        body = {"version": d["version"], "op": "add_channel",
+                "args": {"channel": {"name": "בית", "rx_hz": 433_500_000}}}
+        assert c.post("/api/v1/cps/targets/a/ops", json=body).json()["error"] == "csrf"
+        r = c.post("/api/v1/cps/targets/a/ops", json=body, headers={"X-CSRF-Token": csrf})
+        assert r.status_code == 200 and r.json()["codeplug"]["channels"][0]["name"] == "בית"
+        dev = c.get("/api/v1/cps/targets").json()[0]["device"]
+        assert not dev["can_read"] and not dev["can_write"] and not dev["simulated"]
+    with TestClient(app) as v:
+        csrf = v.post("/api/v1/auth/login", json={"token": viewer_token}).json()["csrf"]
+        assert v.get("/api/v1/cps/targets/a/draft").status_code == 200
+        assert v.post("/api/v1/cps/targets/a/undo", json={"version": 2},
+                      headers={"X-CSRF-Token": csrf}).status_code == 403

@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: MIT
+// Screen text of the CPS (Hebrew only, PD-80). Codes from the API are worded by the API's own catalog.
+export const he = {
+  radioA: 'מכשיר A', radioB: 'מכשיר B',
+  channels: 'ערוצים', zones: 'אזורים', contacts: 'אנשי קשר', talkgroups: 'קבוצות שיחה', scanLists: 'רשימות סריקה',
+  profiles: 'פרופילי תקשורת', compare: 'השוואה', transfer: 'ייבוא וייצוא', backups: 'גיבויים', device: 'מכשיר',
+  undo: 'בטל', redo: 'בצע שוב', save: 'שמירת גרסה', discard: 'ביטול שינויים', unsaved: 'יש שינויים שלא נשמרו',
+  saved: 'שמור', add: 'הוספה', duplicate: 'שכפול', remove: 'מחיקה', up: 'למעלה', down: 'למטה', edit: 'עריכה',
+  close: 'סגירה', apply: 'החלה', cancel: 'ביטול', search: 'חיפוש', selected: 'נבחרו', all: 'בחירת הכול',
+  name: 'שם', rx: 'קליטה (MHz)', tx: 'שידור (MHz)', mode: 'מצב', power: 'עוצמה', bandwidth: 'רוחב סרט (kHz)',
+  can: 'CAN', destination: 'יעד', linkMode: 'מצב קישור', profile: 'פרופיל', note: 'הערה פרטית', ctcssTx: 'טון שידור (Hz)',
+  ctcssRx: 'טון קליטה (Hz)', colorCode: 'קוד צבע', timeslot: 'חריץ זמן', rxOnly: 'קליטה בלבד', none: 'ללא',
+  active: 'פעיל במכשיר', empty: 'אין ערוצים. אפשר לקרוא ממכשיר, לייבא קובץ או להוסיף ערוץ.',
+  issues: 'בדיקת תקינות', noIssues: 'לא נמצאו בעיות', errorsN: 'שגיאות', warningsN: 'אזהרות',
+  station: 'אות קריאה', dmrId: 'מזהה DMR', kind: 'סוג', address: 'כתובת', id: 'מזהה', priority: 'עדיפות',
+  members: 'ערוצים ברשימה', confirmRemoveRefs: 'הפריט בשימוש. למחוק ולהסיר את כל ההפניות אליו?',
+  confirmDelete: 'למחוק את הפריטים שנבחרו?', page: 'עמוד', of: 'מתוך', prev: 'הקודם', next: 'הבא',
+  against: 'להשוות את הטיוטה מול', head: 'הגרסה השמורה', otherRadio: 'המכשיר השני', onDevice: 'מה שבמכשיר',
+  noDiff: 'אין הבדלים', added: 'נוספו', removed: 'נמחקו', changed: 'השתנו', reordered: 'הסדר השתנה', settings: 'הגדרות תחנה',
+  importFile: 'בחירת קובץ CSV או JSON', preview: 'תצוגה מקדימה: כלום עוד לא השתנה', applyImport: 'החלת הייבוא',
+  rowErrors: 'שורות שלא נקראו', skipRows: 'להמשיך ולדלג על השורות האלה', exportCsv: 'ייצוא ערוצים (CSV)',
+  exportJson: 'ייצוא תצורה (JSON)', exportBackup: 'ייצוא גיבוי', copyTitle: 'העתקת תצורה מהמכשיר השני',
+  copyHint: 'אות הקריאה, מזהה ה-DMR, אנשי הקשר וההערות הפרטיות אינם מועתקים. כיול, קודק והרשאות אינם חלק מהתצורה.',
+  copyPreview: 'תצוגה מקדימה', copyContacts: 'להעתיק גם אנשי קשר (מידע פרטי)', copySelected: 'רק הערוצים שנבחרו במכשיר השני',
+  newBackup: 'גיבוי עכשיו', restore: 'שחזור לטיוטה', damaged: 'פגום', history: 'גרסאות שמורות',
+  binding: 'אימות זהות', verified: 'אומת', assumed: 'משוער', unknown: 'לא ידוע', simulated: 'מדומה (SIMULATION)',
+  read: 'קריאה מהמכשיר', write: 'כתיבה למכשיר', writePreview: 'בדיקה לפני כתיבה', writeConfirm: 'אישור וכתיבה',
+  writeAsk: 'לכתוב את התצורה הזו למכשיר הזה?', outcomeDone: 'הכתיבה הושלמה ואומתה בקריאה חוזרת',
+  outcomeFailed: 'הכתיבה נכשלה', outcomeUnknown: 'מצב המכשיר אינו ידוע', outcomeNot: 'לא נכתב דבר',
+  capabilities: 'יכולות (ביטים)', deviceId: 'מזהה מכשיר', digest: 'טביעת התצורה במכשיר', unavailable: 'לא זמין', limitsNote: 'מגבלות הקושחה טרם אומתו, ולכן אינן נאכפות.',
+  readOnly: 'צפייה בלבד: עריכה דורשת הרשאת מנהל', loading: 'טוען…', netError: 'אין תקשורת עם השירות', noRadioHw:
+    'עריכה, שמירה, ייצוא וגיבוי עובדים ללא מכשיר.',
+} as const;

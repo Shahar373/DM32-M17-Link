@@ -47,6 +47,8 @@ MESSAGES = {
     "unknown_profile": "פרופיל תקשורת לא קיים",
     "note_length": "ההערה ארוכה מדי",
     "destination_is_target_station": "היעד של הערוץ הוא אות הקריאה של מכשיר היעד עצמו",
+    "refs_removed": "ערוצים שאינם בקובץ הוסרו מהאזור או מרשימת הסריקה",
+    "contact_not_copied": "איש הקשר של הערוץ לא הועתק (מידע פרטי), והיעד הוסר",
     # files and documents
     "file_not_json": "הקובץ אינו קובץ תצורה תקין",
     "file_unknown": "סוג הקובץ אינו מוכר",

@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: MIT
+// End-to-end demonstration of M17Link Studio on SYNTHETIC radios, with screenshots. No radio, port or network.
+//   cd gateway/frontend && npx vite build --config src/features/cps/studio/vite.config.ts && cd ../..
+//   node tools/apps/studio_demo.mjs [screenshot folder]
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { strict as assert } from 'node:assert';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = resolve(import.meta.dirname, '../..');
+const out = resolve(process.argv[2] ?? join(root, 'docs/fp31/s2/screenshots'));
+const data = mkdtempSync(join(tmpdir(), 'm17studio-demo-'));
+const env = { ...process.env, PYTHONPATH: [join(root, 'studio'), join(root, 'host/sdk/python')].join(process.platform === 'win32' ? ';' : ':') };
+const app = spawn(process.env.PYTHON ?? 'python3', ['-m', 'm17link_studio.manager', '--demo', '--window', 'none', '--data', data], { env });
+let errors = '';
+app.stderr.on('data', (d) => (errors += d));
+const url = await new Promise((ok, fail) => {
+  app.stdout.once('data', (d) => ok(String(d).trim()));
+  app.once('exit', (c) => fail(new Error(`Studio stopped (${c}): ${errors}`)));
+});
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 2 });
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('dialog', (d) => d.accept());
+  const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
+  const nav = (p) => page.click(`[data-page="${p}"]`);
+  const tab = (t) => page.click(`[data-tab="${t}"]`);
+  const see = (text) => page.getByText(text, { exact: false }).first().waitFor();
+  const button = (name) => page.getByRole('button', { name, exact: true });
+
+  await page.goto(url);
+  await see('מכשיר A (נייד)');
+  assert.equal(new URL(page.url()).hash, '', 'the token leaves the address bar');
+  await page.getByLabel('מצב מתקדם').check();
+  await see('יציאות טוריות');
+  await shot('01-overview');
+
+  await nav('radios');
+  await button('קריאה מהמכשיר').click();
+  await see('שמור');
+  await tab('channels');
+  await page.locator('[data-channel="M17 Lab"]').waitFor();
+  await button('הוספה').click();
+  await page.getByLabel('שם').last().fill('ממסר 70 ס״מ');
+  await page.getByLabel('קליטה (MHz)').fill('438.800');
+  await page.getByLabel('שידור (MHz)').fill('431.200');
+  await button('החלה').last().click();
+  await page.locator('[data-channel="ממסר 70 ס״מ"]').waitFor();
+  await page.locator('[data-channel="Local FM"] input[type=checkbox]').check();
+  await button('שכפול').click();
+  await page.locator('[data-channel="Local FM 2"]').waitFor();
+  await button('בטל').click();
+  await page.locator('[data-channel="Local FM 2"]').waitFor({ state: 'detached' });
+  await page.locator('[data-channel="ממסר 70 ס״מ"] button').click();
+  await shot('02-channel-editor');
+
+  await tab('compare');
+  await see('נוספו');
+  await shot('03-compare');
+
+  await tab('device');
+  await button('בדיקה לפני כתיבה').click();
+  await see('טביעת התצורה במכשיר');
+  await shot('04-write-preview');
+  await button('אישור וכתיבה').click();
+  await see('הכתיבה הושלמה ואומתה');
+  await shot('05-written-and-read-back');
+  await button('שמירת גרסה').click();
+  await tab('backups');
+  await see('before write').catch(() => {});
+  await button('גיבוי עכשיו').click();
+  await shot('06-backups');
+
+  await page.click('[data-radio="b"]');
+  await tab('transfer');
+  await button('תצוגה מקדימה').click();
+  await see('נוספו');
+  await shot('07-copy-a-to-b');
+  await button('החלה').click();
+  await tab('channels');
+  await page.locator('[data-channel="ממסר 70 ס״מ"]').waitFor();
+  await see('SHAHARG1');
+
+  await tab('transfer');
+  const csv = '\ufeffname,rx_hz,tx_hz,mode,power,can\r\nLocal FM,145500000,145500000,FM,High,\r\nתדר חירום 2,433500000,433500000,M17,Low,3\r\n';
+  await page.locator('input[type=file]').setInputFiles({ name: 'ערוצים.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await see('תצוגה מקדימה: כלום עוד לא השתנה');
+  await shot('08-csv-import-preview');
+
+  await nav('gateway');
+  await page.getByLabel('כתובת השער').fill('http://127.0.0.1:1');
+  await button('שמירה ובדיקה').click();
+  await see('השער לא עונה');
+  await nav('update');
+  await see('לא מתבצעת שום צריבה');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await nav('channels');
+  await page.locator('[data-channel="M17 Lab"]').waitFor();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 0, `the phone layout scrolls sideways by ${overflow}px`);
+  await shot('09-phone-channels');
+  assert.deepEqual(problems, []);
+  console.log('demo OK, screenshots in', out);
+} finally {
+  await browser.close();
+  app.kill();
+  rmSync(data, { recursive: true, force: true });
+}
