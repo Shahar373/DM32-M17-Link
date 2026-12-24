@@ -22,6 +22,7 @@ from m17link.ports import PortBusy
 
 from . import shared_link
 from .messenger_view import serial_ports
+from .port_guard import REGISTRY
 from .panels import _banner
 
 STATE_COLOURS = {"SUBMITTED": "#50c878", "DELIVERED": "#50c878", "FAILED": "#f04646", "TIMEOUT": "#f04646",
@@ -62,7 +63,7 @@ class DataOnlyView(QtWidgets.QWidget):
         self.output_dir = output_dir or os.path.join(os.path.expanduser("~"), ".m17link", "received")
         self.settings = self._load_settings()
         self._confirm = confirm or self._ask       # injectable for tests (broadcast / overwrite questions)
-        self.session = DataOnlySession(owner="DATA ONLY", on_event=lambda k, d: self.event.emit(k, d))
+        self.session = DataOnlySession(owner="DATA ONLY", registry=REGISTRY, on_event=lambda k, d: self.event.emit(k, d))
         self.event.connect(self._on_event)
         self._loaded_file = ""
         self._rx_rows: list[dict] = []

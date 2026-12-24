@@ -16,11 +16,12 @@ from m17link import peer_sim as S
 from m17link import quick_replies as Q
 from m17link.client import ControlError, KissClient
 from m17link.kiss import ERR_UNKNOWN_OPCODE
-from m17link.ports import REGISTRY, PortBusy
+from m17link.ports import PortBusy
 from m17link.transport import SerialTransport, TcpTransport
 
 from . import shared_link
 from .messenger_view import serial_ports
+from .port_guard import REGISTRY
 
 DEFAULTS = ["התקבל", "בדרך", "אחזור אליך", "OK", "73", "QRX 5 min"]
 

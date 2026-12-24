@@ -6,7 +6,7 @@ on:
     paths:
       - "host/sdk/python/m17link/cps.py"
       - "host/sdk/python/m17link/domain/**"
-      - "studio/m17link_studio/manager/**"
+      - "studio/m17link_studio/**"
       - "gateway/frontend/src/features/cps/**"
       - "gateway/vgw/m17link_vgw/api/routers/cps*.py"
       - "tests/fp31_studio/**"
@@ -38,6 +38,8 @@ jobs:
           pip install -e host/sdk/python
           pip install --no-deps -e gateway -e station_map -e gateway/vgw
           (cd gateway/frontend && npm ci)
+          sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+          pip install PySide6 pyserial
       - name: Typecheck and build the screens
         run: |
           (cd gateway/frontend && npm run typecheck && npx vite build --config src/features/cps/studio/vite.config.ts)
