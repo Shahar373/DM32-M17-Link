@@ -1,0 +1,13 @@
+{
+ "schema": "fp31.validation",
+ "version": 1,
+ "candidate": "e700aa73530cb14f8adfa0fe367776aad6057ee8",
+ "suites": [
+  "firmware"
+ ],
+ "minutes": 30,
+ "profiles": [
+  "auto"
+ ],
+ "expect": {}
+}
