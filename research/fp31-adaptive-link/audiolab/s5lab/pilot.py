@@ -153,7 +153,8 @@ def public(sid):
     """What the listener's page may know."""
     s, k = _session(sid), _key(sid)
     return {"id": sid, "state": s["state"], "minutes": k["minutes"], "answered": len(s["answers"]),
-            "trials": [{"id": t["id"], "words": t["words"], "practice": bool(t.get("practice")), "done": t["id"] in s["answers"]} for t in k["trials"]]}
+            "trials": [{"id": t["id"], "words": t["words"], "practice": bool(t.get("practice")), "done": t["id"] in s["answers"],
+                        "ask": t.get("ask", list(RATINGS)), "once": bool(t.get("once")), "prompt": t.get("prompt", "")} for t in k["trials"]]}
 
 
 def wav(sid, tid):
@@ -193,6 +194,8 @@ def rows(sid):
     s = _session(sid)
     if s["state"] != "closed":
         raise PermissionError("המבחן עדיין פתוח")
+    if s.get("kind") == "formal":
+        raise PermissionError("תוצאות המבחן הרשמי נפתחות רק בסיום, על ידי מי שמנהל אותו")
     out = []
     for i, t in enumerate(_key(sid)["trials"]):
         a = s["answers"].get(t["id"], {})
@@ -231,7 +234,7 @@ def table(all_rows):
 def sessions():
     d = store.data() / "sessions"
     out = [_session(p.name) for p in d.iterdir() if SID.fullmatch(p.name) and (p / "session.json").exists()] if d.exists() else []
-    return sorted(({"id": s["id"], "created": s["created"], "listener": s["listener"], "state": s["state"], "answered": len(s["answers"])} for s in out), key=lambda s: s["created"])
+    return sorted(({"id": s["id"], "created": s["created"], "listener": s["listener"], "state": s["state"], "kind": s.get("kind", "pilot"), "answered": len(s["answers"])} for s in out), key=lambda s: s["created"])
 
 
 def export(sid, kind):

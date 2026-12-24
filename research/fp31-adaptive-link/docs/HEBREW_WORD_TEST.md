@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Blinded Hebrew word recognition test
 
+> Revision 1, kept as written. Its assignment cannot be carried out with 600 words; use [revision 2](HEBREW_WORD_TEST_V2.md). The decisions below still hold.
+
 A design; not run. It measures what the simulation cannot: how many words people understand.
 
 **Question.** At equal received signal, how many more words get through in long range than in HD, and how much is lost when both arrive clean?

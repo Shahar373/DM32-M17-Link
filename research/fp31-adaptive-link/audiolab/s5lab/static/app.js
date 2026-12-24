@@ -6,6 +6,7 @@ const RATINGS = [
   ["quality", "איכות הקול", ["גרועה", "ירודה", "סבירה", "טובה", "מצוינת"]],
   ["intelligibility", "כמה מהדיבור היה מובן", ["כלום", "מילים בודדות", "רוב הדברים", "כמעט הכול", "הכול"]],
   ["effort", "מאמץ ההקשבה", ["לא מובן גם במאמץ", "מאמץ רב", "מאמץ בינוני", "מאמץ קל", "בלי מאמץ"]]];
+const WHAT = "מה נאמר? יש להקליד את המילים ששמעת, גם אם רק חלק מהן";
 let S = null, trial = null, playing = null, buffers = new Map();
 
 function el(tag, props = {}, ...kids) {
@@ -102,13 +103,18 @@ function step() {
   $("t-practice").hidden = !t.practice;
   $("t-words").hidden = !t.words;
   $("t-form").reset();
+  for (const f of $("t-ratings").children) f.hidden = !t.ask.includes(f.dataset.key);
+  $("t-words").querySelector("label").textContent = t.prompt ? "מהי המילה החסרה? " + t.prompt : WHAT;
+  $("t-play").disabled = false;
   $("t-play").textContent = "השמעה";
   gate(); $("t-play").focus();
 }
-function gate() { $("t-next").disabled = !(trial.ended && RATINGS.every(([k]) => $("t-form").elements[k].value)); }
+const isFormal = id => S.sessions.some(s => s.id === id && s.kind === "formal");
+function gate() { if (trial) $("t-next").disabled = !(trial.ended && trial.s.trials[trial.i].ask.every(k => $("t-form").elements[k].value)); }
 async function send(skip) {
+  $("t-next").disabled = true;
   const t = trial.s.trials[trial.i], f = $("t-form").elements, a = { comment: $("t-comment").value, plays: trial.plays, typed: null };
-  for (const [k] of RATINGS) a[k] = skip ? null : +f[k].value;
+  for (const [k] of RATINGS) a[k] = skip || !t.ask.includes(k) ? null : +f[k].value;
   if (t.words && !skip) a.typed = $("t-typed").value;
   await call("pilot/answer", { session: trial.s.id, trial: t.id, answer: a });
   stop();
@@ -117,10 +123,11 @@ async function send(skip) {
 async function end() {
   stop();
   await call("pilot/finish", { session: trial.s.id });
-  const id = trial.s.id;
+  const id = trial.s.id, formal = isFormal(id);
   trial = null;
   $("setup").hidden = false; $("trial").hidden = true;
   await refresh();
+  if (formal) return say("תודה. החלק הזה הסתיים והתשובות נשמרו.");
   show("results");
   for (const i of $("r-sessions").querySelectorAll("input")) i.checked = i.value === id;
   await results();
@@ -128,7 +135,7 @@ async function end() {
 
 // ---------------------------------------------------------------- results
 function sessionList() {
-  const done = S.sessions.filter(s => s.state === "closed");
+  const done = S.sessions.filter(s => s.state === "closed" && s.kind !== "formal");
   checks($("r-sessions"), done.map(s => [s.id, `${when(s.created)}${s.listener ? " · " + s.listener : ""}`]), v => v === done.at(-1).id);
   if (!done.length) $("r-table").textContent = "עדיין אין מבחן שהסתיים.";
   if (!done.length) $("r-trials").replaceChildren();
@@ -223,15 +230,17 @@ function codecTable() {
 }
 
 // ---------------------------------------------------------------- wiring
-$("t-ratings").append(...RATINGS.map(([k, title, names]) => el("fieldset", { className: "scale" }, el("legend", { textContent: title }), el("div", {}, ...names.map((n, i) => el("label", {}, el("input", { type: "radio", name: k, value: i + 1 }), el("b", { textContent: i + 1 }), n))))));
+function scale(key, ...kids) { const f = el("fieldset", { className: "scale" }, ...kids); f.dataset.key = key; return f; }
+$("t-ratings").append(...RATINGS.map(([k, title, names]) => scale(k, el("legend", { textContent: title }), el("div", {}, ...names.map((n, i) => el("label", {}, el("input", { type: "radio", name: k, value: i + 1 }), el("b", { textContent: i + 1 }), n))))));
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => { if (trial && b.dataset.tab !== "pilot") return say("המבחן באמצע. אפשר לסיים אותו, או לבחור בסיום מוקדם", true); show(b.dataset.tab); };
 for (const id of ["p-clips", "p-codecs", "p-conds", "p-min"]) $(id).onchange = estimate;
 $("p-start").onclick = guard(async () => { $("p-start").disabled = true; say("מכין את ההשמעות..."); try { const r = await call("pilot/new", { ...choice(), listener: $("p-who").value, gear: $("p-gear").value }); say(""); await run(r.id); } finally { $("p-start").disabled = false; } });
-$("t-play").onclick = guard(async () => { $("t-play").disabled = true; try { await play(`pilot/${trial.s.id}/${trial.s.trials[trial.i].id}`, full => { $("t-play").disabled = false; if (full && trial) { trial.ended = true; $("t-play").textContent = "השמעה חוזרת"; gate(); } }); trial.plays++; } catch (e) { $("t-play").disabled = false; throw e; } });
+$("t-play").onclick = guard(async () => { $("t-play").disabled = true; try { await play(`pilot/${trial.s.id}/${trial.s.trials[trial.i].id}`, full => { if (!trial) return; $("t-play").disabled = trial.s.trials[trial.i].once; if (full) { trial.ended = true; $("t-play").textContent = trial.s.trials[trial.i].once ? "הושמע" : "השמעה חוזרת"; gate(); } }); trial.plays++; } catch (e) { $("t-play").disabled = false; throw e; } });
 $("t-form").onchange = gate;
 $("t-form").onsubmit = e => { e.preventDefault(); guard(() => send(false))(); };
+$("t-typed").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!$("t-next").disabled) $("t-form").requestSubmit(); } };
 $("t-skip").onclick = guard(() => send(true));
-$("t-stop").onclick = guard(async () => { if (confirm("לסיים עכשיו ולחשוף את שמות הקודקים? אי אפשר להמשיך את המבחן אחר כך.")) await end(); });
+$("t-stop").onclick = guard(async () => { if (confirm(isFormal(trial.s.id) ? "לסיים עכשיו? אי אפשר להמשיך את החלק הזה אחר כך." : "לסיים עכשיו ולחשוף את שמות הקודקים? אי אפשר להמשיך את המבחן אחר כך.")) await end(); });
 $("r-sessions").onchange = guard(results);
 $("c-file").onchange = guard(async () => { const f = [...$("c-file").files]; try { for (const x of f) await upload(x, x.name.replace(/\.wav$/i, ""), "import"); } finally { $("c-file").value = ""; } });
 $("c-rec").onclick = guard(record);

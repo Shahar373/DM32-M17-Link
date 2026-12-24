@@ -6,6 +6,7 @@ on:
     paths:
       - "research/fp31-adaptive-link/audiolab/**"
       - "research/fp31-adaptive-link/tests/test_audiolab.py"
+      - "research/fp31-adaptive-link/tests/test_wordtest.py"
       - ".github/workflows/fp31-s5-audiolab.yml"
   workflow_dispatch:
 
@@ -38,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           & "$env:LOCALAPPDATA\M17LinkAudioLab\venv\Scripts\python.exe" -m pip install -q pytest
-          & "$env:LOCALAPPDATA\M17LinkAudioLab\venv\Scripts\python.exe" -m pytest -q -rs research/fp31-adaptive-link/tests/test_audiolab.py
+          & "$env:LOCALAPPDATA\M17LinkAudioLab\venv\Scripts\python.exe" -m pytest -q -rs research/fp31-adaptive-link/tests/test_audiolab.py research/fp31-adaptive-link/tests/test_wordtest.py
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -48,4 +49,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: research/fp31-adaptive-link/audiolab/start_audio_lab.sh --check
-      - run: pip install -q numpy pytest && python -m pytest -q -rs research/fp31-adaptive-link/tests/test_audiolab.py
+      - run: pip install -q numpy pytest && python -m pytest -q -rs research/fp31-adaptive-link/tests/test_audiolab.py research/fp31-adaptive-link/tests/test_wordtest.py

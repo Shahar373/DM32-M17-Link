@@ -1,0 +1,5 @@
+﻿item_id,list,target,accepted,carrier,sentence,speaker,syllables,pair_class
+EXAMPLE1,1,שולחן,,neutral,עכשיו נאמר שולחן פעם אחת,F1,2,
+EXAMPLE2,1,ספר,,unpredictable,הענן הביא ספר אל הגשר,F1,2,ס/ש
+EXAMPLE3,2,בד,,neutral,עכשיו נאמר בד פעם אחת,M1,1,ב/ד
+EXAMPLE4,2,צהריים,צהרים|צוהריים,unpredictable,הכיסא שמע צהריים מתחת לים,M1,3,
