@@ -1,0 +1,51 @@
+name: fp31-s5-audiolab
+# The Audio Lab (S5 research): real codecs built on each system and compared bit for bit, on Windows through the owner's own launcher.
+on:
+  push:
+    branches: ["research/fp31-adaptive-link"]
+    paths:
+      - "research/fp31-adaptive-link/audiolab/**"
+      - "research/fp31-adaptive-link/tests/test_audiolab.py"
+      - ".github/workflows/fp31-s5-audiolab.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      M17_NOPAUSE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: First run through the launcher
+        shell: cmd
+        run: call research\fp31-adaptive-link\audiolab\START_AUDIO_LAB.bat --check
+      - name: Second run, and a folder with spaces and Hebrew
+        shell: pwsh
+        run: |
+          cmd /c "research\fp31-adaptive-link\audiolab\START_AUDIO_LAB.bat --check"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $env:M17LAB_HOME = "$env:RUNNER_TEMP\מעבדת שמע"
+          cmd /c "research\fp31-adaptive-link\audiolab\START_AUDIO_LAB.bat --check"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Tests
+        shell: pwsh
+        run: |
+          & "$env:LOCALAPPDATA\M17LinkAudioLab\venv\Scripts\python.exe" -m pip install -q pytest
+          & "$env:LOCALAPPDATA\M17LinkAudioLab\venv\Scripts\python.exe" -m pytest -q -rs research/fp31-adaptive-link/tests/test_audiolab.py
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: research/fp31-adaptive-link/audiolab/start_audio_lab.sh --check
+      - run: pip install -q numpy pytest && python -m pytest -q -rs research/fp31-adaptive-link/tests/test_audiolab.py

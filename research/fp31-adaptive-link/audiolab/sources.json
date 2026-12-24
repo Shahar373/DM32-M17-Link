@@ -1,0 +1,97 @@
+{
+ "_": "Pinned codec sources: the commits firmware/upstream.lock builds from. Fetched to the user's computer, never stored in this repository.",
+ "groups": {
+  "mbe": {
+   "raw": "https://raw.githubusercontent.com/pskillen/RadioFoundry",
+   "commit": "56417e3ea1660122d5911e94bd4f761efbc46b74",
+   "licence": "MIT; tables from mbelib, ISC. Patent review of the MBE family is open.",
+   "flags": [
+    "-DLAB_MBE=1",
+    "-DCONFIG_MBE2400=1",
+    "-DCONFIG_IMBE=1"
+   ],
+   "include": [
+    "core"
+   ],
+   "files": {
+    "core/config.h": "566595746554e5864b43509723ceb5922e8940a59cd80f9763965eb467fbfa05",
+    "core/fec/golay.c": "a84e3507f07e38e86d49e17eeef3a9c77193abb1ac3d8d6e71ca655692babe2f",
+    "core/fec/golay.h": "8e2f95a15e3a889c909a3c9f4d9377f106562b58239cc52e16b16dcf0fe4d2f7",
+    "core/dsp/fxp.h": "fd249cc2c899c309dbf9925c44ddc9a31cdd34e4a57f7ead9c248d66e408f97a",
+    "core/mbe/imbe.h": "d3b0d7ddbed05cc09b068a993b1b5a69fdb55b394bfbf351bca131b151e2d906",
+    "core/mbe/imbe_dec.c": "97ec8de1cd172027eca9a39a3c2784efc599ef629427fd40dd1c778b55d5496f",
+    "core/mbe/imbe_enc.c": "adbf07b6ea93e40f04eeca38a42d5423c263953567bb703114885744eecf7cc7",
+    "core/mbe/imbe_q.h": "2765ceebd3111da8e18ae55d0946dbe7701eaae44d64e9d85cd54e82e05788d9",
+    "core/mbe/imbe_tab.c": "e429a04a93c90c6b646fe477941220907a22c9b4a02f0b8f01e6e0e8cf62d8cc",
+    "core/mbe/imbe_tab.h": "8c21c8aada47b41a1ea72cf89c09ea3534ce99b5bde9fea79b9b608edabf6cd3",
+    "core/mbe/mbe.h": "32a8708cb345a636815f37194f2c3286a5498f7fa4184ca5eaa3616d99b5e016",
+    "core/mbe/mbe2400.c": "d1d3200ce7ed170b48c236d40fdf67f5fd0355b1fd020ae27b62acba6bda210f",
+    "core/mbe/mbe2400.h": "e40e5a5f97e3a8e604a6e3c2b1eccd04ab315d1e9c08c5dbdb390b7229edd180",
+    "core/mbe/mbe2400_frame.c": "0741c025873c2dffb3cf3d57e66ac54a6b77277a62bc7ca2a2df5d368328b32e",
+    "core/mbe/mbe2400_q.h": "f366f5d7435104f5cced3a41433c547e5a0092a073e9c8aa1f9173d7f352e6e3",
+    "core/mbe/mbe2400_tab.c": "de69efb0b9dc46264dabef96fa52dc84f2eb81a856c89dfc2cbe0fbe22d045c9",
+    "core/mbe/mbe_dsp.c": "5e558d449c270c1fec6424a734c9e431dc9f17f0d8213328af370b7b27980410",
+    "core/mbe/mbe_dsp.h": "98a8c4daf3a728af35bbe5825599fd14908cf7279a29320ae2d14978ed4af2fc",
+    "core/mbe/mbe_est.c": "4137fce5387e882ca53daac8fe266547df33594487dfbe4827eabe5cf09a6218",
+    "core/mbe/mbe_est.h": "54a0699243acd565b670f13e5deba64d06b82a36007375e3f4e4459d86418115",
+    "core/mbe/mbe_q.c": "902ee41fe834815d55a0a3b865d7024440d433032676b20102677a377dabb908",
+    "core/mbe/mbe_synth.c": "e1be797b9b203d4283ac0c35e2acb5de51a98edc22a99f4e55985a33b40dd088",
+    "core/mbe/mbe_tab.c": "f017419890fc96712e6b6b09414928bdf9b1c62e0b1f7e3e43e014a184b04d3f"
+   }
+  },
+  "c2": {
+   "raw": "https://raw.githubusercontent.com/pskillen/c2fx",
+   "commit": "d0b42dc98ce030b88d37a3b0f25862b6daa6e848",
+   "licence": "MIT; status of the table values from Codec 2 is open upstream.",
+   "flags": [
+    "-DLAB_C2=1"
+   ],
+   "include": [
+    "include",
+    "src",
+    "src/tables",
+    "src/dsp"
+   ],
+   "files": {
+    "include/c2fx.h": "76bd947653917143e65bbb6cf6fbdc688acd4ecca46f57dd05e9942de4994aad",
+    "include/c2fx_types.h": "edf281655e5f39800b4d078cb32b4da935d9fdf6089a259d9eecf6ea9f10aa8e",
+    "src/c2fx_analysis.c": "b65605e2220d61bfee207fc962fe8c4631947c310bdab956f182470bc2d91201",
+    "src/c2fx_decode.c": "bb4c5908291e95f78806d29169486df890eb86670b993e115da6e33ff3005ebb",
+    "src/c2fx_encode.c": "be3510449d4314b54be63148610bc54770388ecb274a5a7fa894d055da9ba2fe",
+    "src/c2fx_envelope.c": "d84bfea7f17449209363dfef6c95488afbd46e2125a2f8b63af944d6a6f64aac",
+    "src/c2fx_frame.c": "a70000fe9261041d8ed072ecb93dac87e71ec37318a2aebeb9942c4b11ce65e6",
+    "src/c2fx_internal.h": "3b6a7d01c65491a2ba0c4f19ac47ea7c53f5637795e8345d34d5613fc8277c4e",
+    "src/c2fx_lost.c": "453461e3b0a4f9d146f86bc6996664949077925fb4236aa45d6029b1328e27f5",
+    "src/c2fx_lpc.c": "411d5962b5c886388e2a4d33a1bba40557d191873245bb8fde6199d695377310",
+    "src/c2fx_phase.c": "5304b272ace820dec4cc74f328c2d49050f489a32ab3840de6b9a651744aff4f",
+    "src/c2fx_pitch.c": "71dd8380e628e38535aa04f4883449b929f306502141bed55e103743b0ec808f",
+    "src/c2fx_quant.c": "415c1ada6cafb2e04f173cbc5d20a212a5db460316c10cf47ba67c334b2ac420",
+    "src/c2fx_synth.c": "480f0c84acf46acaa07c8228d8c73e129c7b5ae62c72ef536cdfaaef42394f8e",
+    "src/c2fx_version.c": "49bc1bec7d10290e569423e8bdaa375bd270e827f74a04da57f2ad9b1947223f",
+    "src/c2fx_voicing.c": "619ced029f132a09f21cf8f394ebec98989d104738ad5ce9d76309f47a7a13ab",
+    "src/dsp/c2fx_dsp.h": "e4dea1d3c2fe1af0c8df7d22f9ea3961555797a2cc2c13026a0219956f3bab3c",
+    "src/dsp/c2fx_exp2_tab.c": "c5739ab24547da7e08ebdedf648e5b9d4d55f70bd7e5a07771345eb15eabd08d",
+    "src/dsp/c2fx_fft.c": "dd078773bcf3bee0bbe6dacc582a38c735eb99e409a7c663876c0393ee7e5cab",
+    "src/dsp/c2fx_fxp.h": "7716a7aa28a77e851eb09ee355a1a261ba89f86469e77ed3b1915c9c15658fed",
+    "src/dsp/c2fx_math.c": "12f811ca401735c4ec535d327db1d0ee68ee1629922cd0db724cf17d47f1e2ca",
+    "src/dsp/c2fx_tables.c": "a7aebc82b4671469d1f53944b5ab9788cf8c6cbf0ed95f39c0c65c48ebdd3902",
+    "src/tables/c2_3200_tab.c": "124d0b8704981a85a48604a50e69dbfc1cff07dba00f094eb9e2207f36e26991",
+    "src/tables/c2_3200_tab.h": "9375630721385930b78cc948dea7107ccefd57397d7e715c3df011b0bfee0809",
+    "src/tables/c2fx_window.c": "7f7daf30bce2640ff849e6451aabb5bf394f57b3d1e4dbfe2ef7a6f09e080d91",
+    "src/tables/c2fx_window.h": "242601759a767a178ca421f0e9d5a945ebed964fb9f3a5586800de1a80fd7967"
+   }
+  }
+ },
+ "repo_files": [
+  "research/codec2/c2x1600/c2x1600.c",
+  "research/codec2/c2x1600/c2x1600.h",
+  "research/codec2/c2x1600/c2x1600_env.c",
+  "research/codec2/c2x1600/c2x1600_env.h"
+ ],
+ "fingerprints": {
+  "imbe_4400": "517d7eb2dc422439205817a23df1aace4bf46b5bf5bc2347eb98685f7e47f812",
+  "codec2_3200": "79a35eddab6cb0f306c25609ce4b1235ad47c906ab4d50b0326d3a9e44452158",
+  "codec2_1600": "149eec570481826afa99e73c25fee72d7d0d28253d0b673ca78cc7989254af7f",
+  "mbe_2400": "ef94e50cbc4380b4c53fde993066041ca7c67084ead15b06c33d6c2550866841"
+ }
+}

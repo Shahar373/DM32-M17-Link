@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="lab-token" content="@TOKEN@">
+<title>מעבדת השמע של M17Link</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>מעבדת השמע של M17Link</h1>
+  <nav role="tablist" aria-label="מסכים">
+    <button role="tab" data-tab="pilot">מבחן האזנה</button>
+    <button role="tab" data-tab="clips">קטעי דיבור</button>
+    <button role="tab" data-tab="results">תוצאות</button>
+    <button role="tab" data-tab="compare">השוואה גלויה</button>
+    <button role="tab" data-tab="codecs">קודקים</button>
+  </nav>
+</header>
+<main>
+  <p id="msg" role="status" aria-live="polite" hidden></p>
+
+  <section id="pilot" hidden>
+    <div id="setup">
+      <h2>מבחן האזנה קצר, בלי לדעת מה מתנגן</h2>
+      <p>כל קטע יתנגן תחת שם אקראי. שם הקודק יוצג רק אחרי סיום המבחן.</p>
+      <fieldset><legend>קטעי דיבור</legend><div id="p-clips" class="checks"></div></fieldset>
+      <fieldset><legend>קודקים</legend><div id="p-codecs" class="checks"></div><p class="hint">המקור, בלי קודק, תמיד מתערבב בין הקטעים.</p></fieldset>
+      <fieldset><legend>מצבי קליטה</legend><div id="p-conds" class="checks"></div></fieldset>
+      <div class="row">
+        <label>משך רצוי <select id="p-min"><option value="10">10 דקות</option><option value="12" selected>12 דקות</option><option value="15">15 דקות</option></select></label>
+        <label>שם או כינוי (לא חובה) <input id="p-who" maxlength="60" autocomplete="off"></label>
+        <label>אוזניות או רמקול (לא חובה) <input id="p-gear" maxlength="120" autocomplete="off"></label>
+      </div>
+      <p id="p-est" class="hint"></p>
+      <button id="p-start" class="main">התחלת המבחן</button>
+      <div id="p-open"></div>
+    </div>
+
+    <div id="trial" hidden>
+      <p id="t-pos"></p>
+      <progress id="t-bar" max="1" value="0"></progress>
+      <p id="t-practice" class="note">זה קטע אימון. הוא לא נספר. כאן מכוונים עוצמה נוחה, ואחר כך לא משנים אותה.</p>
+      <button id="t-play" class="main">השמעה</button>
+      <form id="t-form">
+        <div id="t-words"><label for="t-typed">מה נאמר? יש להקליד את המילים ששמעת, גם אם רק חלק מהן</label><textarea id="t-typed" rows="2" autocomplete="off" spellcheck="false"></textarea></div>
+        <div id="t-ratings"></div>
+        <label for="t-comment">הערה (לא חובה)</label><input id="t-comment" maxlength="2000" autocomplete="off">
+        <div class="row"><button type="submit" class="main" id="t-next">שמירה והמשך</button><button type="button" id="t-skip">דילוג בלי לדרג</button><button type="button" id="t-stop">סיום מוקדם</button></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="clips" hidden>
+    <h2>קטעי דיבור</h2>
+    <p>הקטעים נשמרים רק במחשב הזה, מחוץ לתיקיית הפרויקט. שום דבר לא נשלח לרשת.</p>
+    <label class="check"><input type="checkbox" id="c-consent"> הדובר או הדוברת בהקלטה הסכימו שאשתמש בה למבחן הזה</label>
+    <label class="check"><input type="checkbox" id="c-known"> אני מכיר/ה את הטקסט (למשל, זה הקול שלי). במקרה כזה לא תהיה משימת זיהוי מילים</label>
+    <label class="check"><input type="checkbox" id="c-cut" checked> לחלק הקלטה ארוכה לקטעים קצרים לפי ההפסקות בדיבור</label>
+    <div class="row">
+      <div class="card"><h3>קובץ WAV</h3><input type="file" id="c-file" accept=".wav,audio/wav" multiple aria-label="בחירת קובצי WAV"></div>
+      <div class="card"><h3>הקלטה מהמיקרופון</h3><p class="hint">4 עד 8 שניות לכל משפט, במרחק כף יד מהמיקרופון.</p><button id="c-rec">התחלת הקלטה</button> <span id="c-time" role="timer"></span></div>
+    </div>
+    <div id="c-list"></div>
+    <button id="c-wipe" class="danger">מחיקת כל ההקלטות והתשובות</button>
+  </section>
+
+  <section id="results" hidden>
+    <h2>תוצאות</h2>
+    <p class="note">תוצאות של מאזין אחד הן רושם אישי. הן לא מדידה של מובנות, ואין להן מובהקות סטטיסטית.</p>
+    <div id="r-sessions" class="checks"></div>
+    <div id="r-table"></div>
+    <div id="r-trials"></div>
+  </section>
+
+  <section id="compare" hidden>
+    <h2>השוואה גלויה, לבדיקה הנדסית</h2>
+    <p class="note">כאן שמות הקודקים מוצגים. כדאי לסיים קודם את מבחן ההאזנה, כדי שלא להכיר מראש את הצליל של כל קודק.</p>
+    <div class="row">
+      <label>קטע <select id="x-clip"></select></label>
+      <label>סוג אובדן <select id="x-kind"><option value="none">ללא</option><option value="isolated">מסגרות בודדות</option><option value="random">אקראי</option><option value="burst">רצפים של 200 מ״ש</option></select></label>
+      <label>שיעור <select id="x-rate"><option value="0.05">5%</option><option value="0.1" selected>10%</option><option value="0.2">20%</option></select></label>
+      <label>תבנית מספר <input id="x-seed" type="number" value="1" min="1" max="999999"></label>
+      <button id="x-go" class="main">הכנה</button>
+    </div>
+    <p class="hint">מעבר בין הכפתורים בזמן ההשמעה ממשיך מאותה נקודה בקטע.</p>
+    <div id="x-list" class="row"></div>
+    <button id="x-stop" hidden>עצירה</button>
+    <div id="x-facts"></div>
+  </section>
+
+  <section id="codecs" hidden>
+    <h2>זמינות הקודקים</h2>
+    <div id="k-table"></div>
+    <p>הקודקים מקומפלים במחשב הזה מקוד המקור הנעוץ של הקושחה. כאן לא נבדקים המיקרופון, הרמקול, המודם או הזמן האמיתי של הרדיו. קודק שלא נבנה מוצג כלא זמין, ושום אפקט לא מחליף אותו.</p>
+    <button id="k-build">ניסיון נוסף לבנות קודקים חסרים</button>
+    <p class="hint">תיקיית הנתונים: <bdi id="k-folder" dir="ltr"></bdi></p>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+/* SPDX-License-Identifier: MIT */
+:root { --bg: #f6f7f8; --card: #fff; --ink: #1c2226; --dim: #59636b; --line: #d4dade; --go: #0b6b57; --go-ink: #fff; --bad: #a3261d; --warn: #fff4d6; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14181b; --card: #1d2327; --ink: #e8ecee; --dim: #a2adb4; --line: #364047; --go: #4fc3a5; --go-ink: #08221b; --bad: #ff9d94; --warn: #3a3217; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Segoe UI", Arial, "Noto Sans Hebrew", sans-serif; }
+header, main { max-width: 940px; margin: 0 auto; padding: 12px 20px; }
+h1 { font-size: 1.35rem; margin: 8px 0; }
+h2 { font-size: 1.25rem; margin: 16px 0 6px; }
+h3 { font-size: 1rem; margin: 0 0 6px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+nav button { border: 0; border-bottom: 3px solid transparent; background: none; border-radius: 0; }
+nav button[aria-selected=true] { border-color: var(--go); font-weight: 600; }
+button, input, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; }
+input[type=checkbox], input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--go); }
+textarea, #t-comment { width: 100%; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--go); color: var(--go-ink); border-color: var(--go); font-weight: 600; }
+button.on { outline: 3px solid var(--go); outline-offset: 2px; }
+button.danger { color: var(--bad); border-color: var(--bad); margin-top: 20px; }
+:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 12px 0; background: var(--card); }
+legend { font-weight: 600; padding: 0 6px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.checks label, .check { display: flex; align-items: center; gap: 8px; }
+.check { margin: 6px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 12px 0; }
+.row > label { display: flex; flex-direction: column; font-size: .92rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px; flex: 1 1 260px; align-self: stretch; }
+.hint { color: var(--dim); font-size: .92rem; margin: 4px 0; }
+.note, #msg { background: var(--warn); border-radius: 6px; padding: 8px 12px; }
+#msg.error { color: var(--bad); }
+#trial { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 20px; margin-top: 12px; }
+#t-play { font-size: 1.2rem; min-width: 180px; padding: 12px; margin-bottom: 12px; }
+progress { width: 100%; accent-color: var(--go); }
+.scale { border: 0; padding: 0; background: none; }
+.scale div { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.scale label { display: flex; flex-direction: column; align-items: center; text-align: center; border: 1px solid var(--line); border-radius: 6px; padding: 8px 4px; font-size: .88rem; line-height: 1.3; cursor: pointer; }
+.scale label:has(input:checked) { border-color: var(--go); box-shadow: inset 0 0 0 1px var(--go); }
+.scale b { font-size: 1.1rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--card); margin: 10px 0; font-size: .95rem; }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 9px; text-align: start; vertical-align: top; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td button { margin-inline-end: 6px; }
+td input[type=text] { width: 100%; min-width: 200px; }
+.bar { display: inline-block; width: 70px; height: 8px; background: var(--line); border-radius: 4px; margin-inline-end: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--go); }
+@media (max-width: 560px) { .scale div { grid-template-columns: 1fr; } .scale label { flex-direction: row; gap: 8px; padding: 8px; text-align: start; } }

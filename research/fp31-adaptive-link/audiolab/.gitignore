@@ -1,0 +1,6 @@
+__pycache__/
+*.wav
+*.dll
+*.so
+*.csv
+sealed.key
