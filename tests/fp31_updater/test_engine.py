@@ -59,7 +59,7 @@ def test_unknown_current_application_is_saved_before_it_is_replaced(w):
     w.radio.images["progmem"] = pm[:layout.APP_BASE] + layout.pad_app(other) + pm[layout.CODEC_SLOT:]
     job = w.run()
     assert job.state == "DONE" and job.result["current"] is None
-    back = w.run("recover", sha=None)                               # no artifact: the saved previous application
+    back = w.run("recover", sha="before")                           # no artifact: the saved previous application
     assert back.state == "DONE" and w.app_region() == layout.pad_app(other)
 
 

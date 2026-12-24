@@ -5,7 +5,7 @@ import json
 import os
 import threading
 
-from . import device as device_mod
+from . import library, device as device_mod
 from . import texts_he as he
 from . import view
 from .engine import WRITES, Engine
@@ -74,7 +74,7 @@ class Controller:
                 "tool": {"available": tool["available"], "commit": tool["commit"],
                          "problem_he": None if tool["available"] else he.error("tool_unavailable")},
                 "artifacts": [view.artifact(m, rec, self.store) for m in self.store.list()],
-                "job": view.job(latest), "needs_recovery": bool(stuck),
+                "job": view.job(latest), "needs_recovery": bool(stuck), "gateway": view.gateway(self.engine.leases),
                 "needs_recovery_he": he.error("unresolved_job") if stuck else None}
 
     def authorize(self, sha, device_id, confirm):
@@ -83,6 +83,23 @@ class Controller:
 
     def add_package(self, path):
         return self.store.add_package(path)
+
+    def settle(self, device_id, works):
+        """The operator says, after a job, whether the radio is on and normal. It records that, and only if it is, gives a
+        held cable back to the gateway. Nothing is written to the radio."""
+        with self.lock:
+            if self.busy():
+                raise UpdateError("updater_busy", "a job is running")
+            record = self._record(device_id)
+            entry = library.of(record)["installed"]
+            if entry and entry["reboot"] == "unconfirmed":
+                identity = "not_checked" if works and entry["identity"] == "no_answer" else entry["identity"]
+                library.observed(record, reboot="confirmed" if works else "failed", identity=identity)
+                self.registry.save(record)
+                if entry["artifact"]:
+                    self.store.record_install(entry["artifact"], device_id, entry["job_id"], bytes="verified",
+                                              reboot=entry["reboot"], identity=identity, by="operator, later")
+            return {"gateway": self.engine.leases.restore() if works else "held" if self.engine.leases.holds_gateway() else "not_managed"}
 
     def start(self, kind, device_id, sha=None, confirm=None, port=None):
         """Returns the job id. The job runs on; status() and the events tell the rest."""
@@ -94,7 +111,8 @@ class Controller:
             if not port:
                 raise UpdateError("bad_request", "no serial port chosen")
             if kind in WRITES:
-                digest = sha or (record.get("stock_app_sha256") if kind == "restore_stock" else (record.get("previous_app") or {}).get("sha256"))
+                digest = (record.get("stock_app_sha256") if kind == "restore_stock" else library.recovery_image(record)
+                          if sha is None else (record.get("previous_app") or {}).get("sha256") if sha == "before" else sha)
                 if not digest or (confirm or "").strip().lower() != digest[-8:]:
                     raise UpdateError("confirmation_mismatch", "type the last 8 digits of the SHA-256 that will be written")
             job = self.engine.create(kind, device_id, port, sha)

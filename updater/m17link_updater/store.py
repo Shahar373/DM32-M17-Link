@@ -106,15 +106,20 @@ class Store:
     def authorized(self, sha, device_id):
         return any(a.get("sha256") == sha and a.get("device_id") == device_id for a in self._lines("approvals.jsonl"))
 
-    def record_install(self, sha, device_id, job_id):
-        self._append("installs.jsonl", {"sha256": sha, "device_id": device_id, "job_id": job_id, "at": time.time()})
+    def record_install(self, sha, device_id, job_id, **outcome):
+        """Every verified write, with what was learnt after the restart."""
+        self._append("installs.jsonl", {"sha256": sha, "device_id": device_id, "job_id": job_id, "at": time.time(), **outcome})
+
+    def history(self, device_id):
+        return [r for r in self._lines("installs.jsonl") if r.get("device_id") == device_id]
 
     def installed_versions(self, device_id):
-        """Previous verified versions of this radio, newest first: approved, and installed successfully before."""
+        """Versions that ran on this radio, newest first: approved, written, verified and confirmed to start."""
         seen, out = set(), []
-        for r in reversed(self._lines("installs.jsonl")):
+        for r in reversed(self.history(device_id)):
             sha = r.get("sha256")
-            if r.get("device_id") == device_id and sha not in seen and self.authorized(sha, device_id):
+            ran = r.get("reboot") == "confirmed" and r.get("identity") not in ("mismatch", "no_answer")
+            if ran and sha not in seen and self.authorized(sha, device_id):
                 seen.add(sha)
                 out.append(sha)
         return out

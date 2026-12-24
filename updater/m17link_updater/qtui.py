@@ -42,10 +42,11 @@ class UpdatePanel(QWidget):
         self.port = QLineEdit(controller.port or "")
         self.port.setPlaceholderText("COM4")
         self.port.setLayoutDirection(Qt.LeftToRight)
-        self.current, self.backup = label(), label()
+        self.current, self.backup, self.working = label(), label(), label()
         f.addRow("מכשיר", self.radio)
         f.addRow("יציאה טורית", self.port)
         f.addRow("גרסה נוכחית", self.current)
+        f.addRow("עבדה לאחרונה", self.working)
         f.addRow("גיבוי", self.backup)
 
         f = group("גרסת יעד")
@@ -70,13 +71,17 @@ class UpdatePanel(QWidget):
         f.addRow(self.bar)
         f.addRow(self.action)
         row = QHBoxLayout()
-        self.restarted = QPushButton("הדלקתי")
+        self.restarted = QPushButton("עלה תקין")
+        self.not_started = QPushButton("לא עלה")
         self.cancel = QPushButton("ביטול")
         row.addWidget(self.restarted)
+        row.addWidget(self.not_started)
         row.addWidget(self.cancel)
         f.addRow(row)
         f.addRow(self.error)
         f.addRow(self.final)
+        self.settle = QPushButton("המכשיר דולק ועובד")
+        f.addRow(self.settle)
 
         f = group("שחזור וגיבוי")
         self.recovery = label()
@@ -84,10 +89,11 @@ class UpdatePanel(QWidget):
         row = QHBoxLayout()
         self.identify = QPushButton("זיהוי המכשיר")
         self.recover = QPushButton("שחזור לגרסה שנבחרה")
-        self.previous = QPushButton("שחזור למה שהיה לפני כן")
+        self.previous = QPushButton("שחזור לגרסה האחרונה שעבדה")
+        self.before = QPushButton("שחזור למה שהיה לפני הצריבה")
         self.stock = QPushButton("חזרה לקושחת היצרן")
         self.save_data = QPushButton("גיבוי זיכרון הנתונים (ארוך)")
-        for b in (self.identify, self.recover, self.previous, self.stock, self.save_data):
+        for b in (self.identify, self.recover, self.previous, self.before, self.stock, self.save_data):
             row.addWidget(b)
         f.addRow(row)
         root.addStretch(1)
@@ -99,11 +105,14 @@ class UpdatePanel(QWidget):
         self.start.clicked.connect(lambda: self._start("update"))
         self.recover.clicked.connect(lambda: self._start("recover"))
         self.previous.clicked.connect(lambda: self._start("recover", saved=True))
+        self.before.clicked.connect(lambda: self._start("recover", saved="before"))
         self.stock.clicked.connect(lambda: self._start("restore_stock"))
         self.identify.clicked.connect(lambda: self._start("identify"))
         self.save_data.clicked.connect(lambda: self._start("config_backup"))
         self.cancel.clicked.connect(lambda: self._guard(lambda: self.ctl.cancel(self.view["job"]["job_id"])))
         self.restarted.clicked.connect(lambda: self._guard(lambda: self.ctl.restarted(self.view["job"]["job_id"])))
+        self.not_started.clicked.connect(lambda: self._guard(lambda: self.ctl.restarted(self.view["job"]["job_id"], False)))
+        self.settle.clicked.connect(lambda: self._guard(lambda: self.ctl.settle(self.view["device"]["device_id"], True)))
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(400)
@@ -142,10 +151,13 @@ class UpdatePanel(QWidget):
         self.action.setText(action)
         self.action.setVisible(bool(action))
         self.restarted.setVisible(bool(job and job["waiting_restart"]))
+        self.not_started.setVisible(bool(job and job["waiting_restart"]))
+        self.working.setText("" if not d else d["working_he"])
+        self.settle.setVisible(bool(d and not v["busy"] and (v["gateway"]["held"] or d["unconfirmed_he"])))
         self.cancel.setVisible(bool(job and job["running"]))
         self.cancel.setEnabled(bool(job and job["can_cancel"]))
         self.error.setText(f"{job['error_he']}  ({ltr(job['error_code'])})" if job and job["error_code"] else "")
-        self.final.setText("" if not job else "\n".join(x for x in (job["verification_he"], job["post_check_he"]) if x))
+        self.final.setText("" if not job else "\n".join(x for x in (job["verification_he"], *job["confirmation_he"], job["gateway_he"]) if x))
         tool = v["tool"]["problem_he"]
         self.recovery.setText("\n".join(x for x in (tool, v["needs_recovery_he"], (job or {}).get("recovery_he")) if x))
         idle = not v["busy"] and bool(d)
@@ -154,8 +166,10 @@ class UpdatePanel(QWidget):
         self.start.setEnabled(bool(ready and a and a["compatible"] and a["authorized"] and not v["needs_recovery"]))
         self.approve.setEnabled(bool(idle and a and a["compatible"] and not a["authorized"]))
         self.recover.setEnabled(bool(ready and a and a["compatible"] and a["authorized"]))
-        for b in (self.previous, self.identify, self.save_data):
+        for b in (self.identify, self.save_data):
             b.setEnabled(ready)
+        self.previous.setEnabled(bool(ready and d["recovery_confirm"]))
+        self.before.setEnabled(bool(ready and d["before_confirm"]))
         self.stock.setEnabled(bool(ready and d["stock_confirm"]))
 
     def _artifact(self):
@@ -199,9 +213,11 @@ class UpdatePanel(QWidget):
         if kind in ("update", "recover", "restore_stock"):
             what = ltr(a["name"]) if sha else "קושחת היצרן" if kind == "restore_stock" else "מה שהיה לפני העדכון"
             digits = d["stock_confirm"] if kind == "restore_stock" else sha[-8:] if sha else None
-            if saved:
-                rec = self.ctl.registry.get(d["device_id"])
-                digits = (rec.get("previous_app") or {}).get("sha256", "")[-8:]
+            if saved == "before":
+                sha, digits = "before", d["before_confirm"]
+                what = "מה שהיה לפני הצריבה"
+            elif saved:
+                digits, what = d["recovery_confirm"], "הגרסה האחרונה שעבדה"
             confirm = self.ask_digits(he.KINDS[kind], f"{he.KINDS[kind]}: {what}\nמכשיר {d['label']} ({ltr(d['callsign'])})\n"
                                       f"סוף ה־SHA-256: {ltr(digits)}\n\nהקלד אותו כדי להמשיך:")
             if confirm is None:

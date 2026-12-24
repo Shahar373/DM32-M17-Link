@@ -4,7 +4,7 @@ under test: before writing, the radio is unchanged and the job is ABORTED; after
 retried, and 'recover' brings the radio to a verified application."""
 import pytest
 
-from m17link_updater import layout
+from m17link_updater import sim, layout
 from m17link_updater.errors import UpdateError
 from world import World
 
@@ -185,7 +185,8 @@ def test_post_restart_check(tmp_path, rf_root):
 
 def test_post_restart_check_passes_and_says_what_was_checked(tmp_path, rf_root):
     w = World(tmp_path, rf_root, post_check=lambda port: {"capabilities": 0, "callsign": "SHAHARG1", "firmware": "x", "profile": "y"})
-    assert w.run().result["post_check"] == "get_info"
+    job = w.run()
+    assert job.state == "DONE" and job.result["confirmation"] == {"bytes": "verified", "reboot": "confirmed", "identity": "confirmed"}
 
 
 def test_a_radio_that_does_not_start_is_never_done_and_can_go_back(tmp_path, rf_root):
@@ -197,7 +198,44 @@ def test_a_radio_that_does_not_start_is_never_done_and_can_go_back(tmp_path, rf_
     assert w.run(sha="v1").state == "DONE"
 
 
-def test_no_restart_confirmation_is_reported_as_not_checked(tmp_path, rf_root):
+def test_no_answer_about_the_restart_is_never_success(tmp_path, rf_root):
     w = World(tmp_path, rf_root, restart=None)
     job = w.run()
-    assert job.state == "DONE" and job.result["post_check"] == "not_checked"
+    assert (job.state, job.error["code"], job.error["outcome"]) == ("UNKNOWN", "restart_unconfirmed", "unknown")
+    assert job.verified and job.result["confirmation"] == {"bytes": "verified", "reboot": "unconfirmed", "identity": "not_checked"}
+    rec = w.registry.get(w.record["device_id"])
+    assert rec["library"]["installed"]["artifact"] == w.sha2 and rec["library"]["confirmed"] is None
+    assert w.sha2 not in w.store.installed_versions(rec["device_id"])
+    assert w.journal.unresolved(rec["device_id"]) is None          # the flash is verified: an update is not blocked
+
+
+@pytest.mark.parametrize("info,identity,state", [
+    ({"capabilities": 0, "callsign": "SHAHARG1", "firmware": "RadioFoundry+M17Link", "profile": "other"}, "mismatch", "FAILED"),
+    ({"capabilities": 0, "callsign": "SHAHAR-1", "firmware": "f", "profile": "m17link"}, "mismatch", "FAILED"),
+    (None, "no_answer", "UNKNOWN")])
+def test_get_info_that_contradicts_or_stays_silent(tmp_path, rf_root, info, identity, state):
+    def check(port):
+        if info is None:
+            raise UpdateError("post_check_no_answer", "silent (radio left in the boot loader)", "unknown")
+        return info
+    w = World(tmp_path, rf_root, post_check=check)
+    app = sim.fixture_app(w.radio.st, seed=8, base=w.v1, changed_sectors=2)
+    man, app = sim.artifact(app, 3)
+    man["reports"] = {"profile": "m17link"}
+    sha = w.store.add(man, app)
+    w.store.authorize(sha, w.record["device_id"], sha[-8:])
+    job = w.run(sha=sha)
+    assert (job.state, job.result["confirmation"]["identity"]) == (state, identity)
+    assert w.registry.get(w.record["device_id"])["library"]["confirmed"] is None
+
+
+def test_a_package_whose_firmware_cannot_answer_is_done_and_says_so(tmp_path, rf_root):
+    def check(port):
+        raise AssertionError("not asked")
+    w = World(tmp_path, rf_root, post_check=check)
+    man, app = sim.artifact(sim.fixture_app(w.radio.st, seed=8, base=w.v1, changed_sectors=2), 3)
+    man["get_info"] = False
+    sha = w.store.add(man, app)
+    w.store.authorize(sha, w.record["device_id"], sha[-8:])
+    job = w.run(sha=sha)
+    assert job.state == "DONE" and job.result["confirmation"]["identity"] == "unavailable"

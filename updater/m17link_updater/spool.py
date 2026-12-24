@@ -12,7 +12,7 @@ from .errors import UpdateError
 
 MAX_AGE = 30.0
 ACTIONS = {"start": ("kind", "device_id", "sha256", "confirm"), "authorize": ("sha256", "device_id", "confirm"),
-           "cancel": ("job_id",), "restarted": ("job_id", "ok")}
+           "cancel": ("job_id",), "restarted": ("job_id", "ok"), "settle": ("device_id", "ok")}
 WEB_KINDS = ("update", "recover", "identify", "config_backup")      # restoring the maker's firmware stays on the PC
 
 
@@ -77,7 +77,9 @@ class Server:
         elif a == "cancel":
             self.ctl.cancel(req["job_id"])
         elif a == "restarted":
-            self.ctl.restarted(req["job_id"], bool(req.get("ok")))
+            self.ctl.restarted(req["job_id"], req["ok"] is True)
+        elif a == "settle":
+            return self.ctl.settle(req["device_id"], req["ok"] is True)
         return {}
 
     def step(self):

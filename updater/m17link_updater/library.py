@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: MIT
+"""The verified local version library of one radio. What was *written and read back* and what is *known to work* are kept
+apart. Images read from a radio or prepared for it are filed under that radio and their own SHA-256, so nothing is ever
+overwritten and nothing of one radio is offered to another. Everything stays on this machine.
+
+record["library"] = {"installed": entry, "previous": entry, "confirmed": entry}
+entry = {image (SHA-256 of the whole application area), artifact (package SHA-256 or None), commit, profile, name, at,
+         job_id, reboot: confirmed|failed|unconfirmed, identity: confirmed|mismatch|no_answer|unavailable|not_checked}"""
+import os
+import time
+
+from . import layout
+from .errors import UpdateError
+
+
+def _path(data_dir, record, image):
+    return os.path.join(data_dir, "images", record["device_id"], image + ".app-region.bin")
+
+
+def keep(data_dir, record, data):
+    """File an application area of this radio. Returns its SHA-256."""
+    sha = layout.sha256(data)
+    p = _path(data_dir, record, sha)
+    if not os.path.isfile(p):
+        layout.write_atomic(p, data)
+    return sha
+
+
+def read(data_dir, record, sha):
+    try:
+        with open(_path(data_dir, record, sha), "rb") as f:
+            data = f.read()
+    except OSError as e:
+        raise UpdateError("no_recovery_image", str(e))
+    if layout.sha256(data) != sha:
+        raise UpdateError("integrity_mismatch", "a saved application image changed")
+    return data
+
+
+def of(record):
+    return record.setdefault("library", {"installed": None, "previous": None, "confirmed": None})
+
+
+def installed(record, image, *, man, artifact, job_id):
+    """Written and read back. Says nothing about whether it works."""
+    lib = of(record)
+    new = {"image": image, "artifact": artifact, "commit": man and man["commit"], "profile": man and man["profile"],
+           "name": man and man["name"], "at": time.time(), "job_id": job_id, "reboot": "unconfirmed", "identity": "not_checked"}
+    if lib["installed"] and lib["installed"]["image"] != image:
+        lib["previous"] = lib["installed"]
+    lib["installed"] = new
+
+
+def observed(record, **confirmation):
+    """What became of the installed one after the restart."""
+    entry = of(record)["installed"]
+    if not entry:
+        return
+    entry.update(confirmation)
+    if entry["reboot"] == "confirmed" and entry["identity"] not in ("mismatch", "no_answer"):
+        of(record)["confirmed"] = dict(entry)
+
+
+def recovery_image(record):
+    """The SHA-256 of what to go back to: the last one known to work, else what was there before the last write."""
+    confirmed = of(record)["confirmed"]
+    if confirmed:
+        return confirmed["image"]
+    return (record.get("previous_app") or {}).get("sha256")

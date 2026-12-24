@@ -6,14 +6,15 @@ import re
 
 import pytest
 
-from m17link_updater import build, engine, errors, service, sim, sources, spool, texts_he, view
+from m17link_updater import build, engine, errors, layout, service, sim, sources, spool, texts_he, view
 from m17link_updater.errors import UpdateError
 from world import World
 
 
 def controller(w, **kw):
+    kw.setdefault("restart_wait_s", 5)
     c = service.Controller(str(w.data), tool=w.tool, port="COM4", port_factory=w.radio.port, leases=w.leases, post_check=None,
-                           restart_wait_s=0.2, power_wait_s=10, **kw)
+                           power_wait_s=10, **kw)
     return c
 
 
@@ -22,7 +23,14 @@ def w(tmp_path, rf_root):
     return World(tmp_path, rf_root)
 
 
-def finish(c):
+def finish(c, works=True):
+    while c.busy():                                     # the operator: restarts the radio and says so
+        if c.current_job.state == "WAIT_RESTART" and not c.current_job.restarted.is_set():
+            try:
+                c.restarted(c.current_job.id, works)
+            except UpdateError:
+                pass
+        c.thread.join(0.02)
     c.wait(30)
     return c.status()["job"]
 
@@ -191,3 +199,31 @@ def test_window_runs_an_update(w, monkeypatch):
         p.resize(760, 720)
         p.grab().save(os.environ["M17LINK_SHOT"])
     app.processEvents()
+
+
+def test_a_late_confirmation_records_the_version_as_working(w):
+    c = controller(w, restart_wait_s=0.2)
+    dev = w.record["device_id"]
+    c.start("update", dev, w.sha2, w.sha2[-8:])
+    c.wait(30)
+    s = c.status()
+    assert s["job"]["state"] == "UNKNOWN" and s["job"]["state_he"] == texts_he.VERIFIED_UNCONFIRMED
+    assert s["job"]["recovery"] == "unconfirmed" and s["device"]["unconfirmed_he"]
+    assert c.settle(dev, True) == {"gateway": "not_managed"}
+    s = c.status()
+    assert s["device"]["unconfirmed_he"] is None and w.store.installed_versions(dev) == [w.sha2]
+
+
+def test_a_radio_that_did_not_start_keeps_the_way_back_to_what_worked(w):
+    c = controller(w)
+    dev = w.record["device_id"]
+    c.start("update", dev, w.sha1, w.sha1[-8:])
+    assert finish(c)["state"] == "DONE"
+    c.start("update", dev, w.sha2, w.sha2[-8:])
+    assert finish(c, works=False)["error_code"] == "radio_did_not_start"
+    working = c.status()["device"]["recovery_confirm"]
+    c.start("update", dev, w.sha2, w.sha2[-8:])         # again: what never started does not become the way back
+    finish(c, works=False)
+    assert c.status()["device"]["recovery_confirm"] == working
+    c.start("recover", dev, None, working)
+    assert finish(c)["state"] == "DONE" and w.app_region() == layout.pad_app(w.v1)

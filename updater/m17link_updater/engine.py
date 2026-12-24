@@ -11,6 +11,11 @@ cable would have to lose power, and that ends the session.
 Kinds: update (any authorized artifact, older ones too), recover (after an interrupted or failed write), restore_stock,
 config_backup (read only), identify (read only). The first installation over stock firmware is not here: it stays with the
 FP3 kit and its front end.
+
+A write ends DONE only when the bytes were read back, the operator said the radio started, and nothing it was then asked
+contradicts that. Without an answer it ends UNKNOWN: the flash is verified, the radio is not. result["confirmation"] keeps
+these apart. The gateway gets the cable back by itself only after DONE with a confirmed start, or when no boot-ROM session
+was ever begun; otherwise it stays off the radio until the operator says the radio is normal (restore).
 """
 import os
 import shutil
@@ -20,7 +25,7 @@ import uuid
 
 from m17link import devlock
 
-from . import device, layout, postcheck
+from . import device, layout, library, postcheck
 from .errors import FAILED, NOT_STARTED, UNKNOWN, Cancelled, UpdateError
 from .journal import TERMINAL, TOUCHED
 from .tool import Session
@@ -36,8 +41,8 @@ class Job:
         self.state, self.step, self.done, self.total = "CREATED", None, None, None
         self.user_action, self.error, self.result = None, None, {}
         self.verified, self.touched = False, False
-        self.lock = threading.Lock()
         self.session_begun, self.lease = False, None
+        self.lock = threading.Lock()
         self.cancel_flag, self.writing = threading.Event(), False
         self.restart_answer, self.restarted = None, threading.Event()
 
@@ -227,8 +232,11 @@ class Engine:
             if layout.sha256(data) != record["stock_app_sha256"]:
                 raise UpdateError("integrity_mismatch", "the stored stock image changed")
             return None, data
-        if job.sha is None:                             # recover: back to what the radio held before the failed job
-            return None, self._previous_dump(record)
+        if job.sha is None:                             # recover: back to the last one known to work
+            return None, self._recovery_image(record, library.recovery_image(record))
+        if job.sha == "before":                         # recover: back to what was there before the last write
+            job.sha = None
+            return None, self._recovery_image(record, (record.get("previous_app") or {}).get("sha256"))
         man, app = self.store.load(job.sha)
         self._state(job, "FETCHED")
         comp = man["compatible"]
@@ -279,17 +287,10 @@ class Engine:
         record["codec"] = device.codec_record(slot)
         self.registry.save(record)
 
-    def _dump_path(self, record):
-        return os.path.join(self.data_dir, "previous", record["device_id"] + ".app-region.bin")
-
-    def _previous_dump(self, record):
-        saved = record.get("previous_app")
-        if not saved:
-            raise UpdateError("no_recovery_image", "no saved previous application for this radio")
-        data = _read(self._dump_path(record))
-        if layout.sha256(data) != saved["sha256"]:
-            raise UpdateError("integrity_mismatch", "the saved previous application changed")
-        return data
+    def _recovery_image(self, record, sha):
+        if not sha:
+            raise UpdateError("no_recovery_image", "no saved application for this radio")
+        return library.read(self.data_dir, record, sha)
 
     def _back_up_current(self, job, session, record, crcs):
         """Before the first byte is written, what is in the application region now exists on this computer."""
@@ -300,8 +301,11 @@ class Engine:
             data = session.read("progmem", layout.APP_BASE, layout.CODEC_SLOT, self._progress(job, "backup_read"))
             if data[:4] == layout.VENDOR_WORD:
                 raise UpdateError("initial_install_required", "the radio holds the maker's firmware: the first install is the FP3 kit's")
-        layout.write_atomic(self._dump_path(record), data)
-        record["previous_app"] = {"sha256": layout.sha256(data), "at": time.time(), "artifact": current and current["sha256"]}
+        sha = library.keep(self.data_dir, record, data)
+        last = library.of(record)["installed"]
+        # an image that was never seen to start does not become "what to go back to"
+        if not (record.get("previous_app") and last and last["image"] == sha and last["reboot"] != "confirmed"):
+            record["previous_app"] = {"sha256": sha, "at": time.time(), "artifact": current and current["sha256"]}
         self.registry.save(record)
         self._state(job, "BACKED_UP")
 
@@ -338,6 +342,7 @@ class Engine:
         self._codec(session, record, crcs)
         self._back_up_current(job, session, record, crcs)
         self._write_and_verify(job, session, layout.pad_app(app), layout.pad_app(app), layout.CODEC_SLOT)
+        self._file_installed(job, record, man, layout.pad_app(app))
 
     def _recover(self, job, session, record, crcs, man, image):
         """The radio's application is in doubt, so it is neither identified nor backed up. The bootloader, the calibration
@@ -346,10 +351,27 @@ class Engine:
         session.check_image_board(image)
         self._codec(session, record, crcs)
         self._write_and_verify(job, session, image, image, layout.CODEC_SLOT)
+        self._file_installed(job, record, man, image)
 
     def _restore_stock(self, job, session, record, crcs, man, data):
         end = layout.APP_BASE + (len(data) + layout.SECTOR - 1) // layout.SECTOR * layout.SECTOR
         self._write_and_verify(job, session, data, data + b"\xff" * (end - layout.APP_BASE - len(data)), end)
+
+    def _file_installed(self, job, record, man, image):
+        """Read back equal: it is what the radio holds now, whatever happens to this process next."""
+        if man is None:         # an image from the radio's own history: name it from the store when it is one
+            sha = layout.sha256(image)
+            for m in self.store.list():
+                if layout.sha256(layout.pad_app(self.store.load(m["application"]["sha256"])[1])) == sha:
+                    man, job.sha = m, m["application"]["sha256"]
+                    break
+        library.installed(record, library.keep(self.data_dir, record, image), man=man, artifact=man and man["application"]["sha256"],
+                          job_id=job.id)
+        record["last_seen"] = {"sha256": man and man["application"]["sha256"], "commit": man and man["commit"],
+                               "name": man and man["name"], "at": time.time()}
+        if man:
+            record["data_format"] = man["compatible"]["data_format"]
+        self.registry.save(record)
 
     def _inspect(self, *a):
         """kind identify: the identification above was the whole job"""
@@ -368,34 +390,44 @@ class Engine:
         job.result["data_backup"] = record["data_backup"]["sha256"]
 
     def _finish_write(self, job, record, man):
-        self._state(job, "WAIT_RESTART", user_action="restart_radio")
-        end = time.monotonic() + self.restart_wait_s
-        while not job.restarted.wait(0.05):
-            if time.monotonic() > end:
-                break
-        if job.restart_answer is False:     # the flash is what was asked for, and the radio does not run: not a success
-            record["last_seen"] = {"sha256": job.sha, "commit": man and man["commit"], "name": man and man["name"], "at": time.time()}
+        """The bytes are verified. Whether the radio runs them is a separate question, asked here."""
+        if man is None and job.sha:
+            man = self.store.load(job.sha)[0]
+        seen = job.result["confirmation"] = {"bytes": "verified", "reboot": "unconfirmed", "identity": "not_checked"}
+        if job.kind == "restore_stock":
+            record["last_seen"] = {"at": time.time(), "stock": True}
+            record.pop("library", None)         # the maker's firmware: none of our versions is current any more
             self.registry.save(record)
-            raise UpdateError("radio_did_not_start", "the operator reported that the radio did not start after the write", FAILED)
-        checked = "not_checked"
-        if job.restart_answer:
-            if man is not None and self.post_check:
-                self._state(job, "CHECKING", "get_info")
-                info = self.post_check(job.port)
-                postcheck.compare(info, record, man)
-                job.result["radio_reports"] = info
-                checked = "get_info"
+        try:
+            self._state(job, "WAIT_RESTART", user_action="restart_radio")
+            end = time.monotonic() + self.restart_wait_s
+            while not job.restarted.wait(0.05):
+                if time.monotonic() > end:
+                    raise UpdateError("restart_unconfirmed", "nobody said whether the radio started", UNKNOWN)
+            if not job.restart_answer:
+                seen["reboot"] = "failed"
+                raise UpdateError("radio_did_not_start", "the operator reported that the radio did not start", FAILED)
+            seen["reboot"] = "confirmed"
+            if man is None or not self.post_check:
+                seen["identity"] = "not_checked"
+            elif man.get("get_info") is False:  # the package says its firmware cannot answer
+                seen["identity"] = "unavailable"
             else:
-                checked = "operator"
-        job.result["post_check"] = checked          # the flash is verified either way; what was not checked says so
-        record["last_seen"] = ({"sha256": job.sha, "commit": man["commit"], "name": man["name"], "at": time.time()}
-                               if man is not None else {"at": time.time(), "stock": job.kind == "restore_stock"})
-        self.registry.save(record)
-        if job.sha and man is not None:
-            record["data_format"] = man["compatible"]["data_format"]
-            self.registry.save(record)
-            self.store.record_install(job.sha, job.device_id, job.id)
-
+                self._state(job, "CHECKING", "get_info")
+                try:
+                    info = self.post_check(job.lease.port)
+                    job.result["radio_reports"] = info
+                    postcheck.compare(info, record, man)
+                except UpdateError as e:
+                    seen["identity"] = "mismatch" if e.outcome == FAILED else "no_answer"
+                    raise
+                seen["identity"] = "confirmed"
+        finally:
+            if job.kind != "restore_stock":
+                library.observed(record, reboot=seen["reboot"], identity=seen["identity"])
+                self.registry.save(record)
+                if job.sha and man is not None:
+                    self.store.record_install(job.sha, job.device_id, job.id, **seen)
 
 def _read(path):
     try:
