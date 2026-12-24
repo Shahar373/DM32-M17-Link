@@ -86,7 +86,8 @@ class RadioLease:
                 "held_by": i.get("held_by") if self.state == HELD else None,
                 "key": i.get("key") or (key_for(self.cfg.radio.dm32.port) if ok else None),
                 "port": i.get("port") or (self.cfg.radio.dm32.port if ok else None),
-                "lock_dir": i.get("lock_dir") or (self._lock_dir() if ok else None)}
+                "lock_dir": i.get("lock_dir") or (self._lock_dir() if ok else None),
+                "extra_lock_dirs": self._extra_dirs() if ok else []}
 
     # ---- life cycle ---------------------------------------------------------------------------------------------
     def start(self) -> None:
@@ -236,9 +237,18 @@ class RadioLease:
         from ..radio.devlocks import shared_dir
         return self.cfg.radio.dm32.lock_dir or shared_dir(self.cfg) or default_run_dir()
 
+    def _extra_dirs(self) -> list[str]:
+        """``radio.extra_lock_dirs`` that exist (the Phase 10 gateway's), without the main one. A requester locks these too."""
+        seen = {os.path.realpath(self.info.get("lock_dir") or self._lock_dir())}
+        out = []
+        for x in self.cfg.radio.extra_lock_dirs:
+            if x and os.path.isdir(x) and os.path.realpath(x) not in seen:
+                seen.add(os.path.realpath(x))
+                out.append(x)
+        return out
+
     def _dirs(self) -> list[str]:
-        d = [self.info.get("lock_dir") or self._lock_dir()]
-        return d + [x for x in self.cfg.radio.extra_lock_dirs if x and os.path.isdir(x) and x not in d]
+        return [self.info.get("lock_dir") or self._lock_dir()] + self._extra_dirs()
 
     def _holder(self) -> dict | None:
         for d in self._dirs():
