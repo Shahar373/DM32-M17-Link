@@ -72,7 +72,7 @@ def test_roles_and_shapes(tmp_path):
 def test_update_through_the_web(tmp_path, rf_root):
     w = World(tmp_path, rf_root, authorize=False)
     ctl = service.Controller(str(w.data), tool=w.tool, port="COM4", only_label="B", port_factory=w.radio.port,
-                             leases=w.leases, post_check=None, restart_wait_s=0.2, power_wait_s=10)
+                             leases=w.leases, post_check=None, restart_wait_s=20, power_wait_s=10)
     sha, device_id = w.sha2, w.record["device_id"]
     server = spool.Server(str(tmp_path / "spool"), ctl)
     stop = threading.Event()
@@ -98,15 +98,16 @@ def test_update_through_the_web(tmp_path, rf_root):
         assert c.post("/api/v1/update/authorize", json={"device_id": device_id, "sha256": sha, "confirm": sha[-8:]},
                       headers=ADMIN).status_code == 200
         assert c.post("/api/v1/update/jobs", json=start, headers=ADMIN).json()["job_id"]
-        ctl.wait(30)
-        end = time.monotonic() + 5
+        end = time.monotonic() + 30
         while time.monotonic() < end:
             job = c.get("/api/v1/update/status", headers=VIEW).json()["job"]
             if job and job["state"] == "DONE":
                 break
+            if job and job["waiting_restart"]:
+                c.post(f"/api/v1/update/jobs/{job['job_id']}/restarted", json={"ok": True}, headers=ADMIN)
             time.sleep(0.05)
         assert job["state"] == "DONE", job
-        assert any("approved" in a[2] for a in logged) and any("update" in a[2] for a in logged)
+        assert any("approved" in a[1] for a in logged) and any("asked for update" in a[1] for a in logged)
     finally:
         stop.set()
         t.join()

@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MIT
 """/api/v1/update: Web-triggered USB update of radio B (FP3.1, S1).
 
-Mounted by the application (docs/fp31/s1/requests/001): ``app.include_router(build_router(viewer, admin, gw.log))``.
-The dependencies are the application's own, so login, roles and the CSRF header are exactly those of every other route.
+The gateway finds this module and mounts it through :func:`build` (S4's extension point). The dependencies are the application's own, so login, roles and the CSRF header are exactly those of every other route.
 There is no upload: a package reaches the Pi through the updater's inbox folder, outside the web server. Writing needs
 two separate acts of an administrator, approving the version and starting it, each naming the radio and the last 8
 digits of the SHA-256."""
@@ -12,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...update import NotInstalled, client as default_client
 
 HEX64 = r"^[0-9a-f]{64}$"
-NAME = r"^[0-9A-Za-z._:-]{1,64}$"
+ID = r"^[0-9A-Za-z._:-]{1,64}$"
 
 
 class _Body(BaseModel):
@@ -20,14 +19,14 @@ class _Body(BaseModel):
 
 
 class Authorize(_Body):
-    device_id: str = Field(pattern=NAME)
+    device_id: str = Field(pattern=ID)
     sha256: str = Field(pattern=HEX64)
     confirm: str = Field(max_length=16)
 
 
 class Start(_Body):
     kind: str = Field(pattern=r"^(update|recover|identify|config_backup)$")
-    device_id: str = Field(pattern=NAME)
+    device_id: str = Field(pattern=ID)
     sha256: str | None = Field(default=None, pattern=HEX64)
     confirm: str | None = Field(default=None, max_length=16)
 
@@ -36,12 +35,25 @@ class Restarted(_Body):
     ok: bool = True
 
 
+class Settle(_Body):
+    device_id: str = Field(pattern=ID)
+    ok: bool
+
+
+NAME = "update"                                  # what the web feature asks for (GET /api/v1/features)
+
+
+def build(ctx) -> APIRouter:
+    """The gateway mounts this by itself (docs/fp31/s4/EXTENSION_POINTS.md)."""
+    return build_router(ctx.viewer, ctx.admin, lambda u, text: ctx.audit(u, text))
+
+
 def build_router(viewer, admin, log=None, client=default_client) -> APIRouter:
     router = APIRouter(prefix="/api/v1/update", tags=["update"])
 
     def audit(u, text):
         if log:
-            log("warning", "update", f"{u['name']}: {text}")
+            log(u, text)
 
     def send(action, **fields):
         try:
@@ -71,18 +83,23 @@ def build_router(viewer, admin, log=None, client=default_client) -> APIRouter:
     @router.post("/authorize")
     def authorize(body: Authorize, u=Depends(admin)):
         out = send("authorize", **body.model_dump())
-        audit(u, f"approved {body.sha256[:8]} for {body.device_id}")
+        audit(u, f"update: approved {body.sha256[:8]} for {body.device_id}")
         return out
 
     @router.post("/jobs")
     def start(body: Start, u=Depends(admin)):
-        audit(u, f"asked for {body.kind} of {body.device_id} {(body.sha256 or '')[:8]}".rstrip())
+        audit(u, f"update: asked for {body.kind} of {body.device_id} {(body.sha256 or '')[:8]}".rstrip())
         return send("start", **body.model_dump())
 
     @router.post("/jobs/{job_id}/cancel")
     def cancel(job_id: str, u=Depends(admin)):
-        audit(u, f"asked to cancel {job_id[:40]}")
+        audit(u, f"update: asked to cancel {job_id[:40]}")
         return send("cancel", job_id=job_id[:64])
+
+    @router.post("/settle")
+    def settle(body: Settle, u=Depends(admin)):
+        audit(u, f"update: operator says radio {body.device_id} {'works' if body.ok else 'does not work'}")
+        return send("settle", **body.model_dump())
 
     @router.post("/jobs/{job_id}/restarted")
     def restarted(job_id: str, body: Restarted, u=Depends(admin)):

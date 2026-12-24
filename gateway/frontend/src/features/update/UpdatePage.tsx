@@ -58,6 +58,8 @@ export default function UpdatePage() {
                 <dt className="text-muted">גרסה נוכחית</dt>
                 <dd><bdi>{d.current_he}</bdi>{d.current.commit && <> · קומיט <Code>{d.current.commit.slice(0, 8)}</Code></>}
                   {d.current.seen && <> · נקרא בתאריך <Code>{d.current.seen}</Code></>}</dd>
+                <dt className="text-muted">עבדה לאחרונה</dt><dd><bdi>{d.working_he}</bdi></dd>
+                {d.unconfirmed_he && <><dt className="text-warn">לא אושרה</dt><dd className="text-warn"><bdi>{d.unconfirmed_he}</bdi></dd></>}
                 <dt className="text-muted">גיבוי</dt><dd>{d.backup_he}</dd>
               </dl>
               {!s.tool?.available && <p className="mt-2 text-[13px] text-bad">{s.tool?.problem_he}</p>}
@@ -92,11 +94,11 @@ export default function UpdatePage() {
                   <p className="font-semibold">{job.kind_he}: {job.state_he}</p>
                   {job.step_he && <p>{job.step_he}</p>}
                   {job.percent !== null && <progress className="w-full" max={100} value={job.percent} />}
-                  {job.action_he && <p className="rounded border border-warn/45 bg-warn/10 px-2.5 py-2 text-[15px] font-semibold text-warn">{job.action_he}</p>}
+                  {job.action_he && <p className="whitespace-pre-line rounded border border-warn/45 bg-warn/10 px-2.5 py-2 text-[15px] font-semibold text-warn">{job.action_he}</p>}
                   {job.waiting_restart && (
                     <div className="flex flex-wrap gap-1.5">
-                      <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.restarted(job.job_id, true))}>הדלקתי, והמכשיר עלה</ActionButton>
-                      <ActionButton className="btn-sm btn-danger" onClick={() => act(() => updateApi.restarted(job.job_id, false))}>המכשיר לא עלה</ActionButton>
+                      <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.restarted(job.job_id, true))}>עלה תקין</ActionButton>
+                      <ActionButton className="btn-sm btn-danger" onClick={() => act(() => updateApi.restarted(job.job_id, false))}>לא עלה</ActionButton>
                     </div>
                   )}
                   {job.can_cancel && <ActionButton className="btn-sm" onClick={() => act(() => updateApi.cancel(job.job_id))}>ביטול</ActionButton>}
@@ -104,7 +106,8 @@ export default function UpdatePage() {
                   {job.error_he && <p className="text-bad">{job.error_he}</p>}
                   {job.error_detail && <p className="text-faint"><Code>{job.error_detail}</Code></p>}
                   {job.verification_he && <p>{job.verification_he}</p>}
-                  {job.post_check_he && <p>{job.post_check_he}</p>}
+                  {job.confirmation_he.map((x) => <p key={x}>{x}</p>)}
+                  {job.gateway_he && <p className={job.gateway === 'restored' ? '' : 'font-semibold text-warn'}>{job.gateway_he}</p>}
                 </div>
               )}
             </Card>
@@ -113,6 +116,16 @@ export default function UpdatePage() {
               <div className="space-y-2 text-[13px]">
                 {s.needs_recovery && <p className="text-bad">{s.needs_recovery_he}</p>}
                 {job && job.recovery !== 'none' && <p>{job.recovery_he}</p>}
+                {(s.gateway?.held || d.unconfirmed_he) && !s.busy && (
+                  <div>
+                    {s.gateway?.held && !job?.gateway_he && <p className="mb-1 font-semibold text-warn">{s.gateway.text_he}</p>}
+                    <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.settle(d.device_id, true))}>המכשיר דולק ועובד</ActionButton>
+                  </div>
+                )}
+                {d.recovery_confirm && (
+                  <ActionButton className="btn-sm" disabled={!ready}
+                    onClick={() => setAsk({ title: 'שחזור לגרסה האחרונה שעבדה', digits: d.recovery_confirm!, run: (c) => updateApi.start('recover', d.device_id, undefined, c) })}>שחזור לגרסה האחרונה שעבדה…</ActionButton>
+                )}{' '}
                 <ActionButton className="btn-sm" disabled={!ready || !chosen || !chosen.compatible} onClick={() => write('recover', 'שחזור לגרסה שנבחרה')}>שחזור לגרסה שנבחרה…</ActionButton>
                 <p className="text-muted">חזרה לקושחת היצרן נעשית רק מהמחשב. זיכרון הנתונים אינו משוחזר בשום מסלול.</p>
               </div>

@@ -6,14 +6,15 @@ import { api } from '../../api/client';
 export interface Artifact { sha256: string; confirm: string; name: string; commit: string; label_he: string; reproduced: boolean;
   compatible: boolean; compatibility_he: string; authorized: boolean; previous: boolean }
 export interface Device { device_id: string; label: string; callsign: string; current_he: string; backup_he: string; has_backup: boolean;
-  current: { name: string | null; commit: string | null; seen: string | null } }
+  current: { name: string | null; commit: string | null; seen: string | null };
+  recovery_confirm: string | null; working_he: string; unconfirmed_he: string | null }
 export interface Job { job_id: string; kind_he: string; state_he: string; step_he: string | null; percent: number | null;
   action: string | null; action_he: string | null; running: boolean; can_cancel: boolean; waiting_restart: boolean;
   error_he: string | null; error_detail: string | null; recovery: string; recovery_he: string; verification_he: string | null;
-  post_check_he: string | null; sectors_written: number | null }
+  confirmation_he: string[]; gateway: string | null; gateway_he: string | null; sectors_written: number | null }
 export interface Status { installed: boolean; online: boolean; schema?: string; device?: Device | null; busy?: boolean;
   tool?: { available: boolean; problem_he: string | null }; artifacts?: Artifact[]; job?: Job | null;
-  needs_recovery?: boolean; needs_recovery_he?: string | null }
+  needs_recovery?: boolean; needs_recovery_he?: string | null; gateway?: { managed: boolean; held: boolean; text_he: string | null } }
 export interface Answer { ok: boolean | null; job_id?: string }
 
 export type Kind = 'update' | 'recover' | 'identify' | 'config_backup';
@@ -24,5 +25,6 @@ export const updateApi = {
   start: (kind: Kind, device_id: string, sha256?: string, confirm?: string) =>
     api.post<Answer>('/update/jobs', { kind, device_id, sha256: sha256 ?? null, confirm: confirm ?? null }),
   cancel: (job: string) => api.post<Answer>(`/update/jobs/${job}/cancel`),
+  settle: (device_id: string, ok: boolean) => api.post<Answer>('/update/settle', { device_id, ok }),
   restarted: (job: string, ok: boolean) => api.post<Answer>(`/update/jobs/${job}/restarted`, { ok }),
 };
