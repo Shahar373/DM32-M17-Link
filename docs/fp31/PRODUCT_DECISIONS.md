@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1 product decisions
 
-Revision 1, 2026-12-24. Source: the coordinator's Phase 0 brief and the product owner's architecture addendum. These are **requirements**,
+Revision 2, 2026-12-24 (adds the interim decisions of Phase 1). Source: the coordinator's Phase 0 brief and the product owner's architecture addendum. These are **requirements**,
 not evidence: nothing here says a feature exists. Where a decision cannot be met as written, the conflict is listed in
 [§ Conflicts and open questions](#conflicts-and-open-questions) and in [RISKS.md](RISKS.md). The decision text is not reworded to hide it.
 
@@ -100,9 +100,22 @@ See [HEBREW_UX.md](HEBREW_UX.md).
 
 A research objective of a later milestone is not an FP3.1 production requirement.
 
+## Interim architecture decisions
+
+Given by the coordinator with Phase 1, 2026-12-24. They hold until replaced; they do not close the question behind them.
+
+| ID | Decision | Consequence |
+|---|---|---|
+| ID-1 | Firmware publication through GitHub Releases stays **disabled pending distribution review**. | The provider may exist as an interface; it cannot be switched on by a setting. No session uploads an image, also not as a workflow artifact. Answers C-1 for now. |
+| ID-2 | S1 **may integrate the existing external flashing utility through a verified adapter**. | Conditions in [UPDATE_ARCHITECTURE](UPDATE_ARCHITECTURE.md#adapter-for-the-external-write-tool). It permits writing and simulating the code. It is **not** an approval to flash. Answers X-6. |
+| ID-3 | Local PTT has priority **wherever it can be physically detected**. Immediate interruption **during active host transmission stays hardware-dependent**. | Contract C6 already says this and does not change. UIs promise priority only for the states where the radio sees its PTT; during host transmission they say that it may take effect late. Answers C-4 for the design; the hardware gates HW-G* stay open. |
+| ID-4 | **Deliberate physical interruption during firmware writing is deferred.** | Simulated only. S1's step U-8 is not run. A hardware approval, when there is one, does not include it. |
+
 ## Conflicts and open questions
 
 These are reported, not resolved. The owner or coordinator decides.
+
+C-1 and C-4 have interim decisions (ID-1, ID-3) above.
 
 | # | Conflict | Proposed handling until decided |
 |---|---|---|

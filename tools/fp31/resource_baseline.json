@@ -1,0 +1,242 @@
+{
+ "commit": "d3c3c1765c9409cd538b83d01c34d2c4c1d8a334",
+ "kind": "static",
+ "profiles": {
+  "daily-rx-only": {
+   "flash": 588232,
+   "ram": 172400
+  },
+  "daily-rx-only-novoice": {
+   "flash": 549912,
+   "ram": 164416
+  },
+  "m17link-daily": {
+   "flash": 686072,
+   "ram": 183704,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 396,
+    "gps": 988,
+    "host": 904,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 680,
+    "start": 640,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-experimental": {
+   "flash": 786512,
+   "ram": 185248,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 396,
+    "gps": 988,
+    "host": 904,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 680,
+    "start": 640,
+    "start-up": 1544,
+    "ui": 628
+   }
+  },
+  "m17link-fp3-base": {
+   "flash": 710828,
+   "ram": 173320,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 1252,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 716,
+    "start": 676,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-fp3-full": {
+   "flash": 764152,
+   "ram": 177280,
+   "stack": {
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 1252,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 712,
+    "start": 672,
+    "start-up": 1544,
+    "ui": 636
+   }
+  },
+  "m17link-fp3-hd-lab": {
+   "flash": 737248,
+   "ram": 173648,
+   "stack": {
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 1252,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 712,
+    "start": 672,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-integration": {
+   "flash": 763524,
+   "ram": 184512,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 396,
+    "gps": 988,
+    "host": 904,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 680,
+    "start": 640,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-lean": {
+   "flash": 647348,
+   "ram": 164648,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 1228,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 736,
+    "start": 696,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-lean-net": {
+   "flash": 674908,
+   "ram": 172712,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 912,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 736,
+    "start": 696,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-preview": {
+   "flash": 700688,
+   "ram": 175952,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 1228,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 716,
+    "start": 676,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-preview-next": {
+   "flash": 707960,
+   "ram": 176096,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 1228,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 716,
+    "start": 676,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-preview-rc2-fp2": {
+   "flash": 753476,
+   "ram": 178584,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 1228,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 716,
+    "start": 676,
+    "start-up": 1544,
+    "ui": 640
+   }
+  },
+  "m17link-preview-rc2-fp21": {
+   "flash": 759720,
+   "ram": 179152,
+   "stack": {
+    "audio": 1620,
+    "dmr": 704,
+    "dmrrf": 436,
+    "gps": 988,
+    "host": 1228,
+    "input": 396,
+    "irq": 1496,
+    "prvIdleTask": 120,
+    "prvTimerTask": 532,
+    "radio": 716,
+    "start": 676,
+    "start-up": 1544,
+    "ui": 640
+   }
+  }
+ }
+}
