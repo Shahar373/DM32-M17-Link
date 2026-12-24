@@ -31,7 +31,7 @@ m17link.cps (unchanged v2 codeplug), m17link.devlock
 
 | Works (offline) | Simulated only | Missing |
 |---|---|---|
-| channels: add, edit, duplicate, bulk delete, reorder; zones, contacts, talkgroups, scan lists, profiles | reading a radio's configuration | a firmware protocol to read the codeplug |
+| channels: add, edit, duplicate, bulk delete, reorder; zones, contacts, talkgroups, scan lists, profiles | reading a radio's configuration | a reader for the firmware's `0x1C` read operation |
 | undo/redo, active-channel and last-channel guards, reference checks | writing it: preview, approval, backup, readback | a protocol to write it (contract C8) |
 | CSV (Hebrew) and JSON import/export, backups, history, diff | device identity and capabilities | `contracts.fp31 = 2` on the gateway (request 005) |
 | A↔B copy without identity or private data | the two revision 2 additions of the gateway (stand-in in tests) | S1's updater in this tree |
@@ -44,5 +44,5 @@ names of 16 bytes, 10 Hz steps. No scan lists in the radio (kept on the computer
 writing; a Hebrew **alias** is kept on the computer.
 
 The radio's five power levels are a separate field from the v2 Low/Mid/High, with no mapping
-([matrix](CAPABILITY_MATRIX.md)). Not handled: the number of M17 channels (a 4096-byte settings area, no number
-published); an M17 channel is two records on the radio, which a future write adapter must write together.
+([matrix](CAPABILITY_MATRIX.md)). At most 255 M17 channels are accepted. An M17 channel is two records on the radio,
+which a future write adapter must write together.

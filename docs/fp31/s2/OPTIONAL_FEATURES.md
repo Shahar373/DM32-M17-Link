@@ -15,4 +15,4 @@ test button, without a token; a gateway that wants a login gives `unknown`. In a
 started. Device configuration itself is `simulated` in a demonstration (the banner says so).
 
 Before a firmware update, a configuration backup from Studio is what **Studio holds**, not what is on the radio
-(no read protocol); the updater keeps its own flash backup. The packaged Studio does not contain the updater.
+(no reader yet); the updater keeps its own flash backup. The packaged Studio does not contain the updater.

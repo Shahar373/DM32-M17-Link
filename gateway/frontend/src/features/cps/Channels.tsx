@@ -35,7 +35,7 @@ export function Editor({ draft, channel, isNew, canEdit, run, onClose }: { draft
   const nameBytes = new TextEncoder().encode(c.name).length;
   const nameMax = lim.name_bytes_max ?? null;
   // the server's rule (limits.storable_name), repeated only to answer while typing; the server decides
-  const storable = lim.utf8_names || /^[\x20-\x7E\u0800-\uD7FF\uE000-\uFFFF]*$/.test(c.name);
+  const storable = lim.utf8_names || /^[\x20-\x7E]*$/.test(c.name);
   const destinations = ['@ALL', ...[...draft.codeplug.contacts, ...draft.codeplug.talkgroups].map((x) => x.name)];
   return (
     <Card title={isNew ? he.add : he.edit} actions={<button className="btn btn-sm btn-ghost" onClick={onClose}>{he.close}</button>}>

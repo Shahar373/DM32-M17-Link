@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # CPS device adapter: the boundary for a real protocol
 
-State: **no firmware operation reads or writes the codeplug.** `DM32Adapter` reports every step unavailable. Code:
+State: **the firmware can read and write the codeplug** (debug link command `0x1C`; S3 `CPS_AUDIT.md`, source and
+host evidence, not tried on a radio). An earlier version of this file said no such operation existed; that was wrong.
+**This program implements no reader or writer yet**, so `DM32Adapter` reports every step unavailable. Code:
 `m17link/domain/adapters.py` (`STAGES`, `stages()`, `DeviceInfo`). A file of a kind no firmware has yet is never
 reported as a hardware success.
 
@@ -10,12 +12,12 @@ reported as a hardware success.
 | # | Step | The adapter needs from the firmware | Refuse when |
 |---|---|---|---|
 | 1 | capabilities | GET_INFO (exists) under a lease, after TX_DISARM | no lease; a missing bit disables, it is not an error |
-| 2 | identify_format | codeplug magic, schema revision, zone record size, content digest (does not exist) | unknown revision: read nothing into the editor |
-| 3 | read | chunked read of records **and** the M17 tags of the settings area (does not exist) | a chunk missing, digest differs |
+| 2 | identify_format | codeplug magic, schema revision, zone record size, content digest (`0x1C` INFO: exists) | unknown revision: read nothing into the editor |
+| 3 | read | chunked read of records **and** the M17 tags of the settings area (`0x1C` SUMS, READ: exists; operations 0-2 only) | a chunk missing, digest differs |
 | 4 | compare | host | – |
 | 5 | preview | host; lists what stays on the computer | validation errors |
 | 6 | backup | the read of step 3, stored and verified on the host | backup does not read back |
-| 7 | write | a firmware write API that validates and commits as a unit (does not exist) | binding not `verified`; device digest changed; no approval token |
+| 7 | write | a firmware write API that validates and commits as a unit (exists, but the radio does not gate it; a gate is proposed by S3 and undecided) | binding not `verified`; device digest changed; no approval token |
 | 8 | readback | step 3 again | differs: `failed` |
 | 9 | after_reboot | a restart and step 3 again | not available until the firmware supports it |
 

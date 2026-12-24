@@ -285,3 +285,15 @@ def test_hebrew_device_names_only_with_a_firmware_that_says_so():
     assert "name_unsupported" not in codes(future)
     doc.codeplug.channels[0].name = "א" * 9                    # 18 bytes: still the byte limit
     assert "name_bytes" in codes(future)
+
+
+@pytest.mark.parametrize("count,over", [(255, False), (256, True)])
+def test_m17_channel_count_boundary(count, over):
+    chans = [cps.Channel(f"c{i}", 433_000_000 + i * 100, mode="M17", can=0) for i in range(count)]
+    hits = [i for i in validate.validate(Document(cps.Codeplug(callsign="N0CALL", channels=chans)))
+            if i.code == "limit_exceeded"]
+    assert bool(hits) is over
+
+
+def test_device_names_are_ascii_only():
+    assert limits.storable_name("Relay 70cm") and not limits.storable_name("中继") and not limits.storable_name("ממסר")

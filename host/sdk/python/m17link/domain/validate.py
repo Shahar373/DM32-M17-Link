@@ -51,6 +51,10 @@ def validate(doc: Document, *, capabilities: set[int] | None = None,
         if top is not None and count > top:
             out.append(_issue("error", "limit_exceeded", f"too many {kind}", kind.rstrip("s"), kind, limit=top,
                               count=count))
+    m17 = sum(1 for c in cp.channels if c.mode == "M17")
+    if limits.m17_channels_max is not None and m17 > limits.m17_channels_max:
+        out.append(_issue("error", "limit_exceeded", "too many M17 channels", "channel", "M17",
+                          limit=limits.m17_channels_max, count=m17))
     shared = len(cp.contacts) + len(cp.talkgroups)
     if limits.contacts_max is not None and shared > limits.contacts_max:
         out.append(_issue("error", "limit_exceeded", "too many contacts and talkgroups", "contact", "contacts",

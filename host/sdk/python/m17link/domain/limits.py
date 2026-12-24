@@ -29,6 +29,7 @@ class DeviceLimits:
     scan_channels_max: int | None = None
     name_bytes_max: int | None = None
     scan_lists_supported: bool | None = None
+    m17_channels_max: int | None = None      # fewer when other settings use the same 4 KB area
     freq_step_hz: int | None = None
     power_vhf: tuple = ()                    # the firmware's labels, lowest first; empty: not known
     power_uhf: tuple = ()
@@ -53,7 +54,7 @@ class DeviceLimits:
     def to_dict(self) -> dict:
         return {"model": self.model, "source": self.source, "scan_lists_supported": self.scan_lists_supported,
                 "power_vhf": list(self.power_vhf), "power_uhf": list(self.power_uhf), "utf8_names": self.utf8_names,
-                "freq_step_hz": self.freq_step_hz,
+                "freq_step_hz": self.freq_step_hz, "m17_channels_max": self.m17_channels_max,
                 **{k: getattr(self, k) for k in LIMIT_KEYS}}
 
 
@@ -62,6 +63,7 @@ LEGACY_ZONE_CHANNELS = 16
 UNKNOWN = DeviceLimits()
 DM32 = DeviceLimits(channels_max=1024, zones_max=68, zone_channels_max=80,   # 16 with the older zone records
                     contacts_max=1024, name_bytes_max=16, scan_lists_supported=False, freq_step_hz=10,
+                    m17_channels_max=255,
                     power_vhf=("500mW", "1W", "2.5W", "5W", "9W"), power_uhf=("500mW", "1W", "2.5W", "5W", "8W"),
                     source="firmware source, m17link-fp3-full 5ea1b0d (S3 cps_limits v1); not read from a radio")
 
@@ -75,6 +77,8 @@ def load(text: str, base: DeviceLimits = UNKNOWN) -> DeviceLimits:
             vals["scan_lists_supported"] = bool(d["scan_lists"]["supported"])
         if "step_hz" in d.get("frequencies", {}):
             vals["freq_step_hz"] = d["frequencies"]["step_hz"]
+        if "max" in d.get("m17_channel", {}):
+            vals["m17_channels_max"] = int(d["m17_channel"]["max"])
         for band, key in (("vhf", "power_vhf"), ("uhf", "power_uhf")):
             if isinstance(d.get("power_levels", {}).get(band), list):
                 vals[key] = tuple(str(x) for x in d["power_levels"][band])
@@ -86,11 +90,12 @@ def load(text: str, base: DeviceLimits = UNKNOWN) -> DeviceLimits:
 
 
 def storable_name(name: str, utf8: bool = False) -> bool:
-    """What the radio's name check accepts: printable ASCII, or a 3-byte UTF-8 character. A 2-byte one is not
-    accepted; Hebrew is among them, and enough bad records make the radio hide the whole codeplug."""
+    """What the CPS offers as a device name: printable ASCII. The radio's check also passes 3-byte UTF-8, but the
+    images have no letters for it (S3). Hebrew UTF-8 fails the check, and enough bad records make the radio hide
+    the whole codeplug."""
     if utf8:
         return all(c >= " " and not "\ud800" <= c <= "\udfff" for c in name)
-    return all(" " <= c <= "~" or ("\u0800" <= c <= "\uffff" and not "\ud800" <= c <= "\udfff") for c in name)
+    return all(" " <= c <= "~" for c in name)
 
 
 # link mode -> the GET_INFO capability bits it needs (all of them)
