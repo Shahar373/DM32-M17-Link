@@ -6,6 +6,7 @@
   status                                what is registered and stored
   register --label A --kit-folder DIR   import the FP3 kit's verified backup of a radio
   add PACKAGE                           add a local package (zip or folder)
+  import-fp3 KIT                        add the approved FP3 image from the owner's kit
   authorize SHA256 --label B            the owner's approval; asks for the last 8 digits
   build REF --profile P --work DIR      build a commit twice and store it as experimental
 """
@@ -16,6 +17,7 @@ import sys
 import time
 
 from .errors import UpdateError
+from . import releases
 from .service import Controller, default_data_dir
 
 
@@ -37,6 +39,7 @@ def main(argv=None):
     r.add_argument("--label", required=True, choices=("A", "B"))
     r.add_argument("--kit-folder", required=True)
     sub.add_parser("add").add_argument("package")
+    sub.add_parser("import-fp3", help="the approved FP3 image from a kit folder or zip").add_argument("path")
     z = sub.add_parser("authorize")
     z.add_argument("sha256")
     z.add_argument("--label", required=True, choices=("A", "B"))
@@ -61,6 +64,8 @@ def main(argv=None):
             print(f"radio {a.label} registered: device_id {rec['device_id']}" + ("" if rec["codec"] else " (no codec record yet)"))
         elif a.cmd == "add":
             print(ctl.add_package(a.package))
+        elif a.cmd == "import-fp3":
+            print(releases.import_release(ctl.store, a.path))
         elif a.cmd == "authorize":
             rec = ctl.registry.by_label(a.label)
             print(f"Approve {a.sha256} for radio {a.label} ({rec['callsign']}). Type its last 8 digits:")

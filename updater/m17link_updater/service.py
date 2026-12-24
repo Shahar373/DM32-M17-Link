@@ -5,7 +5,7 @@ import json
 import os
 import threading
 
-from . import library, device as device_mod
+from . import library, releases, device as device_mod
 from . import texts_he as he
 from . import view
 from .engine import WRITES, Engine
@@ -82,7 +82,16 @@ class Controller:
         self.store.authorize(sha, device_id, confirm)
 
     def add_package(self, path):
-        return self.store.add_package(path)
+        """A package, or the approved FP3 release image as the kit holds it."""
+        try:
+            return self.store.add_package(path)
+        except UpdateError as e:
+            if e.code != "package_corrupt":
+                raise
+            try:
+                return releases.import_release(self.store, path)
+            except UpdateError:
+                raise e from None
 
     def settle(self, device_id, works):
         """The operator says, after a job, whether the radio is on and normal. It records that, and only if it is, gives a
