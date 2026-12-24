@@ -23,7 +23,7 @@ st.APP_SHA256 = hashlib.sha256(MERGED[:st.APP_BYTES]).hexdigest()      # the mad
 def tool(tmp_path_factory):
     rf = tmp_path_factory.mktemp("rf")
     (rf / "tools").mkdir()
-    for repo in (conftest.ROOT / "firmware/_work/rf", conftest.ROOT):
+    for repo in (conftest.RF, conftest.ROOT / "firmware/_work/rf", conftest.ROOT):
         p = subprocess.run(["git", "-C", str(repo), "show", "56417e3e:tools/rfoundry_debug.py"], capture_output=True) if repo.is_dir() else None
         if p and p.returncode == 0:
             (rf / "tools/rfoundry_debug.py").write_bytes(p.stdout)

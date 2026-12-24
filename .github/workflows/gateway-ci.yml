@@ -67,7 +67,7 @@ jobs:
       - name: Python packages
         run: |
           pip install -e host/sdk/python
-          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt scipy pytest pytest-asyncio httpx
           pip install --no-deps -e gateway -e station_map -e gateway/vgw
       - name: Gateway tests (unit + integration)
         run: python -m pytest -q -rs gateway/tests -m "not endurance" -o faulthandler_timeout=120
@@ -106,7 +106,7 @@ jobs:
       - name: Python packages
         run: |
           pip install -e host/sdk/python
-          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt scipy pytest pytest-asyncio httpx
           pip install --no-deps -e gateway -e station_map -e gateway/vgw
       - name: Which receiver the gateway uses
         run: |

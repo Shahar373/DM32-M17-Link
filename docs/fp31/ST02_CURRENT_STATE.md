@@ -34,7 +34,8 @@ Checked when it was integrated (reading, HOST and SIMULATION; nothing was run on
 - Contracts: it adds no interface. It opens the port **without** the `DeviceLock` that C3 asks of FP3.1 programs (X-23). It is a one-time
   bench program of FP3, so it was not changed: its reviewed hash is worth more.
 - It needs `tools/rfoundry_debug.py` of RadioFoundry `56417e3e` on the PC and checks its SHA-256. 10 of its 12 tests skip without
-  RadioFoundry; the `fp3-kit` workflow has it.
+  RadioFoundry. They were skipped in CI as well until Phase 1 repaired it ([G-8](CI_COVERAGE.md#gaps)); the review ran all 12 itself.
+  Only the test's search path was changed, not the program.
 - It accepts only the installed application. **A later firmware needs new ranges and a new review**, not a changed hash.
 
 ## Parts and what each needs

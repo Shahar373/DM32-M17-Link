@@ -1,17 +1,17 @@
 <!-- SPDX-License-Identifier: MIT -->
 # CI coverage and skipped tests
 
-2026-12-24. Owner: S7. Read from the workflow files, and from the job logs of CI on `d3c3c17` (HOST, SIMULATION, BUILD VERIFIED).
+2026-12-24. Owner: S7. Read from the workflow files, and from the job logs of CI on `d3c3c17` and `8609b6b` (HOST, SIMULATION, BUILD VERIFIED).
 
 ## What runs where
 
-| Suite | Workflow, job | Starts | RadioFoundry there | Result on `d3c3c17` |
+| Suite | Workflow, job | Starts | RadioFoundry there | Result |
 |---|---|---|---|---|
 | `tests/fp3` | `ci`, `messenger-ui` | every push | yes; its absence fails (`M17LINK_REQUIRE_FW`) | 229 passed, 2 skipped |
-| `tests/fp3_kit` with ST-02 | `fp3-kit`, 5 parts on Linux and Windows | paths of the kit | yes, both pinned revisions | not started (no kit path changed) |
+| `tests/fp3_kit` with ST-02 | `fp3-kit`, 5 parts on Linux and Windows | paths of the kit | yes, both pinned revisions | `8609b6b`: passed, but 25 tests skipped on Linux and 28 on Windows: see G-8 |
 | `tests/fp31` | `ci`, `memory-and-docs` | every push | not needed | passed |
 | Firmware: 12 M17Link and 2 receive-only profiles, stack floors, preflight | `ci`, `firmware` | every push | yes | passed |
-| `gateway/tests` (vehicle gateway) | `gateway-ci` | paths, **widened in Phase 1** | no | not started |
+| `gateway/tests` (vehicle gateway) | `gateway-ci` | paths, **widened in Phase 1** | no | `8609b6b`: 992 passed, 14 skipped, on x86-64 and arm64 |
 | `gateway/tests`, the C4B/C5 tests that need firmware | `ci`, `messenger-ui` | every push | yes | 4 + 7 passed |
 | `tests/gateway` (Phase 10) | `ci`: `gateway`, `apps`, `apps-arm64` | every push | not needed | passed |
 | `tests/system_integration` | `ci`, `system-integration` | every push | yes; `guard.py` fixes the count at 209 and names the expected xfail | 206 passed, 2 skipped, 1 xfail |
@@ -22,8 +22,9 @@
 | Tests | Without it | Covered by | State |
 |---|---|---|---|
 | `tests/fp3` (all modules) | skipped | `messenger-ui` | covered |
-| `tests/fp3_kit` (83 in the Phase 0 run, and 10 of the 12 ST-02 tests) | skipped | `fp3-kit` | covered when a kit path changes |
-| `gateway/tests` `test_rc23_c4b.py` (3), `test_rc23_c5.py` (6) | skipped in `gateway-ci` | `messenger-ui` | covered |
+| `tests/fp3_kit` (83 in the Phase 0 run) | skipped | `fp3-kit` | covered when a kit path changes |
+| 10 of the 12 ST-02 tests | skipped, **also in `fp3-kit`**, here and on the release branch | none | **closed**, G-8 |
+| `gateway/tests` `test_rc23_c4b.py` (4), `test_rc23_c5.py` (7) | skipped in `gateway-ci` | `messenger-ui` | covered |
 | `tests/memory/test_small_libc_formats.py` (3 profiles) | skipped in **every** job | none | **closed:** now in `firmware`, where a skip fails |
 | `tests/tools/test_phase9_kit.py` (1) | skipped in **every** job | none | open, low: a kit of an old phase |
 | `tests/memory/test_memory_tools.py` (6) | need the old memory-matrix builds | none | open, low |
@@ -44,6 +45,9 @@ therefore not carried through the firmware chain in CI.
 | G-5 | Two equal firmware builds are checked only in `long.yml`, and only for Lean, Lean-net and Integration; no FP3 profile | open; until then by hand with `tools/fp3/clean_build.sh` for each candidate |
 | G-6 | The 85 % flash and RAM lines have no gate | reported as a warning; a gate is S3's (X-4) |
 | G-7 | Skip reasons were not printed in the `linux` and `gateway-ci` jobs | **closed** (`-rs`) |
+| G-8 | `fp3-kit` was green while 10 ST-02 tests skipped (the job puts RadioFoundry in `_work/pr`, the test looked in `_work/rf`) and 15 workbook tests skipped (no LibreOffice). Its earlier green runs, also on `1d71e79`, are **no evidence** for these tests | **closed:** both are there now, and on Linux a skip fails the job |
+| G-9 | Tests skipped for a missing Python package: `scipy` (SDR, gateway receivers), `bidi` (SDK) | **closed:** installed |
+| G-10 | 2 tests of `test_get_device.py` in `system_integration` want local firmware trees (`/home/user/dm32-c10`, `-c12`) that no job has | open, low |
 
 ## Intermittent failure: `test_a_lost_final_report_is_asked_for`
 
