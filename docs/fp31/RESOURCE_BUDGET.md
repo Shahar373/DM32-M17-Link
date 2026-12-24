@@ -22,7 +22,7 @@ Stale figures elsewhere: `docs/fp3/FULL.md` says 764,148 B and SHA `220911…` (
 | Limit | Enforced by |
 |---|---|
 | Image ≤ 901,120 B | `tools/preflight/m17link_preflight.py` |
-| Flash and RAM ≤ 85 % | **policy written in documents only; no automated check found** |
+| Flash and RAM ≤ 85 % | **policy without a gate**; growth over it is a warning in the regression report |
 | Every task's static worst case fits, with 128 B margin | RadioFoundry `make stack-check`, CI |
 | Per-task free-stack floors (tolerance 32 B) | `firmware/stack_floors.json`, `tools/fwmatrix/stack_gate.py`, `ci.yml`, `tools/fp3/clean_build.sh` |
 | UI task free ≥ 384 B | CI |
@@ -34,7 +34,17 @@ Stale figures elsewhere: `docs/fp3/FULL.md` says 764,148 B and SHA `220911…` (
 | RC1 | 672 | 1,252 | 396 | 712 | 636 | 1,620 | 696 | 436 | 988 |
 | floor | 664 | 1,220 | 364 | 704 | 608 | 1,588 | 676 | 404 | 956 |
 
-UI has **28 B** above its floor.
+The least room above a floor: **radio 8 B, start 8 B**, dmr 20 B, ui 28 B; the others 32 B.
+
+## Regression report
+
+`tools/fp31/resource_report.py` compares every CI build with [`resource_baseline.json`](../../tools/fp31/resource_baseline.json) (CI build of `d3c3c17`: 14 profiles; FP3 full has
+exactly the figures above). It is in the summary of the `firmware` job and in the artifact `firmware-evidence`.
+
+- It **reports**. Growth over the 85 % line and lost stack are warnings; the gates in the table above still decide.
+- All of it is a **static estimate**. Runtime evidence has its own table, needs a category, source and image hash, and is empty in CI: **no runtime
+  stack, heap or timing value has been recorded in this form yet**.
+- Missing evidence is an error. A new baseline is a commit of its own, with the reason.
 
 ## Static versus measured
 

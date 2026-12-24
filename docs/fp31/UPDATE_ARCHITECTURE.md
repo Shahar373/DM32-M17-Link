@@ -7,7 +7,7 @@
 
 - Writing: the boot-ROM stub loader over UART0 (CH340), 115200 8N1, run by **external** tools (`dm32-stubtool.py` from the
   owner's private repository, RadioFoundry's `stubtool.py`), `--write-app`, program flash `0x0300C000` upward. **This repository
-  contains no write tool.** S1 depends on those tools or must be told otherwise by the owner.
+  contains no write tool.** S1 may use the existing one through [a verified adapter](#adapter-for-the-external-write-tool) (ID-2).
 - Around the write: `tools/fp3-kit/kit/fp3_kit.py` (identify, two-read backup, storage check, merge, preflight, rehearsal,
   read-back and rollback verification). It prints the write command; the operator runs it.
 - Pins: `tools/fp3-kit/candidate.json`, `release_manifest.json`. Builds: `firmware/scripts/build_profiles.sh`, `tools/fp3/clean_build.sh`.
@@ -42,7 +42,19 @@ S1 keeps its working directory outside the repository.
 | local package | first to implement |
 | previous verified version | a local store of artifacts that have an approval and a successful install |
 | branch / experimental build | build on demand on a PC (WSL) first; labelled EXPERIMENTAL; needs its own approval |
-| GitHub Releases | provider interface only, **disabled** ([C-1](PRODUCT_DECISIONS.md#conflicts-and-open-questions)) |
+| GitHub Releases | provider interface only, **disabled pending distribution review** ([ID-1](PRODUCT_DECISIONS.md#interim-architecture-decisions)) |
+
+## Adapter for the external write tool
+
+The decision is ID-2; the conditions that make an adapter "verified" are S7's acceptance criteria for S1's merge:
+
+1. **Pinned.** The tool is named by path and SHA-256, checked before every use. Another file is refused. The tool itself is not committed here.
+2. **Narrow.** The adapter knows only: identify, read, write the application range `0x0300C000` up to the codec slot, read back. It has no free arguments. Any other
+   range, the data flash and the calibration pages are refused before the tool starts.
+3. **Behind the states below.** No write without `AUTHORIZED` (SHA-256 and `device_id`), a held lease, `IDENTIFIED` = `verified` and a verified backup.
+4. **Result from the read-back**, never from the tool's exit code or text alone. Cut off or unreadable means `UNKNOWN`; no automatic repeat.
+5. **Tested against a simulated tool and boot loader:** wrong hash, wrong radio, cut cable, killed process, short read-back, output that is not understood.
+6. **Simulation is the default.** The first run on a radio is a hardware stage with the owner's own approval.
 
 ## Job states
 

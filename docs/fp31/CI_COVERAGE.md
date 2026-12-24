@@ -1,0 +1,64 @@
+<!-- SPDX-License-Identifier: MIT -->
+# CI coverage and skipped tests
+
+2026-12-24. Owner: S7. Read from the workflow files, and from the job logs of CI on `d3c3c17` (HOST, SIMULATION, BUILD VERIFIED).
+
+## What runs where
+
+| Suite | Workflow, job | Starts | RadioFoundry there | Result on `d3c3c17` |
+|---|---|---|---|---|
+| `tests/fp3` | `ci`, `messenger-ui` | every push | yes; its absence fails (`M17LINK_REQUIRE_FW`) | 229 passed, 2 skipped |
+| `tests/fp3_kit` with ST-02 | `fp3-kit`, 5 parts on Linux and Windows | paths of the kit | yes, both pinned revisions | not started (no kit path changed) |
+| `tests/fp31` | `ci`, `memory-and-docs` | every push | not needed | passed |
+| Firmware: 12 M17Link and 2 receive-only profiles, stack floors, preflight | `ci`, `firmware` | every push | yes | passed |
+| `gateway/tests` (vehicle gateway) | `gateway-ci` | paths, **widened in Phase 1** | no | not started |
+| `gateway/tests`, the C4B/C5 tests that need firmware | `ci`, `messenger-ui` | every push | yes | 4 + 7 passed |
+| `tests/gateway` (Phase 10) | `ci`: `gateway`, `apps`, `apps-arm64` | every push | not needed | passed |
+| `tests/system_integration` | `ci`, `system-integration` | every push | yes; `guard.py` fixes the count at 209 and names the expected xfail | 206 passed, 2 skipped, 1 xfail |
+| `tests/hddata`, `tests/datavoice` | own workflows | paths; every pull request | no | not started |
+
+## Tests skipped without RadioFoundry
+
+| Tests | Without it | Covered by | State |
+|---|---|---|---|
+| `tests/fp3` (all modules) | skipped | `messenger-ui` | covered |
+| `tests/fp3_kit` (83 in the Phase 0 run, and 10 of the 12 ST-02 tests) | skipped | `fp3-kit` | covered when a kit path changes |
+| `gateway/tests` `test_rc23_c4b.py` (3), `test_rc23_c5.py` (6) | skipped in `gateway-ci` | `messenger-ui` | covered |
+| `tests/memory/test_small_libc_formats.py` (3 profiles) | skipped in **every** job | none | **closed:** now in `firmware`, where a skip fails |
+| `tests/tools/test_phase9_kit.py` (1) | skipped in **every** job | none | open, low: a kit of an old phase |
+| `tests/memory/test_memory_tools.py` (6) | need the old memory-matrix builds | none | open, low |
+
+A green local run without RadioFoundry says nothing about these. Give the skip count with every result.
+
+Not RadioFoundry: 2 tests of `tests/fp3` skip because the IMBE codec library is not built in that job. HD voice objects of that codec are
+therefore not carried through the firmware chain in CI.
+
+## Gaps
+
+| # | Gap | State |
+|---|---|---|
+| G-1 | `gateway-ci` did not start for changes of code the gateway runs from the checkout: SDK, `core`, `hddata`, `datavoice`, `sdr`, `station_map`. S2 and S3 could break the vehicle gateway with a green CI | **closed** |
+| G-2 | `test_small_libc_formats.py`, above | **closed** |
+| G-3 | `long.yml` (30-minute endurance, reproducibility, storage endurance) and the weekly part of `sdr-modem-ci.yml` **cannot start**: GitHub takes schedules, and the button for a manual run, only from workflows on the default branch, `main`, which has `ci.yml` alone | **open, needs the coordinator:** put the two files on `main`, or change the default branch |
+| G-4 | `gateway/tests` marked `endurance` run in no workflow | open; depends on G-3 |
+| G-5 | Two equal firmware builds are checked only in `long.yml`, and only for Lean, Lean-net and Integration; no FP3 profile | open; until then by hand with `tools/fp3/clean_build.sh` for each candidate |
+| G-6 | The 85 % flash and RAM lines have no gate | reported as a warning; a gate is S3's (X-4) |
+| G-7 | Skip reasons were not printed in the `linux` and `gateway-ci` jobs | **closed** (`-rs`) |
+
+## Intermittent failure: `test_a_lost_final_report_is_asked_for`
+
+**Finding: a defect of the test. Not a product defect, not a race, not the environment.** No change of Gateway code is needed.
+
+The test drops the radio's `DONE` report to see that the gateway asks for it. It recognized the report by fixed offsets in the raw KISS
+frame. The burst number stands before the state byte and is random (`radio/dm32/hdtrx.py`), and KISS sends the bytes `0xC0` and `0xDB` as two. With such
+a number the test did not recognize the report, dropped nothing, and failed with `assert ([])`. Expected rate: 1 − (254/256)² = 1.6 %.
+
+| Evidence (HOST, SIMULATION) | Result |
+|---|---|
+| Old test, number forced to `0x00C0`, `0xC012`, `0x00DB`, `0xDB12` | fails every time, same message |
+| Old test, forced `0x1234`, `0x0003` | passes |
+| Old test, random numbers, 700 runs, 12 processes and 4 busy loops on 4 cores | 17 failures; each with an escaped number, and no run with an escaped number passed |
+| New test, same load | 120 of 120 passed |
+
+The test now decodes the frame, always uses `0x00C0`, and checks which burst it dropped. Nothing waits longer, repeats or asserts less.
+The file belongs to S4: S4 takes the change with the next merge of the integration branch.

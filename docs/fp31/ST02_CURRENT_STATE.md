@@ -23,13 +23,19 @@ intact. Channels and settings must be compared with a saved CPS file by eye or t
 
 ## The program
 
-`tools/fp3-kit/st02/st02.py` exists **only** on `release/fp3-rc1-preparation` @ `1d71e79` (with `tests/fp3_kit/test_st02.py`;
-use this commit, not `f7185cf`). It writes a pattern into unused RAM, restarts once, writes no flash or setting and requests no
+`tools/fp3-kit/st02/st02.py` with `tests/fp3_kit/test_st02.py` is on the integration branch since Phase 1, taken unchanged from
+`release/fp3-rc1-preparation` @ `1d71e79` (`st02.py` SHA-256 `fd7b9eda…08aa`, the file the review approved). It writes a pattern into unused RAM, restarts once, writes no flash or setting and requests no
 transmission. It accepts only application `b880de69…` and compares the whole program flash first. It has run only in SIMULATION.
 It does **not** check which radio is connected or that TX inhibit is on. The review branch records its image check as verified.
 
-**Recommendation:** bring these two files into the integration branch as the first integration change (S7), outside the pinned
-kit, with its CI lines. Not done in Phase 0.
+Checked when it was integrated (reading, HOST and SIMULATION; nothing was run on a radio):
+
+- The kit's pins do not cover `st02/`; the kit's release tests pass and its files did not change. No evidence file or backup was touched.
+- Contracts: it adds no interface. It opens the port **without** the `DeviceLock` that C3 asks of FP3.1 programs (X-23). It is a one-time
+  bench program of FP3, so it was not changed: its reviewed hash is worth more.
+- It needs `tools/rfoundry_debug.py` of RadioFoundry `56417e3e` on the PC and checks its SHA-256. 10 of its 12 tests skip without
+  RadioFoundry; the `fp3-kit` workflow has it.
+- It accepts only the installed application. **A later firmware needs new ranges and a new review**, not a changed hash.
 
 ## Parts and what each needs
 
