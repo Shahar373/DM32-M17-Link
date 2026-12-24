@@ -43,5 +43,5 @@ export interface RadioLease {
   schema: 'fp31.lease'; version: number; available: boolean; why_not: string;
   state: 'gateway' | 'releasing' | 'released' | 'held' | 'returned' | 'expired' | 'resuming' | string;
   generation: number; owner: string; purpose: string; requested_by: string; since: number | null; claim_by: number | null;
-  held_by: { owner: string; pid: number | null } | null; key: string | null; port: string | null; lock_dir: string | null;
+  held_by: { owner: string; pid: number | null } | null; key: string | null; port: string | null; lock_dir: string | null; extra_lock_dirs: string[];
 }

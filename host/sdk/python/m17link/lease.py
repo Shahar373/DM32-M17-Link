@@ -6,7 +6,7 @@ The truth about who has a port is the :class:`m17link.devlock.DeviceLock` file l
 a program that is not the gateway (updater, CPS, Studio, a diagnostic tool) takes a port: lock first, open afterwards.
 
 A lease is never stolen, and no timeout lets a second program open a held port. To take the radio from a running gateway,
-ask it first (``POST /api/v1/radio/lease/release``), then use :func:`hold_port` with the ``lock_dir`` and ``generation``
+ask it first (``POST /api/v1/radio/lease/release``), then use :func:`hold_port` with the ``lock_dir``, ``extra_lock_dirs`` and ``generation``
 that it answered, and call ``POST /api/v1/radio/lease/resume`` when the port has been released again.
 """
 from __future__ import annotations
@@ -63,8 +63,11 @@ def remove_sidecar(run_dir: str, key: str) -> None:
 
 @contextlib.contextmanager
 def hold_port(port: str, owner: str, purpose: str, *, run_dir: str | None = None, generation: int = 0, wait_s: float = 2.0,
-              yieldable: bool = False):
+              yieldable: bool = False, extra_lock_dirs: "tuple[str, ...] | list[str]" = ()):
     """Lock ``port`` for ``owner`` for the length of the block (open the port inside it and close it before leaving).
+
+    ``extra_lock_dirs``: the other directories the port must be locked in (a gateway names them in its answer, so that a
+    Phase 10 gateway is shut out too). All locks or none; a directory that cannot be locked is an error, never skipped.
 
     Raises :class:`m17link.devlock.DeviceBusy`, naming the holder, when another program has it. ``wait_s`` covers the
     moment in which a gateway looks at the lock. The kernel releases the lock if the process dies."""
@@ -73,9 +76,18 @@ def hold_port(port: str, owner: str, purpose: str, *, run_dir: str | None = None
     directory = run_dir or default_run_dir()
     key = key_for(port)
     lock = DeviceLock(directory, key, f"m17link-{owner}").acquire(wait_s=wait_s)
+    more: list = []
     try:
+        seen = {os.path.realpath(directory)}                # two locks on one file from one process would refuse each other
+        for d in extra_lock_dirs:
+            if os.path.realpath(d) not in seen:
+                seen.add(os.path.realpath(d))
+                more.append(DeviceLock(d, key, f"m17link-{owner}").acquire(wait_s=wait_s))
         write_sidecar(directory, key, owner, purpose, yieldable=yieldable, generation=generation)
         yield lock
     finally:
         remove_sidecar(directory, key)
+        for held in reversed(more):
+            with contextlib.suppress(OSError):
+                held.release()
         lock.release()
