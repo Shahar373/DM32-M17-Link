@@ -6,10 +6,10 @@ from __future__ import annotations
 import re
 import time
 import uuid
-from bisect import bisect_left
+from pathlib import Path
 from typing import Callable, Optional
 
-from m17link.telemetry import fieldplan, labexport, labstats, labsynth
+from m17link.telemetry import fieldplan, labexport, labstats, labsynth, posassoc, reconcile, report, s5import
 from m17link.telemetry import measure as M
 from m17link.telemetry.geo import bearing_deg, cardinal, distance_m
 
@@ -17,23 +17,32 @@ from .store import LabError, LabStore
 
 META_KEYS = ("name", "note", "radios", "mode", "mode_policy", "frequency_hz", "power_setting", "antennas",
              "environment", "with_pi", "checkpoint_km", "leg", "providers", "clock_source", "clock_offset_s",
-             "category", "synthetic_seed")
+             "category", "synthetic_seed", "speed_profile", "installation")
 MAP_POINT_LIMIT = 4000
-JOIN_WINDOW_S = 60.0          # a measurement of the fixed end is placed at the mobile's position report this close in time
+VIEW_LIMIT = 50_000            # records one view reads (the newest); a Pi must not load an unbounded experiment
+DEFAULT_MAX_UNCERTAINTY_M = 250.0
 BATCH_LIMIT = 5000
+
+
+DEMO_NAMES = {"fixed": "IMBE 4400", "m17_3200": "Codec2 3200", "m17_1600": "Codec2 1600",
+              "adaptive": "מדיניות היפותטית, לא קיימת במכשיר"}
 
 
 class LabService:
     def __init__(self, store: LabStore, *, allow_location: Optional[Callable[[str], bool]] = None,
-                 clock: Callable[[], float] = time.time, stale_after_s: float = M.STALE_AFTER_S):
+                 clock: Callable[[], float] = time.time, stale_after_s: float = M.STALE_AFTER_S,
+                 research_dir: Optional[Path] = None):
         self.store, self.clock, self.stale_after_s = store, clock, stale_after_s
         self.allow_location = allow_location or (lambda _c: True)
+        self.research_dir = research_dir
 
     # ---- experiments ----------------------------------------------------------------------------------------------
     def create(self, meta: dict, exp_id: Optional[str] = None) -> dict:
         unknown = set(meta) - set(META_KEYS)
         if unknown:
             raise LabError("bad_meta", f"unknown fields: {', '.join(sorted(unknown))}")
+        if meta.get("speed_profile", "unknown") not in posassoc.PROFILES:
+            raise LabError("bad_meta", f"speed_profile: one of {', '.join(posassoc.PROFILES)}")
         cat = meta.get("category", "HOST")
         if cat not in M.CATEGORIES:
             raise LabError("bad_meta", "category")
@@ -77,8 +86,8 @@ class LabService:
         try:
             self.store.get(exp_id)
         except LabError:
-            self.create({"name": f"ניסוי סינתטי ({'מסתגל' if policy == 'adaptive' else 'קבוע'}) #{seed}",
-                         "category": "SYNTHETIC", "mode_policy": policy, "synthetic_seed": seed,
+            self.create({"name": f"ניסוי סינתטי ({DEMO_NAMES[policy]}) #{seed}",
+                         "category": "SYNTHETIC", "mode_policy": policy, "synthetic_seed": seed, "speed_profile": "urban",
                          "radios": {"A": {"callsign": "N0SYN-A"}, "B": {"callsign": "N0SYN-B"}}}, exp_id)
             self.store.add(labsynth.experiment(seed, experiment_id=exp_id, policy=policy))
         return self.store.get(exp_id)
@@ -86,7 +95,28 @@ class LabService:
     # ---- views ----------------------------------------------------------------------------------------------------
     def _all(self, exp_id: str, **kw) -> list:
         self.store.get(exp_id)
-        return list(self.store.records(exp_id, **kw))
+        return list(self.store.records(exp_id, limit=VIEW_LIMIT, newest=True, **kw))
+
+    # ---- position association ---------------------------------------------------------------------------------------
+    def _policy(self, exp: dict, profile: Optional[str], max_uncertainty_m: Optional[float]) -> posassoc.Policy:
+        meta = exp["meta"]
+        try:
+            return posassoc.Policy(
+                profile=profile or meta.get("speed_profile") or "unknown",
+                max_uncertainty_m=DEFAULT_MAX_UNCERTAINTY_M if max_uncertainty_m is None else max_uncertainty_m,
+                clock_offset_s=float(meta.get("clock_offset_s") or 0.0))
+        except ValueError as e:
+            raise LabError("bad_policy", str(e)) from None
+
+    def _locator(self, rs: list, policy: posassoc.Policy, mobile: str) -> Callable[[M.Record], posassoc.Located]:
+        """Where the mobile radio was when a record was made. Only its own fixes are used, and none of a station whose
+        position may not be shown."""
+        fixes = posassoc.track(((r.utc, r.position) for r in rs
+                                if r.observer == mobile and r.type != "marker" and r.position is not None
+                                and self.allow_location(r.callsign or "")), policy)
+        times = [f.t for f in fixes]
+        t0 = rs[0].utc if rs else 0.0
+        return lambda r: posassoc.associate(r.utc, fixes, policy, since_sync_s=r.utc - t0, times=times)
 
     def summary(self, exp_id: str, since=None, until=None) -> dict:
         rs = self._all(exp_id, since=since, until=until)
@@ -151,38 +181,41 @@ class LabService:
         return {"total": len(out), "events": out[-max(1, min(limit, 5000)):]}
 
     def map(self, exp_id: str, *, metric: str = "frame_loss", link: str = M.A_TO_B, since=None, until=None,
-            mobile: str = "A") -> dict:
+            mobile: str = "A", profile: Optional[str] = None, max_uncertainty_m: Optional[float] = None,
+            confidence: Optional[list] = None) -> dict:
         """Positions of A and B, their routes, markers, and the values of ``metric`` of one link direction placed
-        where the ``mobile`` radio was: at its own position when it measured, else at its position report closest in
-        time (at most ``JOIN_WINDOW_S``, marked ``joined``). A value without such a position is counted ``unplaced``,
-        never placed elsewhere. Nothing is interpolated."""
+        where the ``mobile`` radio was (``m17link.telemetry.posassoc``). Each point says how it was placed and with
+        what uncertainty; a value that cannot be placed within the limit is counted ``unlocated``, never drawn."""
         if metric not in M.METRICS:
             raise LabError("bad_metric", "unknown metric")
+        want = set(confidence or posassoc.CLASSES[:3])
+        if want - set(posassoc.CLASSES[:3]):
+            raise LabError("bad_confidence", "confidence: observed, interpolated, estimated")
+        exp = self.store.get(exp_id)
+        policy = self._policy(exp, profile, max_uncertainty_m)
         rs = self._all(exp_id, since=since, until=until)
         now = self.clock()
+        locate = self._locator(rs, policy, mobile)
         routes: dict = {"A": [], "B": []}
         last: dict = {}
-        points, markers, withheld, unplaced = [], [], 0, 0
-        track = sorted((r.position.fix_time or r.utc, r.position.lat, r.position.lon, r.position.validity)
-                       for r in rs if r.observer == mobile and r.type != "marker" and r.position is not None
-                       and r.position.lat is not None and self.allow_location(r.callsign or ""))
-        times = [p[0] for p in track]
+        points, markers, withheld, filtered = [], [], 0, 0
+        location = {c: 0 for c in posassoc.CLASSES}
+        reasons: dict = {}
         for r in rs:
             m = r.get(metric)
             if r.link != link or m is None or r.observer == "SDR":
                 continue
-            own = r.position if r.observer == mobile else None
-            if own is not None and own.lat is not None and self.allow_location(r.callsign or ""):
-                at = (own.lat, own.lon, own.validity, False)
-            else:
-                i = bisect_left(times, r.utc)
-                near = min(track[max(0, i - 1):i + 1], key=lambda p: abs(p[0] - r.utc), default=None)
-                at = (near[1], near[2], near[3], True) if near and abs(near[0] - r.utc) <= JOIN_WINDOW_S else None
-            if at is None:
-                unplaced += 1
+            at = locate(r)
+            location[at.cls] += 1
+            if at.cls == posassoc.UNLOCATED:
+                reasons[at.reason] = reasons.get(at.reason, 0) + 1
                 continue
-            points.append({"lat": at[0], "lon": at[1], "value": m.value, "kind": m.kind, "utc": r.utc,
-                           "validity": at[2], "joined": at[3], "why": m.why})
+            if at.cls not in want:
+                filtered += 1
+                continue
+            points.append({"lat": at.lat, "lon": at.lon, "value": m.value, "kind": m.kind, "utc": r.utc,
+                           "class": at.cls, "uncertainty_m": at.uncertainty_m, "dt_s": at.dt_s,
+                           "accuracy_assumed": at.accuracy_assumed, "why": m.why})
         for r in rs:
             p = r.position
             if p is None or r.observer == "SDR":
@@ -227,7 +260,10 @@ class LabService:
                    "stale": a["stale"] or b["stale"]}
         return {"metric": metric, "unit": M.METRICS[metric][0], "link": link, "stations": last, "routes": routes,
                 "points": _thin(points, MAP_POINT_LIMIT), "markers": markers, "relative": rel,
-                "withheld_by_privacy": withheld, "unplaced": unplaced, "mobile": mobile, "coverage_inferred": False}
+                "withheld_by_privacy": withheld, "unplaced": location[posassoc.UNLOCATED], "mobile": mobile,
+                "location": location, "unlocated_reasons": reasons, "filtered_out": filtered,
+                "policy": {"profile": policy.profile, "speed_bound_mps": posassoc.PROFILES[policy.profile],
+                           "max_uncertainty_m": policy.max_uncertainty_m}, "coverage_inferred": False}
 
     def compare(self, exp_ids: list, *, min_n: int = 30) -> dict:
         rs = []
@@ -267,6 +303,45 @@ class LabService:
             chunk += [r for r in rs[len(chunk):] if r.utc == chunk[-1].utc]
         return {"records": [r.to_dict() for r in chunk], "next_after": chunk[-1].utc if chunk else after,
                 "done": len(chunk) == len(rs)}
+
+    # ---- reconciliation, report, research ---------------------------------------------------------------------------
+    def reconcile(self, exp_id: str, *, limit: int = 500) -> dict:
+        out = reconcile.reconcile(self._all(exp_id))
+        txs = out.pop("transmissions")
+        return {**out, "total": len(txs), "transmissions": [t.to_dict() for t in txs[-max(1, min(limit, 5000)):]]}
+
+    def import_sheet(self, exp_id: str, text: str) -> dict:
+        exp = self.store.get(exp_id)
+        records, errors = reconcile.parse_sheet(text, exp_id, category=exp["meta"].get("category", "HOST"))
+        return {**self.store.add(records), "rows": len(records), "errors": errors}
+
+    def report(self, exp_id: str) -> dict:
+        exp = self.store.get(exp_id)
+        rs = self._all(exp_id)
+        locate = self._locator(rs, self._policy(exp, None, None), "A")
+        location = {c: 0 for c in posassoc.CLASSES}
+        for r in rs:
+            if r.type in ("voice", "sample") and r.observer != "SDR":
+                location[locate(r).cls] += 1
+        out = report.build(exp, rs, ranges=self.ranges(exp_id), location=location)
+        total = self.store.count(exp_id)
+        if total > len(rs):
+            out["warnings"].insert(0, f"הדוח מבוסס על {len(rs)} הרשומות האחרונות מתוך {total}.")
+        return out
+
+    def report_html(self, exp_id: str) -> str:
+        return report.to_html(self.report(exp_id))
+
+    def research(self) -> dict:
+        d = self.research_dir
+        if d is None or not (Path(d) / "system.csv").is_file():
+            return {"available": False, "provenance": "SIMULATED", "expected": "system.csv, delivery.csv"}
+        source = Path(d) / "COMMIT"
+        try:
+            commit = source.read_text().strip()[:40] if source.is_file() else None
+            return {"available": True, **s5import.load(d, commit=commit)}
+        except (OSError, ValueError, UnicodeDecodeError) as e:
+            raise LabError("bad_research", str(e)[:200]) from None
 
     # ---- export ---------------------------------------------------------------------------------------------------
     def export_preview(self, exp_id: str, include_positions: bool, since=None, until=None) -> dict:

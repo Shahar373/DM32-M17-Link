@@ -26,13 +26,18 @@ def _quality(d_km: float, link: str) -> float:
     return 1.0 / (1.0 + math.exp((d_km - edge) / 2.2))
 
 
+# "fixed" is the primary baseline, IMBE 4400. "adaptive" is a HYPOTHETICAL policy no radio has
+POLICIES = ("fixed", "m17_3200", "m17_1600", "adaptive")
+CODEC_OF = {"hd_live": "imbe_4400", "m17_3200": "codec2_3200", "m17_1600": "codec2_1600"}
+
+
 def experiment(seed: int = 1, *, experiment_id: str = "synthetic-1", policy: str = "fixed", peer_a: str = "N0SYN-A",
                peer_b: str = "N0SYN-B", max_km: float = 18.0, step_s: float = 60.0, points: int = 40,
                t0: float = T0, gps_loss: bool = True) -> list:
     """Records in receive order: samples, voice transmissions, messages, positions, checkpoint markers, a GPS loss
     (no coordinates), one duplicate and one late record."""
-    if policy not in ("fixed", "adaptive"):
-        raise ValueError("policy is fixed or adaptive")
+    if policy not in POLICIES:
+        raise ValueError(f"policy is one of {', '.join(POLICIES)}")
     rnd = random.Random(seed)
     out: list = []
     n = 0
@@ -48,6 +53,8 @@ def experiment(seed: int = 1, *, experiment_id: str = "synthetic-1", policy: str
 
     b_pos = M.position(*ORIGIN, at=t0, fix_time=t0, accuracy_m=5.0, source="synthetic")
     out.append(rec("position", t0, "B", M.UNKNOWN_LINK, position=b_pos))
+    for obs in ("A", "B"):
+        out.append(rec("marker", t0, obs, M.UNKNOWN_LINK, note="log start"))
     passed: set = set()
     half = points // 2
     for i in range(points):
@@ -69,15 +76,17 @@ def experiment(seed: int = 1, *, experiment_id: str = "synthetic-1", policy: str
             obs = "B" if link == M.A_TO_B else "A"
             q = _quality(d_km, link)
             adaptive = policy == "adaptive"
-            mode = "m17_3200" if not adaptive or q > 0.55 else "m17_1600"
+            fixed = "hd_live" if policy == "fixed" else policy
+            mode = fixed if not adaptive else "hd_live" if q > 0.55 else "m17_1600"
             if adaptive and mode == "m17_1600":
                 q = min(1.0, q * 1.3)                 # SYNTHETIC: pretend the narrower mode helps
             tt = t + (0 if link == M.A_TO_B else 7)
             expected = 125
             got = sum(rnd.random() < q for _ in range(expected))
             heard = got > 0
-            common = dict(mode_requested="auto" if adaptive else "m17_3200", mode_effective=mode,
-                          codec="codec2_3200" if mode == "m17_3200" else "codec2_1600")
+            sender = "A" if link == M.A_TO_B else "B"
+            out.append(rec("attempt", tt, sender, link, traffic="voice", tx_seq=i))
+            common = dict(mode_requested="auto" if adaptive else fixed, mode_effective=mode, codec=CODEC_OF[mode])
             obs_pos = pos if obs == "A" else b_pos
             if heard:
                 longest = 0 if got == expected else max(1, int((expected - got) * rnd.uniform(0.2, 0.6)))
@@ -96,13 +105,15 @@ def experiment(seed: int = 1, *, experiment_id: str = "synthetic-1", policy: str
             unknown = not delivered and rnd.random() < 0.2
             latency = round(1.2 + rnd.expovariate(1.6) + (1 - q) * 4, 2) if delivered else None
             state = "ACKNOWLEDGED" if delivered else "DELIVERY_UNKNOWN" if unknown else "FAILED"
-            sender = "A" if link == M.A_TO_B else "B"
+            out.append(rec("attempt", tt + 15, sender, link, traffic="message", tx_id=f"{experiment_id}-m{i}-{link}"))
             out.append(rec("message", tt + 15, sender, link, position=pos if sender == "A" else b_pos,
                            delivery=M.Delivery(f"{experiment_id}-m{i}-{link}", state, latency),
                            metrics=(M.metric("ack_latency", latency, source=SOURCE),) if latency is not None
                            else (M.unavailable("ack_latency", source=SOURCE, why="no acknowledgement"),), **common))
         if rnd.random() < _quality(d_km, M.A_TO_B):
             out.append(rec("position", t + 30, "A", M.A_TO_B, position=pos))
+    for obs in ("A", "B"):
+        out.append(rec("marker", t0 + 10 + points * step_s, obs, M.UNKNOWN_LINK, note="log stop"))
     out.sort(key=M.sort_key)
     out.append(out[min(5, len(out) - 1)])                 # an exact duplicate
     late = out.pop(len(out) // 3)                        # one record arrives late

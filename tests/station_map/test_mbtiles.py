@@ -151,3 +151,22 @@ def test_license_metadata_is_reported_and_absence_stays_empty(tmp_path):
                               ("n", {}, "")):
         write_mbtiles(tmp_path / f"{name}.mbtiles", {"name": name, "format": "png", **extra}, [(0, 0, 0, png)])
         assert open_source(tmp_path / f"{name}.mbtiles").info()["license"] == want
+
+
+def test_verify_reports_missing_bad_and_corrupt_packages(tmp_path):
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+    meta = {"name": "t", "format": "png", "bounds": "-180,-85,180,85", "attribution": "a", "license": "CC0"}
+    good = tmp_path / "good.mbtiles"
+    mbtiles.write_mbtiles(good, meta, [(0, 0, 0, png)] + [(1, x, y, png) for x in (0, 1) for y in (0, 1)])
+    out = mbtiles.verify(good)
+    assert (out["expected"], out["missing"], out["bad_tiles"], out["problems"]) == (5, 0, 0, [])
+    holes = tmp_path / "holes.mbtiles"
+    mbtiles.write_mbtiles(holes, {"name": "t", "format": "png", "bounds": "-180,-85,180,85"},
+                          [(0, 0, 0, png), (1, 0, 0, b"junk")])
+    out = mbtiles.verify(holes)
+    assert out["missing"] == 3 and out["bad_tiles"] == 1
+    assert {"no attribution stated", "no licence stated"} <= set(out["problems"])
+    cut = tmp_path / "cut.mbtiles"
+    cut.write_bytes(good.read_bytes()[:700])
+    out = mbtiles.verify(cut)
+    assert out["available"] is False and out["problems"]

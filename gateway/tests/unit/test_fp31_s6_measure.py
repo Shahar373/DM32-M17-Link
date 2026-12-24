@@ -260,6 +260,15 @@ def test_word_scoring():
 
 def test_plan_covers_checkpoints_legs_directions_and_both_configurations():
     runs = fieldplan.plan()
-    assert len(runs) == 6 * 2 * 2 * 2
-    assert len({(r["configuration"], r["leg"], r["checkpoint_km"], r["link"]) for r in runs}) == len(runs)
-    assert len({r["words_seed"] for r in runs}) == len(runs)
+    stops = 6 * 2 * 2                                                   # checkpoints, legs, configurations
+    voice = [r for r in runs if r["traffic"] == "voice"]
+    data = [r for r in runs if r["traffic"] == "data"]
+    assert len(voice) == stops * 3 * 2 and len(data) == stops * 2       # every baseline and each direction
+    assert [c for c, _m, _r in fieldplan.BASELINES] == ["imbe_4400", "codec2_3200", "codec2_1600"]
+    assert not {r["codec"] for r in runs} & set(fieldplan.FUTURE_CANDIDATES)
+    key = lambda r: (r["configuration"], r["leg"], r["checkpoint_km"], r["link"], r["codec"])
+    assert len({key(r) for r in runs}) == len(runs)
+    assert len({r["words_seed"] for r in voice}) == len(voice)
+    # no baseline always goes first
+    first = [voice[i]["codec"] for i in range(0, len(voice), 6)]
+    assert {first.count(c) for c, _m, _r in fieldplan.BASELINES} == {stops // 3}

@@ -25,12 +25,13 @@ from m17link_vgw.lab import LabService, LabStore                       # noqa: E
 
 
 def build_app(web: str | None, data: str, *, sdr: bool = True) -> FastAPI:
-    from m17link_station_map.mbtiles import MapRegistry
+    from m17link_station_map.mbtiles import MapRegistry, verify as verify_file
     import m17link_station_map
     os.makedirs(data, exist_ok=True)
     bundled = Path(m17link_station_map.__file__).parent / "data"
     maps = MapRegistry([Path(data) / "maps", bundled], cache_mb=8, bundled_dir=bundled)
-    service = LabService(LabStore(os.path.join(data, "lab.sqlite3")))
+    service = LabService(LabStore(os.path.join(data, "lab.sqlite3"), min_free_bytes=0),
+                         research_dir=Path(data) / "research" / "s5")
     spectrum, info = None, list
     if sdr:
         try:
@@ -46,7 +47,11 @@ def build_app(web: str | None, data: str, *, sdr: bool = True) -> FastAPI:
     local = {"name": "local", "role": "admin"}
     app.include_router(lab_routes.create_router(service, viewer=lambda: local, admin=lambda: local,
                                                 spectrum=spectrum, provider_info=info))
-    app.include_router(map_routes.create_router(maps.list, viewer=lambda: local))
+    def verify(source: str):
+        s = maps.sources.get(source)
+        return None if s is None else verify_file(s.path)
+
+    app.include_router(map_routes.create_router(maps.list, viewer=lambda: local, verify=verify))
 
     @app.get("/api/v1/maps")
     def map_list():

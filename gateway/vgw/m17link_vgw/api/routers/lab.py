@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: MIT
-"""``/api/v1/lab``: the RF laboratory. S4 mounts it (docs/fp31/s6/requests/001-mount-lab.md).
+"""``/api/v1/lab``: the RF laboratory. The gateway's extension loader mounts it through
+``build`` (docs/fp31/s4/EXTENSION_POINTS.md); ``create_router`` is the part without the gateway.
 
 Reading needs ``viewer``; anything that changes state needs ``admin`` (which carries the CSRF check) and calls
 ``audit``. Nothing here can lead to RF."""
 from __future__ import annotations
 
+import time
+import uuid
+from pathlib import Path
 from typing import Callable, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -27,6 +31,11 @@ class NewExperiment(BaseModel):
     power_setting: Optional[str] = Field(None, max_length=40)
     antennas: Optional[str] = Field(None, max_length=200)
     environment: Optional[str] = Field(None, max_length=200)
+    installation: Optional[str] = Field(None, max_length=200)
+    mode: Optional[str] = Field(None, max_length=40)
+    speed_profile: Optional[Literal["stationary", "walking", "urban", "highway", "unknown"]] = None
+    clock_offset_s: Optional[float] = Field(None, ge=-3600, le=3600)
+    radios: Optional[dict[Literal["A", "B"], dict[Literal["callsign", "firmware", "device_id"], str]]] = None
 
 
 class Marker(BaseModel):
@@ -39,9 +48,18 @@ class Records(BaseModel):
     records: list[dict]
 
 
+class Sheet(BaseModel):
+    csv: str = Field(..., min_length=1, max_length=500_000)
+
+
+class Retention(BaseModel):
+    older_than_days: float = Field(..., ge=1, le=3650)
+    apply: bool = False
+
+
 class Demo(BaseModel):
     seed: int = Field(1, ge=0, le=10_000)
-    policy: Literal["fixed", "adaptive"] = "fixed"
+    policy: Literal["fixed", "m17_3200", "m17_1600", "adaptive"] = "fixed"
 
 
 def create_router(service: LabService, *, viewer: Callable, admin: Callable, recorder: Optional[Recorder] = None,
@@ -127,8 +145,50 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
 
     @r.get("/experiments/{exp}/map")
     def map_(exp: str, metric: str = "frame_loss", link: Literal["a_to_b", "b_to_a"] = "a_to_b",
-             since: Optional[float] = None, until: Optional[float] = None, _=Depends(viewer)):
-        return call(service.map, exp, metric=metric, link=link, since=since, until=until)
+             since: Optional[float] = None, until: Optional[float] = None,
+             profile: Optional[Literal["stationary", "walking", "urban", "highway", "unknown"]] = None,
+             max_uncertainty_m: Optional[float] = Query(None, ge=1, le=20_000),
+             confidence: Optional[list[str]] = Query(None), _=Depends(viewer)):
+        return call(service.map, exp, metric=metric, link=link, since=since, until=until, profile=profile,
+                    max_uncertainty_m=max_uncertainty_m, confidence=confidence)
+
+    @r.get("/experiments/{exp}/reconcile")
+    def reconcile(exp: str, limit: int = Query(500, ge=1, le=5000), _=Depends(viewer)):
+        return call(service.reconcile, exp, limit=limit)
+
+    @r.post("/experiments/{exp}/sheet")
+    def sheet(exp: str, body: Sheet, u=Depends(admin)):
+        out = call(service.import_sheet, exp, body.csv)
+        audit(u, "lab.sheet", exp)
+        return out
+
+    @r.get("/experiments/{exp}/report")
+    def report_(exp: str, _=Depends(viewer)):
+        return call(service.report, exp)
+
+    @r.get("/experiments/{exp}/report.html")
+    def report_html(exp: str, _=Depends(viewer)):
+        out = call(service.report_html, exp)
+        if isinstance(out, JSONResponse):
+            return out
+        safe = "".join(c for c in exp if c.isalnum() or c in "-_.")
+        return Response(out, media_type="text/html; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="lab-{safe}.html"'})
+
+    @r.get("/research")
+    def research(_=Depends(viewer)):
+        return call(service.research)
+
+    @r.get("/storage")
+    def storage(_=Depends(viewer)):
+        return {**service.store.storage(), "recorder_stopped": recorder.stopped_reason if recorder else None}
+
+    @r.post("/retention")
+    def retention(body: Retention, u=Depends(admin)):
+        out = call(service.store.purge, service.clock() - body.older_than_days * 86400, apply=body.apply)
+        if body.apply:
+            audit(u, "lab.retention", ",".join(out["experiments"])[:200])
+        return out
 
     @r.get("/experiments/{exp}/ranges")
     def ranges(exp: str, _=Depends(viewer)):
@@ -173,3 +233,44 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
         return service.plan()
 
     return r
+
+
+# ---- mounting by the gateway ------------------------------------------------------------------------------------------
+NAME = "lab"
+_live: dict = {}                       # id(ctx) -> (service, recorder)
+
+
+def build(ctx) -> APIRouter:
+    """A database of its own (``<data_dir>/lab.sqlite3``), so the gateway's storage is never migrated or filled by it."""
+    gw, cfg = ctx.gw, ctx.cfg
+    data = Path(cfg.gateway.data_dir)
+    data.mkdir(parents=True, exist_ok=True)
+
+    def allow_location(callsign: str) -> bool:
+        st = gw.stations.get(callsign.upper()) if callsign else None
+        return st is None or bool(st.get("allow_location", True))
+
+    def own_position():
+        p = gw.gwpos.current()
+        return (p.lat, p.lon) if p.valid and p.source == "configured" else None
+
+    store = LabStore(data / "lab.sqlite3")
+    service = LabService(store, allow_location=allow_location, clock=time.time, research_dir=data / "research" / "s5")
+    recorder = Recorder(store, local="B", callsigns={"B": cfg.gateway.callsign}, gateway_position=own_position,
+                        category="HARDWARE" if gw.backend.physical else "SIMULATION", boot_id=uuid.uuid4().hex[:8])
+    _live[id(ctx)] = (service, recorder)
+    return create_router(service, viewer=ctx.viewer, admin=ctx.admin, recorder=recorder,
+                         audit=lambda u, action, detail: ctx.audit(u, action, {"detail": detail}))
+
+
+async def startup(ctx) -> None:
+    pair = _live.get(id(ctx))
+    if pair:
+        ctx.gw.bus.listen(pair[1].on_event)
+
+
+async def shutdown(ctx) -> None:
+    pair = _live.pop(id(ctx), None)
+    if pair:
+        pair[1].stop()
+        pair[0].store.close()

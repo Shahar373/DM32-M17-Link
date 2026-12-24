@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Experiments and records in ``lab.sqlite3``. Records are kept as their canonical JSON plus the columns a query
 needs. ``(experiment_id, event_id)`` is unique: a repeat is a duplicate, a different content under the same id is a
-conflict (the first stays). Bounded by ``max_records`` per experiment."""
+conflict (the first stays). Bounded by ``max_records`` per experiment, ``max_bytes`` of data and ``min_free_bytes``
+of disk. Nothing is ever deleted to make room: a full store refuses new records, and only ``purge`` (asked for, ended
+experiments only) removes old ones."""
 from __future__ import annotations
 
 import json
+import shutil
 import sqlite3
 import threading
 from pathlib import Path
@@ -13,7 +16,9 @@ from typing import Iterator, Optional
 from m17link.telemetry import measure as M
 
 SCHEMA_VERSION = 1
-MAX_RECORDS = 500_000
+MAX_RECORDS = 100_000                  # per experiment
+MAX_BYTES = 256 * 1024 * 1024          # data in this database, all experiments
+MIN_FREE_BYTES = 512 * 1024 * 1024     # recording never takes the disk below this: the gateway needs it
 ID_MAX = 64
 
 
@@ -24,9 +29,11 @@ class LabError(ValueError):
 
 
 class LabStore:
-    def __init__(self, path: str | Path, max_records: int = MAX_RECORDS):
+    def __init__(self, path: str | Path, max_records: int = MAX_RECORDS, max_bytes: int = MAX_BYTES,
+                 min_free_bytes: int = MIN_FREE_BYTES, free_bytes=None):
         self.path = str(path)
-        self.max_records = max_records
+        self.max_records, self.max_bytes, self.min_free_bytes = max_records, max_bytes, min_free_bytes
+        self._free = free_bytes or (lambda: shutil.disk_usage(Path(self.path).resolve().parent).free)
         self._lock = threading.RLock()
         self.db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -86,10 +93,43 @@ class LabStore:
             self.db.execute("DELETE FROM records WHERE experiment_id=?", (exp_id,))
             self.db.execute("DELETE FROM experiments WHERE id=?", (exp_id,))
 
+    # ---- storage --------------------------------------------------------------------------------------------------
+    def used_bytes(self) -> int:
+        """Bytes of live data (pages freed by a delete are reused, so they do not count)."""
+        with self._lock:
+            page = self.db.execute("PRAGMA page_size").fetchone()[0]
+            pages = self.db.execute("PRAGMA page_count").fetchone()[0]
+            free = self.db.execute("PRAGMA freelist_count").fetchone()[0]
+        return (pages - free) * page
+
+    def storage(self) -> dict:
+        used, free = self.used_bytes(), self._free()
+        full = "database_limit" if used >= self.max_bytes else "disk_low" if free < self.min_free_bytes else None
+        return {"used_bytes": used, "max_bytes": self.max_bytes, "free_disk_bytes": free,
+                "min_free_bytes": self.min_free_bytes, "max_records_per_experiment": self.max_records, "full": full}
+
+    def count(self, exp_id: str) -> int:
+        with self._lock:
+            return self.db.execute("SELECT COUNT(*) FROM records WHERE experiment_id=?", (exp_id,)).fetchone()[0]
+
+    def purge(self, older_than: float, *, apply: bool = False) -> dict:
+        """Ended experiments that ended before ``older_than``. A dry run unless ``apply``."""
+        with self._lock:
+            ids = [r[0] for r in self.db.execute(
+                "SELECT id FROM experiments WHERE ended IS NOT NULL AND ended < ? ORDER BY ended", (older_than,))]
+            records = sum(self.count(i) for i in ids)
+            if apply:
+                for i in ids:
+                    self.delete(i)
+        return {"experiments": ids, "records": records, "applied": apply}
+
     # ---- records --------------------------------------------------------------------------------------------------
     def add(self, records: list[M.Record]) -> dict:
         out = {"added": 0, "duplicate": 0, "conflict": 0, "out_of_order": 0, "refused_full": 0}
         if not records:
+            return out
+        if self.storage()["full"]:
+            out["refused_full"] = len(records)
             return out
         with self._lock:
             newest: dict = {}

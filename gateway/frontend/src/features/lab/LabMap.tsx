@@ -21,7 +21,7 @@ export function scaleOf(data: MapData | null): [number, number] | null {
   return [lo, hi === lo ? lo + 1 : hi];
 }
 
-export function LabMap({ data }: { data: MapData | null }) {
+export function LabMap({ data, onMissing }: { data: MapData | null; onMissing?: (n: number) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -50,9 +50,9 @@ export function LabMap({ data }: { data: MapData | null }) {
 
   useEffect(() => {
     if (!map.current || !offline) return;
-    const stack = createTileStack(map.current, { offline, online: null, onState: setTiles });
+    const stack = createTileStack(map.current, { offline, online: null, onState: setTiles, onMissing });
     return () => stack.remove();
-  }, [offline]);
+  }, [offline, onMissing]);
 
   useEffect(() => {
     const g = layer.current, m = map.current;
@@ -70,8 +70,9 @@ export function LabMap({ data }: { data: MapData | null }) {
       const missing = p.value === null;
       const step = missing || !scale ? 0 : Math.min(RAMP.length - 1, Math.floor(((p.value! - scale[0]) / (scale[1] - scale[0])) * RAMP.length));
       L.circleMarker([p.lat, p.lon], { radius: 6, weight: missing ? 2 : 1, color: missing ? '#94a3b8' : '#0b1220',
+        dashArray: p.class === 'estimated' ? '2 3' : undefined,
         fillColor: RAMP[step], fillOpacity: missing ? 0 : 0.95 })
-        .bindTooltip(`<span dir="ltr">${esc(fmtClock(p.utc))} · ${missing ? esc(t('notMeasured')) : esc(fmtVal(p.value!, data.unit))}</span>${p.joined ? ` · ${esc(t('joined'))}` : ''}`)
+        .bindTooltip(`<span dir="ltr">${esc(fmtClock(p.utc))} · ${missing ? esc(t('notMeasured')) : esc(fmtVal(p.value!, data.unit))}</span><br>${esc(t(`loc.${p.class}`))} · <span dir="ltr">±${Math.round(p.uncertainty_m)} m</span>`)
         .addTo(g);
     }
     for (const mk of data.markers) {

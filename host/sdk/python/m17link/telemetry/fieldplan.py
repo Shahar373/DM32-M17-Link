@@ -17,6 +17,11 @@ OPTIONAL_CHECKPOINTS_KM = (25, 30)
 LEGS = ("outbound", "return")
 LINKS = ("a_to_b", "b_to_a")
 CONFIGURATIONS = ("with_pi", "without_pi")
+# voice baselines the radios can be set to today, primary first: (codec, fp31.linkmode, role)
+BASELINES = (("imbe_4400", "hd_live", "primary"), ("codec2_3200", "m17_3200", "compare"),
+             ("codec2_1600", "m17_1600", "compare"))
+# research candidates. NOT radio capabilities: nothing here plans a run with them
+FUTURE_CANDIDATES = ("mbe_2400", "robust_data", "adaptive_link")
 
 WORDS = (
     "בית", "מים", "שמש", "ירח", "אבן", "עץ", "חול", "רוח", "גשם", "שלג",
@@ -64,17 +69,28 @@ def score(sent: Iterable[str], heard: Iterable[Optional[str]]) -> dict:
             "rate": wilson(ok, len(sent)), "items": items}
 
 
-def plan(*, checkpoints=CHECKPOINTS_KM, words_per_run: int = 20, messages_per_run: int = 5,
-         positions_per_run: int = 5, seed: int = 20261224, configurations=CONFIGURATIONS) -> list:
-    """Every run of the campaign, in a reproducible order. Word lists differ between runs; the listener gets none."""
-    runs, n = [], 0
+def plan(*, checkpoints=CHECKPOINTS_KM, words_per_run: int = 20, messages_per_run: int = 20,
+         positions_per_run: int = 20, seed: int = 20261224, configurations=CONFIGURATIONS,
+         baselines=BASELINES) -> list:
+    """Every run of the campaign, in a reproducible order. At each stop: one voice run per baseline and direction, the
+    order of the baselines rotating from stop to stop so none always goes first, then one data run (text and position,
+    which do not depend on the voice codec) per direction. Word lists differ between runs; the listener gets none."""
+    runs, n, stop = [], 0, 0
     for conf in configurations:
         for leg in LEGS:
             order = list(checkpoints) if leg == "outbound" else list(reversed(checkpoints))
             for km in order:
+                turn = stop % len(baselines)
+                stop += 1
+                for codec, mode, _role in [*baselines[turn:], *baselines[:turn]]:
+                    for link in LINKS:
+                        n += 1
+                        runs.append({"run": n, "configuration": conf, "leg": leg, "checkpoint_km": km, "link": link,
+                                     "traffic": "voice", "codec": codec, "mode": mode, "words_seed": seed + n,
+                                     "words": words_per_run, "messages": 0, "positions": 0})
                 for link in LINKS:
                     n += 1
                     runs.append({"run": n, "configuration": conf, "leg": leg, "checkpoint_km": km, "link": link,
-                                 "words_seed": seed + n, "words": words_per_run, "messages": messages_per_run,
-                                 "positions": positions_per_run})
+                                 "traffic": "data", "codec": "", "mode": "", "words_seed": "", "words": 0,
+                                 "messages": messages_per_run, "positions": positions_per_run})
     return runs

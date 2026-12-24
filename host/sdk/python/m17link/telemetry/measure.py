@@ -30,7 +30,11 @@ INBOUND, OUTBOUND = "inbound", "outbound"
 A_TO_B, B_TO_A, UNKNOWN_LINK = "a_to_b", "b_to_a", "unknown"
 LINKS = (A_TO_B, B_TO_A, UNKNOWN_LINK)
 OBSERVERS = ("A", "B", "SDR")
-TYPES = ("sample", "voice", "message", "position", "mode", "sync_loss", "crc_fail", "recovery", "marker")
+# "attempt": the sender (or the operator) says something was transmitted; it proves nothing about reception
+TYPES = ("sample", "voice", "message", "position", "mode", "sync_loss", "crc_fail", "recovery", "marker", "attempt")
+TRAFFIC = ("voice", "message", "position")
+# voice codecs the radios can be set to today; names as the gateway uses them
+CODECS = ("imbe_4400", "codec2_3200", "codec2_1600")
 CATEGORIES = ("HARDWARE", "OWNER-REPORTED", "SIMULATION", "SYNTHETIC", "HOST")
 
 # fp31.linkmode (C10)
@@ -63,6 +67,8 @@ METRICS: dict[str, tuple[str, tuple, Optional[float], Optional[float]]] = {
     "packets_received": ("packets", (MEASURED,), 0.0, None),
     "ack_latency": ("s", (MEASURED,), 0.0, None),
     "recovery_time": ("s", (MEASURED, DERIVED), 0.0, None),
+    "words_correct": ("words", (MEASURED,), 0.0, None),      # only from a human listener (source "listener")
+    "words_total": ("words", (MEASURED,), 0.0, None),
 }
 # why a metric is usually not there, for a UI that shows an empty cell
 DEFAULT_WHY = {
@@ -123,6 +129,8 @@ class Metric:
             raise MeasurementError(f"{self.name}: {v} out of range")
         if self.name == "ber" and self.source != "bert":
             raise MeasurementError("ber: only a known test pattern (source 'bert') measures BER")
+        if self.name in ("words_correct", "words_total") and self.source != "listener":
+            raise MeasurementError(f"{self.name}: only a human listener (source 'listener') measures words understood")
         if self.name == "rssi" and self.kind == MEASURED and self.basis != "calibrated":
             raise MeasurementError("rssi: 'measured' needs a calibrated basis; otherwise it is 'estimated'")
         if self.direction == OUTBOUND and self.source != "peer_report":
@@ -225,6 +233,12 @@ class Record:
     source: str = ""                       # which program/provider wrote it
     category: str = "HOST"
     note: Optional[str] = None
+    # identity of one transmission, for reconciling several logs (all optional)
+    tx_id: Optional[str] = None            # message id or any id both ends know
+    tx_seq: Optional[int] = None           # sender's transmission counter; restarts and wraps
+    tx_boot: Optional[str] = None          # sender's power-on session, when known
+    traffic: Optional[str] = None          # of an attempt: voice | message | position
+    heard: Optional[bool] = None           # operator's statement about one attempt: False = listened and heard nothing
 
     def __post_init__(self):
         if not self.event_id or not self.experiment_id:
@@ -245,6 +259,13 @@ class Record:
             raise MeasurementError(f"requested mode {self.mode_requested!r}")
         if self.mode_effective is not None and self.mode_effective not in MODES:
             raise MeasurementError(f"effective mode {self.mode_effective!r}")
+        if self.traffic is not None and self.traffic not in TRAFFIC:
+            raise MeasurementError(f"traffic {self.traffic!r}")
+        if self.type == "attempt" and (self.traffic is None or self.link == UNKNOWN_LINK):
+            raise MeasurementError("an attempt needs its traffic and direction")
+        if self.tx_seq is not None and (isinstance(self.tx_seq, bool) or not isinstance(self.tx_seq, int)
+                                        or self.tx_seq < 0):
+            raise MeasurementError("tx_seq: a whole number of 0 or more")
         if self.type == "message" and self.delivery is None:
             raise MeasurementError("a message record needs its delivery status")
         object.__setattr__(self, "metrics", tuple(self.metrics))

@@ -90,9 +90,11 @@ def test_map_places_values_at_the_mobile_radio(client):
         m = client.get(f"{A}/experiments/{EXP}/map", params={"link": link}).json()
         assert m["mobile"] == "A" and m["coverage_inferred"] is False
         assert len({(p["lat"], p["lon"]) for p in m["points"]}) > 10        # along the route, not at the base
-        joined = sum(p["joined"] for p in m["points"])
-        # a_to_b is measured by B, so every value is joined to A by time; b_to_a mostly has A's own position
-        assert joined == len(m["points"]) if link == "a_to_b" else joined < len(m["points"]) / 4
+        # every value says how it was placed and how far off it can be; nothing beyond the limit is drawn
+        assert all(p["class"] in ("observed", "interpolated", "estimated") for p in m["points"])
+        assert all(0 < p["uncertainty_m"] <= m["policy"]["max_uncertainty_m"] for p in m["points"])
+        assert m["policy"]["profile"] == "urban"
+        assert sum(m["location"].values()) == len(m["points"]) + m["unplaced"] + m["filtered_out"]
         assert m["stations"]["A"]["stale"] and m["relative"]["stale"]       # synthetic time is long past
     assert m["unplaced"] >= 0 and m["markers"]
 

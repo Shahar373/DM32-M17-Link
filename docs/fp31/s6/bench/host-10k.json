@@ -1,0 +1,62 @@
+{
+  "machine": {
+    "system": "Linux",
+    "arch": "x86_64",
+    "python": "3.13.18",
+    "cpus": 4
+  },
+  "records": 10000,
+  "note": "this machine only; not a Raspberry Pi result",
+  "rss_start_mb": 23.7,
+  "rss_records_mb": 33.2,
+  "ingest_batched": {
+    "wall_s": 0.377,
+    "cpu_s": 0.351,
+    "records_per_s": 26525
+  },
+  "ingest_one_by_one": {
+    "wall_s": 0.731,
+    "cpu_s": 0.457,
+    "records_per_s": 2736
+  },
+  "db_bytes_per_record": 981,
+  "db_used_mb": 11.2,
+  "views": {
+    "summary": {
+      "wall_s": 0.419,
+      "cpu_s": 0.419,
+      "response_kb": 62.6
+    },
+    "map": {
+      "wall_s": 0.321,
+      "cpu_s": 0.321,
+      "response_kb": 18.1
+    },
+    "series": {
+      "wall_s": 0.165,
+      "cpu_s": 0.164,
+      "response_kb": 22.3
+    },
+    "events": {
+      "wall_s": 0.351,
+      "cpu_s": 0.349,
+      "response_kb": 49.9
+    },
+    "report": {
+      "wall_s": 0.757,
+      "cpu_s": 0.757,
+      "response_kb": 6.8
+    }
+  },
+  "rss_after_views_mb": 80.9,
+  "tile_reads_5000": {
+    "wall_s": 0.035,
+    "cpu_s": 0.035
+  },
+  "sdr_synthetic": {
+    "wall_s": 0.443,
+    "cpu_s": 0.442,
+    "samples_out": 4,
+    "note": "synthetic source; not RSP1B throughput"
+  }
+}

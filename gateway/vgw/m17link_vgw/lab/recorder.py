@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
 """Record a live session from what the gateway already publishes on its event bus. It only listens: nothing is asked
-of the radio, so recording adds no traffic on the serial line.
+of the radio, so recording adds no traffic on the serial line. A full or failing store stops the recording (with a
+reason); it never affects the gateway.
 
 The gateway's own radio is one end (``local``, default "B"); the field radio the other. Only values the events carry
-are recorded; frame counts, sync losses and mode are NOT in these events today, so those metrics are ``unavailable``
-(see docs/fp31/s6/requests/). ``radio.rx`` gives the link sample, ``position.new`` the field position,
-``message.state`` the delivery status of outgoing messages."""
+are recorded; what an event does not carry is ``unavailable``, never guessed. ``radio.rx`` gives the link sample,
+``voice.new`` a received call with its codec and the frames the receiver counted, ``position.new`` the field
+position, ``message.state`` the delivery status of outgoing messages."""
 from __future__ import annotations
 
 import logging
@@ -16,6 +17,8 @@ from m17link.telemetry import measure as M
 from .store import LabStore
 
 SOURCE = "vgw-events"
+MAX_CONSECUTIVE_ERRORS = 5
+CODEC_MODE = {"imbe_4400": "hd_live", "codec2_3200": "m17_3200", "codec2_1600": "m17_1600"}
 log = logging.getLogger(__name__)
 
 
@@ -33,6 +36,8 @@ class Recorder:
         self.experiment: Optional[str] = None
         self.counters = {"recorded": 0, "ignored": 0, "errors": 0}
         self._sent: dict = {}
+        self._failing = 0
+        self.stopped_reason: Optional[str] = None
 
     @property
     def inbound_link(self) -> str:
@@ -45,6 +50,7 @@ class Recorder:
     def start(self, experiment_id: str) -> None:
         self.store.get(experiment_id)
         self.experiment = experiment_id
+        self.stopped_reason, self._failing = None, 0
         self._sent.clear()
 
     def stop(self) -> None:
@@ -63,18 +69,49 @@ class Recorder:
             if rec is None:
                 self.counters["ignored"] += 1
                 return
-            self.counters["recorded"] += self.store.add([rec])["added"]
+            out = self.store.add([rec])
+            self.counters["recorded"] += out["added"]
+            self._failing = 0
+            if out["refused_full"]:
+                self.stopped_reason, self.experiment = "storage_full", None
+                log.warning("lab recorder stopped: storage is full")
         except Exception as e:  # noqa: BLE001
             self.counters["errors"] += 1
+            self._failing += 1
             log.warning("lab recorder: %s event refused: %s", getattr(ev, "type", "?"), e)
+            if self._failing >= MAX_CONSECUTIVE_ERRORS:
+                self.stopped_reason, self.experiment = "errors", None
 
     def _record(self, ev, type_, observer, link, utc, **kw) -> M.Record:
+        kw.setdefault("mode_requested", self.mode_requested)
         return M.Record(event_id=f"vgw:{self.boot_id}:{ev.seq}", experiment_id=self.experiment, type=type_,
-                        utc=float(utc), observer=observer, link=link, source=SOURCE, category=self.category,
-                        mode_requested=self.mode_requested, **kw)
+                        utc=float(utc), observer=observer, link=link, source=SOURCE, category=self.category, **kw)
+
+    def _voice(self, ev) -> Optional[M.Record]:
+        """A received call. Frame counts are the receiver's own, used only when the gateway accepted them."""
+        d = ev.data
+        if d.get("direction") != "in" or not self._peer(d.get("station_id", "")):
+            return None
+        stats = ((d.get("evidence") or {}).get("engine") or {}).get("stats") or {}
+        rx = stats.get("rx") or {}
+        span, ok = rx.get("frames_span"), rx.get("frames_ok")
+        if stats.get("rx_valid") and isinstance(span, int) and isinstance(ok, int) and 0 < span and ok <= span:
+            why = "lower bound: the end was not heard" if rx.get("tail_unknown", True) else None
+            ms = [M.metric("frames_expected", span, source=SOURCE, kind=M.DERIVED, why=why),
+                  M.metric("frames_received", ok, source=SOURCE),
+                  M.metric("frame_loss", round(1 - ok / span, 4), source=SOURCE, kind=M.DERIVED, why=why)]
+        else:
+            ms = [M.unavailable("frame_loss", source=SOURCE, why="the receiver reported no usable frame counts")]
+        codec = d.get("codec") if d.get("codec") in M.CODECS else None
+        at = d.get("created_at") or ev.ts
+        return self._record(ev, "voice", self.local, self.inbound_link, at, callsign=self.callsigns.get(self.local),
+                            metrics=tuple(ms), position=self._own_position(at), codec=codec,
+                            mode_effective=CODEC_MODE.get(codec))
 
     def _convert(self, ev) -> Optional[M.Record]:
         d = ev.data
+        if ev.type == "voice.new":
+            return self._voice(ev)
         if ev.type == "radio.rx":
             if not self._peer(d.get("src", "")):
                 return None
