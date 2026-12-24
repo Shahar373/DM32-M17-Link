@@ -120,6 +120,17 @@ class MessageService:
             n_held = self.db.execute("UPDATE messages SET held=1 WHERE state=? AND held=0", (QUEUED,)).rowcount
         return {"delivery_unknown": n_unknown, "held": n_held}
 
+    def hold_for_handover(self) -> int:
+        """The radio is lent to another program (C3): as after a restart, nothing is repeated by itself and what is queued
+        waits for an operator. Always, whatever ``hold_queued_after_restart`` says. -> messages held"""
+        for r in self.db.all("SELECT id, evidence FROM messages WHERE direction='out' AND state IN (?, ?)", (TRANSMITTED, QUEUED)):
+            rel = _ev(r).get("reliable")
+            if isinstance(rel, dict) and rel.get("awaiting"):
+                rel["awaiting"] = False
+                self._note(r["id"], "the radio was handed to another program while waiting for a receipt; nothing is repeated",
+                           {"reliable": rel, "delivery": "receipt_unknown"})
+        return self.db.execute("UPDATE messages SET held=1 WHERE state=? AND direction='out' AND held=0", (QUEUED,)).rowcount
+
     # ---- outbound ---------------------------------------------------------------------------------------------
     def create(self, station: str, text: str, *, origin: str, author: str = "", idempotency_key: str | None = None,
                tg_chat_id: int | None = None, tg_message_id: int | None = None, priority: str = "normal",

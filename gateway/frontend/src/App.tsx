@@ -8,6 +8,8 @@ import { Layout } from './components/Layout';
 import { Login } from './components/Login';
 import { Loading } from './components/ui';
 import { Dashboard } from './pages/Dashboard';
+import { FeatureHost } from './features/FeatureHost';
+import { FEATURES } from './features/registry';
 
 const MapPage = lazy(() => import('./pages/MapPage'));
 const Messages = lazy(() => import('./pages/Messages'));
@@ -64,6 +66,7 @@ export function App() {
           <Route path="/diagnostics" element={<Diagnostics />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/simulator" element={<Simulator />} />
+          {FEATURES.flatMap((f) => f.routes.map((r) => <Route key={r.path} path={r.path} element={<FeatureHost key={r.path} feature={f} page={r.component} />} />))}
           <Route path="*" element={<p className="p-6 text-muted">{t('err.notFound')}</p>} />
         </Routes>
       </Suspense>
