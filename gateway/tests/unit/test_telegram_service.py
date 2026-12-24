@@ -66,7 +66,8 @@ async def flush_all(g) -> None:
 
 
 def replies(g, chat: int) -> list[str]:
-    return [s["text"] for s in g.telegram.api.to(chat, "sendMessage")]
+    # Hebrew replies isolate callsigns and commands (U+2066/2069); the assertions read the words
+    return [s["text"].replace("\u2066", "").replace("\u2069", "") for s in g.telegram.api.to(chat, "sendMessage")]
 
 
 def outbox(g, state: str | None = None) -> list[dict]:
@@ -81,7 +82,7 @@ async def test_unauthorized_user_refused_once_and_counted(gw):
     await pump(gw)
     await flush_all(gw)
     assert gw.telegram.counters["unauthorized"] == 3
-    assert replies(gw, STRANGER) == ["Not authorized. / אין הרשאה."]
+    assert replies(gw, STRANGER) == ["אין הרשאה."]
     assert gw.db.scalar("SELECT COUNT(*) FROM messages") == 0
     assert gw.telegram.counters["cmd/status"] == 0
 
@@ -95,7 +96,7 @@ async def test_text_from_allowed_user_queued_for_route_station(gw):
     assert (m["station_id"], m["text"], m["origin"], m["state"]) == ("4X1ABC", "שלום מהטלגרם", "telegram", "QUEUED")
     assert m["author"] == "tg:Dana" and m["tg_chat_id"] == CHAT and m["tg_message_id"]
     await flush_all(gw)
-    assert any("Queued for 4X1ABC" in r for r in replies(gw, CHAT))
+    assert any("בתור ל-4X1ABC" in r for r in replies(gw, CHAT))
     assert gw.api.to(CHAT, "sendMessage")[-1]["reply_to"] == m["tg_message_id"]
 
 
@@ -116,8 +117,8 @@ async def test_send_command(gw):
     ms = gw.messages.list()
     assert [(m["station_id"], m["text"]) for m in ms] == [("4X5DEF", "נפגשים ב-10")]
     r = replies(gw, CHAT2)
-    assert any("Usage: /send" in x for x in r)
-    assert any(x.startswith("Not queued:") for x in r)
+    assert any("שימוש: /send" in x for x in r)
+    assert any(x.startswith("ההודעה לא נכנסה לתור:") for x in r)
 
 
 async def test_reply_to_forwarded_radio_message_routes_to_that_station(gw):
@@ -142,7 +143,7 @@ async def test_voice_note_queued(gw):
     assert (v["station_id"], v["origin"], v["state"], v["author"]) == ("4X1ABC", "telegram", "QUEUED", "tg:Dana")
     assert v["duration_s"] == pytest.approx(2.0, abs=0.1)
     await flush_all(gw)
-    assert any("Voice queued for 4X1ABC" in r for r in replies(gw, CHAT))
+    assert any("ההקלטה בתור ל-4X1ABC" in r for r in replies(gw, CHAT))
     # the same update again (replayed after a restart) does not queue a second voice message
     gw.api.replay({"update_id": 1, "message": {"message_id": 1, "voice": {"file_id": list(gw.api.files)[0],
                                                                            "duration": 2},
@@ -160,8 +161,8 @@ async def test_voice_note_over_limit_refused(gw):
     await flush_all(gw)
     assert gw.voice.list() == []
     r = replies(gw, CHAT)
-    assert any("longer than 30 s" in x for x in r)
-    assert any(x.startswith("Voice not queued") for x in r)
+    assert any("ארוכה מ-30 שניות" in x for x in r)
+    assert any(x.startswith("ההקלטה לא נכנסה לתור") for x in r)
 
 
 async def test_voice_in_chat_without_station(gw):
@@ -330,19 +331,19 @@ async def test_commands_reply(gw):
     await flush_all(gw)
     r = replies(gw, CHAT2)
     r = [x for x in r if not x.startswith("📻")]                       # forwarded radio traffic
-    assert r[0].startswith("M17Link Gateway (GW1TST)") and "Radio: simulator" in r[0] and "[SIMULATED]" in r[0]
-    assert "4X5DEF: heard" in r[1] and "position not shared" in r[1] and "km" not in r[1]     # sharing is off (review finding GW-07)
+    assert r[0].startswith("M17Link Gateway (GW1TST)") and "רדיו:" in r[0] and "[סימולציה]" in r[0]
+    assert "4X5DEF: נשמעה" in r[1] and "מיקום לא משותף" in r[1] and "km" not in r[1]     # sharing is off (review finding GW-07)
     assert r[2] == "4X5DEF: 42%"
-    assert "/send CALL text" in r[3]
+    assert "/send" in r[3] and "שער M17Link" in r[3]
     assert "/map" in r[4]
-    assert "sharing is disabled" in r[5]                               # location sharing off by default
-    assert r[6] == "Unknown command. /help"
+    assert "שיתוף מיקום כבוי" in r[5]                               # location sharing off by default
+    assert r[6] == "פקודה לא מוכרת. /help"
     assert gw.api.to(CHAT2, "sendLocation") == []
 
 
 async def test_help_in_hebrew():
-    from m17link_vgw.telegram.service import HELP_HE
-    assert "שער M17Link" in HELP_HE
+    from m17link_vgw.telegram.service import HELP
+    assert "שער M17Link" in HELP
 
 
 async def test_location_command_when_sharing_enabled(make_cfg):
@@ -353,7 +354,7 @@ async def test_location_command_when_sharing_enabled(make_cfg):
     api.user_says(USER, "/stations", chat_id=CHAT2)
     await pump(g)
     await flush_all(g)
-    assert "4X5DEF: VALID" in replies(g, CHAT2)[0] and "position valid" in replies(g, CHAT2)[-1] and "km" in replies(g, CHAT2)[-1]
+    assert "4X5DEF: מיקום עדכני" in replies(g, CHAT2)[0] and "מיקום עדכני" in replies(g, CHAT2)[-1] and "km" in replies(g, CHAT2)[-1]
     locs = api.to(CHAT2, "sendLocation")
     assert len(locs) == 1 and (locs[0]["lat"], locs[0]["lon"]) == (31.95, 35.05) and not locs[0]["live_period"]
     g.db.close()
@@ -377,7 +378,7 @@ async def test_arm_only_for_admins(make_cfg):
     assert g.gate.armed is False
     await flush_all(g)
     r = replies(g, CHAT)
-    assert r == ["Unknown command. /help", "TX armed.", "Unknown command. /help", "TX disarmed."]
+    assert r == ["פקודה לא מוכרת. /help", "השידור דרוך.", "פקודה לא מוכרת. /help", "השידור לא דרוך."]
     g.db.close()
 
 
@@ -388,7 +389,7 @@ async def test_arm_refused_when_tx_disabled(make_cfg):
     await pump(g)
     await flush_all(g)
     assert g.gate.armed is False
-    assert replies(g, CHAT)[0].startswith("Not armed:")
+    assert replies(g, CHAT)[0].startswith("לא נדרך:")
     g.db.close()
 
 

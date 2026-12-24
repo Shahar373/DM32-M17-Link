@@ -24,6 +24,7 @@ from ..radio.scheduler import RadioScheduler
 from ..radio.txgate import TxGate
 from ..services.system import NetworkMonitor, SystemMonitor
 from ..storage import Database
+from ..telegram import he as tg_he
 from .messages import MessageError, MessageService
 from .stations import StationService
 from .stopwords import stop_words
@@ -390,7 +391,7 @@ class Gateway:
             self.log("warning", "radio", f"radio {state}: {detail}")
             # Telegram hears about the outage once, not about every reconnect attempt (one per back-off step)
             if self.telegram and self._radio_down_since is None:
-                self.telegram.notify(f"Radio {state}: {detail}")
+                self.telegram.notify(f"הרדיו {tg_he.radio_state(state)}")
             if self._radio_down_since is None:
                 self._radio_down_since = time.time()
         elif state == "connected":
@@ -398,7 +399,7 @@ class Gateway:
                 mins = (time.time() - self._radio_down_since) / 60
                 self.log("info", "radio", f"radio connected again after {mins:.1f} min")
                 if self.telegram:
-                    self.telegram.notify(f"Radio connected again after {mins:.0f} min")
+                    self.telegram.notify(f"הרדיו חזר להתחבר אחרי {mins:.0f} דקות")
                 self._radio_down_since = None
             self.messages.kick()
 
@@ -419,7 +420,7 @@ class Gateway:
         if r["state"] != "pending":
             self.log("info" if ok else "error", "tx", f"stop ({r['reason']}): {words[0]}", r)
         if ok and self._stop_told == r["id"] and self.telegram:
-            self.telegram.notify(" / ".join(words))          # the good news after "not confirmed"
+            self.telegram.notify(words[1])          # the good news after "not confirmed"
         if not ok:
             self._stop_told = r["id"]
 

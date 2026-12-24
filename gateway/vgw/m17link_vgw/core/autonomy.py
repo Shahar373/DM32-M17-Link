@@ -38,6 +38,7 @@ import logging
 import time
 import uuid
 
+from ..telegram import he as tg_he
 from ..radio.txgate import PHYSICAL_AUTONOMY_AUTHORIZED, GateDecision
 
 log = logging.getLogger("m17link_vgw.autonomy")
@@ -151,8 +152,9 @@ class AutonomyManager:
         self.gw.log("warning", "autonomy",
                     f"autonomous session started by {by} ({source}) for {hours:g} h"
                     + (" [SIMULATION]" if not self.gw.backend.physical else ""))
-        self._notify(f"Autonomous session started by {by} for {hours:g} h"
-                     + (" [SIMULATION]" if not self.gw.backend.physical else "") + ". STOP: /inhibit or /autonomy stop")
+        self._notify(f"הסשן האוטונומי התחיל, על ידי {tg_he.ltr(by)}, ל-{hours:g} שעות"
+                     + (" [סימולציה]" if not self.gw.backend.physical else "")
+                     + f". עצירה: {tg_he.ltr('/inhibit')} או {tg_he.ltr('/autonomy stop')}")
         self._publish("started")
         self.gw.messages.kick()
         return self.status()
@@ -181,7 +183,9 @@ class AutonomyManager:
                + f". {s['tx']} transmissions, {s['airtime_s']:.0f} s on air. TX is disarmed"
                + (f"; {held} queued item(s) held for an operator" if held else "") + ".")
         self.gw.log("warning", "autonomy", txt, {"reason": reason, "session": s["id"]})
-        self._notify(txt)
+        self._notify(f"הסשן האוטונומי הסתיים: {tg_he.ENDED.get(reason) or tg_he.why(reason)}. {s['tx']} שידורים, "
+                     f"{s['airtime_s']:.0f} שניות באוויר. השידור לא דרוך"
+                     + (f"; {held} פריטים בתור מוחזקים לאישור" if held else "") + ".")
         self._publish("ended", reason=reason, detail=detail, by=by, held=held)
         return {"reason": reason, "held": held}
 
@@ -209,7 +213,7 @@ class AutonomyManager:
         if n:
             self.gw.log("warning", "autonomy", "the gateway restarted during an autonomous session: the session is "
                                                "ended and TX is disarmed")
-            self._notify("Gateway restarted during an autonomous session: session ended, TX disarmed.")
+            self._notify("השער הופעל מחדש בזמן סשן אוטונומי: הסשן הסתיים והשידור לא דרוך.")
         return n
 
     def start_loop(self) -> None:
@@ -310,7 +314,9 @@ class AutonomyManager:
                + (f"; CPU {m['temp_c']:.0f} °C" if m.get("temp_c") is not None else "")
                + (" [SIMULATION]" if not self.gw.backend.physical else ""))
         self.counters["heartbeats"] += 1
-        self._notify(txt)
+        self._notify(f"סשן אוטונומי: נותרו {left / 3600:.1f} שעות; {s['tx']} שידורים, {s['airtime_s']:.0f} שניות באוויר, "
+                     f"{s['tx_failed']} כשלים; בתור {self.gw.messages.queue_depth()} טקסט, {self.gw.voice.queue_depth()} קול; "
+                     f"רדיו {tg_he.radio_state(self.gw.backend.state)}" + (" [סימולציה]" if not self.gw.backend.physical else ""))
         self._publish("heartbeat", text=txt)
 
     # ---- traffic limits and the TX hooks -------------------------------------------------------------------------
