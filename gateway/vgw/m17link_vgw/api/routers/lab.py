@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from ...lab.recorder import Recorder
 from ...lab.service import LabService
-from ...lab.store import LabError
+from ...lab.store import LabError, LabStore
 
 
 class NewExperiment(BaseModel):

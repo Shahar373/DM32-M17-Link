@@ -107,3 +107,36 @@ def test_report_reconcile_sheet_research_storage(client):
     assert {p["class"] for p in only["points"]} <= {"observed"} and only["filtered_out"] > 0
     tight = client.get(f"{A}/experiments/{EXP}/map", params={"max_uncertainty_m": 1}).json()
     assert tight["points"] == [] and tight["unplaced"] > 0
+
+
+def test_build_as_the_loader_calls_it(tmp_path):
+    """``build(ctx)`` with the fields S4's FeatureContext documents (the loader itself lives on S4's branch)."""
+    import asyncio
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from m17link_vgw.api.routers import lab as lab_routes
+    from m17link_vgw.api.routers import maps as map_routes
+    from m17link_vgw.events import EventBus
+
+    gw = SimpleNamespace(bus=EventBus(), backend=SimpleNamespace(physical=False),
+                         stations=SimpleNamespace(get=lambda _c: {"allow_location": False}),
+                         gwpos=SimpleNamespace(current=lambda: SimpleNamespace(valid=False, source="none")))
+    cfg = SimpleNamespace(gateway=SimpleNamespace(data_dir=str(tmp_path), callsign="N0SYN-B"))
+    who = lambda: {"name": "t", "role": "admin"}
+    ctx = SimpleNamespace(gw=gw, cfg=cfg, viewer=who, admin=who, audit=lambda *a: None)
+    app = FastAPI()
+    app.include_router(lab_routes.build(ctx))
+    app.include_router(map_routes.build(ctx))
+    asyncio.run(lab_routes.startup(ctx))
+    with TestClient(app) as c:
+        exp = c.post(f"{A}/experiments", json={"name": "b"}).json()["id"]
+        assert c.post(f"{A}/experiments/{exp}/record").status_code == 200
+        gw.bus.publish("radio.rx", {"src": "4X1ABC", "signal": {}, "at": 100.0})
+        assert c.get(f"{A}/experiments/{exp}/summary").json()["categories"] == ["SIMULATION"]
+        assert c.get("/api/v1/maps/offline").json()["any_available"] is True
+        assert c.get("/api/v1/maps/offline/demo-natural-earth/check").json()["tiles"] > 0
+        assert c.get("/api/v1/maps/offline/nope/check").status_code == 404
+    asyncio.run(lab_routes.shutdown(ctx))
+    assert (tmp_path / "lab.sqlite3").is_file()
