@@ -1,0 +1,112 @@
+condition,sent,rule,inputs,hours,decided,wrong_class,wrong_class_upper95,missed,missed_share,missed_upper95,right_within_1s,false,false_per_input_upper95,false_per_hour,false_per_hour_upper95
+"late entry, 43-50 dB-Hz",hd,2 agree + place,4000,1.21,3991,0,7.50e-04,9,0.0022,3.92e-03,0.9978,,,,
+"late entry, 43-50 dB-Hz",mbe24r3,2 agree + place,4000,1.21,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+"late entry, 43-50 dB-Hz",c16x2,2 agree + place,4000,1.21,3994,0,7.50e-04,6,0.0015,2.96e-03,0.9985,,,,
+1 to 4 dB under the 90 % point,hd,2 agree + place,4000,1.21,3544,0,8.45e-04,456,0.114,1.23e-01,0.886,,,,
+1 to 4 dB under the 90 % point,mbe24r3,2 agree + place,4000,1.21,2061,0,1.45e-03,1939,0.4848,4.98e-01,0.515,,,,
+1 to 4 dB under the 90 % point,c16x2,2 agree + place,4000,1.21,1615,0,1.85e-03,2385,0.5962,6.09e-01,0.4038,,,,
+offset to 2 kHz,hd,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+offset to 2 kHz,mbe24r3,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+offset to 2 kHz,c16x2,2 agree + place,4000,1.21,3966,0,7.55e-04,34,0.0085,1.13e-02,0.9915,,,,
+clock error to 100 ppm,hd,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+clock error to 100 ppm,mbe24r3,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+clock error to 100 ppm,c16x2,2 agree + place,4000,1.21,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+only 3 to 10 frames sent,hd,2 agree + place,4000,1.06,3988,0,7.51e-04,12,0.003,4.86e-03,0.997,,,,
+only 3 to 10 frames sent,mbe24r3,2 agree + place,4000,1.05,3952,0,7.58e-04,48,0.012,1.52e-02,0.988,,,,
+only 3 to 10 frames sent,c16x2,2 agree + place,4000,1.05,3870,0,7.74e-04,130,0.0325,3.75e-02,0.9675,,,,
+co-channel M17 3 to 9 dB down,hd,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+co-channel M17 3 to 9 dB down,mbe24r3,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+co-channel M17 3 to 9 dB down,c16x2,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+fading 10 Hz,hd,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+fading 10 Hz,mbe24r3,2 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+fading 10 Hz,c16x2,2 agree + place,4000,1.21,3997,0,7.49e-04,3,0.0008,1.94e-03,0.9992,,,,
+header sent but jammed,hd,2 agree + place,4000,1.38,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+header sent but jammed,mbe24r3,2 agree + place,4000,1.38,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+header sent but jammed,c16x2,2 agree + place,4000,1.38,3997,0,7.49e-04,3,0.0008,1.94e-03,0.9992,,,,
+right after another mode,hd,2 agree + place,4000,2.25,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+right after another mode,mbe24r3,2 agree + place,4000,2.25,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+right after another mode,c16x2,2 agree + place,4000,2.25,4000,0,7.49e-04,0,0.0,7.49e-04,0.9995,,,,
+noise only,none of ours,2 agree + place,4000,11.12,2,,,,,,,2,1.57e-03,0.18,0.566
+standard M17 voice,none of ours,2 agree + place,4000,11.47,4,,,,,,,4,2.29e-03,0.349,0.798
+random four-level,none of ours,2 agree + place,4000,11.12,6,,,,,,,6,2.96e-03,0.54,1.065
+random two-level,none of ours,2 agree + place,4000,11.12,305,,,,,,,305,8.35e-02,27.433,30.161
+"robust data, voice sync",none of ours,2 agree + place,4000,12.81,361,,,,,,,361,9.81e-02,28.175,30.739
+"robust data, data sync",none of ours,2 agree + place,4000,12.81,313,,,,,,,313,8.56e-02,24.429,26.825
+FM tones,none of ours,2 agree + place,4000,11.12,1,,,,,,,1,1.19e-03,0.09,0.427
+ALL OWN,all,2 agree + place,108000,35.79,102972,0,2.91e-05,5028,0.0466,4.76e-02,0.9534,,,,
+"ALL OWN at or above the 90 % point, whole calls",all,2 agree + place,60000,21.76,59958,0,5.00e-05,42,0.0007,9.05e-04,0.9993,,,,
+ALL OTHER,none of ours,2 agree + place,28000,81.57,992,,,,,,,992,3.73e-02,12.161,12.816
+"late entry, 43-50 dB-Hz",hd,3 agree + place,4000,1.21,3973,0,7.54e-04,27,0.0068,9.30e-03,0.9932,,,,
+"late entry, 43-50 dB-Hz",mbe24r3,3 agree + place,4000,1.21,3998,0,7.49e-04,2,0.0005,1.57e-03,0.9995,,,,
+"late entry, 43-50 dB-Hz",c16x2,3 agree + place,4000,1.21,3993,0,7.50e-04,7,0.0018,3.28e-03,0.9982,,,,
+1 to 4 dB under the 90 % point,hd,3 agree + place,4000,1.21,3348,0,8.94e-04,652,0.163,1.73e-01,0.8365,,,,
+1 to 4 dB under the 90 % point,mbe24r3,3 agree + place,4000,1.21,1812,0,1.65e-03,2188,0.547,5.60e-01,0.453,,,,
+1 to 4 dB under the 90 % point,c16x2,3 agree + place,4000,1.21,1371,0,2.18e-03,2629,0.6573,6.70e-01,0.3428,,,,
+offset to 2 kHz,hd,3 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+offset to 2 kHz,mbe24r3,3 agree + place,4000,1.21,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+offset to 2 kHz,c16x2,3 agree + place,4000,1.21,3959,0,7.56e-04,41,0.0102,1.33e-02,0.9898,,,,
+clock error to 100 ppm,hd,3 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+clock error to 100 ppm,mbe24r3,3 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+clock error to 100 ppm,c16x2,3 agree + place,4000,1.21,3998,0,7.49e-04,2,0.0005,1.57e-03,0.9995,,,,
+only 3 to 10 frames sent,hd,3 agree + place,4000,1.06,3938,0,7.60e-04,62,0.0155,1.91e-02,0.9845,,,,
+only 3 to 10 frames sent,mbe24r3,3 agree + place,4000,1.05,3843,0,7.79e-04,157,0.0393,4.47e-02,0.9608,,,,
+only 3 to 10 frames sent,c16x2,3 agree + place,4000,1.05,3728,0,8.03e-04,272,0.068,7.49e-02,0.932,,,,
+co-channel M17 3 to 9 dB down,hd,3 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+co-channel M17 3 to 9 dB down,mbe24r3,3 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+co-channel M17 3 to 9 dB down,c16x2,3 agree + place,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+fading 10 Hz,hd,3 agree + place,4000,1.21,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+fading 10 Hz,mbe24r3,3 agree + place,4000,1.21,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+fading 10 Hz,c16x2,3 agree + place,4000,1.21,3996,0,7.49e-04,4,0.001,2.29e-03,0.999,,,,
+header sent but jammed,hd,3 agree + place,4000,1.38,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+header sent but jammed,mbe24r3,3 agree + place,4000,1.38,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+header sent but jammed,c16x2,3 agree + place,4000,1.38,3997,0,7.49e-04,3,0.0008,1.94e-03,0.9992,,,,
+right after another mode,hd,3 agree + place,4000,2.25,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+right after another mode,mbe24r3,3 agree + place,4000,2.25,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+right after another mode,c16x2,3 agree + place,4000,2.25,4000,0,7.49e-04,0,0.0,7.49e-04,0.9992,,,,
+noise only,none of ours,3 agree + place,4000,11.12,0,,,,,,,0,7.49e-04,0.0,0.269
+standard M17 voice,none of ours,3 agree + place,4000,11.47,0,,,,,,,0,7.49e-04,0.0,0.261
+random four-level,none of ours,3 agree + place,4000,11.12,0,,,,,,,0,7.49e-04,0.0,0.269
+random two-level,none of ours,3 agree + place,4000,11.12,2,,,,,,,2,1.57e-03,0.18,0.566
+"robust data, voice sync",none of ours,3 agree + place,4000,12.81,5,,,,,,,5,2.63e-03,0.39,0.821
+"robust data, data sync",none of ours,3 agree + place,4000,12.81,3,,,,,,,3,1.94e-03,0.234,0.605
+FM tones,none of ours,3 agree + place,4000,11.12,0,,,,,,,0,7.49e-04,0.0,0.269
+ALL OWN,all,3 agree + place,108000,35.79,101950,0,2.94e-05,6050,0.056,5.72e-02,0.9439,,,,
+"ALL OWN at or above the 90 % point, whole calls",all,3 agree + place,60000,21.76,59946,0,5.00e-05,54,0.0009,1.13e-03,0.999,,,,
+ALL OTHER,none of ours,3 agree + place,28000,81.57,10,,,,,,,10,6.06e-04,0.123,0.208
+"late entry, 43-50 dB-Hz",hd,2 agree + place + strict,4000,1.21,3991,0,7.50e-04,9,0.0022,3.92e-03,0.9978,,,,
+"late entry, 43-50 dB-Hz",mbe24r3,2 agree + place + strict,4000,1.21,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+"late entry, 43-50 dB-Hz",c16x2,2 agree + place + strict,4000,1.21,3994,0,7.50e-04,6,0.0015,2.96e-03,0.9985,,,,
+1 to 4 dB under the 90 % point,hd,2 agree + place + strict,4000,1.21,3544,0,8.45e-04,456,0.114,1.23e-01,0.886,,,,
+1 to 4 dB under the 90 % point,mbe24r3,2 agree + place + strict,4000,1.21,1783,0,1.68e-03,2217,0.5543,5.67e-01,0.4458,,,,
+1 to 4 dB under the 90 % point,c16x2,2 agree + place + strict,4000,1.21,1461,0,2.05e-03,2539,0.6347,6.47e-01,0.3652,,,,
+offset to 2 kHz,hd,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+offset to 2 kHz,mbe24r3,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+offset to 2 kHz,c16x2,2 agree + place + strict,4000,1.21,3965,0,7.55e-04,35,0.0088,1.16e-02,0.9912,,,,
+clock error to 100 ppm,hd,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+clock error to 100 ppm,mbe24r3,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+clock error to 100 ppm,c16x2,2 agree + place + strict,4000,1.21,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+only 3 to 10 frames sent,hd,2 agree + place + strict,4000,1.06,3988,0,7.51e-04,12,0.003,4.86e-03,0.997,,,,
+only 3 to 10 frames sent,mbe24r3,2 agree + place + strict,4000,1.05,3947,0,7.59e-04,53,0.0132,1.66e-02,0.9868,,,,
+only 3 to 10 frames sent,c16x2,2 agree + place + strict,4000,1.05,3868,0,7.74e-04,132,0.033,3.80e-02,0.967,,,,
+co-channel M17 3 to 9 dB down,hd,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+co-channel M17 3 to 9 dB down,mbe24r3,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+co-channel M17 3 to 9 dB down,c16x2,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+fading 10 Hz,hd,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+fading 10 Hz,mbe24r3,2 agree + place + strict,4000,1.21,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+fading 10 Hz,c16x2,2 agree + place + strict,4000,1.21,3997,0,7.49e-04,3,0.0008,1.94e-03,0.9992,,,,
+header sent but jammed,hd,2 agree + place + strict,4000,1.38,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+header sent but jammed,mbe24r3,2 agree + place + strict,4000,1.38,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+header sent but jammed,c16x2,2 agree + place + strict,4000,1.38,3997,0,7.49e-04,3,0.0008,1.94e-03,0.9992,,,,
+right after another mode,hd,2 agree + place + strict,4000,2.25,4000,0,7.49e-04,0,0.0,7.49e-04,1.0,,,,
+right after another mode,mbe24r3,2 agree + place + strict,4000,2.25,3999,0,7.49e-04,1,0.0002,1.19e-03,0.9998,,,,
+right after another mode,c16x2,2 agree + place + strict,4000,2.25,4000,0,7.49e-04,0,0.0,7.49e-04,0.9995,,,,
+noise only,none of ours,2 agree + place + strict,4000,11.12,0,,,,,,,0,7.49e-04,0.0,0.269
+standard M17 voice,none of ours,2 agree + place + strict,4000,11.47,0,,,,,,,0,7.49e-04,0.0,0.261
+random four-level,none of ours,2 agree + place + strict,4000,11.12,0,,,,,,,0,7.49e-04,0.0,0.269
+random two-level,none of ours,2 agree + place + strict,4000,11.12,0,,,,,,,0,7.49e-04,0.0,0.269
+"robust data, voice sync",none of ours,2 agree + place + strict,4000,12.81,1,,,,,,,1,1.19e-03,0.078,0.37
+"robust data, data sync",none of ours,2 agree + place + strict,4000,12.81,0,,,,,,,0,7.49e-04,0.0,0.234
+FM tones,none of ours,2 agree + place + strict,4000,11.12,0,,,,,,,0,7.49e-04,0.0,0.269
+ALL OWN,all,2 agree + place + strict,108000,35.79,102532,0,2.92e-05,5468,0.0506,5.17e-02,0.9494,,,,
+"ALL OWN at or above the 90 % point, whole calls",all,2 agree + place + strict,60000,21.76,59957,0,5.00e-05,43,0.0007,9.24e-04,0.9992,,,,
+ALL OTHER,none of ours,2 agree + place + strict,28000,81.57,1,,,,,,,1,1.69e-04,0.012,0.058

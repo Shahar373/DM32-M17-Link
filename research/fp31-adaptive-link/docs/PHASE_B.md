@@ -10,7 +10,7 @@
 3. **Falling back to text and position is worth having, as an offer.** With long-range voice, 81 % of turns are understood by voice alone and 88 to 89 % with the fallback; with HD voice 61 % and 83 to 87 %.
 4. **Only the peer can tell me that my voice fails.** Silence must never take voice away.
 5. **Robust data works without the hint.** At equal tries it reaches 6 to 7 dB lower than FP3, at equal airtime 3 to 6 dB in steady noise and **about nothing in slow fading**.
-6. **Recognition was less safe than Phase A said:** two-level signals can open a false Codec2 1600 call. A tighter limit stopped it in small samples (below).
+6. **Recognition was less safe than Phase A said:** two-level signals open about 25 false calls an hour under its rule. A tighter opening limit brings 992 false openings in 82 hours down to 1. No mode was taken for another in 102,532 calls.
 
 ## Audio Lab and owner pilot
 
@@ -50,10 +50,24 @@ C/N0 for 90 %, dB-Hz (lower is better). FP3 is the published curve plus the chan
 
 ## Service A: recognising the mode
 
-**The large run is not finished; this section is preliminary.** From small samples only: with "two frames that agree in mode and place", robust-data bursts opened a false Codec2 1600 call in 4 of 30
-inputs of five bursts. Chance voice-sync patterns inside two-level data pass CRC-6 with 23 to 29 repaired bits, where the limit is 34. Allowing at most 22 to *open* a call gave 0 of 24, with the same
-number of decisions in 24 late entries a mode. The header alone: 16 of 900,000 damaged headers were accepted wrongly, one of them naming a known voice mode
-([recognition_header.csv](../results/recognition_header.csv)). No bounds are claimed until the large run is in.
+New seeds: 108,000 transmissions of our modes in nine difficult conditions, and 28,000 inputs (82 hours) that are none of them ([recognition_hard.csv](../results/recognition_hard.csv)).
+Late entry, no header used. The three errors have different denominators and are never added up. Upper bounds are one-sided 95 %.
+
+| Rule for opening | wrong class, of those decided | missed: whole calls at or above the 90 % point | missed: all nine conditions | false openings, other inputs |
+|---|---|---|---|---|
+| 2 frames agree in mode and place (Phase A) | 0 of 102,972 (under 2.9e-5) | 42 of 60,000 (under 9.1e-4) | 4.7 % | **992 in 82 h** |
+| 3 agree | 0 of 101,950 (under 2.9e-5) | 54 (under 1.1e-3) | 5.6 % | 10 |
+| **2 agree, and few repaired bits** | 0 of 102,532 (under 2.9e-5) | 43 (under 9.2e-4) | 5.1 % | **1** (under 0.06 an hour over this mix) |
+
+* **Phase A's rule fails on two-level signals:** 24 to 28 false calls an hour on random two-level symbols and on our own robust data, whichever sync word the data uses. Chance voice-sync patterns pass the CRC-6 with 23 to 29
+  repaired bits, where the limit is 34. On M17 voice, noise, four-level symbols and tones it had 0.1 to 0.5 an hour.
+* **Remedy:** to *open* a call allow at most 22 repaired bits for Codec2 1600, 45 for MBE 2400, 40 for HD; to follow it keep the old limits. The limits were set on 24 other pieces of signal, not tuned on this run.
+  It costs calls only under the threshold: MBE 2400 1 to 4 dB below its 90 % point is missed in 55 % instead of 48 %, Codec2 1600 in 63 % instead of 60 %.
+* **Misses are where they should be:** 11 to 63 % at 1 to 4 dB under the 90 % point, 0.3 to 3.3 % when only 3 to 10 frames are sent, 0.9 % for Codec2 1600 with offsets to 2 kHz, at most 0.2 % elsewhere (late entry, clock error to
+  100 ppm, a co-channel signal 3 to 9 dB down, 10 Hz fading, a jammed header, right after another mode).
+* **The header alone** ([recognition_header.csv](../results/recognition_header.csv)): 900,000 headers with 15 to 50 % wrong channel bits; 16 accepted wrongly, 1 of them naming a voice mode we know. At 20 % errors the bound is 3.2e-5 a header.
+* Per single condition and mode the bound on a wrong class is 7.5e-4 or more: 1e-4 (AR-4) is shown for the mix, **not for each condition**. And all of it is the modem code on a computer. **This does not make a receiver ready**; steps 3 and 6 of the
+  [hardware plan](HARDWARE_PLAN.md) do.
 
 ## Service B: an advisor
 
@@ -150,7 +164,7 @@ The last column is the same for all: **a working text fallback levels out the di
 ```sh
 python -m pytest -q tests                                                   # with and without the modem probe
 python bench/blind.py messages && python bench/blind.py bursts noise        # 3 + 17 minutes on 4 cores; needs the probe
-python bench/recognition_hard.py header 150 && python bench/recognition_hard.py 4      # needs the probe
+python bench/recognition_hard.py header 150 && python bench/recognition_hard.py 4      # needs the probe; 37 minutes
 python bench/service.py check fallback advice                               # 5 minutes
 python bench/quality.py                                                     # 3 minutes; "value ratio" alone: a second
 cd audiolab && python -m s5lab.design                                       # power table

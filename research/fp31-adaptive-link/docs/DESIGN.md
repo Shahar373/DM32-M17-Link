@@ -46,6 +46,8 @@ OPEN --one decoder only--> end word, or 12 bad frames in a row --> IDLE
 | **two that agree on mode and place** | **0** (bound 1.0e-4) | **0** (bound 3.0e-4) | 99.9 % |
 | three | 0 | 0 | 99.7 % |
 
+**Phase B:** this rule opens falsely on two-level signals. Opening needs tighter limits on repaired bits, see service A in [PHASE_B.md](PHASE_B.md).
+
 FP3 opens an HD call on *one* frame and stays muted until the identity is complete, so its first row is not heard by the user.
 
 ## Controllers
