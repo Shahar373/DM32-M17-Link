@@ -1,0 +1,29 @@
+input,hours,threshold,openings,openings_per_hour,per_hour_upper95,frames_accepted_at_0.30,highest_correlation
+noise,2.0,0.3,1049,524.44,551.87,0,0.393
+noise,2.0,0.35,18,9.0,13.34,0,0.393
+noise,2.0,0.4,0,0.0,1.5,0,0.393
+noise,2.0,0.45,0,0.0,1.5,0,0.393
+random four-level symbols,2.0,0.3,2226,1112.88,1152.47,0,0.4
+random four-level symbols,2.0,0.35,51,25.5,32.2,0,0.4
+random four-level symbols,2.0,0.4,1,0.5,2.37,0,0.4
+random four-level symbols,2.0,0.45,0,0.0,1.5,0,0.4
+random two-level symbols,2.0,0.3,2726,1362.86,1406.58,0,0.422
+random two-level symbols,2.0,0.35,72,36.0,43.79,0,0.422
+random two-level symbols,2.0,0.4,4,2.0,4.58,0,0.422
+random two-level symbols,2.0,0.45,0,0.0,1.5,0,0.422
+FM speech-like tone sweep,2.0,0.3,1740,869.91,905.0,0,0.375
+FM speech-like tone sweep,2.0,0.35,5,2.5,5.26,0,0.375
+FM speech-like tone sweep,2.0,0.4,0,0.0,1.5,0,0.375
+FM speech-like tone sweep,2.0,0.45,0,0.0,1.5,0,0.375
+HD voice,2.06,0.3,2348,1142.32,1181.87,0,0.421
+HD voice,2.06,0.35,66,32.11,39.41,0,0.421
+HD voice,2.06,0.4,1,0.49,2.31,0,0.421
+HD voice,2.06,0.45,0,0.0,1.46,0,0.421
+standard M17 voice,2.04,0.3,2425,1187.49,1227.93,0,0.419
+standard M17 voice,2.04,0.35,58,28.4,35.34,0,0.419
+standard M17 voice,2.04,0.4,2,0.98,3.08,0,0.419
+standard M17 voice,2.04,0.45,0,0.0,1.47,0,0.419
+long-range voice,2.06,0.3,2376,1155.95,1195.72,0,0.395
+long-range voice,2.06,0.35,64,31.14,38.34,0,0.395
+long-range voice,2.06,0.4,0,0.0,1.46,0,0.395
+long-range voice,2.06,0.45,0,0.0,1.46,0,0.395

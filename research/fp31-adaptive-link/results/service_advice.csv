@@ -1,0 +1,209 @@
+scenario,voice_in_use,advice_from,turns,no_advice,says_HD,HD_advice_right,says_long_range,long_range_advice_though_HD_was_fine,long_range_really_better,HD_was_fine,of_these_HD_advised,changes_per_10min
+strong static,HD,"peer's report, 2 clean turns, 3 % / 10 %",2714,0.0295,0.941,1.0,0.0295,1.0,0.0,1.0,0.941,2.0
+strong static,HD,"peer's report, 3 clean turns, 1 % / 10 %",2714,0.0295,0.9116,1.0,0.059,1.0,0.0,1.0,0.9116,2.0
+strong static,HD,"peer's report, 3 clean turns, 30 s apart",2714,0.0295,0.9116,1.0,0.059,1.0,0.0,1.0,0.9116,2.0
+strong static,HD,own reception (counterexample),2714,0.0147,0.9853,1.0,0.0,,,1.0,0.9853,0.0
+strong static,LR,"peer's report, 2 clean turns, 3 % / 10 %",2714,0.0295,0.941,1.0,0.0295,1.0,0.0,1.0,0.941,2.0
+strong static,LR,"peer's report, 3 clean turns, 1 % / 10 %",2714,0.0295,0.9116,1.0,0.059,1.0,0.0,1.0,0.9116,2.0
+strong static,LR,"peer's report, 3 clean turns, 30 s apart",2714,0.0295,0.9116,1.0,0.059,1.0,0.0,1.0,0.9116,2.0
+strong static,LR,own reception (counterexample),2714,0.0147,0.9853,1.0,0.0,,,1.0,0.9853,0.0
+weak static,HD,"peer's report, 2 clean turns, 3 % / 10 %",2698,0.0297,0.0,,0.9703,0.0,0.9977,0.0,,0.0
+weak static,HD,"peer's report, 3 clean turns, 1 % / 10 %",2698,0.0297,0.0,,0.9703,0.0,0.9977,0.0,,0.0
+weak static,HD,"peer's report, 3 clean turns, 30 s apart",2698,0.0297,0.0,,0.9703,0.0,0.9977,0.0,,0.0
+weak static,HD,own reception (counterexample),2698,0.0148,0.0,,0.9852,0.0,0.9977,0.0,,0.0
+weak static,LR,"peer's report, 2 clean turns, 3 % / 10 %",2698,0.0297,0.0,,0.9703,0.0,0.9977,0.0,,0.0
+weak static,LR,"peer's report, 3 clean turns, 1 % / 10 %",2698,0.0297,0.0,,0.9703,0.0,0.9977,0.0,,0.0
+weak static,LR,"peer's report, 3 clean turns, 30 s apart",2698,0.0297,0.0,,0.9703,0.0,0.9977,0.0,,0.0
+weak static,LR,own reception (counterexample),2698,0.0148,0.0,,0.9852,0.0,0.9977,0.0,,0.0
+very weak static,HD,"peer's report, 2 clean turns, 3 % / 10 %",2703,0.1028,0.0,,0.8972,0.0,0.0231,0.0,,0.0
+very weak static,HD,"peer's report, 3 clean turns, 1 % / 10 %",2703,0.1028,0.0,,0.8972,0.0,0.0231,0.0,,0.0
+very weak static,HD,"peer's report, 3 clean turns, 30 s apart",2703,0.1028,0.0,,0.8972,0.0,0.0231,0.0,,0.0
+very weak static,HD,own reception (counterexample),2703,0.0155,0.0,,0.9845,0.0,0.0229,0.0,,0.0
+very weak static,LR,"peer's report, 2 clean turns, 3 % / 10 %",2703,0.0296,0.0,,0.9704,0.0,0.0229,0.0,,0.0
+very weak static,LR,"peer's report, 3 clean turns, 1 % / 10 %",2703,0.0296,0.0,,0.9704,0.0,0.0229,0.0,,0.0
+very weak static,LR,"peer's report, 3 clean turns, 30 s apart",2703,0.0296,0.0,,0.9704,0.0,0.0229,0.0,,0.0
+very weak static,LR,own reception (counterexample),2703,0.0148,0.0,,0.9852,0.0,0.0229,0.0,,0.0
+gradual separation,HD,"peer's report, 2 clean turns, 3 % / 10 %",2718,0.1957,0.4871,0.8792,0.3171,0.1415,0.5197,0.5026,0.8521,4.4
+gradual separation,HD,"peer's report, 3 clean turns, 1 % / 10 %",2718,0.1957,0.4511,0.8793,0.3532,0.2167,0.4792,0.5026,0.7892,4.05
+gradual separation,HD,"peer's report, 3 clean turns, 30 s apart",2718,0.1957,0.4525,0.8772,0.3517,0.2165,0.478,0.5026,0.7899,4.15
+gradual separation,HD,own reception (counterexample),2718,0.1332,0.4647,0.9762,0.4021,0.0851,0.5261,0.5026,0.9026,3.35
+gradual separation,LR,"peer's report, 2 clean turns, 3 % / 10 %",2718,0.1104,0.4868,0.8798,0.4029,0.1114,0.411,0.5026,0.8521,4.4
+gradual separation,LR,"peer's report, 3 clean turns, 1 % / 10 %",2718,0.1104,0.4507,0.88,0.4389,0.1744,0.3873,0.5026,0.7892,4.05
+gradual separation,LR,"peer's report, 3 clean turns, 30 s apart",2718,0.1104,0.4522,0.8779,0.4375,0.1741,0.386,0.5026,0.7899,4.15
+gradual separation,LR,own reception (counterexample),2718,0.0508,0.4647,0.9762,0.4845,0.0706,0.4374,0.5026,0.9026,3.35
+threshold oscillation,HD,"peer's report, 2 clean turns, 3 % / 10 %",2725,0.0294,0.0136,0.0,0.9571,0.3313,0.6074,0.3262,0.0,1.72
+threshold oscillation,HD,"peer's report, 3 clean turns, 1 % / 10 %",2725,0.0294,0.0,,0.9706,0.3267,0.6117,0.3262,0.0,0.0
+threshold oscillation,HD,"peer's report, 3 clean turns, 30 s apart",2725,0.0294,0.0,,0.9706,0.3267,0.6117,0.3262,0.0,0.0
+threshold oscillation,HD,own reception (counterexample),2725,0.0147,0.2191,0.5846,0.7662,0.2543,0.6681,0.3262,0.3926,28.58
+threshold oscillation,LR,"peer's report, 2 clean turns, 3 % / 10 %",2725,0.0294,0.0136,0.0,0.9571,0.3313,0.6074,0.3262,0.0,1.72
+threshold oscillation,LR,"peer's report, 3 clean turns, 1 % / 10 %",2725,0.0294,0.0,,0.9706,0.3267,0.6117,0.3262,0.0,0.0
+threshold oscillation,LR,"peer's report, 3 clean turns, 30 s apart",2725,0.0294,0.0,,0.9706,0.3267,0.6117,0.3262,0.0,0.0
+threshold oscillation,LR,own reception (counterexample),2725,0.0147,0.2191,0.5846,0.7662,0.2543,0.6681,0.3262,0.3926,28.58
+asymmetric 6 dB,HD,"peer's report, 2 clean turns, 3 % / 10 %",2711,0.0295,0.4729,1.0,0.4976,0.0311,0.9526,0.5031,0.9399,1.05
+asymmetric 6 dB,HD,"peer's report, 3 clean turns, 1 % / 10 %",2711,0.0295,0.4574,1.0,0.5131,0.0604,0.9238,0.5031,0.9091,1.05
+asymmetric 6 dB,HD,"peer's report, 3 clean turns, 30 s apart",2711,0.0295,0.4574,1.0,0.5131,0.0604,0.9238,0.5031,0.9091,1.05
+asymmetric 6 dB,HD,own reception (counterexample),2711,0.0148,0.4969,0.0,0.4884,1.0,0.0,0.5031,0.0,0.0
+asymmetric 6 dB,LR,"peer's report, 2 clean turns, 3 % / 10 %",2711,0.0295,0.4729,1.0,0.4976,0.0311,0.9526,0.5031,0.9399,1.05
+asymmetric 6 dB,LR,"peer's report, 3 clean turns, 1 % / 10 %",2711,0.0295,0.4578,1.0,0.5127,0.0597,0.9245,0.5031,0.9098,1.05
+asymmetric 6 dB,LR,"peer's report, 3 clean turns, 30 s apart",2711,0.0295,0.4578,1.0,0.5127,0.0597,0.9245,0.5031,0.9098,1.05
+asymmetric 6 dB,LR,own reception (counterexample),2711,0.0148,0.4969,0.0,0.4884,1.0,0.0,0.5031,0.0,0.0
+"asymmetric, shadowed",HD,"peer's report, 2 clean turns, 3 % / 10 %",2719,0.0467,0.5469,0.8305,0.4064,0.4163,0.391,0.6521,0.6966,8.75
+"asymmetric, shadowed",HD,"peer's report, 3 clean turns, 1 % / 10 %",2719,0.0467,0.4244,0.8709,0.5289,0.4798,0.3567,0.6521,0.5668,5.38
+"asymmetric, shadowed",HD,"peer's report, 3 clean turns, 30 s apart",2719,0.0467,0.4527,0.866,0.5006,0.4622,0.3666,0.6521,0.6012,6.0
+"asymmetric, shadowed",HD,own reception (counterexample),2719,0.0188,0.6782,0.596,0.3031,0.7646,0.1553,0.6521,0.6199,14.75
+"asymmetric, shadowed",LR,"peer's report, 2 clean turns, 3 % / 10 %",2719,0.036,0.5469,0.8325,0.4171,0.4153,0.3898,0.6521,0.6983,8.8
+"asymmetric, shadowed",LR,"peer's report, 3 clean turns, 1 % / 10 %",2719,0.036,0.4277,0.8702,0.5362,0.4781,0.3573,0.6521,0.5708,5.32
+"asymmetric, shadowed",LR,"peer's report, 3 clean turns, 30 s apart",2719,0.036,0.4549,0.865,0.509,0.4617,0.3663,0.6521,0.6035,5.95
+"asymmetric, shadowed",LR,own reception (counterexample),2719,0.0169,0.6723,0.5968,0.3108,0.7598,0.1609,0.6521,0.6153,14.82
+shadowing 6 dB,HD,"peer's report, 2 clean turns, 3 % / 10 %",2720,0.0577,0.4662,0.6696,0.4761,0.5398,0.2873,0.5879,0.531,14.18
+shadowing 6 dB,HD,"peer's report, 3 clean turns, 1 % / 10 %",2720,0.0577,0.2801,0.6837,0.6621,0.5702,0.2682,0.5879,0.3258,8.18
+shadowing 6 dB,HD,"peer's report, 3 clean turns, 30 s apart",2720,0.0577,0.3353,0.6743,0.607,0.5651,0.2744,0.5879,0.3846,9.72
+shadowing 6 dB,HD,own reception (counterexample),2720,0.0232,0.6875,0.7465,0.2893,0.2313,0.4333,0.5879,0.873,18.08
+shadowing 6 dB,LR,"peer's report, 2 clean turns, 3 % / 10 %",2720,0.0467,0.4581,0.683,0.4952,0.5197,0.2947,0.5879,0.5322,14.12
+shadowing 6 dB,LR,"peer's report, 3 clean turns, 1 % / 10 %",2720,0.0467,0.2757,0.6973,0.6776,0.5578,0.2713,0.5879,0.3271,8.2
+shadowing 6 dB,LR,"peer's report, 3 clean turns, 30 s apart",2720,0.0467,0.3261,0.6877,0.6272,0.5516,0.2761,0.5879,0.3815,9.82
+shadowing 6 dB,LR,own reception (counterexample),2720,0.0195,0.6673,0.7658,0.3132,0.2207,0.4225,0.5879,0.8693,18.65
+slow fading 1 Hz,HD,"peer's report, 2 clean turns, 3 % / 10 %",2718,0.0294,0.0007,0.0,0.9698,0.0353,0.5804,0.0357,0.0,0.1
+slow fading 1 Hz,HD,"peer's report, 3 clean turns, 1 % / 10 %",2718,0.0294,0.0,,0.9706,0.0353,0.5807,0.0357,0.0,0.0
+slow fading 1 Hz,HD,"peer's report, 3 clean turns, 30 s apart",2718,0.0294,0.0,,0.9706,0.0353,0.5807,0.0357,0.0,0.0
+slow fading 1 Hz,HD,own reception (counterexample),2718,0.0147,0.9834,0.0355,0.0018,0.0,0.6,0.0357,0.9794,0.22
+slow fading 1 Hz,LR,"peer's report, 2 clean turns, 3 % / 10 %",2718,0.0294,0.0007,0.0,0.9698,0.0353,0.5804,0.0357,0.0,0.1
+slow fading 1 Hz,LR,"peer's report, 3 clean turns, 1 % / 10 %",2718,0.0294,0.0,,0.9706,0.0353,0.5807,0.0357,0.0,0.0
+slow fading 1 Hz,LR,"peer's report, 3 clean turns, 30 s apart",2718,0.0294,0.0,,0.9706,0.0353,0.5807,0.0357,0.0,0.0
+slow fading 1 Hz,LR,own reception (counterexample),2718,0.0147,0.9834,0.0355,0.0018,0.0,0.6,0.0357,0.9794,0.22
+fast fading 10 Hz,HD,"peer's report, 2 clean turns, 3 % / 10 %",2710,0.0295,0.0,,0.9705,0.0008,0.9867,0.0007,0.0,0.0
+fast fading 10 Hz,HD,"peer's report, 3 clean turns, 1 % / 10 %",2710,0.0295,0.0,,0.9705,0.0008,0.9867,0.0007,0.0,0.0
+fast fading 10 Hz,HD,"peer's report, 3 clean turns, 30 s apart",2710,0.0295,0.0,,0.9705,0.0008,0.9867,0.0007,0.0,0.0
+fast fading 10 Hz,HD,own reception (counterexample),2710,0.0148,0.9841,0.0007,0.0011,0.0,1.0,0.0007,1.0,0.15
+fast fading 10 Hz,LR,"peer's report, 2 clean turns, 3 % / 10 %",2710,0.0295,0.0,,0.9705,0.0008,0.9867,0.0007,0.0,0.0
+fast fading 10 Hz,LR,"peer's report, 3 clean turns, 1 % / 10 %",2710,0.0295,0.0,,0.9705,0.0008,0.9867,0.0007,0.0,0.0
+fast fading 10 Hz,LR,"peer's report, 3 clean turns, 30 s apart",2710,0.0295,0.0,,0.9705,0.0008,0.9867,0.0007,0.0,0.0
+fast fading 10 Hz,LR,own reception (counterexample),2710,0.0148,0.9841,0.0007,0.0011,0.0,1.0,0.0007,1.0,0.15
+burst losses,HD,"peer's report, 2 clean turns, 3 % / 10 %",2747,0.0291,0.0502,0.2754,0.9206,0.2365,0.0071,0.2381,0.0581,4.75
+burst losses,HD,"peer's report, 3 clean turns, 1 % / 10 %",2747,0.0291,0.008,0.3182,0.9629,0.2378,0.0076,0.2381,0.0107,0.72
+burst losses,HD,"peer's report, 3 clean turns, 30 s apart",2747,0.0291,0.0138,0.2632,0.957,0.2381,0.0076,0.2381,0.0153,1.32
+burst losses,HD,own reception (counterexample),2747,0.0146,0.9687,0.239,0.0167,0.1957,0.0,0.2381,0.9725,2.17
+burst losses,LR,"peer's report, 2 clean turns, 3 % / 10 %",2747,0.0291,0.0502,0.2754,0.9206,0.2365,0.0071,0.2381,0.0581,4.75
+burst losses,LR,"peer's report, 3 clean turns, 1 % / 10 %",2747,0.0291,0.008,0.3182,0.9629,0.2378,0.0076,0.2381,0.0107,0.72
+burst losses,LR,"peer's report, 3 clean turns, 30 s apart",2747,0.0291,0.0138,0.2632,0.957,0.2381,0.0076,0.2381,0.0153,1.32
+burst losses,LR,own reception (counterexample),2747,0.0146,0.9687,0.239,0.0167,0.1957,0.0,0.2381,0.9725,2.17
+interference 7 s in 35 s,HD,"peer's report, 2 clean turns, 3 % / 10 %",2736,0.0296,0.2504,0.5431,0.72,0.6391,0.0015,0.6111,0.2225,14.6
+interference 7 s in 35 s,HD,"peer's report, 3 clean turns, 1 % / 10 %",2736,0.0296,0.1327,0.5482,0.8377,0.6248,0.0017,0.6111,0.119,7.6
+interference 7 s in 35 s,HD,"peer's report, 3 clean turns, 30 s apart",2736,0.0296,0.1327,0.5482,0.8377,0.6248,0.0017,0.6111,0.119,7.6
+interference 7 s in 35 s,HD,own reception (counterexample),2736,0.015,0.9408,0.5963,0.0442,0.9917,0.0,0.6111,0.9181,5.78
+interference 7 s in 35 s,LR,"peer's report, 2 clean turns, 3 % / 10 %",2736,0.0296,0.2507,0.5437,0.7197,0.6389,0.0015,0.6111,0.2231,14.6
+interference 7 s in 35 s,LR,"peer's report, 3 clean turns, 1 % / 10 %",2736,0.0296,0.1334,0.5479,0.837,0.6249,0.0017,0.6111,0.1196,7.62
+interference 7 s in 35 s,LR,"peer's report, 3 clean turns, 30 s apart",2736,0.0296,0.1334,0.5479,0.837,0.6249,0.0017,0.6111,0.1196,7.62
+interference 7 s in 35 s,LR,own reception (counterexample),2736,0.015,0.9408,0.5963,0.0442,0.9917,0.0,0.6111,0.9181,5.78
+random interference at one end,HD,"peer's report, 2 clean turns, 3 % / 10 %",2734,0.0293,0.6094,0.8914,0.3614,0.5607,0.3634,0.7718,0.7038,10.0
+random interference at one end,HD,"peer's report, 3 clean turns, 1 % / 10 %",2734,0.0293,0.5271,0.9362,0.4437,0.5688,0.3586,0.7718,0.6393,5.42
+random interference at one end,HD,"peer's report, 3 clean turns, 30 s apart",2734,0.0293,0.5274,0.9355,0.4433,0.5693,0.3581,0.7718,0.6393,5.48
+random interference at one end,HD,own reception (counterexample),2734,0.0146,0.8713,0.7418,0.1141,1.0,0.0,0.7718,0.8374,11.18
+random interference at one end,LR,"peer's report, 2 clean turns, 3 % / 10 %",2734,0.0293,0.6156,0.8883,0.3552,0.5602,0.3646,0.7718,0.7085,9.8
+random interference at one end,LR,"peer's report, 3 clean turns, 1 % / 10 %",2734,0.0293,0.53,0.9351,0.4407,0.5676,0.3602,0.7718,0.6422,5.32
+random interference at one end,LR,"peer's report, 3 clean turns, 30 s apart",2734,0.0293,0.5307,0.9338,0.44,0.5686,0.3591,0.7718,0.6422,5.42
+random interference at one end,LR,own reception (counterexample),2734,0.0146,0.8691,0.7412,0.1163,1.0,0.0,0.7718,0.8346,11.42
+frequency offset 1200 Hz,HD,"peer's report, 2 clean turns, 3 % / 10 %",2724,0.0294,0.0,,0.9706,0.0023,0.9974,0.0022,0.0,0.0
+frequency offset 1200 Hz,HD,"peer's report, 3 clean turns, 1 % / 10 %",2724,0.0294,0.0,,0.9706,0.0023,0.9974,0.0022,0.0,0.0
+frequency offset 1200 Hz,HD,"peer's report, 3 clean turns, 30 s apart",2724,0.0294,0.0,,0.9706,0.0023,0.9974,0.0022,0.0,0.0
+frequency offset 1200 Hz,HD,own reception (counterexample),2724,0.0147,0.0,,0.9853,0.0022,0.9974,0.0022,0.0,0.0
+frequency offset 1200 Hz,LR,"peer's report, 2 clean turns, 3 % / 10 %",2724,0.0294,0.0,,0.9706,0.0023,0.9974,0.0022,0.0,0.0
+frequency offset 1200 Hz,LR,"peer's report, 3 clean turns, 1 % / 10 %",2724,0.0294,0.0,,0.9706,0.0023,0.9974,0.0022,0.0,0.0
+frequency offset 1200 Hz,LR,"peer's report, 3 clean turns, 30 s apart",2724,0.0294,0.0,,0.9706,0.0023,0.9974,0.0022,0.0,0.0
+frequency offset 1200 Hz,LR,own reception (counterexample),2724,0.0147,0.0,,0.9853,0.0022,0.9974,0.0022,0.0,0.0
+clock mismatch 50 ppm,HD,"peer's report, 2 clean turns, 3 % / 10 %",2722,0.0294,0.0,,0.9706,0.229,0.7623,0.2289,0.0,0.0
+clock mismatch 50 ppm,HD,"peer's report, 3 clean turns, 1 % / 10 %",2722,0.0294,0.0,,0.9706,0.229,0.7623,0.2289,0.0,0.0
+clock mismatch 50 ppm,HD,"peer's report, 3 clean turns, 30 s apart",2722,0.0294,0.0,,0.9706,0.229,0.7623,0.2289,0.0,0.0
+clock mismatch 50 ppm,HD,own reception (counterexample),2722,0.0147,0.0,,0.9853,0.2297,0.7617,0.2289,0.0,0.0
+clock mismatch 50 ppm,LR,"peer's report, 2 clean turns, 3 % / 10 %",2722,0.0294,0.0,,0.9706,0.229,0.7623,0.2289,0.0,0.0
+clock mismatch 50 ppm,LR,"peer's report, 3 clean turns, 1 % / 10 %",2722,0.0294,0.0,,0.9706,0.229,0.7623,0.2289,0.0,0.0
+clock mismatch 50 ppm,LR,"peer's report, 3 clean turns, 30 s apart",2722,0.0294,0.0,,0.9706,0.229,0.7623,0.2289,0.0,0.0
+clock mismatch 50 ppm,LR,own reception (counterexample),2722,0.0147,0.0,,0.9853,0.2297,0.7617,0.2289,0.0,0.0
+missing feedback 50 %,HD,"peer's report, 2 clean turns, 3 % / 10 %",2703,0.2605,0.3818,0.7287,0.3578,0.5605,0.2844,0.6289,0.4424,9.28
+missing feedback 50 %,HD,"peer's report, 3 clean turns, 1 % / 10 %",2703,0.2605,0.2568,0.7277,0.4828,0.6046,0.2582,0.6289,0.2971,6.9
+missing feedback 50 %,HD,"peer's report, 3 clean turns, 30 s apart",2703,0.2605,0.2775,0.7307,0.4621,0.5973,0.2626,0.6289,0.3224,7.18
+missing feedback 50 %,HD,own reception (counterexample),2703,0.0207,0.7111,0.7784,0.2682,0.2469,0.4207,0.6289,0.88,17.18
+missing feedback 50 %,LR,"peer's report, 2 clean turns, 3 % / 10 %",2703,0.2453,0.3777,0.7297,0.377,0.5496,0.2836,0.6289,0.4382,9.32
+missing feedback 50 %,LR,"peer's report, 3 clean turns, 1 % / 10 %",2703,0.2453,0.2568,0.7291,0.498,0.5936,0.26,0.6289,0.2976,6.95
+missing feedback 50 %,LR,"peer's report, 3 clean turns, 30 s apart",2703,0.2453,0.2775,0.732,0.4772,0.586,0.2643,0.6289,0.3229,7.22
+missing feedback 50 %,LR,own reception (counterexample),2703,0.0174,0.6911,0.7955,0.2915,0.2398,0.4162,0.6289,0.8741,17.9
+missing feedback 100 %,HD,"peer's report, 2 clean turns, 3 % / 10 %",2721,1.0,0.0,,0.0,,,0.6248,0.0,0.0
+missing feedback 100 %,HD,"peer's report, 3 clean turns, 1 % / 10 %",2721,1.0,0.0,,0.0,,,0.6248,0.0,0.0
+missing feedback 100 %,HD,"peer's report, 3 clean turns, 30 s apart",2721,1.0,0.0,,0.0,,,0.6248,0.0,0.0
+missing feedback 100 %,HD,own reception (counterexample),2721,0.0224,0.7053,0.778,0.2723,0.251,0.413,0.6248,0.8782,17.88
+missing feedback 100 %,LR,"peer's report, 2 clean turns, 3 % / 10 %",2721,1.0,0.0,,0.0,,,0.6248,0.0,0.0
+missing feedback 100 %,LR,"peer's report, 3 clean turns, 1 % / 10 %",2721,1.0,0.0,,0.0,,,0.6248,0.0,0.0
+missing feedback 100 %,LR,"peer's report, 3 clean turns, 30 s apart",2721,1.0,0.0,,0.0,,,0.6248,0.0,0.0
+missing feedback 100 %,LR,own reception (counterexample),2721,0.0191,0.6843,0.7938,0.2966,0.2491,0.4027,0.6248,0.8694,18.23
+delayed feedback,HD,"peer's report, 2 clean turns, 3 % / 10 %",2700,0.133,0.3967,0.6209,0.4704,0.5724,0.3016,0.5685,0.4332,13.2
+delayed feedback,HD,"peer's report, 3 clean turns, 1 % / 10 %",2700,0.133,0.243,0.6082,0.6241,0.5893,0.2861,0.5685,0.2599,7.62
+delayed feedback,HD,"peer's report, 3 clean turns, 30 s apart",2700,0.133,0.2781,0.6059,0.5889,0.5893,0.2868,0.5685,0.2964,8.93
+delayed feedback,HD,own reception (counterexample),2700,0.0204,0.6696,0.7223,0.31,0.2533,0.4444,0.5685,0.8508,20.27
+delayed feedback,LR,"peer's report, 2 clean turns, 3 % / 10 %",2700,0.1104,0.3981,0.6112,0.4915,0.569,0.3067,0.5685,0.428,13.3
+delayed feedback,LR,"peer's report, 3 clean turns, 1 % / 10 %",2700,0.1104,0.2463,0.5955,0.6433,0.5849,0.2913,0.5685,0.258,7.72
+delayed feedback,LR,"peer's report, 3 clean turns, 30 s apart",2700,0.1104,0.2811,0.5942,0.6085,0.5849,0.2915,0.5685,0.2938,9.0
+delayed feedback,LR,own reception (counterexample),2700,0.0189,0.65,0.7373,0.3311,0.2506,0.4396,0.5685,0.843,20.98
+corrupted feedback 20 %,HD,"peer's report, 2 clean turns, 3 % / 10 %",2743,0.0693,0.4338,0.6714,0.4969,0.5437,0.2979,0.5972,0.4878,13.25
+corrupted feedback 20 %,HD,"peer's report, 3 clean turns, 1 % / 10 %",2743,0.0693,0.2698,0.6514,0.661,0.5836,0.2736,0.5972,0.2943,8.72
+corrupted feedback 20 %,HD,"peer's report, 3 clean turns, 30 s apart",2743,0.0693,0.319,0.6583,0.6117,0.5745,0.2795,0.5972,0.3516,10.38
+corrupted feedback 20 %,HD,own reception (counterexample),2743,0.0171,0.6894,0.7435,0.2935,0.2621,0.4522,0.5972,0.8584,19.75
+corrupted feedback 20 %,LR,"peer's report, 2 clean turns, 3 % / 10 %",2743,0.0638,0.4254,0.6812,0.5108,0.5346,0.3019,0.5972,0.4853,13.28
+corrupted feedback 20 %,LR,"peer's report, 3 clean turns, 1 % / 10 %",2743,0.0638,0.2658,0.6584,0.6704,0.5786,0.2762,0.5972,0.293,8.8
+corrupted feedback 20 %,LR,"peer's report, 3 clean turns, 30 s apart",2743,0.0638,0.3135,0.6663,0.6227,0.5685,0.2828,0.5972,0.3498,10.45
+corrupted feedback 20 %,LR,own reception (counterexample),2743,0.0164,0.6715,0.759,0.3121,0.2558,0.4486,0.5972,0.8535,20.4
+simultaneous changes,HD,"peer's report, 2 clean turns, 3 % / 10 %",2730,0.0293,0.2806,0.5,0.6901,0.4167,0.5669,0.4374,0.3208,18.3
+simultaneous changes,HD,"peer's report, 3 clean turns, 1 % / 10 %",2730,0.0293,0.1366,0.1716,0.8341,0.4848,0.4967,0.4374,0.0536,14.6
+simultaneous changes,HD,"peer's report, 3 clean turns, 30 s apart",2730,0.0293,0.1399,0.1702,0.8308,0.4863,0.4956,0.4374,0.0544,15.0
+simultaneous changes,HD,own reception (counterexample),2730,0.0147,0.511,0.7756,0.4744,0.0757,0.8965,0.4374,0.9062,18.75
+simultaneous changes,LR,"peer's report, 2 clean turns, 3 % / 10 %",2730,0.0293,0.2835,0.4935,0.6872,0.419,0.5645,0.4374,0.3199,18.3
+simultaneous changes,LR,"peer's report, 3 clean turns, 1 % / 10 %",2730,0.0293,0.1366,0.1689,0.8341,0.4853,0.4963,0.4374,0.0528,14.52
+simultaneous changes,LR,"peer's report, 3 clean turns, 30 s apart",2730,0.0293,0.1403,0.1697,0.8304,0.4865,0.4954,0.4374,0.0544,14.95
+simultaneous changes,LR,own reception (counterexample),2730,0.0147,0.5103,0.776,0.4751,0.0763,0.8959,0.4374,0.9054,18.75
+reboot of either radio,HD,"peer's report, 2 clean turns, 3 % / 10 %",2702,0.0496,0.8331,0.9538,0.1173,0.9968,0.0,0.9445,0.8413,9.1
+reboot of either radio,HD,"peer's report, 3 clean turns, 1 % / 10 %",2702,0.0496,0.7509,0.9487,0.1995,0.9981,0.0,0.9445,0.7543,9.1
+reboot of either radio,HD,"peer's report, 3 clean turns, 30 s apart",2702,0.0496,0.7509,0.9487,0.1995,0.9981,0.0,0.9445,0.7543,9.1
+reboot of either radio,HD,own reception (counterexample),2702,0.0344,0.9656,0.9598,0.0,,,0.9445,0.9812,0.0
+reboot of either radio,LR,"peer's report, 2 clean turns, 3 % / 10 %",2702,0.0496,0.8331,0.9538,0.1173,0.9968,0.0,0.9445,0.8413,9.1
+reboot of either radio,LR,"peer's report, 3 clean turns, 1 % / 10 %",2702,0.0496,0.7509,0.9487,0.1995,0.9981,0.0,0.9445,0.7543,9.1
+reboot of either radio,LR,"peer's report, 3 clean turns, 30 s apart",2702,0.0496,0.7509,0.9487,0.1995,0.9981,0.0,0.9445,0.7543,9.1
+reboot of either radio,LR,own reception (counterexample),2702,0.0344,0.9656,0.9598,0.0,,,0.9445,0.9812,0.0
+"long silence, then PTT",HD,"peer's report, 2 clean turns, 3 % / 10 %",1209,0.3309,0.1944,1.0,0.4748,0.4077,0.5854,0.5864,0.3315,8.07
+"long silence, then PTT",HD,"peer's report, 3 clean turns, 1 % / 10 %",1209,0.3309,0.0538,1.0,0.6154,0.543,0.4516,0.5864,0.0917,3.1
+"long silence, then PTT",HD,"peer's report, 3 clean turns, 30 s apart",1209,0.3309,0.0538,1.0,0.6154,0.543,0.4516,0.5864,0.0917,3.1
+"long silence, then PTT",HD,own reception (counterexample),1209,0.1654,0.4847,1.0,0.3499,0.0071,0.9835,0.5864,0.8265,8.0
+"long silence, then PTT",LR,"peer's report, 2 clean turns, 3 % / 10 %",1209,0.3309,0.1944,1.0,0.4748,0.4077,0.5854,0.5864,0.3315,8.07
+"long silence, then PTT",LR,"peer's report, 3 clean turns, 1 % / 10 %",1209,0.3309,0.0538,1.0,0.6154,0.543,0.4516,0.5864,0.0917,3.1
+"long silence, then PTT",LR,"peer's report, 3 clean turns, 30 s apart",1209,0.3309,0.0538,1.0,0.6154,0.543,0.4516,0.5864,0.0917,3.1
+"long silence, then PTT",LR,own reception (counterexample),1209,0.1654,0.4847,1.0,0.3499,0.0071,0.9835,0.5864,0.8265,8.0
+complete loss and recovery,HD,"peer's report, 2 clean turns, 3 % / 10 %",2730,0.1886,0.7385,0.9082,0.0729,1.0,0.0,0.7894,0.8497,6.05
+complete loss and recovery,HD,"peer's report, 3 clean turns, 1 % / 10 %",2730,0.1886,0.6795,0.9003,0.1319,1.0,0.0,0.7894,0.7749,6.05
+complete loss and recovery,HD,"peer's report, 3 clean turns, 30 s apart",2730,0.1886,0.6795,0.9003,0.1319,1.0,0.0,0.7894,0.7749,6.05
+complete loss and recovery,HD,own reception (counterexample),2730,0.1432,0.8568,0.9021,0.0,,,0.7894,0.9791,0.0
+complete loss and recovery,LR,"peer's report, 2 clean turns, 3 % / 10 %",2730,0.1886,0.7385,0.9082,0.0729,1.0,0.0,0.7894,0.8497,6.05
+complete loss and recovery,LR,"peer's report, 3 clean turns, 1 % / 10 %",2730,0.1886,0.6795,0.9003,0.1319,1.0,0.0,0.7894,0.7749,6.05
+complete loss and recovery,LR,"peer's report, 3 clean turns, 30 s apart",2730,0.1886,0.6795,0.9003,0.1319,1.0,0.0,0.7894,0.7749,6.05
+complete loss and recovery,LR,own reception (counterexample),2730,0.1432,0.8568,0.9021,0.0,,,0.7894,0.9791,0.0
+one direction dead,HD,"peer's report, 2 clean turns, 3 % / 10 %",2697,1.0,0.0,,0.0,,,0.5039,0.0,0.0
+one direction dead,HD,"peer's report, 3 clean turns, 1 % / 10 %",2697,1.0,0.0,,0.0,,,0.5039,0.0,0.0
+one direction dead,HD,"peer's report, 3 clean turns, 30 s apart",2697,1.0,0.0,,0.0,,,0.5039,0.0,0.0
+one direction dead,HD,own reception (counterexample),2697,0.5039,0.4961,0.0,0.0,,,0.5039,0.0,0.0
+one direction dead,LR,"peer's report, 2 clean turns, 3 % / 10 %",2697,1.0,0.0,,0.0,,,0.5039,0.0,0.0
+one direction dead,LR,"peer's report, 3 clean turns, 1 % / 10 %",2697,1.0,0.0,,0.0,,,0.5039,0.0,0.0
+one direction dead,LR,"peer's report, 3 clean turns, 30 s apart",2697,1.0,0.0,,0.0,,,0.5039,0.0,0.0
+one direction dead,LR,own reception (counterexample),2697,0.5039,0.4961,0.0,0.0,,,0.5039,0.0,0.0
+one FP3 peer,HD,"peer's report, 2 clean turns, 3 % / 10 %",1380,1.0,0.0,,0.0,,,0.7319,0.0,0.0
+one FP3 peer,HD,"peer's report, 3 clean turns, 1 % / 10 %",1380,1.0,0.0,,0.0,,,0.7319,0.0,0.0
+one FP3 peer,HD,"peer's report, 3 clean turns, 30 s apart",1380,1.0,0.0,,0.0,,,0.7319,0.0,0.0
+one FP3 peer,HD,own reception (counterexample),1380,0.029,0.7399,0.8492,0.2312,0.3542,0.0,0.7319,0.8584,8.35
+one FP3 peer,LR,"peer's report, 2 clean turns, 3 % / 10 %",1380,1.0,0.0,,0.0,,,0.7319,0.0,0.0
+one FP3 peer,LR,"peer's report, 3 clean turns, 1 % / 10 %",1380,1.0,0.0,,0.0,,,0.7319,0.0,0.0
+one FP3 peer,LR,"peer's report, 3 clean turns, 30 s apart",1380,1.0,0.0,,0.0,,,0.7319,0.0,0.0
+one FP3 peer,LR,own reception (counterexample),1380,0.029,0.7399,0.8492,0.2312,0.3542,0.0,0.7319,0.8584,8.35
+ALL,HD,"peer's report, 2 clean turns, 3 % / 10 %",65114,0.1713,0.2919,0.8309,0.5368,0.2554,0.5268,0.4672,0.5191,5.55
+ALL,HD,"peer's report, 3 clean turns, 1 % / 10 %",65114,0.1713,0.2318,0.8601,0.5969,0.302,0.4901,0.4672,0.4268,3.62
+ALL,HD,"peer's report, 3 clean turns, 30 s apart",65114,0.1713,0.2401,0.8528,0.5885,0.297,0.4939,0.4672,0.4384,3.88
+ALL,HD,own reception (counterexample),65114,0.0507,0.6048,0.6002,0.3445,0.2151,0.5707,0.4672,0.777,7.78
+ALL,LR,"peer's report, 2 clean turns, 3 % / 10 %",65114,0.162,0.2914,0.8319,0.5465,0.2524,0.5197,0.4672,0.519,5.55
+ALL,LR,"peer's report, 3 clean turns, 1 % / 10 %",65114,0.162,0.2319,0.8607,0.6061,0.2984,0.4846,0.4672,0.4272,3.62
+ALL,LR,"peer's report, 3 clean turns, 30 s apart",65114,0.162,0.2399,0.8537,0.5981,0.2936,0.4881,0.4672,0.4384,3.89
+ALL,LR,own reception (counterexample),65114,0.0466,0.6003,0.603,0.3531,0.2129,0.5617,0.4672,0.7748,7.91

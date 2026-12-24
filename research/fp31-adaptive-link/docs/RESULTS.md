@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Results, criteria and failure cases
 
+Phase A, unchanged. Later evidence, and what it changes: [PHASE_B.md](PHASE_B.md).
+
 All SIMULATION. Tables: [TABLES.md](../results/TABLES.md). Verdicts: [acceptance.csv](../results/acceptance.csv).
 
 ## How it was simulated

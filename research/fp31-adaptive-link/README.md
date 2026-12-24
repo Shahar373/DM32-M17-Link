@@ -3,6 +3,11 @@
 
 Session S5, 2026-12-24. **HOST and SIMULATION only.** No radio was flashed, keyed or connected, and no production file imports this directory.
 
+> **Phase B** (same day): [Audio Lab in Hebrew](audiolab/README_HE.md) · [results](docs/PHASE_B.md) · [five objectives](docs/OBJECTIVES.md) ·
+> [Hebrew word test, revision 2](docs/HEBREW_WORD_TEST_V2.md). It keeps the answer below for switching, shows that Phase A's objective could not have decided for quality, tests
+> text and position as a fallback, drops the hint from robust data, and **corrects one point**: point 5 below holds for the inputs it names, but two-level signals could open a false call, so opening needs a tighter limit.
+> No person has listened yet. The rest of this page is Phase A as it was.
+
 ## Answer
 
 **Do not build automatic mode adaptation for FP3.2. Build a long-range voice mode the sender picks by hand, which the other radio recognises by itself,
@@ -80,7 +85,7 @@ It does not fit `m17link-fp3-full`: 1,800 B of flash are left there. See [docs/R
 ## Read next
 
 [Prior evidence](docs/PRIOR_EVIDENCE.md) · [design and state machines](docs/DESIGN.md) · [results, criteria and failure cases](docs/RESULTS.md) ·
-[resources](docs/RESOURCES.md) · [hardware plan](docs/HARDWARE_PLAN.md) · [Hebrew word test](docs/HEBREW_WORD_TEST.md)
+[Phase B](docs/PHASE_B.md) · [resources](docs/RESOURCES.md) · [hardware plan](docs/HARDWARE_PLAN.md) · [Hebrew word test](docs/HEBREW_WORD_TEST.md)
 
 ## Run it
 

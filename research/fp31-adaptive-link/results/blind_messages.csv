@@ -1,0 +1,401 @@
+channel,cn0_dbhz,message,how,exchanges,delivered,confirmed,delivered_but_unknown_to_sender,seconds_median,seconds_p95,forward_airtime_s,all_airtime_s
+steady,38,position,"blind, 1 tries",100,0.0,0.0,0.0,,,0.82,0.82
+steady,38,position,"blind, 2 tries",100,0.06,0.0,0.06,2.49,2.49,1.65,1.67
+steady,38,position,"blind, 4 tries",100,0.82,0.0,0.82,4.16,5.83,3.3,3.74
+steady,38,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+steady,38,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.4
+steady,38,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+steady,38,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.0
+steady,38,position,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,4.6,4.6
+steady,39,position,"blind, 1 tries",100,0.0,0.0,0.0,,,0.82,0.82
+steady,39,position,"blind, 2 tries",100,0.75,0.19,0.56,2.29,2.49,1.65,1.91
+steady,39,position,"blind, 4 tries",100,1.0,0.49,0.51,2.29,3.96,2.84,3.59
+steady,39,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+steady,39,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.4
+steady,39,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+steady,39,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.0
+steady,39,position,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,4.6,4.6
+steady,40,position,"blind, 1 tries",100,0.29,0.21,0.08,0.82,0.82,0.82,0.93
+steady,40,position,"blind, 2 tries",100,1.0,0.72,0.28,1.89,2.1,1.48,1.85
+steady,40,position,"blind, 4 tries",100,1.0,0.94,0.06,1.89,2.1,1.81,2.33
+steady,40,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+steady,40,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.4
+steady,40,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+steady,40,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.0
+steady,40,position,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,4.6,4.6
+steady,41,position,"blind, 1 tries",100,0.93,0.9,0.03,0.82,0.82,0.82,1.15
+steady,41,position,"blind, 2 tries",100,1.0,0.98,0.02,0.82,1.89,0.91,1.26
+steady,41,position,"blind, 4 tries",100,1.0,1.0,0.0,0.82,1.89,0.92,1.29
+steady,41,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+steady,41,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.4
+steady,41,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+steady,41,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.0
+steady,41,position,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,4.6,4.6
+steady,42,position,"blind, 1 tries",100,1.0,1.0,0.0,0.62,0.62,0.82,1.17
+steady,42,position,"blind, 2 tries",100,1.0,1.0,0.0,0.62,0.62,0.82,1.17
+steady,42,position,"blind, 4 tries",100,1.0,1.0,0.0,0.62,0.62,0.82,1.17
+steady,42,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+steady,42,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.4
+steady,42,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+steady,42,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.0
+steady,42,position,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,4.6,4.6
+steady,43,position,"blind, 1 tries",100,1.0,1.0,0.0,0.42,0.62,0.82,1.17
+steady,43,position,"blind, 2 tries",100,1.0,1.0,0.0,0.42,0.62,0.82,1.17
+steady,43,position,"blind, 4 tries",100,1.0,1.0,0.0,0.42,0.62,0.82,1.17
+steady,43,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+steady,43,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.41
+steady,43,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+steady,43,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.01
+steady,43,position,"FP3, airtime of 4 blind tries",100,0.01,0.0,0.01,13.04,13.04,4.51,4.58
+steady,44,position,"blind, 1 tries",100,1.0,1.0,0.0,0.42,0.42,0.82,1.17
+steady,44,position,"blind, 2 tries",100,1.0,1.0,0.0,0.42,0.42,0.82,1.17
+steady,44,position,"blind, 4 tries",100,1.0,1.0,0.0,0.42,0.42,0.82,1.17
+steady,44,position,"FP3, 1 tries",100,0.02,0.0,0.02,0.2,0.2,0.2,0.23
+steady,44,position,"FP3, 2 tries",100,0.03,0.0,0.03,1.02,1.02,0.39,0.47
+steady,44,position,"FP3, 4 tries",100,0.2,0.04,0.16,1.02,2.66,0.75,0.88
+steady,44,position,"FP3, airtime of 1 blind tries",100,0.21,0.08,0.13,1.8,3.48,0.91,1.07
+steady,44,position,"FP3, airtime of 4 blind tries",100,0.74,0.46,0.28,8.84,16.61,3.29,3.85
+steady,45,position,"blind, 1 tries",100,1.0,1.0,0.0,0.22,0.42,0.82,1.17
+steady,45,position,"blind, 2 tries",100,1.0,1.0,0.0,0.22,0.42,0.82,1.17
+steady,45,position,"blind, 4 tries",100,1.0,1.0,0.0,0.22,0.42,0.82,1.17
+steady,45,position,"FP3, 1 tries",100,0.39,0.27,0.12,0.2,0.2,0.2,0.29
+steady,45,position,"FP3, 2 tries",100,0.59,0.46,0.13,0.2,1.02,0.34,0.49
+steady,45,position,"FP3, 4 tries",100,0.85,0.76,0.09,0.98,2.4,0.48,0.72
+steady,45,position,"FP3, airtime of 1 blind tries",100,0.93,0.78,0.15,0.98,3.32,0.55,0.79
+steady,45,position,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,1.02,4.33,0.57,0.82
+steady,46,position,"blind, 1 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+steady,46,position,"blind, 2 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+steady,46,position,"blind, 4 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+steady,46,position,"FP3, 1 tries",100,0.65,0.6,0.05,0.2,0.2,0.2,0.3
+steady,46,position,"FP3, 2 tries",100,0.94,0.93,0.01,0.2,1.02,0.25,0.39
+steady,46,position,"FP3, 4 tries",100,0.99,0.99,0.0,0.2,1.02,0.26,0.41
+steady,46,position,"FP3, airtime of 1 blind tries",100,1.0,1.0,0.0,0.2,1.06,0.27,0.41
+steady,46,position,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.2,1.02,0.26,0.41
+steady,48,position,"blind, 1 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+steady,48,position,"blind, 2 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+steady,48,position,"blind, 4 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+steady,48,position,"FP3, 1 tries",100,0.97,0.95,0.02,0.2,0.2,0.2,0.32
+steady,48,position,"FP3, 2 tries",100,1.0,1.0,0.0,0.2,0.2,0.2,0.32
+steady,48,position,"FP3, 4 tries",100,1.0,1.0,0.0,0.2,0.2,0.21,0.33
+steady,48,position,"FP3, airtime of 1 blind tries",100,1.0,1.0,0.0,0.2,0.2,0.2,0.32
+steady,48,position,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.2,0.2,0.21,0.33
+steady,38,text,"blind, 1 tries",100,0.0,0.0,0.0,,,2.1,2.1
+steady,38,text,"blind, 2 tries",100,0.0,0.0,0.0,,,4.21,4.21
+steady,38,text,"blind, 4 tries",100,0.76,0.0,0.76,9.39,10.95,8.42,8.76
+steady,38,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+steady,38,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.64
+steady,38,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.28
+steady,38,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.24
+steady,38,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.6,9.6
+steady,39,text,"blind, 1 tries",100,0.0,0.0,0.0,,,2.1,2.1
+steady,39,text,"blind, 2 tries",100,0.5,0.07,0.43,5.05,5.05,4.21,4.38
+steady,39,text,"blind, 4 tries",100,0.99,0.28,0.71,5.05,7.48,7.87,8.63
+steady,39,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+steady,39,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.64
+steady,39,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.28
+steady,39,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.24
+steady,39,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.6,9.6
+steady,40,text,"blind, 1 tries",100,0.02,0.02,0.0,2.1,2.1,2.1,2.11
+steady,40,text,"blind, 2 tries",100,0.98,0.65,0.33,4.01,5.05,4.17,4.51
+steady,40,text,"blind, 4 tries",100,1.0,0.97,0.03,4.01,5.05,5.28,5.8
+steady,40,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+steady,40,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.64
+steady,40,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.28
+steady,40,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.24
+steady,40,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.6,9.6
+steady,41,text,"blind, 1 tries",100,0.73,0.71,0.02,2.1,2.1,2.1,2.36
+steady,41,text,"blind, 2 tries",100,1.0,0.97,0.03,2.1,3.49,2.72,3.07
+steady,41,text,"blind, 4 tries",100,1.0,1.0,0.0,2.1,3.49,2.78,3.14
+steady,41,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+steady,41,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.64
+steady,41,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.28
+steady,41,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.24
+steady,41,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.6,9.6
+steady,42,text,"blind, 1 tries",100,0.99,0.99,0.0,1.58,2.1,2.1,2.45
+steady,42,text,"blind, 2 tries",100,1.0,1.0,0.0,1.58,2.1,2.13,2.47
+steady,42,text,"blind, 4 tries",100,1.0,1.0,0.0,1.58,2.1,2.13,2.47
+steady,42,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+steady,42,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.64
+steady,42,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.28
+steady,42,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.24
+steady,42,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.6,9.6
+steady,43,text,"blind, 1 tries",100,1.0,1.0,0.0,1.06,1.58,2.1,2.45
+steady,43,text,"blind, 2 tries",100,1.0,1.0,0.0,1.06,1.58,2.1,2.45
+steady,43,text,"blind, 4 tries",100,1.0,1.0,0.0,1.06,1.58,2.1,2.45
+steady,43,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+steady,43,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.65
+steady,43,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.29
+steady,43,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.26
+steady,43,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.55,9.67
+steady,44,text,"blind, 1 tries",100,1.0,1.0,0.0,1.06,1.06,2.1,2.45
+steady,44,text,"blind, 2 tries",100,1.0,1.0,0.0,1.06,1.06,2.1,2.45
+steady,44,text,"blind, 4 tries",100,1.0,1.0,0.0,1.06,1.06,2.1,2.45
+steady,44,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.35
+steady,44,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.63,0.69
+steady,44,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.19,1.31
+steady,44,text,"FP3, airtime of 1 blind tries",100,0.08,0.03,0.05,5.07,6.65,2.06,2.32
+steady,44,text,"FP3, airtime of 4 blind tries",100,0.75,0.62,0.13,16.84,28.92,6.65,7.64
+steady,45,text,"blind, 1 tries",100,1.0,1.0,0.0,0.54,1.06,2.1,2.45
+steady,45,text,"blind, 2 tries",100,1.0,1.0,0.0,0.54,1.06,2.1,2.45
+steady,45,text,"blind, 4 tries",100,1.0,1.0,0.0,0.54,1.06,2.1,2.45
+steady,45,text,"FP3, 1 tries",100,0.09,0.05,0.04,0.32,0.32,0.32,0.4
+steady,45,text,"FP3, 2 tries",100,0.34,0.24,0.1,1.1,1.23,0.55,0.7
+steady,45,text,"FP3, 4 tries",100,0.66,0.53,0.13,1.26,2.88,0.8,1.06
+steady,45,text,"FP3, airtime of 1 blind tries",100,1.0,0.96,0.04,2.0,5.48,0.99,1.35
+steady,45,text,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,1.92,5.6,0.92,1.24
+steady,46,text,"blind, 1 tries",100,1.0,1.0,0.0,0.54,1.06,2.1,2.45
+steady,46,text,"blind, 2 tries",100,1.0,1.0,0.0,0.54,1.06,2.1,2.45
+steady,46,text,"blind, 4 tries",100,1.0,1.0,0.0,0.54,1.06,2.1,2.45
+steady,46,text,"FP3, 1 tries",100,0.59,0.53,0.06,0.32,0.32,0.32,0.42
+steady,46,text,"FP3, 2 tries",100,0.89,0.87,0.02,0.32,1.26,0.4,0.56
+steady,46,text,"FP3, 4 tries",100,1.0,0.99,0.01,0.32,1.88,0.43,0.61
+steady,46,text,"FP3, airtime of 1 blind tries",100,1.0,1.0,0.0,0.32,1.88,0.44,0.62
+steady,46,text,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.32,2.2,0.45,0.64
+steady,48,text,"blind, 1 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+steady,48,text,"blind, 2 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+steady,48,text,"blind, 4 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+steady,48,text,"FP3, 1 tries",100,0.98,0.97,0.01,0.32,0.32,0.32,0.44
+steady,48,text,"FP3, 2 tries",100,1.0,1.0,0.0,0.32,0.32,0.32,0.45
+steady,48,text,"FP3, 4 tries",100,1.0,1.0,0.0,0.32,1.1,0.33,0.46
+steady,48,text,"FP3, airtime of 1 blind tries",100,1.0,1.0,0.0,0.32,0.32,0.33,0.45
+steady,48,text,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.32,0.32,0.32,0.45
+fading 1 Hz,40,position,"blind, 1 tries",100,0.3,0.08,0.22,0.62,0.82,0.82,0.93
+fading 1 Hz,40,position,"blind, 2 tries",100,0.65,0.35,0.3,1.89,2.49,1.58,1.88
+fading 1 Hz,40,position,"blind, 4 tries",100,0.95,0.79,0.16,2.09,5.23,2.45,3.03
+fading 1 Hz,40,position,"FP3, 1 tries",100,0.03,0.0,0.03,0.2,0.2,0.2,0.21
+fading 1 Hz,40,position,"FP3, 2 tries",100,0.02,0.0,0.02,0.61,0.98,0.4,0.41
+fading 1 Hz,40,position,"FP3, 4 tries",100,0.09,0.0,0.09,1.84,2.66,0.79,0.82
+fading 1 Hz,40,position,"FP3, airtime of 1 blind tries",100,0.1,0.01,0.09,2.25,3.48,0.99,1.02
+fading 1 Hz,40,position,"FP3, airtime of 4 blind tries",100,0.52,0.04,0.48,6.76,16.6,4.29,4.47
+fading 1 Hz,43,position,"blind, 1 tries",100,0.66,0.4,0.26,0.42,0.82,0.82,1.05
+fading 1 Hz,43,position,"blind, 2 tries",100,0.95,0.74,0.21,0.62,2.35,1.32,1.74
+fading 1 Hz,43,position,"blind, 4 tries",100,1.0,0.97,0.03,0.62,2.55,1.61,2.15
+fading 1 Hz,43,position,"FP3, 1 tries",100,0.16,0.03,0.13,0.2,0.2,0.2,0.23
+fading 1 Hz,43,position,"FP3, 2 tries",100,0.24,0.06,0.18,0.2,1.02,0.39,0.43
+fading 1 Hz,43,position,"FP3, 4 tries",100,0.45,0.13,0.32,1.02,2.66,0.73,0.83
+fading 1 Hz,43,position,"FP3, airtime of 1 blind tries",100,0.54,0.2,0.34,1.78,3.48,0.89,1.02
+fading 1 Hz,43,position,"FP3, airtime of 4 blind tries",100,0.99,0.75,0.24,3.4,10.63,2.43,2.85
+fading 1 Hz,46,position,"blind, 1 tries",100,0.93,0.85,0.08,0.42,0.82,0.82,1.15
+fading 1 Hz,46,position,"blind, 2 tries",100,1.0,0.98,0.02,0.42,1.89,0.95,1.32
+fading 1 Hz,46,position,"blind, 4 tries",100,1.0,1.0,0.0,0.42,1.89,0.97,1.34
+fading 1 Hz,46,position,"FP3, 1 tries",100,0.35,0.24,0.11,0.2,0.2,0.2,0.26
+fading 1 Hz,46,position,"FP3, 2 tries",100,0.58,0.4,0.18,0.59,1.02,0.35,0.46
+fading 1 Hz,46,position,"FP3, 4 tries",100,0.88,0.66,0.22,1.02,2.66,0.54,0.71
+fading 1 Hz,46,position,"FP3, airtime of 1 blind tries",100,0.9,0.73,0.17,1.02,3.04,0.58,0.75
+fading 1 Hz,46,position,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,1.02,5.16,0.81,1.07
+fading 1 Hz,49,position,"blind, 1 tries",100,0.98,0.94,0.04,0.22,0.62,0.82,1.16
+fading 1 Hz,49,position,"blind, 2 tries",100,1.0,1.0,0.0,0.22,0.62,0.87,1.23
+fading 1 Hz,49,position,"blind, 4 tries",100,1.0,1.0,0.0,0.22,0.62,0.87,1.23
+fading 1 Hz,49,position,"FP3, 1 tries",100,0.61,0.45,0.16,0.2,0.2,0.2,0.28
+fading 1 Hz,49,position,"FP3, 2 tries",100,0.77,0.59,0.18,0.2,1.02,0.31,0.43
+fading 1 Hz,49,position,"FP3, 4 tries",100,0.97,0.89,0.08,0.2,2.63,0.41,0.57
+fading 1 Hz,49,position,"FP3, airtime of 1 blind tries",100,0.99,0.94,0.05,0.2,2.66,0.42,0.6
+fading 1 Hz,49,position,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.2,2.66,0.43,0.61
+fading 1 Hz,52,position,"blind, 1 tries",100,0.99,0.98,0.01,0.22,0.62,0.82,1.17
+fading 1 Hz,52,position,"blind, 2 tries",100,1.0,1.0,0.0,0.22,0.62,0.84,1.19
+fading 1 Hz,52,position,"blind, 4 tries",100,1.0,1.0,0.0,0.22,0.62,0.84,1.19
+fading 1 Hz,52,position,"FP3, 1 tries",100,0.67,0.56,0.11,0.2,0.2,0.2,0.29
+fading 1 Hz,52,position,"FP3, 2 tries",100,0.9,0.83,0.07,0.2,1.02,0.28,0.41
+fading 1 Hz,52,position,"FP3, 4 tries",100,1.0,0.97,0.03,0.2,1.84,0.33,0.49
+fading 1 Hz,52,position,"FP3, airtime of 1 blind tries",100,1.0,1.0,0.0,0.2,1.84,0.31,0.47
+fading 1 Hz,52,position,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.2,1.84,0.32,0.48
+fading 1 Hz,40,text,"blind, 1 tries",100,0.01,0.01,0.0,2.1,2.1,2.1,2.11
+fading 1 Hz,40,text,"blind, 2 tries",100,0.16,0.08,0.08,4.53,5.05,4.19,4.24
+fading 1 Hz,40,text,"blind, 4 tries",100,0.64,0.37,0.27,8.0,10.95,7.77,8.07
+fading 1 Hz,40,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.33
+fading 1 Hz,40,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.65
+fading 1 Hz,40,text,"FP3, 4 tries",100,0.03,0.0,0.03,2.2,3.05,1.26,1.29
+fading 1 Hz,40,text,"FP3, airtime of 1 blind tries",100,0.09,0.02,0.07,4.78,6.5,2.21,2.26
+fading 1 Hz,40,text,"FP3, airtime of 4 blind tries",100,0.39,0.07,0.32,15.82,30.61,9.04,9.27
+fading 1 Hz,43,text,"blind, 1 tries",100,0.48,0.3,0.18,1.58,2.1,2.1,2.27
+fading 1 Hz,43,text,"blind, 2 tries",100,0.88,0.73,0.15,2.1,5.05,3.58,3.94
+fading 1 Hz,43,text,"blind, 4 tries",100,0.99,0.95,0.04,3.49,7.02,4.4,4.88
+fading 1 Hz,43,text,"FP3, 1 tries",100,0.07,0.01,0.06,0.32,0.32,0.32,0.35
+fading 1 Hz,43,text,"FP3, 2 tries",100,0.12,0.01,0.11,0.79,1.26,0.62,0.67
+fading 1 Hz,43,text,"FP3, 4 tries",100,0.27,0.07,0.2,1.26,3.14,1.14,1.24
+fading 1 Hz,43,text,"FP3, airtime of 1 blind tries",100,0.6,0.23,0.37,3.6,5.94,2.0,2.22
+fading 1 Hz,43,text,"FP3, airtime of 4 blind tries",100,1.0,0.9,0.1,5.42,15.56,4.2,4.78
+fading 1 Hz,46,text,"blind, 1 tries",100,0.85,0.73,0.12,1.06,2.1,2.1,2.4
+fading 1 Hz,46,text,"blind, 2 tries",100,0.98,0.96,0.02,1.58,3.57,2.67,3.05
+fading 1 Hz,46,text,"blind, 4 tries",100,1.0,1.0,0.0,1.58,4.04,2.76,3.15
+fading 1 Hz,46,text,"FP3, 1 tries",100,0.32,0.14,0.18,0.32,0.32,0.32,0.39
+fading 1 Hz,46,text,"FP3, 2 tries",100,0.48,0.32,0.16,0.32,1.26,0.54,0.65
+fading 1 Hz,46,text,"FP3, 4 tries",100,0.78,0.49,0.29,1.18,2.87,0.83,1.02
+fading 1 Hz,46,text,"FP3, airtime of 1 blind tries",100,0.93,0.86,0.07,1.26,4.99,1.12,1.39
+fading 1 Hz,46,text,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,1.26,6.92,1.24,1.54
+fading 1 Hz,49,text,"blind, 1 tries",100,0.98,0.93,0.05,1.06,1.58,2.1,2.44
+fading 1 Hz,49,text,"blind, 2 tries",100,1.0,1.0,0.0,1.06,1.58,2.25,2.61
+fading 1 Hz,49,text,"blind, 4 tries",100,1.0,1.0,0.0,1.06,1.58,2.25,2.61
+fading 1 Hz,49,text,"FP3, 1 tries",100,0.5,0.32,0.18,0.32,0.32,0.32,0.41
+fading 1 Hz,49,text,"FP3, 2 tries",100,0.74,0.58,0.16,0.32,1.26,0.48,0.63
+fading 1 Hz,49,text,"FP3, 4 tries",100,0.9,0.82,0.08,0.32,2.2,0.63,0.82
+fading 1 Hz,49,text,"FP3, airtime of 1 blind tries",100,1.0,0.99,0.01,0.71,4.51,0.69,0.92
+fading 1 Hz,49,text,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,1.1,3.88,0.7,0.93
+fading 1 Hz,52,text,"blind, 1 tries",100,1.0,0.97,0.03,1.06,1.58,2.1,2.45
+fading 1 Hz,52,text,"blind, 2 tries",100,1.0,1.0,0.0,1.06,1.58,2.17,2.52
+fading 1 Hz,52,text,"blind, 4 tries",100,1.0,1.0,0.0,1.06,1.58,2.17,2.52
+fading 1 Hz,52,text,"FP3, 1 tries",100,0.53,0.42,0.11,0.32,0.32,0.32,0.42
+fading 1 Hz,52,text,"FP3, 2 tries",100,0.94,0.85,0.09,0.32,1.26,0.45,0.62
+fading 1 Hz,52,text,"FP3, 4 tries",100,0.99,0.99,0.0,0.32,2.06,0.5,0.68
+fading 1 Hz,52,text,"FP3, airtime of 1 blind tries",100,1.0,1.0,0.0,0.32,2.04,0.5,0.68
+fading 1 Hz,52,text,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.32,2.16,0.52,0.71
+fading 10 Hz,40,position,"blind, 1 tries",100,0.0,0.0,0.0,,,0.82,0.82
+fading 10 Hz,40,position,"blind, 2 tries",100,0.0,0.0,0.0,,,1.65,1.65
+fading 10 Hz,40,position,"blind, 4 tries",100,0.0,0.0,0.0,,,3.3,3.3
+fading 10 Hz,40,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+fading 10 Hz,40,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.4
+fading 10 Hz,40,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+fading 10 Hz,40,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.0
+fading 10 Hz,40,position,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,4.6,4.6
+fading 10 Hz,43,position,"blind, 1 tries",100,0.01,0.0,0.01,0.82,0.82,0.82,0.83
+fading 10 Hz,43,position,"blind, 2 tries",100,0.14,0.04,0.1,2.49,2.49,1.65,1.7
+fading 10 Hz,43,position,"blind, 4 tries",100,0.73,0.32,0.41,3.96,5.63,3.12,3.52
+fading 10 Hz,43,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+fading 10 Hz,43,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.4
+fading 10 Hz,43,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+fading 10 Hz,43,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.01
+fading 10 Hz,43,position,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,4.57,4.59
+fading 10 Hz,46,position,"blind, 1 tries",100,0.46,0.39,0.07,0.62,0.82,0.82,0.98
+fading 10 Hz,46,position,"blind, 2 tries",100,0.95,0.82,0.13,1.89,2.49,1.33,1.68
+fading 10 Hz,46,position,"blind, 4 tries",100,1.0,1.0,0.0,1.89,2.55,1.53,1.95
+fading 10 Hz,46,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.22
+fading 10 Hz,46,position,"FP3, 2 tries",100,0.02,0.0,0.02,1.02,1.02,0.4,0.44
+fading 10 Hz,46,position,"FP3, 4 tries",100,0.01,0.0,0.01,1.02,1.02,0.79,0.86
+fading 10 Hz,46,position,"FP3, airtime of 1 blind tries",100,0.02,0.0,0.02,2.66,3.4,0.98,1.07
+fading 10 Hz,46,position,"FP3, airtime of 4 blind tries",100,0.18,0.07,0.11,9.76,17.4,4.16,4.5
+fading 10 Hz,49,position,"blind, 1 tries",100,0.93,0.9,0.03,0.62,0.82,0.82,1.15
+fading 10 Hz,49,position,"blind, 2 tries",100,1.0,1.0,0.0,0.62,1.89,0.91,1.26
+fading 10 Hz,49,position,"blind, 4 tries",100,1.0,1.0,0.0,0.62,1.89,0.91,1.26
+fading 10 Hz,49,position,"FP3, 1 tries",100,0.08,0.04,0.04,0.2,0.2,0.2,0.26
+fading 10 Hz,49,position,"FP3, 2 tries",100,0.23,0.11,0.12,0.98,1.02,0.38,0.51
+fading 10 Hz,49,position,"FP3, 4 tries",100,0.42,0.25,0.17,1.02,2.66,0.68,0.88
+fading 10 Hz,49,position,"FP3, airtime of 1 blind tries",100,0.44,0.29,0.15,1.8,3.47,0.79,1.02
+fading 10 Hz,49,position,"FP3, airtime of 4 blind tries",100,0.97,0.86,0.11,4.1,13.6,1.9,2.44
+fading 10 Hz,52,position,"blind, 1 tries",100,0.98,0.98,0.0,0.42,0.65,0.82,1.16
+fading 10 Hz,52,position,"blind, 2 tries",100,1.0,1.0,0.0,0.42,0.82,0.84,1.19
+fading 10 Hz,52,position,"blind, 4 tries",100,1.0,1.0,0.0,0.42,0.82,0.84,1.19
+fading 10 Hz,52,position,"FP3, 1 tries",100,0.26,0.18,0.08,0.2,0.2,0.2,0.29
+fading 10 Hz,52,position,"FP3, 2 tries",100,0.52,0.38,0.14,0.2,1.02,0.34,0.5
+fading 10 Hz,52,position,"FP3, 4 tries",100,0.79,0.66,0.13,1.02,2.62,0.54,0.78
+fading 10 Hz,52,position,"FP3, airtime of 1 blind tries",100,0.91,0.81,0.1,0.98,2.62,0.52,0.76
+fading 10 Hz,52,position,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,1.02,4.14,0.63,0.94
+fading 10 Hz,40,text,"blind, 1 tries",100,0.0,0.0,0.0,,,2.1,2.1
+fading 10 Hz,40,text,"blind, 2 tries",100,0.0,0.0,0.0,,,4.21,4.21
+fading 10 Hz,40,text,"blind, 4 tries",100,0.0,0.0,0.0,,,8.42,8.42
+fading 10 Hz,40,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+fading 10 Hz,40,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.64
+fading 10 Hz,40,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.28
+fading 10 Hz,40,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.24
+fading 10 Hz,40,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.6,9.6
+fading 10 Hz,43,text,"blind, 1 tries",100,0.0,0.0,0.0,,,2.1,2.1
+fading 10 Hz,43,text,"blind, 2 tries",100,0.02,0.0,0.02,5.05,5.05,4.21,4.22
+fading 10 Hz,43,text,"blind, 4 tries",100,0.57,0.31,0.26,9.39,10.95,8.27,8.52
+fading 10 Hz,43,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+fading 10 Hz,43,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.64
+fading 10 Hz,43,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.29
+fading 10 Hz,43,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.25
+fading 10 Hz,43,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.59,9.63
+fading 10 Hz,46,text,"blind, 1 tries",100,0.13,0.12,0.01,2.1,2.1,2.1,2.15
+fading 10 Hz,46,text,"blind, 2 tries",100,0.77,0.63,0.14,4.01,5.05,3.96,4.23
+fading 10 Hz,46,text,"blind, 4 tries",100,1.0,1.0,0.0,4.53,7.48,4.86,5.28
+fading 10 Hz,46,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.34
+fading 10 Hz,46,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.66
+fading 10 Hz,46,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.25,1.3
+fading 10 Hz,46,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.2,2.3
+fading 10 Hz,46,text,"FP3, airtime of 4 blind tries",100,0.06,0.01,0.05,22.89,27.92,9.1,9.64
+fading 10 Hz,49,text,"blind, 1 tries",100,0.7,0.69,0.01,1.58,2.1,2.1,2.35
+fading 10 Hz,49,text,"blind, 2 tries",100,1.0,0.99,0.01,2.1,4.01,2.76,3.11
+fading 10 Hz,49,text,"blind, 4 tries",100,1.0,1.0,0.0,2.1,4.01,2.78,3.13
+fading 10 Hz,49,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.38
+fading 10 Hz,49,text,"FP3, 2 tries",100,0.04,0.01,0.03,1.18,1.18,0.6,0.7
+fading 10 Hz,49,text,"FP3, 4 tries",100,0.19,0.1,0.09,2.04,2.86,1.09,1.27
+fading 10 Hz,49,text,"FP3, airtime of 1 blind tries",100,0.42,0.24,0.18,3.9,6.56,1.88,2.24
+fading 10 Hz,49,text,"FP3, airtime of 4 blind tries",100,1.0,0.99,0.01,7.8,19.11,3.18,3.93
+fading 10 Hz,52,text,"blind, 1 tries",100,0.98,0.98,0.0,1.58,2.1,2.1,2.44
+fading 10 Hz,52,text,"blind, 2 tries",100,1.0,1.0,0.0,1.58,2.1,2.15,2.49
+fading 10 Hz,52,text,"blind, 4 tries",100,1.0,1.0,0.0,1.58,2.1,2.15,2.49
+fading 10 Hz,52,text,"FP3, 1 tries",100,0.11,0.07,0.04,0.32,0.32,0.32,0.4
+fading 10 Hz,52,text,"FP3, 2 tries",100,0.34,0.22,0.12,1.1,1.26,0.55,0.72
+fading 10 Hz,52,text,"FP3, 4 tries",100,0.71,0.58,0.13,1.92,2.88,0.82,1.11
+fading 10 Hz,52,text,"FP3, airtime of 1 blind tries",100,0.95,0.91,0.04,2.04,5.91,1.01,1.39
+fading 10 Hz,52,text,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,2.04,6.02,1.02,1.43
+"steady, answer 6 dB weaker",42,position,"blind, 1 tries",100,1.0,0.0,1.0,0.52,0.62,0.82,1.17
+"steady, answer 6 dB weaker",42,position,"blind, 2 tries",100,1.0,0.0,1.0,0.52,0.62,1.65,2.34
+"steady, answer 6 dB weaker",42,position,"blind, 4 tries",100,1.0,0.0,1.0,0.52,0.62,3.3,4.68
+"steady, answer 6 dB weaker",42,position,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.2,0.2
+"steady, answer 6 dB weaker",42,position,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.4,0.4
+"steady, answer 6 dB weaker",42,position,"FP3, 4 tries",100,0.0,0.0,0.0,,,0.8,0.8
+"steady, answer 6 dB weaker",42,position,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,1.0,1.0
+"steady, answer 6 dB weaker",42,position,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,4.6,4.6
+"steady, answer 6 dB weaker",44,position,"blind, 1 tries",100,1.0,0.0,1.0,0.42,0.42,0.82,1.17
+"steady, answer 6 dB weaker",44,position,"blind, 2 tries",100,1.0,0.0,1.0,0.42,0.42,1.65,2.34
+"steady, answer 6 dB weaker",44,position,"blind, 4 tries",100,1.0,0.0,1.0,0.42,0.42,3.3,4.68
+"steady, answer 6 dB weaker",44,position,"FP3, 1 tries",100,0.01,0.0,0.01,0.2,0.2,0.2,0.23
+"steady, answer 6 dB weaker",44,position,"FP3, 2 tries",100,0.07,0.0,0.07,0.98,1.02,0.39,0.46
+"steady, answer 6 dB weaker",44,position,"FP3, 4 tries",100,0.12,0.0,0.12,1.8,2.64,0.78,0.89
+"steady, answer 6 dB weaker",44,position,"FP3, airtime of 1 blind tries",100,0.12,0.0,0.12,2.54,2.96,0.95,1.09
+"steady, answer 6 dB weaker",44,position,"FP3, airtime of 4 blind tries",100,0.7,0.0,0.7,7.71,16.88,3.89,4.61
+"steady, answer 6 dB weaker",46,position,"blind, 1 tries",100,1.0,0.67,0.33,0.22,0.22,0.82,1.17
+"steady, answer 6 dB weaker",46,position,"blind, 2 tries",100,1.0,0.91,0.09,0.22,0.22,1.1,1.56
+"steady, answer 6 dB weaker",46,position,"blind, 4 tries",100,1.0,1.0,0.0,0.22,0.22,1.17,1.66
+"steady, answer 6 dB weaker",46,position,"FP3, 1 tries",100,0.76,0.0,0.76,0.2,0.2,0.2,0.31
+"steady, answer 6 dB weaker",46,position,"FP3, 2 tries",100,0.98,0.0,0.98,0.2,1.02,0.36,0.58
+"steady, answer 6 dB weaker",46,position,"FP3, 4 tries",100,1.0,0.0,1.0,0.2,1.02,0.68,1.13
+"steady, answer 6 dB weaker",46,position,"FP3, airtime of 1 blind tries",100,1.0,0.0,1.0,0.2,1.06,0.69,1.12
+"steady, answer 6 dB weaker",46,position,"FP3, airtime of 4 blind tries",100,1.0,0.0,1.0,0.2,1.02,2.76,4.62
+"steady, answer 6 dB weaker",48,position,"blind, 1 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+"steady, answer 6 dB weaker",48,position,"blind, 2 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+"steady, answer 6 dB weaker",48,position,"blind, 4 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+"steady, answer 6 dB weaker",48,position,"FP3, 1 tries",100,0.98,0.0,0.98,0.2,0.2,0.2,0.32
+"steady, answer 6 dB weaker",48,position,"FP3, 2 tries",100,1.0,0.0,1.0,0.2,0.2,0.36,0.6
+"steady, answer 6 dB weaker",48,position,"FP3, 4 tries",100,1.0,0.0,1.0,0.2,0.2,0.68,1.16
+"steady, answer 6 dB weaker",48,position,"FP3, airtime of 1 blind tries",100,1.0,0.0,1.0,0.2,0.2,0.68,1.16
+"steady, answer 6 dB weaker",48,position,"FP3, airtime of 4 blind tries",100,1.0,0.0,1.0,0.2,0.2,2.61,4.53
+"steady, answer 6 dB weaker",50,position,"blind, 1 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+"steady, answer 6 dB weaker",50,position,"blind, 2 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+"steady, answer 6 dB weaker",50,position,"blind, 4 tries",100,1.0,1.0,0.0,0.22,0.22,0.82,1.17
+"steady, answer 6 dB weaker",50,position,"FP3, 1 tries",100,1.0,0.27,0.73,0.2,0.2,0.2,0.32
+"steady, answer 6 dB weaker",50,position,"FP3, 2 tries",100,1.0,0.36,0.64,0.2,0.2,0.33,0.54
+"steady, answer 6 dB weaker",50,position,"FP3, 4 tries",100,1.0,0.63,0.37,0.2,0.2,0.48,0.82
+"steady, answer 6 dB weaker",50,position,"FP3, airtime of 1 blind tries",100,1.0,0.67,0.33,0.2,0.2,0.49,0.82
+"steady, answer 6 dB weaker",50,position,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.2,0.2,0.65,1.11
+"steady, answer 6 dB weaker",42,text,"blind, 1 tries",100,0.97,0.0,0.97,1.58,2.1,2.1,2.44
+"steady, answer 6 dB weaker",42,text,"blind, 2 tries",100,1.0,0.0,1.0,1.58,2.1,4.21,4.89
+"steady, answer 6 dB weaker",42,text,"blind, 4 tries",100,1.0,0.0,1.0,1.58,2.1,8.42,9.79
+"steady, answer 6 dB weaker",42,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.32
+"steady, answer 6 dB weaker",42,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.64,0.64
+"steady, answer 6 dB weaker",42,text,"FP3, 4 tries",100,0.0,0.0,0.0,,,1.28,1.28
+"steady, answer 6 dB weaker",42,text,"FP3, airtime of 1 blind tries",100,0.0,0.0,0.0,,,2.24,2.24
+"steady, answer 6 dB weaker",42,text,"FP3, airtime of 4 blind tries",100,0.0,0.0,0.0,,,9.6,9.6
+"steady, answer 6 dB weaker",44,text,"blind, 1 tries",100,1.0,0.0,1.0,1.06,1.06,2.1,2.45
+"steady, answer 6 dB weaker",44,text,"blind, 2 tries",100,1.0,0.02,0.98,1.06,1.06,4.21,4.9
+"steady, answer 6 dB weaker",44,text,"blind, 4 tries",100,1.0,0.04,0.96,1.06,1.06,8.31,9.68
+"steady, answer 6 dB weaker",44,text,"FP3, 1 tries",100,0.0,0.0,0.0,,,0.32,0.35
+"steady, answer 6 dB weaker",44,text,"FP3, 2 tries",100,0.0,0.0,0.0,,,0.62,0.68
+"steady, answer 6 dB weaker",44,text,"FP3, 4 tries",100,0.04,0.0,0.04,3.04,3.09,1.2,1.32
+"steady, answer 6 dB weaker",44,text,"FP3, airtime of 1 blind tries",100,0.11,0.0,0.11,4.82,6.82,2.11,2.35
+"steady, answer 6 dB weaker",44,text,"FP3, airtime of 4 blind tries",100,0.88,0.0,0.88,16.99,29.89,8.36,9.73
+"steady, answer 6 dB weaker",46,text,"blind, 1 tries",100,1.0,0.62,0.38,0.54,0.57,2.1,2.45
+"steady, answer 6 dB weaker",46,text,"blind, 2 tries",100,1.0,0.83,0.17,0.54,0.57,2.9,3.38
+"steady, answer 6 dB weaker",46,text,"blind, 4 tries",100,1.0,1.0,0.0,0.54,0.57,3.39,3.94
+"steady, answer 6 dB weaker",46,text,"FP3, 1 tries",100,0.6,0.0,0.6,0.32,0.32,0.32,0.43
+"steady, answer 6 dB weaker",46,text,"FP3, 2 tries",100,0.91,0.0,0.91,0.32,1.2,0.5,0.72
+"steady, answer 6 dB weaker",46,text,"FP3, 4 tries",100,1.0,0.0,1.0,0.32,2.04,0.82,1.26
+"steady, answer 6 dB weaker",46,text,"FP3, airtime of 1 blind tries",100,1.0,0.0,1.0,0.32,1.92,1.52,2.45
+"steady, answer 6 dB weaker",46,text,"FP3, airtime of 4 blind tries",100,1.0,0.0,1.0,0.32,1.26,5.88,9.79
+"steady, answer 6 dB weaker",48,text,"blind, 1 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+"steady, answer 6 dB weaker",48,text,"blind, 2 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+"steady, answer 6 dB weaker",48,text,"blind, 4 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+"steady, answer 6 dB weaker",48,text,"FP3, 1 tries",100,0.92,0.0,0.92,0.32,0.32,0.32,0.44
+"steady, answer 6 dB weaker",48,text,"FP3, 2 tries",100,1.0,0.0,1.0,0.32,0.32,0.48,0.72
+"steady, answer 6 dB weaker",48,text,"FP3, 4 tries",100,1.0,0.0,1.0,0.32,1.1,0.8,1.28
+"steady, answer 6 dB weaker",48,text,"FP3, airtime of 1 blind tries",100,1.0,0.0,1.0,0.32,0.32,1.44,2.4
+"steady, answer 6 dB weaker",48,text,"FP3, airtime of 4 blind tries",100,1.0,0.03,0.97,0.32,1.1,5.52,9.52
+"steady, answer 6 dB weaker",50,text,"blind, 1 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+"steady, answer 6 dB weaker",50,text,"blind, 2 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+"steady, answer 6 dB weaker",50,text,"blind, 4 tries",100,1.0,1.0,0.0,0.54,0.54,2.1,2.45
+"steady, answer 6 dB weaker",50,text,"FP3, 1 tries",100,0.98,0.26,0.72,0.32,0.32,0.32,0.44
+"steady, answer 6 dB weaker",50,text,"FP3, 2 tries",100,1.0,0.47,0.53,0.32,0.32,0.44,0.65
+"steady, answer 6 dB weaker",50,text,"FP3, 4 tries",100,1.0,0.77,0.23,0.32,0.32,0.55,0.85
+"steady, answer 6 dB weaker",50,text,"FP3, airtime of 1 blind tries",100,1.0,0.87,0.13,0.32,0.32,0.79,1.25
+"steady, answer 6 dB weaker",50,text,"FP3, airtime of 4 blind tries",100,1.0,1.0,0.0,0.32,0.32,0.88,1.43

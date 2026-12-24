@@ -5,7 +5,7 @@ For the owner. **Session S5 ran none of it.** Any transmission needs a licence, 
 
 | Step | What | RF | Passes if |
 |---|---|---|---|
-| 0 | [Word test](HEBREW_WORD_TEST.md), codecs only, on a computer | no | MBE 2400 keeps at least 80 % of HD's word score |
+| 0 | [Word test](HEBREW_WORD_TEST_V2.md), codecs only, on a computer | no | MBE 2400 keeps at least 80 % of HD's word score |
 | 1 | Licence and patent check of MBE 2400 (it is compatible with D-STAR's voice frames) and of the `c2fx` tables | no | written answer |
 | 2 | Time on the DM32, transmitter inhibited: both decoders, MBE encode, stack high-water | no | worst case under 70 % of the frame time; stack floors kept |
 | 3 | Receive only, 24 h on a busy channel and 24 h on an empty one | receive | no false opening on noise; on M17 traffic no more than standard M17 has |

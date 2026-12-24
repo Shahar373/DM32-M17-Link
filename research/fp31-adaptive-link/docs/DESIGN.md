@@ -74,4 +74,6 @@ CRC, so there it needs two equal copies.
 **Unknown peer.** A header with an older version bars long range for that contact. Before the first header we do not know, and an FP3 radio hears nothing of
 a long-range call. That is one more reason for a manual switch per contact.
 
+**Phase B** replaces the next sentence: see service D in [PHASE_B.md](PHASE_B.md).
+
 **No speech** (AR-10): two turns in long range with more than 50 % predicted loss, or no answer, should *offer* text and position. Not simulated as a policy.
