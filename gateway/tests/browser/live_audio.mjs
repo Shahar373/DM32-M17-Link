@@ -13,6 +13,7 @@ const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream',
 const problems = [];
 const open = async (b, url, lang = 'en', opt = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', permissions: ['microphone'], ...opt });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.level')) localStorage.setItem('m17gw.level', 'advanced'); });
   await ctx.addInitScript((l) => localStorage.setItem('m17gw.lang', l), lang);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => problems.push(String(e)));

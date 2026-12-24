@@ -29,6 +29,7 @@ try {
   for (const s of SHOTS) {
     const ctx = s.mobile ? await browser.newContext({ ...devices['Pixel 7'] })
       : await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.level')) localStorage.setItem('m17gw.level', 'advanced'); });
     await ctx.addInitScript((lang) => { localStorage.setItem('m17gw.lang', lang); localStorage.setItem('m17gw.theme', 'dark'); }, s.lang);
     const p = await ctx.newPage();
     await p.goto(be.base + s.url);

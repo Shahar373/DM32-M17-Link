@@ -303,3 +303,16 @@ export interface Rc23Stats {
   own: string; field_station: string | null; counters: Record<string, number>; rejected: Record<string, number>;
   recent_rejects: { at: number; src: string; dst: string; path: string; kind: string | null; reason: string; detail: string }[];
 }
+
+/** GET /operations (core/operations.py): the operator's view. An unknown value is 'unknown' or null, never zero. */
+export interface Operations {
+  radios: { id: 'vehicle' | 'field'; callsign: string; kind: string; state: string | null; heard_age_s: number | null;
+    position_status: 'valid' | 'stale' | 'lost' | 'missing' | null; position_age_s: number | null }[];
+  role: { requested: string; effective: 'handheld' | 'gateway' | 'terminal' | 'unknown'; source: string;
+    evidence: { host_session: boolean; host_role_declared: boolean; callsign_match: boolean | null } };
+  link_mode: { requested: string; effective: string; reason: string; voice: string; data: string };
+  tx_refusal: { code: string; detail: string } | null;
+  ptt_priority: { policy: string; immediate_during_host_tx: boolean; hardware_verified: boolean };
+  pending: Record<'messages' | 'voice', { queued: number; held: number; unknown: number }>;
+  at: number;
+}
