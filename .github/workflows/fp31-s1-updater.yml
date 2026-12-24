@@ -24,17 +24,17 @@ jobs:
           git -C "$RUNNER_TEMP/rf" checkout -q FETCH_HEAD
           echo "M17LINK_RF_TOOL=$RUNNER_TEMP/rf" >> "$GITHUB_ENV"
       - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
-      - run: python -m pip install pytest pyserial fastapi httpx PySide6 ./host/sdk/python -e gateway/vgw
+      - run: python -m pip install pytest pyserial fastapi httpx uvicorn PySide6 ./host/sdk/python -e gateway/vgw
       - run: cmake -S . -B build && cmake --build build --target m17link_core
       - run: python -m pytest -q -rs tests/fp31_updater
-      - name: Against Session 4's real gateway (its branch is not merged here; laid over a temporary copy)
+      - name: Again over Session 4's current head (its branch is not merged here; laid over a temporary copy)
         run: |
-          rev=bd4a6ab1bc09ef3369e570eccefee75e05ab8a31
+          rev=f124ec9903c4e5a44c246ee4054d434c11549fcf
           git fetch -q --depth 1 origin "$rev"
           git worktree add -q --detach "$RUNNER_TEMP/s4" "$rev"
-          tar --exclude=__pycache__ -cf - updater tests/fp31_updater gateway/vgw/m17link_vgw/update \
+          tar --exclude=__pycache__ -cf - updater tests/fp31_updater docs/fp31/examples gateway/vgw/m17link_vgw/update \
             gateway/vgw/m17link_vgw/api/routers/update.py | tar -xf - -C "$RUNNER_TEMP/s4"
-          python -m pip install -e "$RUNNER_TEMP/s4/gateway/vgw" uvicorn
+          python -m pip install -e "$RUNNER_TEMP/s4/gateway/vgw"
           cd "$RUNNER_TEMP/s4"
           PYTHONPATH="$PWD/host/sdk/python" M17LINK_LIB="$(find "$GITHUB_WORKSPACE/build" -name libm17link.so | head -1)" \
             python -m pytest -q -rs tests/fp31_updater/test_s4_integration.py | tee out.txt

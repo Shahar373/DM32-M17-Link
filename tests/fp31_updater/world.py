@@ -28,7 +28,13 @@ class World:
                 self.store.authorize(s, self.record["device_id"], s[-8:])
         self.events = []
         self.leases = lease.LocalLease(str(self.tmp / "run"))
+        self.asked = []
         self.engine = self.new_engine(restart, post_check)
+
+    def answer(self, port):
+        """GET_INFO as this radio's firmware would give it (SIMULATION)."""
+        self.asked.append(port)
+        return {"capabilities": (1 << 64) - 1, "callsign": self.record["callsign"], "firmware": "sim", "profile": "sim"}
 
     def new_engine(self, restart="yes", post_check=None):
         def emit(type_, data):
@@ -36,7 +42,7 @@ class World:
             if data["state"] == "WAIT_RESTART" and restart:
                 e.confirm_restarted(data["job_id"], restart == "yes")
         e = Engine(str(self.data), self.tool, self.store, self.registry, self.journal, port_factory=self.radio.port,
-                   leases=self.leases, emit=emit, post_check=post_check, power_wait_s=10,
+                   leases=self.leases, emit=emit, post_check=post_check or self.answer, power_wait_s=10,
                    restart_wait_s=1, wire_time=self.radio.wire_time)
         return e
 

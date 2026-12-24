@@ -35,7 +35,7 @@ def test_routine_update_writes_only_the_changed_sectors_and_reads_everything_bac
     assert pm[layout.CODEC_SLOT:] == old[layout.CODEC_SLOT:]        # codec
     assert w.radio.images["q128"] == before["q128"]                 # calibration and data
     assert job.result["current"]["commit"] == sim.commit_of(1)
-    assert w.states()[-4:] == ["WRITING", "VERIFYING", "WAIT_RESTART", "DONE"]
+    assert w.states()[-5:] == ["WRITING", "VERIFYING", "WAIT_RESTART", "CHECKING", "DONE"]
     assert w.radio.sessions == 1                                    # one power-on from identification to read-back
     assert w.store.installed_versions(w.record["device_id"]) == [w.sha2]
 

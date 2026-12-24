@@ -88,7 +88,7 @@ def test_loss_while_the_tool_compares_before_and_after_writing(tmp_path, rf_root
 def test_partial_write_that_the_radio_reports(w):
     w.radio.bad_write = 3                       # three reads back wrong in a row: the tool gives up on that sector
     job = w.run()
-    assert (job.state, job.error["outcome"]) == ("FAILED", "failed"), job.error
+    assert (job.state, job.error["outcome"]) == ("UNKNOWN", "unknown"), job.error
     assert w.run("recover").state == "DONE" and w.app_region() == layout.pad_app(w.v2)
 
 
@@ -156,8 +156,8 @@ def test_process_crash_and_restart(w, at, state, recorded):
     fresh = w.new_engine()                      # the service restarts
     assert fresh.recover_jobs() == [job.id]
     s = w.journal.summary(job.id)
-    assert s["state"] == state and s["error"]["code"] == "interrupted"
-    assert bool(w.journal.unresolved(w.record["device_id"])) == (recorded and at != "WAIT_RESTART")
+    assert s["state"] == state and s["error"]["code"] == ("boot_unconfirmed" if at == "WAIT_RESTART" else "interrupted")
+    assert bool(w.journal.unresolved(w.record["device_id"])) == recorded
     assert fresh.recover_jobs() == []
     assert not fresh.jobs                       # nothing is queued or resumed
 
@@ -176,60 +176,76 @@ def test_recovery_of_an_interrupted_job_does_not_need_the_application(w):
     assert job.state == "DONE" and w.app_region() == layout.pad_app(w.v2)
 
 
+def info(**kw):
+    out = {"capabilities": 0, "callsign": "SHAHARG1", "firmware": "x", "profile": "y"}
+    out.update(kw)
+    return out
+
+
 def test_post_restart_check(tmp_path, rf_root):
-    w = World(tmp_path, rf_root, post_check=lambda port: {"capabilities": 0, "callsign": "SHAHAR-1", "firmware": "x", "profile": "y"})
+    w = World(tmp_path, rf_root, post_check=lambda port: info(callsign="SHAHAR-1"))
     job = w.run()
-    assert (job.state, job.error["code"]) == ("FAILED", "post_check_failed") and job.verified
-    assert w.journal.unresolved(w.record["device_id"]) is None       # the flash itself was verified
+    assert (job.state, job.error["code"], job.next) == ("FAILED", "post_check_failed", "operator") and job.verified
+    assert w.journal.unresolved(w.record["device_id"])["job_id"] == job.id         # nothing else starts over this
 
 
 def test_post_restart_check_passes_and_says_what_was_checked(tmp_path, rf_root):
-    w = World(tmp_path, rf_root, post_check=lambda port: {"capabilities": 0, "callsign": "SHAHARG1", "firmware": "x", "profile": "y"})
+    w = World(tmp_path, rf_root)
     job = w.run()
-    assert job.state == "DONE" and job.result["confirmation"] == {"bytes": "verified", "reboot": "confirmed", "identity": "confirmed"}
+    assert job.state == "DONE" and w.asked and job.facts == {
+        "flash": "verified", "boot": "confirmed", "identity": "verified", "boot_evidence": "get_info",
+        "gateway": "not_applicable", "recovery_required": False}
 
 
 def test_a_radio_that_does_not_start_is_never_done_and_can_go_back(tmp_path, rf_root):
     w = World(tmp_path, rf_root, restart="no")
     job = w.run()
     assert (job.state, job.error["code"], job.error["outcome"]) == ("FAILED", "radio_did_not_start", "failed") and job.verified
-    assert w.sha2 not in w.store.installed_versions(w.record["device_id"])
+    assert job.facts["recovery_required"] and w.sha2 not in w.store.installed_versions(w.record["device_id"])
     w.engine = w.new_engine("yes")
-    assert w.run(sha="v1").state == "DONE"
+    assert w.run().error["code"] == "unresolved_job"
+    assert w.run("recover", sha="v1").state == "DONE"
 
 
 def test_no_answer_about_the_restart_is_never_success(tmp_path, rf_root):
     w = World(tmp_path, rf_root, restart=None)
     job = w.run()
-    assert (job.state, job.error["code"], job.error["outcome"]) == ("UNKNOWN", "restart_unconfirmed", "unknown")
-    assert job.verified and job.result["confirmation"] == {"bytes": "verified", "reboot": "unconfirmed", "identity": "not_checked"}
+    assert (job.state, job.error["code"], job.error["outcome"]) == ("UNKNOWN", "boot_unconfirmed", "unknown")
+    assert job.verified and (job.facts["boot"], job.facts["identity"], job.next) == ("unconfirmed", "unknown", "check")
     rec = w.registry.get(w.record["device_id"])
     assert rec["library"]["installed"]["artifact"] == w.sha2 and rec["library"]["confirmed"] is None
     assert w.sha2 not in w.store.installed_versions(rec["device_id"])
-    assert w.journal.unresolved(rec["device_id"]) is None          # the flash is verified: an update is not blocked
+    assert w.journal.unresolved(rec["device_id"])["job_id"] == job.id
 
 
-@pytest.mark.parametrize("info,identity,state", [
-    ({"capabilities": 0, "callsign": "SHAHARG1", "firmware": "RadioFoundry+M17Link", "profile": "other"}, "mismatch", "FAILED"),
-    ({"capabilities": 0, "callsign": "SHAHAR-1", "firmware": "f", "profile": "m17link"}, "mismatch", "FAILED"),
-    (None, "no_answer", "UNKNOWN")])
-def test_get_info_that_contradicts_or_stays_silent(tmp_path, rf_root, info, identity, state):
+@pytest.mark.parametrize("answer,identity,state,code", [
+    (info(profile="other"), "mismatch", "FAILED", "post_check_failed"),
+    (info(callsign="SHAHAR-1"), "mismatch", "FAILED", "post_check_failed"),
+    (info(callsign=None, profile="m17link"), "unknown", "UNKNOWN", "identity_unconfirmed"),
+    (None, "unknown", "UNKNOWN", "boot_unconfirmed")])
+def test_get_info_that_contradicts_or_stays_silent(tmp_path, rf_root, answer, identity, state, code):
     def check(port):
-        if info is None:
+        if answer is None:
             raise UpdateError("post_check_no_answer", "silent (radio left in the boot loader)", "unknown")
-        return info
+        return dict({"profile": "m17link"}, **answer) if answer["profile"] == "y" else answer
     w = World(tmp_path, rf_root, post_check=check)
-    app = sim.fixture_app(w.radio.st, seed=8, base=w.v1, changed_sectors=2)
-    man, app = sim.artifact(app, 3)
-    man["reports"] = {"profile": "m17link"}
+    man, app = sim.artifact(sim.fixture_app(w.radio.st, seed=8, base=w.v1, changed_sectors=2), 3)
+    man["expected_info"] = {"profile": "m17link"}
     sha = w.store.add(man, app)
     w.store.authorize(sha, w.record["device_id"], sha[-8:])
     job = w.run(sha=sha)
-    assert (job.state, job.result["confirmation"]["identity"]) == (state, identity)
+    assert (job.state, job.facts["identity"], job.error["code"]) == (state, identity, code)
     assert w.registry.get(w.record["device_id"])["library"]["confirmed"] is None
 
 
-def test_a_package_whose_firmware_cannot_answer_is_done_and_says_so(tmp_path, rf_root):
+def test_a_recovery_to_a_saved_image_still_asks_the_radio(tmp_path, rf_root):
+    w = World(tmp_path, rf_root)
+    assert w.run().state == "DONE"
+    w.asked.clear()
+    assert w.run("recover", sha=None).state == "DONE" and w.asked          # no package, the operator's yes is not enough
+
+
+def test_an_image_without_a_host_interface_takes_the_operators_word(tmp_path, rf_root):
     def check(port):
         raise AssertionError("not asked")
     w = World(tmp_path, rf_root, post_check=check)
@@ -238,4 +254,4 @@ def test_a_package_whose_firmware_cannot_answer_is_done_and_says_so(tmp_path, rf
     sha = w.store.add(man, app)
     w.store.authorize(sha, w.record["device_id"], sha[-8:])
     job = w.run(sha=sha)
-    assert job.state == "DONE" and job.result["confirmation"]["identity"] == "unavailable"
+    assert job.state == "DONE" and (job.facts["identity"], job.facts["boot_evidence"]) == ("not_applicable", "operator")

@@ -13,7 +13,7 @@ from world import World
 
 def controller(w, **kw):
     kw.setdefault("restart_wait_s", 5)
-    c = service.Controller(str(w.data), tool=w.tool, port="COM4", port_factory=w.radio.port, leases=w.leases, post_check=None,
+    c = service.Controller(str(w.data), tool=w.tool, port="COM4", port_factory=w.radio.port, leases=w.leases, post_check=w.answer,
                            power_wait_s=10, **kw)
     return c
 
@@ -42,7 +42,7 @@ def test_the_second_confirmation_names_the_digest(w):
         c.start("update", dev, w.sha2, "11111111")
     c.start("update", dev, w.sha2, w.sha2[-8:])
     job = finish(c)
-    assert job["state"] == "DONE" and job["sectors_written"] == 5 and job["verification_he"] == texts_he.VERIFY[True]
+    assert job["state"] == "DONE" and job["sectors_written"] == 5 and job["success_he"] == texts_he.SUCCESS and job["facts"]["flash"] == "verified"
     s = c.status()
     assert s["device"]["current"]["sha256"] == w.sha2 and s["device"]["has_backup"] and not s["needs_recovery"]
     assert [a["previous"] for a in s["artifacts"]].count(True) == 1
@@ -76,7 +76,8 @@ def test_every_code_and_state_has_hebrew():
 
 
 @pytest.mark.parametrize("job,advice", [
-    ({"state": "UNKNOWN", "touched": True}, "recover"), ({"state": "FAILED", "touched": True, "verified": True}, "post_check"),
+    ({"state": "UNKNOWN", "next": "recover"}, "recover"), ({"state": "UNKNOWN", "next": "check"}, "check"),
+    ({"state": "FAILED", "next": "operator"}, "operator"),
     ({"state": "ABORTED"}, "untouched"), ({"state": "ABORTED", "error": {"code": "radio_no_answer"}}, "no_answer"),
     ({"state": "DONE"}, "none")])
 def test_recovery_advice(job, advice):
@@ -190,28 +191,39 @@ def test_window_runs_an_update(w, monkeypatch):
     assert p.layoutDirection() == Qt.RightToLeft
     p.target.setCurrentIndex(p.target.findData(w.sha2))
     assert p.start.isEnabled() and not p.approve.isEnabled()
-    p.ask_digits = lambda title, text: w.sha2[-8:]
+    p.ask_digits = lambda *a: pytest.fail("an approved update asks for no digits")
+    p.confirm_start = lambda title, text, button: w.record["callsign"] in button and w.sha2 in text
     p.start.click()
     finish(c)
     p.refresh()
-    assert texts_he.STATES["DONE"] in p.state.text() and texts_he.VERIFY[True] in p.final.text()
+    assert texts_he.STATES["DONE"] in p.state.text() and texts_he.SUCCESS in p.final.text()
     if os.environ.get("M17LINK_SHOT"):
         p.resize(760, 720)
         p.grab().save(os.environ["M17LINK_SHOT"])
     app.processEvents()
 
 
-def test_a_late_confirmation_records_the_version_as_working(w):
+def test_an_unconfirmed_start_blocks_updates_until_a_check(w):
     c = controller(w, restart_wait_s=0.2)
     dev = w.record["device_id"]
     c.start("update", dev, w.sha2, w.sha2[-8:])
     c.wait(30)
     s = c.status()
-    assert s["job"]["state"] == "UNKNOWN" and s["job"]["state_he"] == texts_he.VERIFIED_UNCONFIRMED
-    assert s["job"]["recovery"] == "unconfirmed" and s["device"]["unconfirmed_he"]
-    assert c.settle(dev, True) == {"gateway": "not_managed"}
+    assert (s["job"]["state"], s["job"]["error_code"], s["job"]["next"]) == ("UNKNOWN", "boot_unconfirmed", "check")
+    assert s["job"]["state_he"] == texts_he.VERIFIED_UNCONFIRMED and s["needs_recovery"] and s["can_check"]
+    assert s["device"]["unconfirmed_he"] and not s["job"]["success"]
+    c.start("update", dev, w.sha1, w.sha1[-8:])
+    c.wait(30)
+    assert c.status()["job"]["error_code"] == "unresolved_job"
+    c.engine.restart_wait_s = 5
+    c.start("check", dev)
+    assert finish(c)["state"] == "DONE"
     s = c.status()
-    assert s["device"]["unconfirmed_he"] is None and w.store.installed_versions(dev) == [w.sha2]
+    assert s["job"]["success"] and not s["needs_recovery"] and s["device"]["unconfirmed_he"] is None
+    assert w.store.installed_versions(dev) == [w.sha2]
+    c.start("check", dev)
+    c.wait(30)
+    assert c.status()["job"]["error_code"] == "nothing_to_check"
 
 
 def test_a_radio_that_did_not_start_keeps_the_way_back_to_what_worked(w):

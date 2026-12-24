@@ -8,7 +8,7 @@ import urllib.error
 
 import pytest
 
-from m17link import devlock
+from m17link import devlock, lease as sdk_lease
 from m17link_updater import lease, postcheck
 from m17link_updater.errors import UpdateError
 
@@ -21,9 +21,23 @@ class Model:
     def __init__(self, run_dir):
         self.dir, self.state_, self.generation, self.owner, self.faults, self.calls = str(run_dir), "gateway", 4, "gateway", {}, []
 
+    revision, extra, radio_now = 2, (), ("connected", False)
+
     def snap(self):
-        return {"schema": "fp31.lease", "version": 1, "available": True, "why_not": "", "state": self.state_,
-                "generation": self.generation, "owner": self.owner, "port": PORT, "lock_dir": self.dir}
+        state, by = self.state_, None
+        held = devlock.holder(devlock.lock_path(self.dir, devlock.key_for(PORT)))
+        if held and state in ("released", "returned", "held"):
+            state, by = "held", {"owner": held["owner"], "pid": held["pid"]}
+        return {"schema": "fp31.lease", "version": 1, "available": True, "why_not": "", "state": state, "held_by": by,
+                "generation": self.generation, "owner": self.owner, "port": PORT, "key": devlock.key_for(PORT),
+                "lock_dir": self.dir, "extra_lock_dirs": list(self.extra)}
+
+    def contract(self):
+        return self._call("contract", lambda: None) and self.revision
+
+    def radio(self):
+        self._call("radio", lambda: None)
+        return self.radio_now
 
     def _call(self, name, effect):
         self.calls.append(name)
@@ -43,7 +57,8 @@ class Model:
             if self.state_ != "gateway":
                 raise lease.GatewayError("lease_busy", "no", True, 409)
             self.state_, self.owner, self.generation = "released", "updater", self.generation + 1
-        return self._call("release", effect)
+        out = self._call("release", effect)
+        return dict(out, state="released" if self.state_ == "released" else self.state_, held_by=None)
 
     def _back(self, generation):
         if generation != self.generation:
@@ -70,6 +85,12 @@ def m(tmp_path):
     return Model(tmp_path / "locks")
 
 
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr(lease, "CONFIRM_S", 0.05)
+    monkeypatch.setattr(lease, "RESTORE_WAIT_S", 0.05)
+
+
 @pytest.fixture
 def gl(m, tmp_path):
     return lease.GatewayLease(m, str(tmp_path / "data"), sleep=lambda s: None)
@@ -89,6 +110,7 @@ def fails(gl, code):
 def test_hand_over_and_return(m, gl):
     held = gl.acquire(PORT, "firmware update")
     assert held.port == PORT and locked(m) and m.state_ == "released" and gl.holds_gateway()
+    held.confirm()
     assert held.release(resume=True) == "restored"
     assert m.state_ == "gateway" and not locked(m) and not gl.holds_gateway()
 
@@ -104,7 +126,7 @@ def test_no_answer_about_the_state_means_nothing_is_asked_and_nothing_opened(m, 
 @pytest.mark.parametrize("code", ["stop_unconfirmed", "tx_active", "port_busy", "lease_busy", "cancelled"])
 def test_a_refusal_is_final(m, gl, code):
     m.faults["release"] = [("before", refused(code))]
-    fails(gl, "handover_refused")
+    fails(gl, "handover_refused" if code == "cancelled" else code)           # the gateway's own code reaches the operator
     assert not locked(m) and not gl.holds_gateway() and m.state_ == "gateway"
 
 
@@ -150,7 +172,7 @@ def test_lease_ended_between_release_and_claim(m, gl):
 def test_another_programs_lease_is_not_touched(m, gl):
     m.state_, m.owner, m.generation = "held", "cps", 9
     fails(gl, "lease_busy")
-    assert m.calls == ["state"]
+    assert m.calls == ["contract", "state"]
 
 
 def test_an_updater_lease_of_unknown_origin_is_not_adopted(m, gl):
@@ -159,10 +181,11 @@ def test_an_updater_lease_of_unknown_origin_is_not_adopted(m, gl):
 
 
 def test_kept_lease_is_adopted_and_never_resumed_by_a_failed_claim(m, gl):
-    assert gl.acquire(PORT, "x").release(resume=False) == "held" and m.state_ == "released"
+    assert gl.acquire(PORT, "x").release(resume=False) == "not_restored" and m.state_ == "released"
     m.state_ = "returned"
     other = devlock.DeviceLock(m.dir, devlock.key_for(PORT), "somebody").acquire()
-    assert "held" in fails(gl, "port_busy").detail and "resume" not in m.calls
+    fails(gl, "lease_busy")                     # the gateway sees a holder: not ours to take up, and nothing is resumed
+    assert "resume" not in m.calls
     other.release()
     assert gl.acquire(PORT, "recover").release() == "restored"
 
@@ -170,33 +193,82 @@ def test_kept_lease_is_adopted_and_never_resumed_by_a_failed_claim(m, gl):
 def test_port_that_is_not_the_gateways(m, gl):
     with pytest.raises(UpdateError, match="port_mismatch"):
         gl.acquire("/dev/ttyOTHER", "x")
-    assert m.calls == ["state"]
+    assert m.calls == ["contract", "state"]
 
 
-@pytest.mark.parametrize("faults,state,outcome", [
-    ({"resume": [("before", refused("port_busy"))] * 3}, None, "failed"),
-    ({"resume": [("after", lost())]}, None, "restored"),
-    ({"resume": [("before", lost())] * 3, "state": [("before", lost())] * 3}, None, "unknown"),
-    ({"resume": [("before", refused("gateway_auth", 401))]}, None, "failed"),
-    ({"resume": [("before", refused("lease_busy"))]}, None, "restored")])
-def test_resume_outcomes(m, gl, faults, state, outcome):
+@pytest.mark.parametrize("faults,outcome", [
+    ({"resume": [("before", refused("port_busy"))] * 3}, "not_restored"),
+    ({"resume": [("after", lost())]}, "restored"),
+    ({"resume": [("before", lost())] * 3, "state": [("before", lost())] * 3}, "unknown"),
+    ({"resume": [("before", refused("gateway_auth", 401))]}, "not_restored"),
+    ({"resume": [("before", refused("lease_busy"))]}, "restored"),
+    ({"state": [("before", lost())] * 10**6}, "unknown")])
+def test_resume_outcomes(m, gl, faults, outcome):
     held = gl.acquire(PORT, "x")
     m.faults = {k: list(v) for k, v in faults.items()}
     assert held.release(resume=True) == outcome
-    assert not locked(m) and gl.holds_gateway() == (outcome != "restored")
+    assert not locked(m)
+
+
+@pytest.mark.parametrize("radio", [("reconnecting", False), ("connected", True), ("connected", None)])
+def test_an_accepted_resume_is_not_yet_a_restored_gateway(m, gl, radio):
+    held = gl.acquire(PORT, "x")
+    m.radio_now = radio
+    assert held.release(resume=True) == "not_restored" and m.state_ == "gateway"
 
 
 def test_stale_generation_on_resume(m, gl):
     held = gl.acquire(PORT, "x")
     m.generation += 2
-    assert held.release() == "failed"
+    assert held.release() == "not_restored"
+
+
+@pytest.mark.parametrize("revision", [0, 1])
+def test_a_gateway_below_contracts_2_is_asked_for_nothing(m, gl, revision):
+    m.revision = revision
+    fails(gl, "gateway_too_old")
+    assert "release" not in m.calls and not locked(m)
+
+
+@pytest.mark.parametrize("field", ["port", "key", "lock_dir", "extra_lock_dirs"])
+def test_a_grant_that_does_not_name_everything_is_not_a_grant(m, gl, field):
+    release = m.release
+
+    def short(purpose):
+        out = release(purpose)
+        del out[field]
+        return out
+    m.release = short
+    fails(gl, "gateway_bad_answer")
+    assert not locked(m) and m.state_ == "gateway"
+
+
+def test_every_named_and_configured_directory_is_locked_with_the_generation(m, tmp_path):
+    phase10, mine = tmp_path / "phase10", tmp_path / "mine"
+    phase10.mkdir(), mine.mkdir()
+    m.extra = (str(phase10), str(tmp_path / "not-on-this-machine"))
+    gl = lease.GatewayLease(m, str(tmp_path / "data"), [str(mine)])
+    held = gl.acquire(PORT, "x")
+    for d in (m.dir, str(phase10), str(mine)):
+        assert devlock.holder(devlock.lock_path(d, devlock.key_for(PORT)))["owner"] == "m17link-updater"
+        assert sdk_lease.read_sidecar(d, devlock.key_for(PORT))["generation"] == m.generation
+    assert not (tmp_path / "not-on-this-machine").exists()
+    held.release()
+
+
+def test_confirmation_before_the_first_write(m, gl):
+    held = gl.acquire(PORT, "x")
+    m.generation += 1
+    with pytest.raises(UpdateError, match="handover_lost"):
+        held.confirm()
+    held.release(resume=False)
 
 
 def test_restore_by_the_operator(m, gl):
     gl.acquire(PORT, "x").release(resume=False)
     assert gl.restore() == "restored" and m.state_ == "gateway" and gl.restore() == "restored"
     m.state_, m.owner = "released", "cps"
-    assert gl.restore() == "failed"
+    assert gl.restore() == "not_restored"
 
 
 # ---- the HTTP client: what is certain and what is not -------------------------------------------------
@@ -250,11 +322,11 @@ def test_the_token_is_not_sent_in_clear_over_a_network(url, token):
         lease.GatewayClient(url, token)
 
 
-def test_standalone_uses_the_lock_alone(tmp_path):
+def test_direct_mode_uses_the_lock_alone(tmp_path):
     a = lease.LocalLease(str(tmp_path)).acquire(PORT, "x")
     with pytest.raises(UpdateError, match="port_busy"):
         lease.LocalLease(str(tmp_path)).acquire(PORT, "y")
-    assert a.release() == "not_managed"
+    assert a.release() == "not_applicable"
 
 
 def test_agent_needs_an_explicit_mode(capsys):
@@ -268,4 +340,5 @@ def test_get_info_against_the_simulated_tnc():
     from m17link.transport import SimTransport
     info = postcheck.kiss_info("sim", transport=SimTransport())
     assert info["capabilities"] and info["profile"] is not None
-    postcheck.compare(info, {"callsign": info["callsign"]}, {"capabilities": []})
+    assert postcheck.judge(info, {"callsign": info["callsign"] or "X"}, {"capabilities": []})[0] == (
+        "verified" if info["callsign"] else "unknown")

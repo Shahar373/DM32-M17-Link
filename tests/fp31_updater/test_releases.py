@@ -58,13 +58,13 @@ def test_library_keeps_each_radio_apart_and_separates_written_from_working(tmp_p
     a, b = {"device_id": "a"}, {"device_id": "b"}
     first = library.keep(str(tmp_path), a, b"one")
     library.installed(a, first, man=None, artifact=None, job_id="1")
-    library.observed(a, reboot="confirmed", identity="not_checked")
+    library.observed(a, "confirmed", "verified")
     second = library.keep(str(tmp_path), a, b"two")
     library.installed(a, second, man=None, artifact=None, job_id="2")
     lib = library.of(a)
     assert (lib["installed"]["image"], lib["previous"]["image"], lib["confirmed"]["image"]) == (second, first, first)
     assert library.recovery_image(a) == first and library.read(str(tmp_path), a, first) == b"one"
-    library.observed(a, reboot="confirmed", identity="mismatch")
+    library.observed(a, "confirmed", "mismatch")
     assert library.of(a)["confirmed"]["image"] == first
     with pytest.raises(UpdateError, match="no_recovery_image"):
         library.read(str(tmp_path), b, first)                  # another radio's image is not there for this one

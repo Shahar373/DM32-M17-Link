@@ -72,7 +72,7 @@ def test_roles_and_shapes(tmp_path):
 def test_update_through_the_web(tmp_path, rf_root):
     w = World(tmp_path, rf_root, authorize=False)
     ctl = service.Controller(str(w.data), tool=w.tool, port="COM4", only_label="B", port_factory=w.radio.port,
-                             leases=w.leases, post_check=None, restart_wait_s=20, power_wait_s=10)
+                             leases=w.leases, post_check=w.answer, restart_wait_s=20, power_wait_s=10)
     sha, device_id = w.sha2, w.record["device_id"]
     server = spool.Server(str(tmp_path / "spool"), ctl)
     stop = threading.Event()
