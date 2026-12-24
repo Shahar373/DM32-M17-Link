@@ -4,6 +4,7 @@
     python tools/apps/m17link_apps.py verify            what is installed, what is missing (no changes)
     python tools/apps/m17link_apps.py install           isolated virtual environment, no administrator rights
     python tools/apps/m17link_apps.py studio            M17Link Studio (the start page manages the services)
+    python tools/apps/m17link_apps.py radio-manager     the Hebrew radio manager and CPS (FP3.1; --demo = simulated)
     python tools/apps/m17link_apps.py simulation        Studio with the integrated offline simulation started
     python tools/apps/m17link_apps.py simulation --headless --check     start, check, stop (no window; CI)
     python tools/apps/m17link_apps.py map               the Station Map (real receivers only) in the browser
@@ -40,7 +41,7 @@ REQUIREMENTS = ["gateway/requirements.txt", "station_map/requirements.txt", "hom
                 "sdr/requirements.txt"]
 STUDIO_PACKAGES = ["PySide6"]
 RUNTIME_MODULES = ["fastapi", "uvicorn", "websockets"]
-NEEDS_VENV = {"studio", "simulation", "map", "home", "diagnostics", "test", "support-report"}
+NEEDS_VENV = {"studio", "radio-manager", "simulation", "map", "home", "diagnostics", "test", "support-report"}
 OK, WARN, FAIL = "OK", "WARN", "FAIL"
 
 
@@ -245,6 +246,17 @@ def cmd_studio(a, extra: list[str] | None = None) -> int:
     return subprocess.run(args, env=child_env()).returncode
 
 
+def cmd_radio_manager(a) -> int:
+    """FP3.1 Studio. It lists serial ports and never opens one; it keeps its data beside the other applications'."""
+    missing = [m for m in ("fastapi", "uvicorn") if not importable(m)]
+    if missing:
+        print(f"not installed: {', '.join(missing)} (run INSTALL)")
+        return 2
+    args = [sys.executable, "-m", "m17link_studio.manager", "--window", a.window]
+    args += (["--demo"] if a.demo else []) + (["--check"] if a.check else []) + (["--data", a.data] if a.data else [])
+    return subprocess.run(args, env=child_env()).returncode
+
+
 def _manager(mode: str, language: str = "en"):
     from m17link_studio import services as SV
     return SV, SV.ServiceManager(studio_dir(), mode=mode, language=language, settings=_settings())
@@ -416,6 +428,12 @@ def main(argv: list[str] | None = None) -> int:
         if name == "simulation":
             p.add_argument("--headless", action="store_true", help="no Studio window")
         p.set_defaults(fn=fn)
+    p = sub.add_parser("radio-manager")
+    p.add_argument("--demo", action="store_true", help="simulated radios, separate data folder")
+    p.add_argument("--check", action="store_true", help="start, check health, stop")
+    p.add_argument("--data", help="data folder")
+    p.add_argument("--window", choices=["auto", "browser", "none"], default="auto")
+    p.set_defaults(fn=cmd_radio_manager)
     p = sub.add_parser("diagnostics")
     p.add_argument("--output")
     p.set_defaults(fn=cmd_diagnostics)

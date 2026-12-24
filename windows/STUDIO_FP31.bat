@@ -7,8 +7,7 @@ if errorlevel 1 (
   if not defined M17_NOPAUSE pause
   exit /b 9009
 )
-set "PYTHONPATH=%M17_ROOT%studio;%M17_ROOT%host\sdk\python"
-%M17_PY% -m m17link_studio.manager %*
+%M17_PY% "%M17_ROOT%tools\apps\m17link_apps.py" radio-manager %*
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" if not defined M17_NOPAUSE pause
 exit /b %RC%
