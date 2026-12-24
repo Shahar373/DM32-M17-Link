@@ -12,6 +12,7 @@ The output is `m17link.radio_config` version 1. Keys and secrets are counted, ne
 from __future__ import annotations
 
 import binascii
+import hashlib
 import json
 import struct
 import sys
@@ -200,6 +201,17 @@ def name(b: bytes) -> str:
     return out
 
 
+def tone(v: int):
+    """None, "123.0" (CTCSS, Hz), "D023N" or "D023I" (DCS, inverted). The radio reads a malformed one as none."""
+    if v in (0, 0xFFFF):
+        return None
+    if v & 0x8000:
+        d = f"{v & 0xFFF:03x}"
+        return f"D{d}{'I' if v & 0x4000 else 'N'}" if all(c in "01234567" for c in d) else None
+    n = None if v & 0x4000 else bcd(v, 4)
+    return f"{n / 10:.1f}" if n and 300 <= n <= 3000 else None
+
+
 def power_level(byte: int):
     """The five levels, 0..4; None: the radio's own setting (its default is level 1, 1 W)."""
     return None if byte == 0 else (min(byte - 1, 9) * 4 + 4) // 9
@@ -270,6 +282,7 @@ def decode(img: bytes) -> dict:
             count(r[:16])
             c = {"number": number, "name": name(r[:16]), "name_raw": field(r[:16]).hex(), "rx_hz": rx, "tx_hz": tx,
                  "mode": "dmr" if r[0x18] == 1 else "fm", "rx_only": bool(r[0x33] & 4), "bandwidth_khz": 25 if r[0x33] & 2 else 12.5,
+                 "rx_tone": tone(le(r, 0x20)), "tx_tone": tone(le(r, 0x22)), "record": r.hex(),
                  "power_level": power_level(r[0x19]), "power_stored": r[0x19], "scan_skip": bool(r[0x33] & 0x20), "tot_s": r[0x1B] * 15}
             lvl = c["power_level"]
             c["power_name"] = None if lvl is None else (POWER_VHF if tx < 280_000_000 else POWER)[lvl]
@@ -283,10 +296,10 @@ def decode(img: bytes) -> dict:
                     for k2 in ("color_code", "timeslot", "contact", "rx_list"):
                         c.pop(k2, None)
                     flags = par[0] if par else 0
-                    c.update(mode="m17", bandwidth_khz=12.5, can=flags & 15, can_squelch=not flags & 16,
+                    c.update(mode="m17", tag=tag.hex(), bandwidth_khz=12.5, can=flags & 15, can_squelch=not flags & 16,
                              destination=m17_address(int.from_bytes(par[1:7], "big") if len(par) >= 7 else 0))
                 else:
-                    c["mode"] = "other"
+                    c["mode"] = "other"      # a kind these images do not run; `kind` says which
             elif tag:
                 c["stale_tag"] = True
             channels.append(c)
@@ -335,7 +348,10 @@ def decode(img: bytes) -> dict:
             lists.append({"index": i + 1, "name": name(r[:16]), "contacts": [le(r, 16 + 2 * k) for k in range(n - 1)]})
     call = field(keys.get(0x0A06, b"")[:10]).decode("ascii", "replace").rstrip()
     dmr = bcd(int.from_bytes(img[0xE8:0xEC], "big"), 8)
-    return {"format": "m17link.radio_config", "version": 1, "source": "stored bytes; host-decoded",
+    # what the editor shows and could write back; not the settings area's other entries, nor the live VFO, which change in normal use
+    content = [channels, per, zones, contacts, lists, call, img[0xE0:0xEC].hex()]
+    digest = hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return {"format": "m17link.radio_config", "version": 1, "source": "stored bytes; host-decoded", "digest": digest,
             # the radio shows nothing of it, and refuses edits, when bad records are more than a quarter of the good ones
             "shown_by_radio": bool(channels) and not (bad and bad * 4 > good), "records": {"good": good, "bad": bad},
             "zone_channels_max": per, "settings_area": {"state": state, "bytes": sum(4 + len(v) for v in keys.values()), "max": 4080,

@@ -187,6 +187,44 @@ def test_five_power_levels(radio):
     assert seen[:11] == [255, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4] and set(seen[11:]) == {4}      # an unknown byte is full power
 
 
+def test_tones_are_the_radios(radio):
+    assert radio.ch(1)
+    words = [*range(0x0000, 0x10000, 37), 0x1230, 0x0670, 0x2541, 0x3000, 0x3001, 0x0299, 0x0300, 0x8023, 0xC023, 0x8754, 0xC754, 0x8088, 0xFFFF]
+    kinds = set()
+    for w in words:
+        radio.poke(EE + 0x3790 + 0x20, struct.pack("<HH", w, w ^ 0x4000))
+        v = (ctypes.c_uint32 * 4)()
+        assert radio.so.c_tones(1, v)
+        for k, t in ((0, rc.tone(w)), (2, rc.tone(w ^ 0x4000))):
+            want = [None, f"{v[k + 1] / 10:.1f}", f"D{v[k + 1]:03o}N", f"D{v[k + 1]:03o}I"][v[k]]
+            assert t == want, hex(w)
+            kinds.add(v[k])
+    assert kinds == {0, 1, 2, 3}
+    radio.poke(EE + 0x3790 + 0x20, struct.pack("<HH", 0x1230, 0x8023))
+    c = radio.read()[0]["channels"][0]
+    assert (c["rx_tone"], c["tx_tone"]) == ("123.0", "D023N") and bytes.fromhex(c["record"]) == radio.flash(EE + 0x3790, 56)
+
+
+def test_the_digest_follows_the_configuration_and_nothing_else(radio):
+    full(radio)
+    first = radio.read()[0]["digest"]
+    assert radio.so.c_kv(0x0301, b"SECRETSECRET", 12)           # another entry of the settings area
+    radio.poke(EE + 0x7590, b"\x11" * 56)                       # the live VFO
+    assert radio.read()[0]["digest"] == first
+    assert radio.ch(2, "FM 2", hz=145_025_000, power=3) and radio.read()[0]["digest"] != first
+    second = radio.read()[0]["digest"]
+    assert radio.m17(131, "M17 all", can=7) and radio.read()[0]["digest"] != second
+
+
+def test_the_radio_takes_equal_names(radio):
+    """So a number, and not a name, is the reference."""
+    assert radio.ch(1, "Same") and radio.ch(2, "Same") and radio.zone(0, "Z", [2, 1]) and radio.zone(1, "Z", [1])
+    assert radio.so.c_set_contact(1, b"Same", 0, 9, 0) and radio.so.c_set_contact(2, b"Same", 0, 10, 0)
+    radio.so.c_boot(0)
+    d, _ = radio.read()
+    assert d["shown_by_radio"] and [c["name"] for c in d["channels"][:2]] == ["Same"] * 2 and d["zones"][0]["channels"] == [2, 1] and len(d["contacts"]) == 2
+
+
 def stored_name(radio, raw):
     radio.poke(EE + 0x3790, raw.ljust(16, b"\xFF"))
     radio.so.c_boot(0)

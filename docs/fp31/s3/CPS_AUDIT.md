@@ -104,6 +104,18 @@ Reference: [`tools/fp3/radio_config.py`](../../../tools/fp3/radio_config.py). It
 proposed file format **`m17link.radio_config` 1**: `shown_by_radio`, `records`, `zone_channels_max`, `settings_area` (state, bytes used, number of
 secrets), `callsign`, `radio_name`, `dmr_id`, `channels`, `zones`, `contacts`, `rx_lists`. Each name comes with its raw bytes (`name_raw`).
 
+Added after S2's review (`0afd59d5`); still version 1, because no reader existed yet:
+
+- **Tones:** `rx_tone`, `tx_tone`: `null`, `"123.0"` for CTCSS, `"D023N"` / `"D023I"` for DCS. Checked against the firmware's decoder.
+- **Lossless:** `record` is the channel's 56 stored bytes, `tag` the M17 tag. A future write changes only the edited fields in them and keeps the
+  rest, among them fields this format does not name.
+- **`mode`:** `fm`, `dmr`, `m17` or `other`. AM and broadcast FM are **not stored**: such a channel reads `fm`, and the radio chooses the receiver by
+  frequency. `other` is a tagged channel of a kind these images do not run (`kind`: 1 DMR Tier III, 2 and 3 P25, 4 NXDN, 5 DMR AES). Keep it, do not
+  offer it for editing.
+- **`digest`:** SHA-256 over channels, zones, contacts, lists, callsign, radio name and DMR ID. The live VFO and other settings do not change it.
+- **References are numbers.** The radio accepts equal names in channels, zones and contacts.
+- **`callsign` is `null`** when no M17 callsign is stored. That is a state of its own; the host must ask, not invent one.
+
 S2's adapter steps: **1–6 are possible with the installed firmware**, 8 also. 7 and 9 are not offered.
 
 ### Stage D: discovery, new firmware (PROPOSED; no number is assigned)

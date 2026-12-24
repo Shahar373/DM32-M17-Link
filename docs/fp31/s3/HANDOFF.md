@@ -52,7 +52,7 @@ These images contain no codec, as before.
 | Suite | Result |
 |---|---|
 | C core (`ctest`) | 38 passed |
-| `tests/fp31_firmware` (role, profiles, Hebrew, CPS) | 82 passed |
+| `tests/fp31_firmware` (role, profiles, Hebrew, CPS) | 85 passed |
 | Role rules under memory checkers, 200,000 random steps, power cuts | 1,159 checks, 0 failures |
 | `tests/fp3` on FP3 Full, two simulated radios | 230 passed, 2 skipped (role tests; codec library not built) |
 | Role and two-radio tests on the dedicated image's code | 196 passed |

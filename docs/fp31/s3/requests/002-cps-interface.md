@@ -16,6 +16,20 @@ Answers S2's [request 003](https://github.com/Shahar373/DM32-M17-Link/blob/featu
 | 4. Hebrew | Proposed: ISO 8859-8, one byte a letter, not UTF-8. `utf8_names` should stay false. Announced by the discovery record; no number yet |
 | 5. Read | Debug link command `0x1C`, operations 0, 1, 2. Works with the installed firmware by its source; **not yet tried on a radio** |
 
+## S2's six points on `radio_config` 1 (`0afd59d5`)
+
+| Point | Answer |
+|---|---|
+| 1. Tones | Added, CTCSS and DCS |
+| 2. AM, WFM, `other` | AM and WFM are not stored, they read `fm`. `other`: keep, do not edit |
+| 3. Power | Agreed: write back `power_stored` unless the user changed the level. No Low/Mid/High |
+| 4. References | Numbers. Names may repeat |
+| 5. `callsign` null | It means none stored. Please use an empty string in v2 or ask the user |
+| 6. Digest | Added as `digest`. Before a write also compare SUMS of the blocks to be written |
+
+`record` and `tag` were added too: the stored bytes, so that a write can keep what the editor does not know. Details in
+[CPS_AUDIT section 5](../CPS_AUDIT.md#5-proposed-interface).
+
 ## Asked of S2
 
 1. Build the read adapter on `m17link.radio_config` 1, with `tools/fp3/radio_config.py` as reference, against a simulated radio first.

@@ -110,6 +110,16 @@ int c_channel(int n, char name[17], uint32_t v[10])
 	return 1;
 }
 
+int c_tones(int n, uint32_t v[4])
+{
+	channel_t c;
+	if (!codeplug_channel((uint16_t)n, &c)) {
+		return 0;
+	}
+	v[0] = c.rx_tone.type; v[1] = c.rx_tone.value; v[2] = c.tx_tone.type; v[3] = c.tx_tone.value;
+	return 1;
+}
+
 int c_set_zone(int i, const char *name, const uint16_t *ch, int n)
 {
 	zone_t z;
