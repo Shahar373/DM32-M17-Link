@@ -25,5 +25,5 @@ used. Nothing was flashed.
 | `gateway/vgw/m17link_vgw/update/`, `.../api/routers/update.py` | web API (mounted by the gateway's loader) |
 | `gateway/frontend/src/features/update/` | Hebrew web page (registered by S4's `features/update-shell`) |
 | `gateway/deployment/updater/` | Pi service and installer ([Hebrew](../../../gateway/deployment/updater/README_HE.md)) |
-| `windows/FP31_UPDATE.bat` | starts the Windows window |
+| (no `windows/*.bat` yet, request 007) | the Windows window starts with `py -3 -m m17link_updater gui` |
 | `tests/fp31_updater/` | tests and the timing script |

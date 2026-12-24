@@ -13,6 +13,8 @@
   `gateway/tests/integration/test_fp31_*` over `f124ec9` with these files 37 passed, 3 skipped; `npm run typecheck`
   clean; ownership: 0 outside S1.
 - Not run: a real Pi, a real Windows PC, `install.sh` and the service unit on their target, S7's I-1..I-14.
+- `windows/FP31_UPDATE.bat` is removed: it failed `tests/tools/test_apps_launcher.py` (the `ci` run on `ee2b40f`), which
+  requires every launcher to go through `tools/apps/m17link_apps.py` (S2). Request 007.
 - Hot files touched: none.
 - Hardware checks needed: [ACCEPTANCE.md](ACCEPTANCE.md); interruption of a real write is deferred.
 - Next step: S4-1, then S7's integration acceptance, then read-only acceptance on radio B with the owner.
