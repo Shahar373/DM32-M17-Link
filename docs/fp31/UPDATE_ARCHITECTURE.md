@@ -111,7 +111,7 @@ files on both sides (the gateway holds its lock too). Only the radio is simulate
 | I-8 | the updater is killed before, during and after the write | lease `returned`; no automatic resume; after a restart the job is ABORTED, UNKNOWN, UNKNOWN |
 | I-9 | nobody confirms the restart; GET_INFO is not answered | UNKNOWN, `boot_unconfirmed`, no resume; `check` settles it |
 | I-10 | missing capability; other callsign; no callsign | as in `update_outcomes.json` |
-| I-11 | `resume` accepted, the radio stays away | firmware DONE, gateway `not_restored`, no "success" |
+| I-11 | `resume` accepted, the radio stays away | `firmware_installed`, gateway `not_restored`, `gateway_next: resume`, `next: none`; no "success", and no text that recommends another write |
 | I-12 | a message is queued before the update | held afterwards, not sent |
 | I-13 | a Phase 10 gateway's lock directory exists | locked during the whole job |
 | I-14 | the update router | mounted by `build(ctx)`, `GET /features` says available; viewer refused; CSRF; audit |

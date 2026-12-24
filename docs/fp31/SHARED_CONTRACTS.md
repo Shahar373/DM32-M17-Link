@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1 shared interface contracts
 
-**Revision `fp31-contracts 2`**, 2026-12-24. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
+**Revision `fp31-contracts 3`**, 2026-12-24. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
 [`tests/fp31`](../../tests/fp31/test_contracts.py).
 
 Implemented so far: C3 on the gateway side. Each contract says what **exists** (with its path) and what FP3.1 **adds**.
@@ -190,6 +190,19 @@ exit code, from elapsed time or from a job state. While a job runs they are prov
 | identity `verified` | DONE | none | yes |
 | identity `not_applicable` | DONE | none | no: such a radio has nothing to say to a gateway |
 
+**Revision 3: two answers, never one.** What to do about the **radio** (`next`) and about the **gateway** (`gateway_next`) are separate fields of
+the job and of `update.gateway`. Both are additive: a reader without them behaves as in revision 2, and a managed update still needs `contracts.fp31 >= 2` only.
+
+| `firmware_installed` | True only for DONE: flash `verified`, boot `confirmed`, identity `verified` or `not_applicable`. The gateway fact does not enter into it |
+|---|---|
+| `gateway_next` `none` | gateway `restored` or `not_applicable` |
+| `resume` | firmware installed, gateway `not_restored`: check cable and power, then `resume` with this job's generation. **No new write** |
+| `check_gateway` | gateway `unknown`: look at the gateway service. **No new write** |
+| `wait_for_radio` | firmware not installed: settle `next` first |
+
+- After `firmware_installed: true`, no UI, message or log recommends to write, recover or restore because of the gateway. It says that the firmware is installed and
+  checked, and separately that the gateway is not back. `next: recover` appears only with `recovery_required: true`.
+- A UI shows five lines, each with its own state: installation, read-back, start, identity, gateway.
 - **DONE never comes from a timeout.** `check` is a job that only reads (restart prompt, TX_DISARM, GET_INFO) and can settle an `unconfirmed` or `unknown`. Until
   then another update is refused; `recover` is allowed.
 - The gateway is taken back after the final state, so its fact comes in a later `update.gateway` event of the same `job_id`. It never changes the
