@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: MIT
-"""Serial ownership (fp31.lease v1, SHARED_CONTRACTS C3). The device lock is the truth; the port name is where the cable
-is, never which radio is on it.
+"""Serial ownership (fp31.lease v1, SHARED_CONTRACTS C3 revision 2). The device lock is the truth; the port name is where
+the cable is, never which radio is on it. The lock and its sidecar are the SDK's (:mod:`m17link.lease`).
 
-Two modes, chosen by configuration and never by what happens to answer:
+Two modes, chosen by configuration before the job and never by what happens to answer:
 
-* **standalone** (:class:`LocalLease`): the lock alone. Windows, or a Pi with no vehicle gateway.
-* **gateway-managed** (:class:`GatewayLease`): the running gateway must hand the port over and say so. Anything unclear
-  refuses the job. There is no fall-back to standalone.
+* **direct** (:class:`LocalLease`): the lock alone. A computer without a vehicle gateway.
+* **gateway-managed** (:class:`GatewayLease`): the running gateway hands the port over, and the lock is taken in the
+  directories it names. Anything unclear ends the job before a port is opened. There is no fall-back to direct.
 
-``acquire`` returns a :class:`Lease`. ``Lease.release(resume)`` frees the lock and, in managed mode, says what became of
-the gateway: ``restored``, ``held`` (kept off the radio on purpose), ``failed`` or ``unknown``."""
+``acquire`` returns a :class:`Lease`. ``confirm()`` is asked again before the first write. ``release(resume)`` frees the
+locks and says what became of the gateway: ``restored``, ``not_restored``, ``unknown`` or ``not_applicable``."""
 import contextlib
 import json
 import os
@@ -20,6 +20,7 @@ import urllib.parse
 import urllib.request
 
 from m17link import devlock
+from m17link.lease import hold_port
 
 from . import layout
 from .errors import UpdateError
@@ -29,52 +30,34 @@ RELEASE_TIMEOUT_S = 40.0        # the gateway confirms a radio stop and may wait
 TIMEOUT_S = 10.0
 CLAIM_WITHIN_S = 120
 ADOPTABLE = ("released", "expired", "returned")     # a lease of ours that nobody holds
-
-
-@contextlib.contextmanager
-def _own_hold(port, purpose, run_dir, generation, wait_s):
-    """What ``m17link.lease.hold_port`` does, for an SDK that does not have it yet (before S4 is merged)."""
-    key = devlock.key_for(port)
-    lock = devlock.DeviceLock(run_dir, key, "m17link-" + OWNER).acquire(wait_s=wait_s)
-    side = os.path.join(run_dir, f"m17link-{key}.lease.json")
-    try:
-        info = {"schema": "fp31.lease", "version": 1, "key": key, "owner": OWNER, "pid": os.getpid(),
-                "since": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "purpose": purpose[:100],
-                "yieldable": False, "generation": generation}
-        with contextlib.suppress(OSError):          # information only; the lock is the truth
-            layout.write_atomic(side, json.dumps(info).encode("utf-8"))
-        yield lock
-    finally:
-        with contextlib.suppress(OSError):
-            os.remove(side)
-        lock.release()
-
-
-def hold(port, purpose, run_dir, generation=0, wait_s=2.0):
-    """The shared helper of the SDK when it is there. ``wait_s`` covers a gateway looking at the lock."""
-    try:
-        from m17link import lease as sdk
-    except ImportError:
-        return _own_hold(port, purpose, run_dir, generation, wait_s)
-    return sdk.hold_port(port, OWNER, purpose, run_dir=run_dir, generation=generation, wait_s=wait_s)
+CONTRACT = 2                    # below this the gateway does not name every directory to lock (UPDATER_REVIEW S4-1)
+CONFIRM_S = 10.0                # for the gateway to say "held, by you"
+RESTORE_WAIT_S = 60.0           # for the radio to be the gateway's again after resume
+KEPT_CODES = ("stop_unconfirmed", "tx_active", "port_busy", "lease_busy", "no_serial_radio", "stale_lease", "lease_used",
+              "gateway_auth", "handover_unsupported")
 
 
 class Lease:
-    def __init__(self, port, release):
-        self.port, self._release = port, release
+    def __init__(self, port, release, confirm=None):
+        self.port, self._release, self._confirm = port, release, confirm
+
+    def confirm(self):
+        """Raises unless the cable is still this process's."""
+        if self._confirm:
+            self._confirm()
 
     def release(self, resume=True):
         return self._release(resume)
 
 
 class _Held:
-    """Locks on the port in one or more directories, all or none."""
+    """The lock on the port in one or more directories, all or none, with the generation in each sidecar."""
 
     def __init__(self, port, purpose, dirs, generation=0):
         self.held = []
         try:
             for d in dirs:
-                ctx = hold(port, purpose, d, generation)
+                ctx = hold_port(port, OWNER, purpose, run_dir=d, generation=generation)
                 ctx.__enter__()
                 self.held.append(ctx)
         except (devlock.DeviceBusy, OSError) as e:
@@ -97,11 +80,11 @@ class LocalLease:
 
         def release(_resume):
             held.drop()
-            return "not_managed"
+            return "not_applicable"
         return Lease(port, release)
 
     def restore(self):
-        return "not_managed"
+        return "not_applicable"
 
     def holds_gateway(self):
         return False
@@ -116,7 +99,7 @@ class GatewayError(Exception):
 
 
 class GatewayClient:
-    """The gateway's lease routes (S4, ``api/routers/lease.py``). An administrator's bearer token; no CSRF with a bearer."""
+    """The gateway's routes (S4). An administrator's bearer token; no CSRF with a bearer."""
 
     def __init__(self, base_url, token, opener=None):
         u = urllib.parse.urlsplit(base_url)
@@ -131,7 +114,8 @@ class GatewayClient:
         self.opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({})).open
 
     def _ask(self, method, path, body=None, timeout=TIMEOUT_S):
-        req = urllib.request.Request(self.base + "/api/v1/radio/lease" + path,
+        """One request below /api/v1 -> the JSON object, or a GatewayError that says whether anything may have happened."""
+        req = urllib.request.Request(self.base + "/api/v1" + path,
                                      None if body is None else json.dumps(body).encode("utf-8"),
                                      {"Content-Type": "application/json", "Authorization": "Bearer " + self.token}, method=method)
         try:
@@ -146,7 +130,7 @@ class GatewayClient:
             if e.code in (401, 403):
                 raise GatewayError("gateway_auth", f"HTTP {e.code} {code}", True, e.code)
             if e.code == 404:
-                raise GatewayError("handover_unsupported", "this gateway has no lease API", True, e.code)
+                raise GatewayError("handover_unsupported", f"the gateway has no {path}", True, e.code)
             # a refusal (4xx) changed nothing; a failure inside the gateway (5xx) may have happened half way
             raise GatewayError(code or "gateway_error", detail or f"HTTP {e.code}", e.code < 500, e.code)
         except urllib.error.URLError as e:
@@ -156,27 +140,56 @@ class GatewayClient:
             raise GatewayError("gateway_unreachable", f"{type(e).__name__}: {e}", False)
         except ValueError as e:
             raise GatewayError("gateway_bad_answer", f"not JSON: {e}", False)
-        if not (isinstance(out, dict) and out.get("schema") == "fp31.lease" and out.get("version") == 1
+        if not isinstance(out, dict):
+            raise GatewayError("gateway_bad_answer", "not a JSON object", False)
+        return out
+
+    def _lease(self, method, path, body=None, timeout=TIMEOUT_S):
+        out = self._ask(method, "/radio/lease" + path, body, timeout)
+        if not (out.get("schema") == "fp31.lease" and out.get("version") == 1
                 and isinstance(out.get("generation"), int) and isinstance(out.get("state"), str)):
             raise GatewayError("gateway_bad_answer", "not an fp31.lease v1 answer with a generation", False)
         return out
 
+    def contract(self):
+        """The fp31 contract revision the gateway implements, 0 when it does not say."""
+        v = (self._ask("GET", "/features").get("contracts") or {}).get("fp31")
+        return v if isinstance(v, int) else 0
+
+    def radio(self):
+        """-> (radio state, armed). ``armed`` is None when the gateway does not say."""
+        r = self._ask("GET", "/status").get("radio") or {}
+        return r.get("state"), (r.get("tx") or {}).get("armed")
+
     def state(self):
-        return self._ask("GET", "")
+        return self._lease("GET", "")
 
     def release(self, purpose):
-        return self._ask("POST", "/release", {"owner": OWNER, "purpose": purpose[:100], "claim_within_s": CLAIM_WITHIN_S,
-                                              "resume_if_unclaimed": False}, timeout=RELEASE_TIMEOUT_S)
+        return self._lease("POST", "/release", {"owner": OWNER, "purpose": purpose[:100], "claim_within_s": CLAIM_WITHIN_S,
+                                                "resume_if_unclaimed": False}, timeout=RELEASE_TIMEOUT_S)
 
     def resume(self, generation):
-        return self._ask("POST", "/resume", {"generation": generation})
+        return self._lease("POST", "/resume", {"generation": generation})
 
     def cancel(self, generation):
-        return self._ask("POST", "/cancel", {"generation": generation})
+        return self._lease("POST", "/cancel", {"generation": generation})
 
 
 def _same_port(a, b):
     return bool(a and b) and os.path.realpath(a) == os.path.realpath(b)
+
+
+def _grant(s):
+    """What must be in an answer before the cable counts as given (C3 rules 2 and 3). -> the problem, or None."""
+    for k in ("port", "key", "lock_dir"):
+        if not (isinstance(s.get(k), str) and s[k]):
+            return f"no {k}"
+    if s["key"] != devlock.key_for(s["port"]):
+        return f"the key {s['key']} is not that of {s['port']}"
+    extra = s.get("extra_lock_dirs")
+    if not (isinstance(extra, list) and all(isinstance(d, str) and d for d in extra)):
+        return "no list of extra_lock_dirs"
+    return None
 
 
 class GatewayLease:
@@ -184,9 +197,8 @@ class GatewayLease:
 
     def __init__(self, client, state_dir, extra_dirs=(), sleep=time.sleep):
         self.client, self.extra, self.sleep = client, list(extra_dirs), sleep
-        self.path = os.path.join(state_dir, "gateway-lease.json")     # which lease is ours, across our own restarts
+        self.path = os.path.join(state_dir, "gateway-lease.json")
 
-    # ---- our record -----------------------------------------------------------------------------------
     def _record(self):
         try:
             with open(self.path, "rb") as f:
@@ -212,10 +224,14 @@ class GatewayLease:
 
     # ---- taking the cable -----------------------------------------------------------------------------
     def acquire(self, port, purpose):
-        try:
-            s = self.client.state()                 # read only: proves the gateway, the token and the contract
+        try:                                        # both only read: the gateway, the token, the contract
+            revision = self.client.contract()
+            s = self.client.state()
         except GatewayError as e:
             raise UpdateError(e.code, f"{e.detail}; nothing was asked of the gateway", retryable=True)
+        if revision < CONTRACT:
+            raise UpdateError("gateway_too_old", f"the gateway implements fp31 contracts {revision}, the updater needs "
+                              f"{CONTRACT}; nothing was asked of it")
         if not s.get("available"):
             raise UpdateError("handover_unavailable", f"the gateway has no serial radio to hand over: {s.get('why_not')}")
         if not _same_port(port, s.get("port")):
@@ -228,29 +244,54 @@ class GatewayLease:
         else:
             raise UpdateError("lease_busy", f"the cable is not the gateway's: {s['state']}, for {s.get('owner')} "
                               f"(generation {s['generation']})", retryable=True)
-        generation, port, lock_dir = s["generation"], s.get("port"), s.get("lock_dir")
-        self._note(generation=generation, port=port)
-        if not port or not lock_dir:
-            self._give_back(generation, adopted)
-            raise UpdateError("gateway_bad_answer", "the gateway named no port or lock directory")
+        generation = s["generation"]
+        self._note(generation=generation)
+        problem = _grant(s)
+        if problem or not _same_port(port, s.get("port")):
+            back = self._give_back(generation, adopted)
+            raise UpdateError("gateway_bad_answer", f"{problem or 'another port'}; gateway: {back}")
+        port = s["port"]
+        # the directories the gateway names, and any configured here; one that is not on this machine has no holder
+        dirs = [s["lock_dir"]]
+        dirs += [d for d in s["extra_lock_dirs"] + self.extra if d not in dirs and os.path.isdir(d)]
         try:
-            held = _Held(port, purpose, [lock_dir] + [d for d in self.extra if d != lock_dir], generation)
+            held = _Held(port, purpose, dirs, generation)
         except UpdateError as e:
             back = self._give_back(generation, adopted)
             raise UpdateError("port_busy", f"{e.detail}; gateway: {back}", retryable=True)
-        try:                                        # the lock is ours; is the lease still the one we were given?
-            now = self.client.state()
-            if now["generation"] != generation or now["state"] not in ("released", "held", "returned", "expired"):
-                raise GatewayError("handover_lost", f"the lease is now {now['state']}, generation {now['generation']}", True)
-        except GatewayError as e:
-            held.drop()
-            back = self._give_back(generation, adopted)
-            raise UpdateError("handover_lost", f"{e.detail}; gateway: {back}", retryable=True)
+
+        def confirm():
+            self._confirm(generation)
 
         def release(resume):
             held.drop()
-            return self._resume(generation) if resume else "held"
-        return Lease(port, release)
+            return self._resume(generation) if resume else "not_restored"
+        try:
+            confirm()
+        except UpdateError as e:
+            held.drop()
+            raise UpdateError(e.code, f"{e.detail}; gateway: {self._give_back(generation, adopted)}", retryable=True)
+        return Lease(port, release, confirm)
+
+    def _confirm(self, generation):
+        """C3 rule 4: the gateway must see this process holding the port, under this generation."""
+        end, last = time.monotonic() + CONFIRM_S, "no answer"
+        while True:
+            try:
+                s = self.client.state()
+                by = (s.get("held_by") or {}).get("pid")
+                if s["generation"] == generation and s["state"] == "held" and by == os.getpid():
+                    return
+                last = f"state {s['state']}, generation {s['generation']}, held by pid {by}"
+                if s["generation"] != generation or s["state"] in ("gateway", "resuming"):
+                    break                           # waiting cannot make this ours again
+            except GatewayError as e:
+                last = f"{e.code}: {e.detail}"
+                break
+            if time.monotonic() > end:
+                break
+            self.sleep(0.2)
+        raise UpdateError("handover_lost", last, retryable=True)
 
     def _release(self, before, purpose):
         """Ask for the cable. ``before``: the generation seen just now; ours will be the next one."""
@@ -261,9 +302,10 @@ class GatewayLease:
                 raise GatewayError("gateway_bad_answer", f"release answered {s['state']} generation {s['generation']}", False)
             return s
         except GatewayError as e:
-            if e.definite:
+            if e.definite:                          # the gateway's own code reaches the operator where there is one
                 self._forget()
-                raise UpdateError("handover_refused" if e.status == 409 else e.code, f"{e.code}: {e.detail}", retryable=True)
+                raise UpdateError(e.code if e.code in KEPT_CODES else "handover_refused", f"{e.code}: {e.detail}",
+                                  retryable=True)
             raise UpdateError("handover_uncertain", f"{e.code}: {e.detail}; {self._reconcile(before)}", retryable=True)
 
     def _reconcile(self, before):
@@ -287,36 +329,50 @@ class GatewayLease:
 
     def _give_back(self, generation, adopted):
         """After a failed claim. A lease taken over from an earlier job may cover a half written radio: never resumed."""
-        return "held" if adopted else self._resume(generation)
+        return "not_restored" if adopted else self._resume(generation)
 
     # ---- giving it back -------------------------------------------------------------------------------
     def _resume(self, generation):
-        outcome = "unknown"
+        """C7 "gateway restored": resume accepted with this generation, and then the gateway says it has the radio."""
         for attempt in range(3):
             try:
-                if self.client.resume(generation)["state"] == "gateway":
-                    self._forget()
-                    return "restored"
-                outcome = "unknown"
+                if self.client.resume(generation)["generation"] == generation:
+                    break
             except GatewayError as e:
-                outcome = "failed" if e.definite else "unknown"
                 try:                                # did it happen all the same?
                     s = self.client.state()
-                    if s["state"] == "gateway":
-                        self._forget()
-                        return "restored"
-                    if s["generation"] != generation:
-                        return "failed"             # another lease since: not ours to end
                 except GatewayError:
-                    pass
-                if e.status in (401, 403):
+                    s = None
+                if s and s["generation"] != generation:
+                    return "not_restored"           # another lease since: not ours to end
+                if s and s["state"] == "gateway":
                     break
-            if attempt < 2:
-                self.sleep(2.0)
-        return outcome
+                if e.status in (401, 403) or attempt == 2:
+                    return "not_restored" if e.definite else "unknown"
+            self.sleep(2.0)
+        else:
+            return "unknown"
+        end, answered = time.monotonic() + RESTORE_WAIT_S, False
+        while True:
+            try:
+                s = self.client.state()
+                radio, armed = self.client.radio()
+                answered = True
+                if s["generation"] != generation:
+                    return "not_restored"
+                if s["state"] == "gateway" and radio in ("connected", "rx") and armed is False:
+                    self._forget()
+                    return "restored"
+            except GatewayError:
+                answered = False
+            if time.monotonic() > end:
+                if answered and s["state"] == "gateway":
+                    self._forget()                  # the lease is over; the radio is just not there
+                return "not_restored" if answered else "unknown"
+            self.sleep(0.5)
 
     def restore(self):
-        """The operator says the radio is on and normal: give the cable back. Only a lease of the updater's."""
+        """The operator gives the cable back after a job that kept it. Only a lease of the updater's."""
         try:
             s = self.client.state()
         except GatewayError:
@@ -326,5 +382,5 @@ class GatewayLease:
             return "restored"
         # "held" may be a poll old (the holder just left); the gateway looks again and refuses while somebody has the lock
         if s.get("owner") != OWNER or s["state"] not in ADOPTABLE + ("held",):
-            return "failed"
+            return "not_restored"
         return self._resume(s["generation"])
