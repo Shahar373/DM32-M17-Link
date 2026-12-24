@@ -37,9 +37,11 @@ by flash JEDEC IDs, calibration page and SHA-256 (`tools/fp3-kit/kit/fp3_kit.py 
   `unknown`. **Writing firmware or configuration requires `verified`.**
 - Known records: A = `SHAHAR-1`, data flash `852018` (Puya), calibration `0x0B3000`; B = `SHAHARG1`, `ef4018` (Winbond),
   calibration `0x0A7000`. Source: owner's reports in [the kit hand-off](../fp3-kit/HANDOFF.md). Calibration hashes are private and are not committed.
-- Capability bits **reserved** for FP3.1 firmware (only S3 assigns): 20 `IDENT` (a stable unit ID over KISS), 21 `ROLE_AUTO`,
-  22 `LINK_REPORT`, 23 reserved. Bit 7 stays unused. Reserved control operations: `0x0B`–`0x0F`. Bits and operations are not
-  set until implemented.
+- Capability bits **assigned** by S3 ([ENABLING](s3/ENABLING.md), formats and rules there): 20 `IDENT`, 21 `ROLE_AUTO`, 22 `LINK_REPORT` (never set yet).
+  Bits 7 and 23 stay unused. Operations `0x0B` ROLE_GET, `0x0C` HOST_ATTACH, `0x0D` HOST_DETACH, `0x0E` IDENT, `0x0F` reserved. Refusal 13: local PTT.
+  Only firmware that does it sets a bit; FP3 sets none and answers "unknown operation".
+- `IDENT` names the data flash chip, and whether radio B's value is stable is **not verified**. It may confirm a binding that was read through the boot
+  loader. It never permits a write by itself.
 
 ## C2. Physical radio and logical callsign
 

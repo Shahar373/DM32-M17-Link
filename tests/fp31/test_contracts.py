@@ -4,11 +4,13 @@ import ast
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "host/sdk/python"), str(ROOT / "gateway")]
 DOCS = ROOT / "docs" / "fp31"
 EXAMPLES = sorted((DOCS / "examples").glob("*.json"))
 CONTRACTS = (DOCS / "SHARED_CONTRACTS.md").read_text(encoding="utf-8")
@@ -32,12 +34,45 @@ def test_message_states_are_the_gateways():
     assert all(f"`{s}`" in section for s in names), names
 
 
-def test_reserved_capability_bits_are_free():
-    """bits 7 and 20-23 are not set by this baseline. When S3 assigns one, it updates the contract and this test"""
-    src = (ROOT / "host/sdk/python/m17link/kiss.py").read_text(encoding="utf-8")
-    used = {int(m) for m in re.findall(r"^CAP_\w+\s*=\s*1\s*<<\s*(\d+)", src, re.M)}
-    assert used, "no capability bit found"
-    assert not used & {7, 20, 21, 22, 23}, used
+def sdk_kiss():
+    from m17link import kiss
+    return kiss
+
+
+def test_capability_bits_and_operations_are_the_assigned_ones():
+    """S3 assigned bits 20-22 and operations 0x0B-0x0F (docs/fp31/s3/ENABLING.md). Bits 7 and 23 stay free; no two names share a number."""
+    k = sdk_kiss()
+    caps = {n: v for n, v in vars(k).items() if n.startswith("CAP_") and isinstance(v, int)}
+    assert all(v and not v & (v - 1) for v in caps.values()) and len(set(caps.values())) == len(caps)
+    bits = {n: v.bit_length() - 1 for n, v in caps.items()}
+    assert (bits["CAP_IDENT"], bits["CAP_ROLE_AUTO"], bits["CAP_LINK_REPORT"]) == (20, 21, 22)
+    assert not set(bits.values()) & {7, 23} and max(bits.values()) == 22
+    assert [k.OP_ROLE_GET, k.OP_HOST_ATTACH, k.OP_HOST_DETACH, k.OP_IDENT, k.OP_LINK_REPORT] == list(range(0x0B, 0x10))
+
+
+def test_fp3_and_fp31_radios_work_with_a_host_of_the_other_generation():
+    """New host, old radio: the bit is absent and the operation is refused. Old host, new radio: the new bits do not disturb GET_INFO."""
+    k = sdk_kiss()
+    from m17link.peer_sim import PeerTransport
+    from m17link.client import ControlError, KissClient
+    from m17link_gateway.simworld import SimWorld
+    w = SimWorld("SIM1", ["SIM2"], seed=1)
+    try:
+        with KissClient(PeerTransport(w.gateway_radio)) as c:
+            assert not c.get_info().capabilities & (k.CAP_IDENT | k.CAP_ROLE_AUTO | k.CAP_LINK_REPORT)
+            for op in range(0x0B, 0x10):
+                with pytest.raises(ControlError) as e:
+                    c.control(op)
+                assert e.value.code == k.ERR_UNKNOWN_OPCODE
+            caps = w.gateway_radio._caps
+            before = c.get_info()
+            w.gateway_radio._caps = lambda *a: caps(*a) | k.CAP_IDENT | k.CAP_ROLE_AUTO
+            after = c.get_info()
+            assert after.capabilities ^ before.capabilities == k.CAP_IDENT | k.CAP_ROLE_AUTO
+            assert (after.firmware, after.profile, after.own_src) == (before.firmware, before.profile, before.own_src)
+            assert isinstance(c.get_status(), dict)
+    finally:
+        w.close()
 
 
 def test_cps_example_matches_the_schema_the_sdk_writes():
