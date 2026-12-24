@@ -25,7 +25,7 @@ class Authorize(_Body):
 
 
 class Start(_Body):
-    kind: str = Field(pattern=r"^(update|recover|identify|config_backup)$")
+    kind: str = Field(pattern=r"^(update|recover|check|identify|config_backup)$")
     device_id: str = Field(pattern=ID)
     sha256: str | None = Field(default=None, pattern=HEX64)
     confirm: str | None = Field(default=None, max_length=16)
@@ -35,9 +35,8 @@ class Restarted(_Body):
     ok: bool = True
 
 
-class Settle(_Body):
+class GiveBack(_Body):
     device_id: str = Field(pattern=ID)
-    ok: bool
 
 
 NAME = "update"                                  # what the web feature asks for (GET /api/v1/features)
@@ -96,10 +95,10 @@ def build_router(viewer, admin, log=None, client=default_client) -> APIRouter:
         audit(u, f"update: asked to cancel {job_id[:40]}")
         return send("cancel", job_id=job_id[:64])
 
-    @router.post("/settle")
-    def settle(body: Settle, u=Depends(admin)):
-        audit(u, f"update: operator says radio {body.device_id} {'works' if body.ok else 'does not work'}")
-        return send("settle", **body.model_dump())
+    @router.post("/give-back")
+    def give_back(body: GiveBack, u=Depends(admin)):
+        audit(u, f"update: asked to return the cable of radio {body.device_id} to the gateway")
+        return send("give_back", **body.model_dump())
 
     @router.post("/jobs/{job_id}/restarted")
     def restarted(job_id: str, body: Restarted, u=Depends(admin)):

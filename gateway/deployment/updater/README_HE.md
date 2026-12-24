@@ -4,9 +4,9 @@
 
 ## מגבלה חשובה
 
-כדי לעדכן, השער צריך לשחרר את היציאה הטורית. ממשק ההשאלה הזה (`/api/v1/radio/lease`) עוד לא קיים בשער
-(ראו `docs/fp31/s1/requests/002`), ודף העדכון עוד לא מחובר לאפליקציה (`requests/001`, `requests/003`).
-עד אז העדכון מהדפדפן אינו שמיש מקצה לקצה. אם השער מחזיק את הכבל, העדכון נעצר עם "היציאה תפוסה" ושום דבר לא נכתב.
+העדכון עובר דרך ה־Gateway: הוא משחרר את הכבל ומקבל אותו בחזרה. לפי כללי הבטיחות (fp31-contracts גרסה 2) העדכון
+**נחסם** מול Gateway שלא מדווח `contracts.fp31 = 2`, ונכון ל־2026-12-24 אף Gateway עוד לא מדווח זאת
+(ממצא S4-1 ב־`docs/fp31/UPDATER_REVIEW.md`). עד שזה יתוקן אי אפשר לעדכן מהדפדפן, וזו התנהגות מכוונת.
 
 ## התקנה
 
@@ -25,12 +25,26 @@ sudo -u m17gw /opt/m17link-updater/venv/bin/python -m m17link_updater --data /va
 
 3. כותבים את היציאה הטורית בקובץ `/var/lib/m17link-updater/config.json`, **באותו נתיב בדיוק** שבו משתמש השער
    (מפתח הנעילה נגזר משם הקובץ): `{"port": "/dev/ttyUSB0"}`.
-4. מפעילים: `sudo systemctl enable --now m17link-updater` ואז `sudo systemctl restart m17link-vgw`.
+4. יוצרים token של מנהל לשירות, בקובץ שרק הוא קורא:
+
+```bash
+sudo /opt/m17link-gateway/current/venv/bin/m17link-vgw token create updater --role admin --config /etc/m17link-gateway/config.toml
+```
+
+```bash
+sudo install -D -m 0640 -o root -g m17gw /dev/stdin /etc/m17link-updater/token
+```
+
+(מדביקים את ה־token ואז Ctrl-D. אם נתיבי ה־Gateway אצלך אחרים, משתמשים בהם.)
+
+5. מפעילים: `sudo systemctl enable --now m17link-updater` ואז `sudo systemctl restart m17link-vgw`.
 
 ## שגרה
 
 מעתיקים חבילה (קובץ zip) אל `/var/lib/m17link-updater/inbox`. בדף העדכון מאשרים את הגרסה, ואז מתחילים.
-בשני הצעדים מקלידים את 8 התווים האחרונים של ה־SHA-256. מישהו צריך להיות ליד המכשיר כדי לכבות ולהדליק אותו.
+באישור הגרסה מקלידים את 8 התווים האחרונים של ה־SHA-256 (פעם אחת לכל גרסה ומכשיר). בהתחלת העדכון מופיע מסך סיכום,
+ומאשרים בכפתור שנושא את שם המכשיר. מישהו צריך להיות ליד המכשיר כדי לכבות ולהדליק אותו.
+אם בסוף כתוב „האתחול לא אושר”, זו לא הצלחה: מדליקים את המכשיר ולוחצים „בדיקת ההתקנה”.
 
 ## הרשאות
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Firmware update of radio B over the Pi's USB cable. Hebrew and right to left whatever the application's language is.
-// Registered by the application shell (docs/fp31/s1/requests/003).
+// Registered by the application shell (features/update-shell).
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { ActionButton, Card, Chip, Empty, Modal } from '../../components/ui';
@@ -21,6 +21,7 @@ export default function UpdatePage() {
   const [target, setTarget] = useState('');
   const [ask, setAsk] = useState<Ask | null>(null);
   const [typed, setTyped] = useState('');
+  const [starting, setStarting] = useState(false);
 
   const load = useCallback(() => updateApi.status().then(setS).catch((e) => setProblem(errorText(e))), []);
   useEffect(() => {
@@ -82,7 +83,7 @@ export default function UpdatePage() {
                     <ActionButton className="btn-sm" disabled={!ready || chosen.authorized || !chosen.compatible}
                       onClick={() => setAsk({ title: 'אישור הגרסה', digits: chosen.confirm, run: (c) => updateApi.authorize(d.device_id, chosen.sha256, c) })}>אישור הגרסה…</ActionButton>
                     <ActionButton className="btn-sm btn-primary" disabled={!ready || !chosen.authorized || !chosen.compatible || s.needs_recovery}
-                      onClick={() => write('update', 'התחלת עדכון')}>עדכון…</ActionButton>
+                      onClick={() => setStarting(true)}>עדכון…</ActionButton>
                   </div>
                 </div>
               )}
@@ -105,8 +106,8 @@ export default function UpdatePage() {
                   {job.running && !job.can_cancel && <p className="text-muted">הכתיבה התחילה: אי אפשר לבטל. לא לנתק את הכבל ולא לכבות.</p>}
                   {job.error_he && <p className="text-bad">{job.error_he}</p>}
                   {job.error_detail && <p className="text-faint"><Code>{job.error_detail}</Code></p>}
-                  {job.verification_he && <p>{job.verification_he}</p>}
-                  {job.confirmation_he.map((x) => <p key={x}>{x}</p>)}
+                  {job.success_he && <p className="font-semibold text-ok">{job.success_he}</p>}
+                  {job.facts_he.map((x) => <p key={x}>{x}</p>)}
                   {job.gateway_he && <p className={job.gateway === 'restored' ? '' : 'font-semibold text-warn'}>{job.gateway_he}</p>}
                 </div>
               )}
@@ -116,10 +117,13 @@ export default function UpdatePage() {
               <div className="space-y-2 text-[13px]">
                 {s.needs_recovery && <p className="text-bad">{s.needs_recovery_he}</p>}
                 {job && job.recovery !== 'none' && <p>{job.recovery_he}</p>}
-                {(s.gateway?.held || d.unconfirmed_he) && !s.busy && (
+                {s.can_check && !s.busy && (
+                  <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.start('check', d.device_id))}>בדיקת ההתקנה</ActionButton>
+                )}{' '}
+                {s.gateway?.held && !s.busy && (
                   <div>
-                    {s.gateway?.held && !job?.gateway_he && <p className="mb-1 font-semibold text-warn">{s.gateway.text_he}</p>}
-                    <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.settle(d.device_id, true))}>המכשיר דולק ועובד</ActionButton>
+                    <p className="mb-1 font-semibold text-warn">{s.gateway.text_he}</p>
+                    <ActionButton className="btn-sm" onClick={() => act(() => updateApi.giveBack(d.device_id))}>החזרת הכבל ל־Gateway</ActionButton>
                   </div>
                 )}
                 {d.recovery_confirm && (
@@ -132,6 +136,26 @@ export default function UpdatePage() {
             </Card>
           </div>
         )}
+      <Modal open={starting} onClose={() => setStarting(false)} title="התחלת עדכון">
+        {d && chosen && (
+          <div dir="rtl" className="space-y-3 text-[13px]" data-testid="update-start">
+            <dl className="grid grid-cols-[7rem_1fr] gap-y-1">
+              <dt className="text-muted">מכשיר</dt><dd><Code>{`${d.label} · ${d.callsign}`}</Code></dd>
+              <dt className="text-muted">גרסה מותקנת</dt><dd><bdi>{d.current_he}</bdi></dd>
+              <dt className="text-muted">גרסה חדשה</dt><dd><bdi>{chosen.name}</bdi></dd>
+              <dt className="text-muted">SHA-256</dt><dd className="break-all"><Code>{chosen.sha256}</Code></dd>
+            </dl>
+            <p className="font-semibold text-warn">המכשיר לא יעבוד בזמן העדכון.</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn" onClick={() => setStarting(false)}>ביטול</button>
+              <button type="button" className="btn btn-primary" disabled={!ready}
+                onClick={() => { setStarting(false); act(() => updateApi.start('update', d.device_id, chosen.sha256, chosen.confirm)); }}>
+                עדכן את מכשיר <Code>{`${d.label} · ${d.callsign}`}</Code>
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <Modal open={!!ask} onClose={() => { setAsk(null); setTyped(''); }} title={ask?.title ?? ''}>
         {ask && d && (
           <form dir="rtl" className="space-y-3 text-[13px]" onSubmit={(e) => { e.preventDefault(); const a = ask; const c = typed; setAsk(null); setTyped(''); act(() => a.run(c)); }}>
