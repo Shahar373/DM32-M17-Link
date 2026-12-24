@@ -186,6 +186,13 @@ CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS
 	# FP3 full (overlay 2200, docs/fp3/FULL.md): the RC1 evaluation candidate. FP3's base, DATA ONLY's receiver, and HD LIVE and HD DATA
 	# in both directions, the computer's bursts included. It TRANSMITS: the PTT, or a permission given on the radio's own keys. EXPERIMENTAL
 	m17link-fp3-full) echo "$(vars m17link-fp3-base | sed 's/M17LINK_PROFILE=m17link-fp3-base/M17LINK_PROFILE=m17link-fp3-full/; s/CONFIG_M17LINK_DATAONLY=n/CONFIG_M17LINK_DATAONLY=y/') CONFIG_M17LINK_HD_RX=y CONFIG_M17LINK_HD_DATA=y CONFIG_M17LINK_HD_SELF=y CONFIG_M17LINK_HD_TX=y CONFIG_M17LINK_HD_SERIAL=y" ;;
+	# FP3.1 (overlay 3100, docs/fp31/s3/OPTIMIZATION.md): FP3 full in Hebrew alone, without what the vehicle link does not use: broadcast
+	# FM, signalling tones, the satellite page, the crash report sent over DMR (the crash record stays), the DMR data service
+	# except its emergency alarm, the Audio Test, the HD self-test and the debug link's memory writes. More stack for the UI task.
+	# m17link-engineering: the same plus the bench tools. EXPERIMENTAL, never on a radio; m17link-fp3-full stays as it is, the way back
+	m17link-dedicated) echo "$(vars m17link-engineering | sed 's/M17LINK_PROFILE=m17link-engineering/M17LINK_PROFILE=m17link-dedicated/; s/CONFIG_M17LINK_AUDIO_TEST=3/CONFIG_M17LINK_AUDIO_TEST=0/; s/CONFIG_M17LINK_AUDIO_TEST_POOL=8192/CONFIG_M17LINK_AUDIO_TEST_POOL=7912/; s/CONFIG_M17LINK_HD_SELF=y/CONFIG_M17LINK_HD_SELF=n/') CONFIG_GPS_SKY=n CONFIG_DEBUG_MEM=n" ;;
+	m17link-engineering) echo "$(vars m17link-fp3-full | sed 's/M17LINK_PROFILE=m17link-fp3-full/M17LINK_PROFILE=m17link-engineering/') CONFIG_LANG_DEFAULT_HE=y CONFIG_M17LINK_HEBREW_ONLY=y \
+CONFIG_BCAST_FM=n CONFIG_SIG_TONES=n CONFIG_CRASH_REPORT=n CONFIG_DMR_DATA_ALARM_ONLY=y CONFIG_M17LINK_UI_STACK_128=y" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
 	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
 	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;
@@ -268,7 +275,7 @@ for p in "$@"; do
 		for s in m17hd_air_mode m17hd_rx_unit m17hd_viterbi m17hd_voice_block imbe_dec_frame m17_rx_on_lost; do
 			has "$s" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
-		case "$v" in *CONFIG_M17LINK_HD_SELF=y*) ;; *CONFIG_M17LINK_HD_BENCH=y*) has imbe_enc_frame && has m17hd_bench_run || { echo "$p: no HD bench" >&2; exit 1; } ;;
+		case "$v" in *CONFIG_M17LINK_HD_SELF=y*|*CONFIG_M17LINK_HD_TX=y*) ;; *CONFIG_M17LINK_HD_BENCH=y*) has imbe_enc_frame && has m17hd_bench_run || { echo "$p: no HD bench" >&2; exit 1; } ;;
 		*) if has 'imbe_enc_frame|imbe_enc_init|m17hd_bench_run'; then echo "$p: an IMBE encoder in the receive image" >&2; exit 1; fi ;; esac
 		echo "$p: HD voice receiver linked beside standard M17: OK" ;;
 	*) if has 'm17hd_.*'; then echo "$p: HD research code in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
@@ -290,10 +297,13 @@ for p in "$@"; do
 	esac
 	case "$v" in
 	*CONFIG_M17LINK_HD_DATA=y*)
-		for s in m17hd_data_air_mode m17hd_data_hooks hdm_rx_frame hdm_object_ok m17hd_raw_next m17hd_self_step imbe_enc_frame m17hs_service; do
+		for s in m17hd_data_air_mode m17hd_data_hooks hdm_rx_frame hdm_object_ok m17hd_raw_next m17hs_service; do
 			has "$s" || { echo "$p: $s not linked" >&2; exit 1; }
 		done
-		echo "$p: HD DATA receiver, raw interface and self-test linked: OK" ;;
+		echo "$p: HD DATA receiver and raw interface linked: OK"
+		case "$v" in *CONFIG_M17LINK_HD_SELF=y*) for s in m17hd_self_step imbe_enc_frame; do has "$s" || { echo "$p: $s not linked" >&2; exit 1; }; done
+			echo "$p: HD self-test linked: OK" ;;
+		*) if has 'm17hd_self_.*'; then echo "$p: the HD self-test in an image built without it" >&2; exit 1; fi ;; esac ;;
 	*) if has 'hdm_.*|m17hs_.*|m17l_apps_rx_hd|hdraw_.*'; then echo "$p: HD DATA in another profile: DO NOT USE THIS IMAGE" >&2; exit 1; fi ;;
 	esac
 	case "$v" in
@@ -484,6 +494,17 @@ for p in "$@"; do
 		echo "$p: shared block linked: OK" ;;
 	*)
 		if echo "$nm" | grep -q " m17l_pool_"; then echo "$p: the shared block in an image built without it" >&2; exit 1; fi ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_HEBREW_ONLY=y*)
+		# FP3.1: what was taken out is out, and what protects the radio and brings it back is in
+		if has 'bcast_.*|lang_he_table|dmr_data_send_udp|dmrDataBuildUDP|dmrDataRxBurst|dmrDataRxPacket'; then
+			echo "$p: a removed function is linked" >&2; exit 1; fi
+		for s in crash_commit radio_am_tx_refused cps_fast_cmd dmr_emergency_tick dmrDataServiceEmergencyAlarm m17link_remote_tx_use m17link_remote_tx_grant \
+			m17link_tx_inhibited m17link_inhibit_clear_allowed m17link_stack_view m17link_devdiag_view radio_m17_hd_tx_cancel imbe_dec_frame imbe_enc_frame; do
+			has "$s" || { echo "$p: $s not linked: DO NOT USE THIS IMAGE" >&2; exit 1; }
+		done
+		python3 "$ROOT/tools/fwmatrix/resource_report.py" "build/m17link-$p" --budget >/dev/null || exit 1
+		echo "$p: FP3.1 dedicated set checked (removed parts absent, protections and recovery linked, under 85 % of flash and RAM): OK" ;;
 	esac
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done
