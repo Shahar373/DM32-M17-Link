@@ -27,3 +27,15 @@ jobs:
       - run: python -m pip install pytest pyserial fastapi httpx PySide6 ./host/sdk/python -e gateway/vgw
       - run: cmake -S . -B build && cmake --build build --target m17link_core
       - run: python -m pytest -q -rs tests/fp31_updater
+      - name: Against Session 4's real gateway (its branch is not merged here; laid over a temporary copy)
+        run: |
+          rev=bd4a6ab1bc09ef3369e570eccefee75e05ab8a31
+          git fetch -q --depth 1 origin "$rev"
+          git worktree add -q --detach "$RUNNER_TEMP/s4" "$rev"
+          tar --exclude=__pycache__ -cf - updater tests/fp31_updater gateway/vgw/m17link_vgw/update \
+            gateway/vgw/m17link_vgw/api/routers/update.py | tar -xf - -C "$RUNNER_TEMP/s4"
+          python -m pip install -e "$RUNNER_TEMP/s4/gateway/vgw" uvicorn
+          cd "$RUNNER_TEMP/s4"
+          PYTHONPATH="$PWD/host/sdk/python" M17LINK_LIB="$(find "$GITHUB_WORKSPACE/build" -name libm17link.so | head -1)" \
+            python -m pytest -q -rs tests/fp31_updater/test_s4_integration.py | tee out.txt
+          grep -q " passed" out.txt && ! grep -q "skipped" out.txt
