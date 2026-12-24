@@ -115,3 +115,21 @@ def test_emergency_alarm_is_the_same_without_the_data_service(tmp_path):
     assert out[0][0] == out[1][0]
     assert out[0][0].count(" tx emergency") > 15 and out[0][0].rstrip().endswith("end")
     assert out[0][1].endswith("answers=1\n") and out[1][1].endswith("answers=0\n")
+
+
+def test_the_preflight_allows_the_one_feature_removed_by_design_and_nothing_else(tmp_path):
+    lean = ["DMR_IP_GATEWAY", "NET_PPP"]
+
+    def report(name, features, *extra):
+        items = [{"area": "firmware", "status": "PASS", "check": "board"},
+                 {"area": "firmware", "status": "FAIL", "check": "required features missing: " + ", ".join(features)}, *extra]
+        (tmp_path / name).write_text(json.dumps({"items": items}))
+        return str(tmp_path / name)
+
+    def check(*args):
+        return subprocess.run([sys.executable, str(ROOT / "tools/fp3/check_fp31_preflight.py"), report("lean", lean), report("image", *args)],
+                              capture_output=True).returncode
+    assert check([*lean, "BCAST_FM"]) == 0
+    assert check(lean) == 1                                      # it should be missing
+    assert check([*lean, "BCAST_FM", "WATCHDOG"]) == 1
+    assert check([*lean, "BCAST_FM"], {"area": "profile", "status": "FAIL", "check": "TX guard"}) == 1

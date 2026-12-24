@@ -29,7 +29,11 @@ pf() { # exits 1 for a Lean-based image by design; the comparison below is the v
 	python3 "$ROOT/tools/preflight/m17link_preflight.py" "$2" --release-only --firmware "$OUT/1/pr/build/m17link-$1" --json "$OUT/pf-$1.json" > "$OUT/pf-$1.txt" 2>&1 || true; }
 pf m17link-lean --rxtx
 pf "$P" $mode
-python3 "$ROOT/tools/phase27a/check_preview_preflight.py" "$OUT/pf-m17link-lean.json" "$OUT/pf-$P.json"
+case "$P" in
+m17link-dedicated|m17link-engineering) check=tools/fp3/check_fp31_preflight.py ;;	# broadcast FM is left out by design, and nothing else
+*) check=tools/phase27a/check_preview_preflight.py ;;
+esac
+python3 "$ROOT/$check" "$OUT/pf-m17link-lean.json" "$OUT/pf-$P.json"
 # shellcheck disable=SC2086
 (cd "$OUT/1/pr" && make -s BOARD=dm32 BUILD="build/m17link-$P" CSKY_GCC_DIR="$W/toolchain/opt/csky-elf/bin/" $vars stack-check) > "$OUT/stack.txt"
 python3 "$ROOT/tools/fwmatrix/stack_gate.py" --floors "$ROOT/firmware/stack_floors.json" "$P=$OUT/stack.txt"
