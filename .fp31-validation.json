@@ -1,0 +1,15 @@
+{
+ "schema": "fp31.validation",
+ "version": 1,
+ "candidate": "5ea1b0df090e7ae4c049b717ee045ec7cbd926d8",
+ "suites": [
+  "firmware"
+ ],
+ "minutes": 30,
+ "profiles": [
+  "m17link-fp3-full"
+ ],
+ "expect": {
+  "m17link-fp3-full": "b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be"
+ }
+}
