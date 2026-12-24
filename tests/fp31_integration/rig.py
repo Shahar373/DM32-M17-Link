@@ -90,8 +90,8 @@ class Cable:
 class Program:
     """One of participants.py. `answer` is what it printed."""
 
-    def __init__(self, name, port, dirs):
-        env = environment(dirs[0])
+    def __init__(self, name, port, dirs, extra=None):
+        env = dict(environment(dirs[0]), **(extra or {}))
         self.name = name
         self.p = subprocess.Popen([sys.executable, str(HERE / "participants.py"), name, port, *map(str, dirs)], env=env, text=True,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -170,6 +170,12 @@ enabled = false
 
     def connected(self):
         return wait(lambda: self.get("/status")["radio"]["state"] in ("connected", "rx"), "the radio is connected", 30)
+
+    def access(self):
+        return {"FP31_GATEWAY": f"http://127.0.0.1:{self.http}", "FP31_TOKEN": self.token}
+
+    def revision(self):
+        return self.get("/features")["contracts"]["fp31"]
 
     def kill(self):
         if self.p and self.p.poll() is None:

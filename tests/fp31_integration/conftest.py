@@ -32,8 +32,8 @@ def program(cable, dirs):
     """Start a participant; whatever is left at the end is killed."""
     all_ = []
 
-    def start(name):
-        all_.append(rig.Program(name, cable.port, dirs))
+    def start(name, extra=None):
+        all_.append(rig.Program(name, cable.port, dirs, extra))
         return all_[-1]
     yield start
     for p in all_:

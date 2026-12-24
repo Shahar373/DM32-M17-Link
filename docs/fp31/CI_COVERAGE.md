@@ -40,14 +40,21 @@ therefore not carried through the firmware chain in CI.
 |---|---|---|
 | G-1 | `gateway-ci` did not start for changes of code the gateway runs from the checkout: SDK, `core`, `hddata`, `datavoice`, `sdr`, `station_map`. S2 and S3 could break the vehicle gateway with a green CI | **closed** |
 | G-2 | `test_small_libc_formats.py`, above | **closed** |
-| G-3 | `long.yml` (30-minute endurance, reproducibility, storage endurance) and the weekly part of `sdr-modem-ci.yml` **cannot start**: GitHub takes schedules, and the button for a manual run, only from workflows on the default branch, `main`, which has `ci.yml` alone | **open, needs the coordinator:** put the two files on `main`, or change the default branch |
-| G-4 | `gateway/tests` marked `endurance` run in no workflow | open; depends on G-3 |
-| G-5 | Two equal firmware builds are checked only in `long.yml`, and only for Lean, Lean-net and Integration; no FP3 profile | open; until then by hand with `tools/fp3/clean_build.sh` for each candidate |
+| G-3 | `long.yml` and the weekly part of `sdr-modem-ci.yml` **cannot start**: GitHub takes schedules and manual runs only from workflows on the default branch, which has `ci.yml` alone | **closed for FP3.1** without a change of the default branch: [VALIDATION](VALIDATION.md) runs their checks on a push to `validation/fp31-*`. The two files themselves still cannot start |
+| G-4 | `gateway/tests` declares a mark `endurance`, but no test carries it: `-m "not endurance"` leaves nothing out | no gap in tests; the long runs are scripts and are in [VALIDATION](VALIDATION.md) |
+| G-5 | Two equal firmware builds were checked only in `long.yml`, and for no FP3 profile | **closed:** two clean builds on two runners, compared byte by byte, for FP3 Full, Dedicated and Engineering |
 | G-6 | The 85 % flash and RAM lines have no gate | reported as a warning; a gate is S3's (X-4) |
 | G-7 | Skip reasons were not printed in the `linux` and `gateway-ci` jobs | **closed** (`-rs`) |
 | G-8 | `fp3-kit` was green while 10 ST-02 tests skipped (the job puts RadioFoundry in `_work/pr`, the test looked in `_work/rf`) and 15 workbook tests skipped (no LibreOffice). Its earlier green runs, also on `1d71e79`, are **no evidence** for these tests | **closed:** both are there now, and on Linux a skip fails the job |
 | G-9 | Tests skipped for a missing Python package: `scipy` (SDR, gateway receivers), `bidi` (SDK) | **closed:** installed |
 | G-10 | 2 tests of `test_get_device.py` in `system_integration` want local firmware trees (`/home/user/dm32-c10`, `-c12`) that no job has | open, low |
+| G-11 | `sdr-modem`, job `gateway-integration`, tested the gateway of **`develop`**, not of the commit: a changed gateway was never tested there | **closed** |
+| G-12 | The same job has `continue-on-error`: it failed on `29f77959` while the workflow says "success". A green `sdr-modem` is **no evidence** for this job; look at the job | open until S6 takes [the fix of the race](s7/requests/001-s6-ack-race.md) |
+| G-13 | `tests/fp31_studio` and `tests/fp31_firmware` would have run nowhere | **closed** |
+| G-14 | A newer push cancels a run that is still **waiting**. With seven branches and full queues most `ci` runs end as "cancelled" | few pushes; cancelled is not passed |
+| G-15 | Nothing checked every Python file against 3.11, the oldest version in use. S4's syntax error was found only because `gateway-ci` imports that file | **closed**: `tests/fp31/test_python311.py`, run with 3.11 in `memory-and-docs` |
+
+@@RUNS@@
 
 ## Intermittent failure: `test_a_lost_final_report_is_asked_for`
 

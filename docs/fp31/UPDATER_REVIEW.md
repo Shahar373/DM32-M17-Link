@@ -1,9 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Updater and lease: findings between S1 and S4
 
-2026-12-24. Owner: S7. S4 `8dfc8063` is merged ([log](ENABLING_REVIEW.md#log)). S1 `68babbfc` was read and its lease client was run against the merged
+2026-12-24, last checked against S1 `68babbfc` and S4 `0c8fda0c`. Owner: S7. S4 `8dfc8063` is merged ([log](ENABLING_REVIEW.md#log)). S1 `68babbfc` was read and its lease client was run against the merged
 gateway over loopback HTTP; it is **not merged**. HOST / SIMULATION; no radio, no RF. The rules are C3 and C7 of
-[SHARED_CONTRACTS](SHARED_CONTRACTS.md), revision 2.
+[SHARED_CONTRACTS](SHARED_CONTRACTS.md), revision 3.
+
+**State:** S1-1 to S1-10 are **all open**: S1's branch has not moved since the review. S4-1 to S4-4 are fixed on S4's branch and **not merged**. So the updater is not merged, and
+the 14 scenarios are **not run: blocked, not passed**. Run again for this review: against S4 `0c8fda0c`, S1's managed hand-over ends with 422 (S1-1). A tree with
+`updater/` fails [a test](../../tests/fp31_integration/test_updater_gate.py) until all 14 are there, and none may be skipped.
 
 ## S1
 
@@ -31,7 +35,9 @@ package before the owner decides on distribution (ID-1).
 
 ## S4
 
-The enabling commit passes. These remain; all of them **fail safe today** (TX stays blocked, the lock still decides), and all are needed before the updater is merged.
+The enabling commit passes. These remain on the integration branch; all of them **fail safe today** (TX stays blocked, the lock still decides), and all are needed before the updater is merged.
+**Fixed on S4's branch:** S4-1 `aa29b92e`, S4-2 `f0a9cb11`, S4-3 `62e90616`; S4-4 has tests in `fb950234`. S7 read them, and checked S4-1 with real processes, Phase 10 and S2's client.
+S4-2 and S4-3 were only read. New: **S4-5**, a syntax error on Python 3.11 in S4's later work ([request 002](s7/requests/002-phase-2.md)).
 
 | # | Finding | Seen | Wanted |
 |---|---|---|---|

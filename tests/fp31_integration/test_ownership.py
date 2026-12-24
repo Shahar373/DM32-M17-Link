@@ -101,6 +101,61 @@ def test_a_gateway_killed_with_the_port_leaves_it_free(gateway, program):
     gateway.connected()                                         # nobody had asked for a lease: it is its own port again
 
 
+def test_a_lent_cable_and_the_phase_10_gateway(gateway, program, dirs):
+    """Contract revision 2: the gateway names every folder to lock in, and the holder locks in all of them."""
+    gateway.start().connected()
+    code, s = gateway.call("POST", "/radio/lease/release", {"owner": "cps", "purpose": "test"})
+    assert code == 200, s
+    if gateway.revision() < 2:                                  # finding S4-1, as it is: such a gateway must refuse managed updates (C3, rule 2)
+        assert "extra_lock_dirs" not in s
+        return
+    assert s["extra_lock_dirs"] == [str(dirs[1])]
+    from m17link.lease import hold_port
+    with hold_port(s["port"], "cps", "test", run_dir=s["lock_dir"], extra_lock_dirs=s["extra_lock_dirs"], generation=s["generation"]):
+        gateway.lease("held")
+        for other in NAMES:
+            assert "in use" in program(other).answer.get("busy", ""), other
+    gateway.lease("returned")
+    assert gateway.call("POST", "/radio/lease/resume", {"generation": s["generation"]})[0] == 200
+    gateway.connected()
+
+
+@pytest.mark.parametrize("name", [m for m, needs in participants.MANAGED.items() if needs in NAMES] or ["nobody"])
+def test_managed_clients_against_the_running_gateway(name, gateway, program, dirs):
+    """The client's own hand-over code. An old gateway is refused before anything is asked of it; a killed client leaves `returned`."""
+    if name == "nobody":                                        # neither S1's nor S2's client is merged yet: nothing is claimed
+        assert not {"cps", "updater"} & set(NAMES)
+        return
+    gateway.start().connected()
+    if gateway.revision() < 2:
+        assert "gateway_too_old" in program(name, gateway.access()).answer["busy"] or "is needed" in program(name, gateway.access()).answer["busy"]
+        assert gateway.lease()["state"] == "gateway"
+        return
+    p = program(name, gateway.access())
+    assert p.held, p.answer
+    s = gateway.lease("held")
+    assert s["held_by"]["pid"] == p.p.pid
+    for other in NAMES:
+        assert "in use" in program(other).answer.get("busy", ""), other
+    p.leave()                                                   # it closes, unlocks and resumes by its own code
+    gateway.lease("gateway")
+    gateway.connected()
+
+    p = program(name, gateway.access())
+    g2 = gateway.lease("held")["generation"]
+    assert p.held and g2 > s["generation"]
+    p.kill()
+    gateway.lease("returned")
+    gateway.kill()
+    gateway.start()
+    assert gateway.lease("returned")["generation"] == g2
+    assert gateway.get("/status")["radio"]["state"] not in ("connected", "rx")
+
+    gateway.kill()                                              # rule 1: a gateway that does not answer never means "the port is free"
+    lost = program(name, gateway.access())
+    assert not lost.held, lost.answer
+
+
 @pytest.mark.parametrize("cmd", [["m17kiss.py", "--serial", "PORT", "info"], ["tnc_status.py", "--serial", "PORT"]])
 def test_diagnostic_commands_lock_first(cmd, program, cable, dirs):
     run = [sys.executable, str(rig.ROOT / "tools/diagnostics" / cmd[0]), *[cable.port if a == "PORT" else a for a in cmd[1:]]]

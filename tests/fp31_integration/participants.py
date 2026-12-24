@@ -64,6 +64,24 @@ def updater(port, shared, phase10):
     return LocalLease(shared, (phase10,)).acquire(port, "test")
 
 
+def cps_managed(port, shared, phase10):
+    """S2: gateway_port, the whole managed hand-over against the running gateway (contract C3, revision 2 and newer)."""
+    from m17link.domain import lease as L
+    h = L.GatewayHandover(L.http_transport(os.environ["FP31_GATEWAY"], os.environ["FP31_TOKEN"]))
+    c = L.gateway_port(h, "cps", "test", state_dir=os.path.join(shared, "cps"), expected_port=port)
+    held = c.__enter__()
+    held.confirm()
+    return c
+
+
+def updater_managed(port, shared, phase10):
+    """S1: GatewayLease against the running gateway."""
+    from m17link_updater import lease as L
+    return L.GatewayLease(L.GatewayClient(os.environ["FP31_GATEWAY"], os.environ["FP31_TOKEN"])).acquire(port, "test")
+
+
+MANAGED = {"cps_managed": "cps", "updater_managed": "updater"}
+
 NEEDS = {"lease": "host/sdk/python/m17link/lease.py", "phase10": "gateway/m17link_gateway/radio.py",
          "diagnostics": "tools/diagnostics/port_lock.py", "cps": "host/sdk/python/m17link/domain/lease.py",
          "studio": "studio/m17link_studio/port_guard.py", "updater": "updater/m17link_updater/lease.py"}
@@ -82,7 +100,10 @@ def main() -> None:
         return
     print(json.dumps({"held": os.getpid()}), flush=True)
     sys.stdin.read()
-    del keep
+    if name == "cps_managed":
+        keep.__exit__(None, None, None)
+    elif name == "updater_managed":
+        keep()
 
 
 if __name__ == "__main__":

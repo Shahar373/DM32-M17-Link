@@ -26,10 +26,12 @@
 | X-19 | Review tests live only on a side branch (ST-02 is integrated since Phase 1) | L | take them when their area is touched | S7 |
 | X-20 | Codec material, dumps or merged images committed by mistake; `.gitignore` has no `*.bin` rule | H | work outside the repository; S7 adds ignore rules in integration | all, S7 |
 | X-21 | Automatic role switching from a cable or a stale session | H | C5 evidence rules; lose evidence → handheld, permission dropped | S4, S3 |
-| X-22 | Endurance and reproducibility workflows cannot start: they are not on the default branch ([G-3](CI_COVERAGE.md#gaps)) | M | coordinator decides; until then by hand | S7 |
+| X-22 | Endurance and reproducibility workflows cannot start from this branch | — | **closed** for FP3.1 by [VALIDATION](VALIDATION.md) | S7 |
 | X-23 | `st02.py` opens the serial port without the `DeviceLock` (C3): on Linux a gateway could hold the same line | M | run it only on the Windows PC as documented, cable not on the Pi; a lock is added if the program is ever changed | S7 |
 | X-24 | Two programs on the radio's port during a firmware write: the updater locks elsewhere, or a Phase 10 gateway wakes up | **H** | C3 rules 3 and 4; findings [S1-2, S1-3, S4-1](UPDATER_REVIEW.md); tests I-4 to I-7, I-13 | S1, S4 |
 | X-25 | An update shown as successful although nobody saw the radio start | **H** | facts of C7; S1-4; test I-9 | S1 |
+| X-26 | SDK commands open the radio's port without the lock and can write into a firmware write | **H** | [OW-1](OWNERSHIP_REVIEW.md#findings) before the updater is merged; until then no SDK command on a computer with a gateway | S4 |
+| X-27 | The gateway works on a developer's Python 3.13 and does not start on the Pi's 3.11 | M | S4-5; syntax check with 3.11 in CI | S4, S7 |
 
 ## Contradictions and infeasible assumptions
 

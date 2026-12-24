@@ -77,7 +77,8 @@ jobs:
           path: sdr-ci-results/
 
   gateway-integration:
-    # The SDR modem against the REAL Gateway (develop, PR #23 merged), read only.
+    # The SDR modem against the REAL Gateway of the same commit. Until 2026-12-24 this took the Gateway from develop, so a changed Gateway
+    # was never tested here (docs/fp31/CI_COVERAGE.md, G-11).
     # the ordinary sdr-modem job SKIPS these tests (a skip is visible in its -rs summary); here they are MANDATORY
     # (M17LINK_REQUIRE_REAL=1: a missing Gateway tree or any skip is a failure). Informational, not a required check, so it cannot
     # block develop while the Gateway code moves. Making it a required check is a repository setting, not changed here.
@@ -87,10 +88,6 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: develop
-          path: _gateway
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -106,7 +103,7 @@ jobs:
         env:
           PYTHONPATH: sdr:host/sdk/python:datavoice
           M17LINK_LIB: build/core/libm17link.so
-          M17LINK_VGW_DIR: _gateway/gateway
+          M17LINK_VGW_DIR: gateway
           M17LINK_REQUIRE_REAL: "1"
         run: python -m pytest -q -rs -p no:cacheprovider --junitxml=gw-int-junit.xml sdr/tests/offline_integration
       - name: Guard (nothing skipped, nothing xfailed)
@@ -115,7 +112,7 @@ jobs:
         env:
           PYTHONPATH: sdr:host/sdk/python:datavoice
           M17LINK_LIB: build/core/libm17link.so
-          M17LINK_VGW_DIR: _gateway/gateway
+          M17LINK_VGW_DIR: gateway
         run: python sdr/corpus/compare_backends.py --json compare-backends.json
       - uses: actions/upload-artifact@v4
         if: always()

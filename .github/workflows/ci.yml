@@ -212,6 +212,7 @@ jobs:
         run: |
           python -m pytest -q -p no:cacheprovider tests/fp31
           python -m pytest -q -rs -p no:cacheprovider tests/fp31_firmware      # the limits against the firmware tree: messenger-ui
+          python -m pytest -q -rs -p no:cacheprovider tests/fp31_studio
       - name: Firmware validation toolkit tests (Phase 16.1 IR1; own pytest process, stdlib only)
         run: python -m pytest -q -p no:cacheprovider tests/firmware_validation
       - name: Documentation links (offline; relative links and files only)
@@ -231,6 +232,14 @@ jobs:
           python tools/device-diagnostics/make_kit.py --check
       - name: The generated Phase 27A reports and evaluation package manifest match their recorded data
         run: python tools/phase27a/make_reports.py --check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: "FP3.1: every Python file can be read by 3.11, the version of Raspberry Pi OS 12"
+        run: |
+          python -c "import sys; assert sys.version_info[:2] == (3, 11)"
+          pip install -q pytest
+          python -m pytest -q -p no:cacheprovider tests/fp31/test_python311.py
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -382,6 +391,8 @@ jobs:
           cmake --build build --config Release --target m17link_core
       - name: Portable device lock (K16), launcher, CI policy
         run: python -m pytest -q -p no:cacheprovider tests/sdk/test_devlock.py tests/sdk/test_devlock_portable.py tests/tools/test_apps_launcher.py tests/tools/test_ci_policy.py
+      - name: "FP3.1 configuration model: the same digests, files and Hebrew text on Windows as on Linux"
+        run: python -m pytest -q -rs -p no:cacheprovider tests/fp31_studio
       - name: Station Map and Studio service manager on Windows
         run: python -m pytest -q -p no:cacheprovider tests/station_map tests/system/test_studio_services.py
       - name: Launchers from a path with a space and Hebrew letters (M17_NOPAUSE; nothing transmitted)

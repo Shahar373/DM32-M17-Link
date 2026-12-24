@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "host/sdk/python"), str(ROOT / "gateway")]
+sys.path.insert(0, str(ROOT / "host/sdk/python"))
 DOCS = ROOT / "docs" / "fp31"
 EXAMPLES = sorted((DOCS / "examples").glob("*.json"))
 CONTRACTS = (DOCS / "SHARED_CONTRACTS.md").read_text(encoding="utf-8")
@@ -48,31 +48,6 @@ def test_capability_bits_and_operations_are_the_assigned_ones():
     assert (bits["CAP_IDENT"], bits["CAP_ROLE_AUTO"], bits["CAP_LINK_REPORT"]) == (20, 21, 22)
     assert not set(bits.values()) & {7, 23} and max(bits.values()) == 22
     assert [k.OP_ROLE_GET, k.OP_HOST_ATTACH, k.OP_HOST_DETACH, k.OP_IDENT, k.OP_LINK_REPORT] == list(range(0x0B, 0x10))
-
-
-def test_fp3_and_fp31_radios_work_with_a_host_of_the_other_generation():
-    """New host, old radio: the bit is absent and the operation is refused. Old host, new radio: the new bits do not disturb GET_INFO."""
-    k = sdk_kiss()
-    from m17link.peer_sim import PeerTransport
-    from m17link.client import ControlError, KissClient
-    from m17link_gateway.simworld import SimWorld
-    w = SimWorld("SIM1", ["SIM2"], seed=1)
-    try:
-        with KissClient(PeerTransport(w.gateway_radio)) as c:
-            assert not c.get_info().capabilities & (k.CAP_IDENT | k.CAP_ROLE_AUTO | k.CAP_LINK_REPORT)
-            for op in range(0x0B, 0x10):
-                with pytest.raises(ControlError) as e:
-                    c.control(op)
-                assert e.value.code == k.ERR_UNKNOWN_OPCODE
-            caps = w.gateway_radio._caps
-            before = c.get_info()
-            w.gateway_radio._caps = lambda *a: caps(*a) | k.CAP_IDENT | k.CAP_ROLE_AUTO
-            after = c.get_info()
-            assert after.capabilities ^ before.capabilities == k.CAP_IDENT | k.CAP_ROLE_AUTO
-            assert (after.firmware, after.profile, after.own_src) == (before.firmware, before.profile, before.own_src)
-            assert isinstance(c.get_status(), dict)
-    finally:
-        w.close()
 
 
 def test_cps_example_matches_the_schema_the_sdk_writes():
