@@ -63,6 +63,7 @@ class MBTilesSource:
     bounds: list[float] | None = None  # west, south, east, north
     center: list[float] | None = None
     attribution: str = ""
+    license: str = ""                # MBTiles metadata "license"/"licence", when the package states one
     description: str = ""
     scheme: str = "tms"
     tile_count: int = 0
@@ -76,7 +77,7 @@ class MBTilesSource:
     def info(self) -> dict:
         return {"id": self.id, "name": self.name or self.id, "format": self.format, "minzoom": self.minzoom,
                 "maxzoom": self.maxzoom, "bounds": self.bounds, "center": self.center,
-                "attribution": self.attribution, "description": self.description, "scheme": self.scheme,
+                "attribution": self.attribution, "license": self.license, "description": self.description, "scheme": self.scheme,
                 "tile_count": self.tile_count, "full_zoom": self.full_zoom, "available": self.available, "reason": self.reason,
                 "bundled": self.bundled, "file": self.path.name, "size_bytes": _size(self.path)}
 
@@ -152,6 +153,7 @@ def open_source(path: Path, source_id: str | None = None, bundled: bool = False)
         src.format = "jpg" if fmt == "jpeg" else fmt
         src.name = meta.get("name", "")[:128]
         src.attribution = meta.get("attribution", "")[:512]
+        src.license = (meta.get("license") or meta.get("licence") or "")[:512]
         src.description = meta.get("description", "")[:512]
         src.scheme = "xyz" if meta.get("scheme", "").lower() == "xyz" else "tms"
         src.bounds = _parse_floats(meta.get("bounds"), 4)

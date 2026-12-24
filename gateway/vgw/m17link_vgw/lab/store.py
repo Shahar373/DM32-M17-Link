@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: MIT
+"""Experiments and records in ``lab.sqlite3``. Records are kept as their canonical JSON plus the columns a query
+needs. ``(experiment_id, event_id)`` is unique: a repeat is a duplicate, a different content under the same id is a
+conflict (the first stays). Bounded by ``max_records`` per experiment."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from pathlib import Path
+from typing import Iterator, Optional
+
+from m17link.telemetry import measure as M
+
+SCHEMA_VERSION = 1
+MAX_RECORDS = 500_000
+ID_MAX = 64
+
+
+class LabError(ValueError):
+    def __init__(self, code: str, detail: str, status: int = 422):
+        super().__init__(detail)
+        self.code, self.detail, self.status = code, detail, status
+
+
+class LabStore:
+    def __init__(self, path: str | Path, max_records: int = MAX_RECORDS):
+        self.path = str(path)
+        self.max_records = max_records
+        self._lock = threading.RLock()
+        self.db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
+        self.db.execute("PRAGMA journal_mode=WAL")
+        v = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if v > SCHEMA_VERSION:
+            self.db.close()
+            raise LabError("schema_too_new", f"lab database schema {v} is newer than this program", 500)
+        self.db.executescript(
+            "CREATE TABLE IF NOT EXISTS experiments (id TEXT PRIMARY KEY, created REAL NOT NULL, ended REAL,"
+            " meta TEXT NOT NULL);"
+            "CREATE TABLE IF NOT EXISTS records (experiment_id TEXT NOT NULL, event_id TEXT NOT NULL,"
+            " utc REAL NOT NULL, observer TEXT NOT NULL, link TEXT NOT NULL, type TEXT NOT NULL, doc TEXT NOT NULL,"
+            " PRIMARY KEY (experiment_id, event_id));"
+            "CREATE INDEX IF NOT EXISTS records_time ON records (experiment_id, utc);"
+            "CREATE INDEX IF NOT EXISTS records_type ON records (experiment_id, type, utc);")
+        self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+    def close(self) -> None:
+        with self._lock:
+            self.db.close()
+
+    # ---- experiments ----------------------------------------------------------------------------------------------
+    def create(self, exp_id: str, created: float, meta: dict) -> None:
+        if not exp_id or len(exp_id) > ID_MAX or not all(c.isalnum() or c in "-_." for c in exp_id):
+            raise LabError("bad_id", "experiment id: 1-64 letters, digits, - _ .")
+        with self._lock:
+            try:
+                self.db.execute("INSERT INTO experiments (id, created, meta) VALUES (?,?,?)",
+                                (exp_id, created, json.dumps(meta, ensure_ascii=False)))
+            except sqlite3.IntegrityError:
+                raise LabError("exists", "an experiment with this id already exists", 409) from None
+
+    def get(self, exp_id: str) -> dict:
+        with self._lock:
+            r = self.db.execute("SELECT id, created, ended, meta FROM experiments WHERE id=?", (exp_id,)).fetchone()
+        if r is None:
+            raise LabError("not_found", "no such experiment", 404)
+        return {"id": r[0], "created": r[1], "ended": r[2], "meta": json.loads(r[3])}
+
+    def list(self) -> list[dict]:
+        with self._lock:
+            rows = self.db.execute(
+                "SELECT e.id, e.created, e.ended, e.meta, COUNT(r.event_id), MIN(r.utc), MAX(r.utc)"
+                " FROM experiments e LEFT JOIN records r ON r.experiment_id = e.id"
+                " GROUP BY e.id ORDER BY e.created DESC").fetchall()
+        return [{"id": r[0], "created": r[1], "ended": r[2], "meta": json.loads(r[3]), "records": r[4],
+                 "from": r[5], "to": r[6]} for r in rows]
+
+    def end(self, exp_id: str, at: float) -> None:
+        self.get(exp_id)
+        with self._lock:
+            self.db.execute("UPDATE experiments SET ended=? WHERE id=? AND ended IS NULL", (at, exp_id))
+
+    def delete(self, exp_id: str) -> None:
+        self.get(exp_id)
+        with self._lock:
+            self.db.execute("DELETE FROM records WHERE experiment_id=?", (exp_id,))
+            self.db.execute("DELETE FROM experiments WHERE id=?", (exp_id,))
+
+    # ---- records --------------------------------------------------------------------------------------------------
+    def add(self, records: list[M.Record]) -> dict:
+        out = {"added": 0, "duplicate": 0, "conflict": 0, "out_of_order": 0, "refused_full": 0}
+        if not records:
+            return out
+        with self._lock:
+            newest: dict = {}
+            count: dict = {}
+            self.db.execute("BEGIN")
+            try:
+                for r in records:
+                    k = (r.experiment_id, r.observer)
+                    if k not in newest:
+                        newest[k] = self.db.execute(
+                            "SELECT MAX(utc) FROM records WHERE experiment_id=? AND observer=?", k).fetchone()[0] or 0
+                    if r.experiment_id not in count:
+                        count[r.experiment_id] = self.db.execute(
+                            "SELECT COUNT(*) FROM records WHERE experiment_id=?", (r.experiment_id,)).fetchone()[0]
+                    doc = r.to_json()
+                    old = self.db.execute("SELECT doc FROM records WHERE experiment_id=? AND event_id=?",
+                                          (r.experiment_id, r.event_id)).fetchone()
+                    if old is not None:
+                        out["duplicate" if old[0] == doc else "conflict"] += 1
+                        continue
+                    if count[r.experiment_id] >= self.max_records:
+                        out["refused_full"] += 1
+                        continue
+                    if r.utc < newest[k]:
+                        out["out_of_order"] += 1
+                    newest[k] = max(newest[k], r.utc)
+                    self.db.execute("INSERT INTO records VALUES (?,?,?,?,?,?,?)",
+                                    (r.experiment_id, r.event_id, r.utc, r.observer, r.link, r.type, doc))
+                    count[r.experiment_id] += 1
+                    out["added"] += 1
+                self.db.execute("COMMIT")
+            except BaseException:
+                self.db.execute("ROLLBACK")
+                raise
+        return out
+
+    def records(self, exp_id: str, *, since: Optional[float] = None, until: Optional[float] = None,
+                type: Optional[str] = None, link: Optional[str] = None, limit: Optional[int] = None,
+                newest: bool = False) -> Iterator[M.Record]:
+        """Time order. ``limit`` with ``newest`` keeps the latest ones."""
+        sql = "SELECT doc FROM records WHERE experiment_id=?"
+        args: list = [exp_id]
+        for cond, v in (("utc >= ?", since), ("utc <= ?", until), ("type = ?", type), ("link = ?", link)):
+            if v is not None:
+                sql += f" AND {cond}"
+                args.append(v)
+        sql += f" ORDER BY utc {'DESC' if newest else 'ASC'}, observer, event_id"
+        if limit is not None:
+            sql += " LIMIT ?"
+            args.append(limit)
+        with self._lock:
+            rows = self.db.execute(sql, args).fetchall()
+        if newest:
+            rows.reverse()
+        return (M.from_dict(json.loads(r[0])) for r in rows)

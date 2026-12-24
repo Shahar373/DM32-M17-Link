@@ -143,3 +143,11 @@ def test_tile_folder_conversion_refuses_bad_input(tmp_path):
     (tmp_path / "0" / "0" / "0.png").write_bytes(b"not an image")
     with pytest.raises(MBTilesError):
         from_tile_dir(tmp_path, tmp_path / "o.mbtiles")
+
+
+def test_license_metadata_is_reported_and_absence_stays_empty(tmp_path):
+    png = synthetic_tiles.make_tile(0, 0, 0) if hasattr(synthetic_tiles, "make_tile") else b"\x89PNG\r\n\x1a\n"
+    for name, extra, want in (("l", {"license": "ODbL-1.0"}, "ODbL-1.0"), ("c", {"licence": "CC0"}, "CC0"),
+                              ("n", {}, "")):
+        write_mbtiles(tmp_path / f"{name}.mbtiles", {"name": name, "format": "png", **extra}, [(0, 0, 0, png)])
+        assert open_source(tmp_path / f"{name}.mbtiles").info()["license"] == want
