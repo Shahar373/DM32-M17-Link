@@ -16,7 +16,8 @@
     The failure is `test_oldsdr_tool.py::test_install_switch_and_roll_back`; it failed the same way at the baseline
     `d3c3c17`. Cause not confirmed (the tool uses `systemctl --user`, which the container does not provide as on the Pi).
   - `gateway/tests/browser/run.sh`: 52 passed.
-  - At Phase A: `tests/sdk` 552 passed, 4 skipped; `tests/gateway` 105; `tests/system` 50. Not rerun after Phase B.
+  - After Phase B: `tests/sdk` with `tests/gateway` 657 passed, 4 skipped; `tests/system` 50; `tests/datavoice` 161, 2 skipped;
+    `tests/fp31` 30.
   - **Skipped:** the 12 need the pinned RadioFoundry tree or a built profile. Endurance, firmware builds and hardware: not run.
 - **Contracts:** `fp31-contracts` revision 1, additive only. `fp31.lease`, `fp31.role`, `fp31.linkmode`.
 - **Cross-session:** S1, S2, S6 use the router, web-feature and lease extension points; a new menu entry is engineering-only
