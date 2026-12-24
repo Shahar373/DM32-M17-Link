@@ -16,21 +16,21 @@
   },
   {
    "name": "crc_fail",
-   "value": 1,
+   "value": 0,
    "unit": "count",
    "kind": "measured",
    "direction": "inbound",
    "source": "labsynth",
-   "measured_at": 1798100730.0
+   "measured_at": 1798102350.0
   },
   {
    "name": "frame_loss",
-   "value": 0.352,
+   "value": 0.0,
    "unit": "ratio",
    "kind": "derived",
    "direction": "inbound",
    "source": "labsynth",
-   "measured_at": 1798100730.0
+   "measured_at": 1798102350.0
   },
   {
    "name": "frames_expected",
@@ -39,34 +39,34 @@
    "kind": "derived",
    "direction": "inbound",
    "source": "labsynth",
-   "measured_at": 1798100730.0
+   "measured_at": 1798102350.0
   },
   {
    "name": "frames_received",
-   "value": 81,
+   "value": 125,
    "unit": "frames",
    "kind": "measured",
    "direction": "inbound",
    "source": "labsynth",
-   "measured_at": 1798100730.0
+   "measured_at": 1798102350.0
   },
   {
    "name": "max_consecutive_loss",
-   "value": 12,
+   "value": 0,
    "unit": "frames",
    "kind": "derived",
    "direction": "inbound",
    "source": "labsynth",
-   "measured_at": 1798100730.0
+   "measured_at": 1798102350.0
   },
   {
    "name": "rssi",
-   "value": -100.5,
+   "value": -61.7,
    "unit": "dBm",
    "kind": "estimated",
    "direction": "inbound",
    "source": "labsynth",
-   "measured_at": 1798100730.0
+   "measured_at": 1798102350.0
   },
   {
    "name": "snr",
@@ -85,7 +85,7 @@
    "kind": "measured",
    "direction": "inbound",
    "source": "labsynth",
-   "measured_at": 1798100730.0
+   "measured_at": 1798102350.0
   }
  ]
 }

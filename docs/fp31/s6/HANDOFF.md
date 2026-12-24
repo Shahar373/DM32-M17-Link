@@ -1,32 +1,36 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Hand-off: Session 6 (maps, navigation, telemetry, RF lab)
+# Hand-off: Session 6 (maps, navigation, telemetry, RF lab), phase 2
 
-- **Branch:** `feature/fp31-mapping-analytics`, from `d3c3c1765c9409cd538b83d01c34d2c4c1d8a334`. No pull request
-  opened.
-- **Done** (HOST TESTED on SYNTHETIC or SIMULATION data): measurement model, statistics and export; lab store, API and
-  event recorder; Hebrew RTL map, graphs, events, replay, comparison and SDR views; passive SDR providers; offline map
-  package status and licence metadata; field protocol. Details: [README](README.md).
-- **Not done / blocked:** the API and page are not mounted in the gateway (requests [001](requests/001-mount-lab-api.md),
-  [002](requests/002-web-shell-route.md)); no radio receive counters ([003](requests/003-radio-counters.md)); no tile
-  package is shipped; Studio integration is S2's.
-- **Tests run** (2026-12-24, HOST x86_64):
+- **Branch:** `feature/fp31-mapping-analytics`, from `d3c3c1765c9409cd538b83d01c34d2c4c1d8a334`. Phase 1 head
+  `b127bc80bcb37308924a995d3995113c951aa808`. No pull request opened.
+- **Status:** HOST TESTED on SYNTHETIC or SIMULATION data. **Not approved for production integration or hardware
+  acceptance.** No radio, SDR, RF, Pi or field result.
+- **Phase 2 done:** IMBE 4400 as primary baseline; position confidence; log reconciliation and field sheet; offline map
+  package check and tile screenshots (real demonstration package and synthetic grid); S5 simulated-results view; Hebrew
+  printable report; storage limits, retention and host benchmark; `build(ctx)` for S4's loader. Details:
+  [README](README.md).
+- **Tests run** (2026-12-24, HOST x86_64, Python 3.13):
 
   | Command | Result |
   |---|---|
-  | `python -m pytest -q -m "not endurance" tests` (in `gateway/`) | 1040 passed, 14 skipped |
-  | S6 gateway tests alone, after the last change to the range rules | 50 passed |
-  | `python -m pytest -q tests/station_map` | 176 passed |
+  | `python -m pytest -q -m "not endurance" tests` (in `gateway/`) | 1084 passed, 14 skipped |
+  | `python -m pytest -q tests/station_map` | 177 passed |
   | `python -m pytest -q tests/sdr` | 173 passed, 2 skipped |
   | `python -m pytest -q tests/sdk` | 549 passed, 4 skipped |
   | `python -m pytest -q tests/fp31` | 30 passed |
-  | `tools/station_map/lab_screens.mjs` against the preview server | all checks passed |
+  | `python -m pytest -q tests/system` | 50 passed |
+  | `python tools/repo/check_links.py` (before this file's last edit) | 0 broken |
+  | `tools/station_map/lab_screens.mjs`, real and synthetic background | all checks passed |
+  | S4 loader, isolated merge with `bd4a6ab`: a temporary test (roles, recorder, broken database), S4 extension tests, S6 tests | 28 passed |
+  | the same merge: front-end typecheck, build, `/lab` in the shell | passed, no page errors, no external requests |
 
-  The full gateway run started before the last range-rule change and its two tests; those were run separately.
-  `tests/home_station` and `tests/system` were not run.
-- **Contracts changed:** none. `m17link.lab.record` v1 is new; `fp31.linkq` is emitted as specified.
-- **Integration requests:** 001, 002 (S4), 003 (S3, S4).
-- **Hot files touched:** none. `station_map/m17link_station_map/mbtiles.py` (S6) gained a `license` field.
-- **Hardware checks needed:** the recorder against a real DM32 event stream; RSP1B provider with the device on Windows
-  and on the Pi 5, alone and beside the gateway; CPU, memory and disk on the Pi; the map with a real tile package on
-  a phone; the field protocol.
-- **Next step:** S4 applies 001 and 002, then a dry run of the field protocol.
+  `tests/home_station` was not run. The S4 integration test lives only in the temporary worktree.
+- **Tests changed because behaviour changed:** the field-plan test (now 3 baselines, rotating, 192 runs) and the map
+  test (`joined` replaced by class and uncertainty). No assertion was removed without a replacement.
+- **Contracts:** none changed. `m17link.lab.record` v1 gained optional `tx_id`, `tx_seq`, `tx_boot`, `traffic`,
+  `heard`, type `attempt` and metrics `words_correct`, `words_total`. A Phase 1 reader refuses the new type and metrics.
+- **Requests:** 001, 002 met by S4's infrastructure; open: [003](requests/003-radio-counters.md) (S3),
+  [004](requests/004-s4-lab-config.md) (S4), [005](requests/005-s7-docs-and-ci.md) (S7).
+- **Hardware checks needed:** the recorder against a real DM32 event stream including IMBE calls; RSP1B alone and beside
+  the gateway; [Pi 5 measurements](PI5_RESOURCES.md); a licensed detailed map package of the test area; a dry run of
+  the field protocol.

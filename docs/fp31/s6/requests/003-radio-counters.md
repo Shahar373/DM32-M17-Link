@@ -12,3 +12,8 @@ rely on word scoring and the SDR.
 
 **Test that shows it:** a simulator transmission with a known dropped frame yields a `voice` record with
 `frames_expected`, `frames_received` and `max_consecutive_loss`.
+
+**Added 2026-12-24 (reconciliation):** also wanted, per transmission in **both** directions and readable after the fact:
+a sender transmission counter, a power-on session number (so a restart is visible), the receiver's copy of the sender's
+counter, and totals since power-on (sent, received, failed) that an operator can read off the screen. No detailed log
+on the radio is assumed. Until then the field sheet's `seq` column is used.

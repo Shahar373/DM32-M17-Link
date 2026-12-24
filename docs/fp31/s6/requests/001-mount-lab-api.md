@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # 001 (to S4): mount the lab and offline-map routers
 
+**Status 2026-12-24: met by S4's extension loader.** `routers/lab.py` and `routers/maps.py` define `build(ctx)`; in an
+isolated merge with `bd4a6ab` both mounted with no edit to S4 files. The text below is the original request.
+
 **Files:** `gateway/vgw/m17link_vgw/api/__init__.py`, new `api/routers/__init__.py`.
 
 **Change**, inside `create_app`, **before** the SPA catch-all route (registered later, it would swallow these paths):

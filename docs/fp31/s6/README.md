@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: MIT -->
 # S6: measurement model, map, RF laboratory, SDR providers
 
-2026-12-24. Everything here is **HOST TESTED on SYNTHETIC or SIMULATED data**. No radio, SDR, RF or field result.
-The web page and API are **not reachable in the running gateway** until S4 applies
-[request 001](requests/001-mount-lab-api.md) and [request 002](requests/002-web-shell-route.md).
+2026-12-24. Everything here is **HOST TESTED on SYNTHETIC or SIMULATED data**. No radio, SDR, RF, Raspberry Pi or field
+result. The lab mounts by itself once this branch and S4's extension loader are merged (checked in an isolated merge
+with S4 `bd4a6ab`); it is not in any released gateway.
 
-See also [FIELD_PROTOCOL.md](FIELD_PROTOCOL.md) and [HANDOFF.md](HANDOFF.md).
+See also [FIELD_PROTOCOL.md](FIELD_PROTOCOL.md), [PI5_RESOURCES.md](PI5_RESOURCES.md) and [HANDOFF.md](HANDOFF.md).
 
 ## Code
 
@@ -13,6 +13,7 @@ See also [FIELD_PROTOCOL.md](FIELD_PROTOCOL.md) and [HANDOFF.md](HANDOFF.md).
 |---|---|
 | Measurement model (`m17link.lab.record` v1) | `host/sdk/python/m17link/telemetry/measure.py` |
 | Statistics, export, field plan, synthetic data | `telemetry/{labstats,labexport,fieldplan,labsynth}.py` |
+| Position confidence, log reconciliation, report, S5 import | `telemetry/{posassoc,reconcile,report,s5import}.py` |
 | Store, service, event recorder | `gateway/vgw/m17link_vgw/lab/` |
 | HTTP API (`/api/v1/lab`, `/api/v1/maps/offline`) | `gateway/vgw/m17link_vgw/api/routers/{lab,maps}.py` |
 | Hebrew RTL page | `gateway/frontend/src/features/lab/` |
@@ -22,7 +23,7 @@ See also [FIELD_PROTOCOL.md](FIELD_PROTOCOL.md) and [HANDOFF.md](HANDOFF.md).
 ## Measurement model
 
 A **record** is one observation: experiment, type (`sample`, `voice`, `message`, `position`, `marker`, `recovery`,
-`link_state`), UTC, optional monotonic time with its boot id, observer (`A`, `B`, `SDR`), direction (`a_to_b`,
+`link_state`, `attempt`), UTC, optional monotonic time with its boot id, observer (`A`, `B`, `SDR`), direction (`a_to_b`,
 `b_to_a`, `unknown`), device id and callsign, position, metrics, codec, requested and effective mode, delivery, source
 and evidence category. A **metric** is `{name, value, unit, kind, direction, source, why}` with `kind` one of
 `measured`, `estimated`, `derived`, `unavailable`.
@@ -32,6 +33,8 @@ Rules enforced by the code (a record that breaks one is refused):
 - `value` is empty exactly when the kind is `unavailable`, and then a reason is given. Missing is never zero.
 - `rssi` is `measured` only with a calibrated basis. `ber` exists only from a known-pattern test (`bert`).
 - `outbound` values come only from a peer report.
+- `attempt` says something was sent; it proves nothing about reception. `words_correct`/`words_total` come only from a
+  human listener. Optional `tx_id`, `tx_seq`, `tx_boot` identify one transmission across logs.
 - A position is `valid`, `stale` (120 s or older), `unknown_age`, `invalid` or `missing`. Invalid and missing carry
   no coordinates.
 - Message delivery uses the C12 states. Only `ACKNOWLEDGED` is delivery. `DELIVERY_UNKNOWN` is shown apart.
@@ -46,7 +49,7 @@ Rules enforced by the code (a record that breaks one is refused):
 | SNR | `snr` | SDR provider only, estimated |
 | FER, BER | `fer`, `ber` | **unavailable** (no verified source) |
 | CRC failures, sync losses | `crc_fail`, `sync_loss` | **unavailable** from the radio ([request 003](requests/003-radio-counters.md)) |
-| frame loss, consecutive loss | `frames_*`, `frame_loss`, `max_consecutive_loss` | **unavailable** live; `sequence_losses()` derives it where sequence numbers exist (imports, synthetic) |
+| frame loss, consecutive loss | `frames_*`, `frame_loss`, `max_consecutive_loss` | frame counts of received calls from `voice.new` when the receiver reports valid ones; longest run **unavailable** live |
 | codec, requested and effective mode | record fields | requested mode from configuration; effective only if the source states it |
 | delivery, ACK latency | `delivery` | yes, from message states |
 | recovery duration | derived or `recovery_time` | derived from a failed attempt to the next success; silence decides nothing |
@@ -65,12 +68,14 @@ Rules enforced by the code (a record that breaks one is refused):
 ## Map
 
 - Positions of A and B, routes, last known position, age and stale state, distance and bearing, experiment markers,
-  time filter, replay, per-direction colouring of measured points. Nothing is interpolated.
-- A value measured by the fixed end is placed at the mobile radio's position report closest in time (at most 60 s)
-  and marked `joined`. Without one it is counted `unplaced`.
+  time filter, replay, per-direction colouring of measured points. Measured values are never interpolated.
+- Where a value was measured comes from `posassoc`: observed, interpolated, estimated or unlocated, with an
+  uncertainty bound; a filter and a limit are on the page ([protocol](FIELD_PROTOCOL.md#position-confidence)).
 - Offline: tiles come from installed MBTiles packages. `/api/v1/maps/offline` reports coverage, attribution and
   whether licence terms are recorded (`license` metadata). No tiles are downloaded and no public tile server is
-  configured. An OSM-derived package needs its attribution and ODbL terms recorded by whoever installs it.
+  configured. "Check package" reads the whole file (damage, bad tiles, missing tiles inside the declared bounds and
+  zooms). The bundled Natural Earth demonstration package covers the world only to zoom 4 although its metadata states
+  world bounds, and states no licence field (its attribution says public domain). An OSM-derived package needs its attribution and ODbL terms recorded by whoever installs it.
 - Export: CSV and GPX. Coordinates are **off** by default, follow the station privacy switches, and the dialog states
   what the file will hold. Nothing is sent anywhere.
 
@@ -97,21 +102,22 @@ UTC and estimates the clock offset. `record_iq()` writes SigMF with a size limit
 
 Without SDR software or a device, the provider reports `ProviderUnavailable` and everything else works.
 
-### Raspberry Pi 5 resources
+Resources and limits: [PI5_RESOURCES.md](PI5_RESOURCES.md).
 
-| Item | HOST x86_64 (4 vCPU Xeon 2.8 GHz), measured 2026-12-24 | Pi 5 |
-|---|---|---|
-| Spectrum of a 1 s block, 250 kS/s | 6 ms | **not tested** (estimate 10–12 ms) |
-| Channel estimate of a 1 s block | 7 ms | **not tested** (estimate 11–14 ms) |
-| Synthetic provider per block, including signal generation | 107 ms | **not tested** (estimate under 0.25 s) |
-| Store insert | 36 000 records/s | **not tested** (SD card dependent) |
-| Disk | about 940 bytes per record; limit 500 000 records ≈ 470 MB | same |
-| IQ recording, 250 kS/s complex64 | 2 MB/s, 7.2 GB per hour | same; use USB storage |
+## Log reconciliation
 
-The estimates apply the 1.6–1.9 host-to-Pi ratio measured for the receiver in
-[PI5_STAGE_A](../../../sdr/docs/PI5_STAGE_A.md). The receiver itself used 16 % of one Pi core at 1 MS/s there.
-Running the provider **beside** the vehicle gateway on a Pi is not verified. The RSP1B has one user at a time: with
-the `rsp1b` gateway backend active, the standalone provider is refused.
+`reconcile.reconcile(records)` turns several logs into one list of transmissions. Matching is by id, else sequence
+number with time, else time alone, and only when exactly one candidate fits; otherwise the entry is left ambiguous.
+Clock offset and drift of each log are estimated from id-matched pairs, or declared. Several receivers of one
+transmission count once. See [FIELD_PROTOCOL](FIELD_PROTOCOL.md#logs) for the field sheet.
+
+## Session 5 research (SIMULATED)
+
+Copy `system.csv` and `delivery.csv` from `research/fp31-adaptive-link` (commit `ce51431`,
+`research/fp31-adaptive-link/results/`) to `<data>/research/s5/`, and the commit id to a file `COMMIT`. The research tab
+shows them apart from any link record. S5's "Codec2 1600" is a research frame format, not the radio's M17 1600, and is
+labelled so. No S5 file is changed. The other provenance classes (HOST REPLAY, HARDWARE LAB, FIELD OBSERVATION, HUMAN
+LISTENING) have no S5 data to import today.
 
 ## Extension points
 
@@ -135,24 +141,29 @@ It serves synthetic data on `127.0.0.1:8499`.
 
 ## Evidence
 
+All data SYNTHETIC. The **real** map background is the bundled Natural Earth demonstration package (coastlines,
+borders, major roads; not for navigation). The **synthetic** background is a generated test grid
+(`tools/station_map/make_tile_fixture.py`), not a map.
+
 | Screen | File |
 |---|---|
-| Map, A→B | [1-map](screenshots/1-map.png) |
-| Map, RSSI B→A | [2-map-rssi-b-to-a](screenshots/2-map-rssi-b-to-a.png) |
-| Export dialog | [3-export](screenshots/3-export.png) |
-| Graphs | [4-graphs](screenshots/4-graphs.png) |
-| Events | [5-events](screenshots/5-events.png) |
-| Comparison and ranges | [6-compare-ranges](screenshots/6-compare-ranges.png) |
-| SDR | [7-sdr](screenshots/7-sdr.png) |
-| Phone width, replay | [8-phone-replay](screenshots/8-phone-replay.png) |
+| Map on the real package, with package check | [1-map-real-tiles](screenshots/1-map-real-tiles.png) |
+| Map on the synthetic grid | [1-map-synthetic-tiles](screenshots/1-map-synthetic-tiles.png) |
+| Phone, real / synthetic | [real](screenshots/11-phone-real-tiles.png), [synthetic](screenshots/11-phone-synthetic-tiles.png) |
+| RSSI B→A, export | [2](screenshots/2-map-rssi-b-to-a.png), [3](screenshots/3-export.png) |
+| Graphs, events, comparison | [4](screenshots/4-graphs.png), [5](screenshots/5-events.png), [6](screenshots/6-compare-ranges.png) |
+| Report tab, printable report | [7](screenshots/7-report.png), [8](screenshots/8-report-print.png) |
+| S5 research, SDR | [9](screenshots/9-research.png), [10](screenshots/10-sdr.png) |
+| Inside S4's web shell (isolated merge, simulator) | [desktop](screenshots/s4-shell-desktop.png), [phone](screenshots/s4-shell-phone.png) |
 
-All are SYNTHETIC. The map has no tile package installed, so there is no background map.
 Example data: [examples/](examples/) (regenerate with `python tools/station_map/lab_examples.py`).
 
 ## Known limits
 
-- The live recorder has no frame, CRC or sync counters, so live voice loss is `unavailable`.
+- The live recorder has frame counts of received calls only; no CRC or sync counters.
+- The lab menu entry shows in the advanced view only.
 - Checkpoints are recognised from a marker note typed exactly as `checkpoint 5 km`.
 - Both directions are pooled in the range table; keep one experiment per configuration.
 - The Hebrew word list is a project list, not a phonetically balanced or standardised test.
-- The series and map views thin large histories for the browser; export keeps every record.
+- Reconciliation pairs logs by clock when they share no id; transmissions closer than a few seconds can stay ambiguous.
+- The position bound assumes the declared speed bound, fix accuracy and clock agreement; none is verified.
