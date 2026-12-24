@@ -90,8 +90,17 @@ is. The price is that עצמאי is not kept. A new stored value waits until the
 ## Tests
 
 `tests/fp31_firmware/test_role.py` and `native/test_autorole.c`: every line of the tables above, 200,000 random steps, seven checks
-removed one at a time to see that the test notices, the screens in every state. `m17link_rf.c`, which connects the module to the radio core and the
-key, is compiled and reviewed but **has no host test**.
+removed one at a time to see that the test notices, the screens in every state. 
+
+SIMULATION: `tests/fp3/test_role_radio.py` runs the whole dedicated radio (its own radio core, messenger, serial port and `m17link_rf.c`)
+next to a second one: attach, PTT, cable out, a new program, channel change, manual choice, a busy channel, one receipt, the raw HD port.
+The 175 two-radio tests of FP3 pass on the same dedicated radio. How to build it is at the top of that file. Its three `RADIO_EXTRA` switches
+are not in the image: RadioFoundry's fake board needs two of them and 64-bit pointers need a larger audio block.
+The PTT there is the input task's event. How the real key and the cable behave together is not shown (HW-R3 to HW-R5).
+
+**A limit the tests show**: the radio notices a missing computer after 12 s of silence, and a reception does not count as silence. A
+packet the computer asked for, with a permission, just before the cable came out can still go out after a short call. It never waits
+longer than the busy channel's 5 s, as in FP3.
 
 ## To check on the radios (not done)
 

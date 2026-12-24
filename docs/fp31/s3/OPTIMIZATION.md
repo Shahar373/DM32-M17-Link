@@ -78,3 +78,12 @@ firmware/scripts/build_profiles.sh m17link-dedicated m17link-engineering
 ```
 
 A tree that carries the older overlays has to be reset first; the script says so.
+
+## Rollback and the preflight rule
+
+`m17link-fp3-full` built from the sources of `5ea1b0d` and from `a414c5fe` with the same time stamp is byte-identical. The way back is the
+installed image itself.
+
+`clean_build.sh` runs RadioFoundry's preflight, which stops when features are missing. For the two FP3.1 profiles the missing set must be
+**exactly** Lean's network services and FM broadcast (`tools/fp3/check_fp31_preflight.py`). Anything more or less stops the build. The
+other images keep the old check.
