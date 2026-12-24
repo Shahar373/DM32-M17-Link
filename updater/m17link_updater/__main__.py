@@ -2,7 +2,7 @@
 """python -m m17link_updater <command>. Engineering output is English; the operator's screens are the Hebrew GUI and web.
 
   gui                                   the Windows window
-  agent --spool DIR                     the Pi service
+  agent --spool DIR --gateway URL | --standalone   the Pi service
   status                                what is registered and stored
   register --label A --kit-folder DIR   import the FP3 kit's verified backup of a radio
   add PACKAGE                           add a local package (zip or folder)
@@ -16,7 +16,7 @@ import sys
 import time
 
 from .errors import UpdateError
-from .service import Controller
+from .service import Controller, default_data_dir
 
 
 def main(argv=None):
@@ -28,8 +28,10 @@ def main(argv=None):
     a_ = sub.add_parser("agent")
     a_.add_argument("--spool", required=True)
     a_.add_argument("--inbox")
-    a_.add_argument("--gateway", help="http://127.0.0.1:8480, for the port hand-over")
-    a_.add_argument("--token-file")
+    mode = a_.add_mutually_exclusive_group(required=True)        # never chosen by what happens to answer
+    mode.add_argument("--gateway", help="http://127.0.0.1:8480: the gateway owns the cable and hands it over")
+    mode.add_argument("--standalone", action="store_true", help="no vehicle gateway on this machine: the lock alone")
+    a_.add_argument("--token-file", help="with --gateway: an administrator token")
     sub.add_parser("status")
     r = sub.add_parser("register")
     r.add_argument("--label", required=True, choices=("A", "B"))
@@ -77,11 +79,17 @@ def agent(a):
     from .lease import GatewayClient, GatewayLease, LocalLease
     from .sources import LocalInbox
     from .spool import Server
-    leases = LocalLease()
+    data = a.data or default_data_dir()
     if a.gateway:
-        with open(a.token_file, encoding="utf-8") as f:
-            leases = GatewayLease(GatewayClient(a.gateway, f.read().strip()), leases)
-    ctl = Controller(a.data, a.tool, only_label="B", leases=leases)
+        try:
+            with open(a.token_file or "", encoding="utf-8") as f:
+                token = f.read().strip()
+        except OSError as e:
+            raise UpdateError("gateway_auth", f"the token file cannot be read: {e}")
+        leases = GatewayLease(GatewayClient(a.gateway, token), data)
+    else:
+        leases = LocalLease()
+    ctl = Controller(data, a.tool, only_label="B", leases=leases)
     server = Server(a.spool, ctl)
     next_scan = 0.0
     signal.signal(signal.SIGTERM, signal.default_int_handler)      # stop like Ctrl-C: wait for a running write

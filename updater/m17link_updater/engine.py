@@ -37,6 +37,7 @@ class Job:
         self.user_action, self.error, self.result = None, None, {}
         self.verified, self.touched = False, False
         self.lock = threading.Lock()
+        self.session_begun, self.lease = False, None
         self.cancel_flag, self.writing = threading.Event(), False
         self.restart_answer, self.restarted = None, threading.Event()
 
@@ -144,19 +145,22 @@ class Engine:
             engine_lock.acquire()
         except devlock.DeviceBusy as e:
             return self._fail(job, UpdateError("updater_busy", str(e)))
-        release, session = None, None
+        session, end = None, None
         try:
             record = self.registry.get(job.device_id)
             man, app = self._prepare(job, record)
-            release = self.leases.acquire(job.port, f"firmware {job.kind}")
+            job.lease = self.leases.acquire(job.port, f"firmware {job.kind}")
+            if job.cancel_flag.is_set():
+                raise Cancelled()
             self._state(job, "LEASED")
-            port = self.port_factory(job.port)
+            port = self.port_factory(job.lease.port)
             try:
                 session = Session(self.tool, port, cancelled=job.cancel_flag.is_set, baud=self.baud, wire_time=self.wire_time)
             except BaseException:
                 getattr(port, "close", lambda: None)()
                 raise
             self._state(job, "WAIT_POWER", user_action="power_on")
+            job.session_begun = True            # from here the radio may be sitting in the RAM loader
             session.start(self.power_wait_s)
             self._state(job, "WAIT_POWER", "identify")
             crcs = self._identify(job, session, record)
@@ -166,23 +170,39 @@ class Engine:
             job.result["cable_bytes"] = stats["tx_bytes"] + stats["rx_bytes"]
             if job.kind in WRITES:
                 self._finish_write(job, record, man)
-            self._state(job, "DONE")
+            end = "DONE"
         except Cancelled:
             job.error = UpdateError("cancelled", "cancelled by the operator; the radio was not written").as_dict()
-            self._state(job, "ABORTED")
+            end = "ABORTED"
         except UpdateError as e:
-            self._fail(job, e)
+            end = self._classify(job, e)
         except Exception as e:              # a fault of this program: never taken for success
-            self._fail(job, UpdateError("internal", f"{type(e).__name__}: {e}", UNKNOWN if job.writing else NOT_STARTED))
+            end = self._classify(job, UpdateError("internal", f"{type(e).__name__}: {e}", UNKNOWN if job.writing else NOT_STARTED))
         finally:
-            if session:
-                session.close()
-            if release:
-                release(resume=job.state == "DONE" or (job.state == "ABORTED" and not job.touched))
-            engine_lock.release()
+            try:
+                if session:
+                    session.close()
+                if job.lease:
+                    # end is None: something that is not an Exception is passing through; the gateway is left off the radio
+                    resume = end is not None and (end == "DONE" and job.kind in WRITES or not job.session_begun)
+                    try:
+                        job.result["gateway"] = job.lease.release(resume=resume)
+                    except Exception as e:  # the job's own result is not rewritten by what happens to the gateway
+                        job.result["gateway"] = "unknown"
+                        job.result["gateway_detail"] = f"{type(e).__name__}: {e}"[:200]
+                if end is not None:
+                    job.state, job.user_action, job.step = end, None, None
+                    self._emit(job, "update.state" if end in ("DONE", "ABORTED") else "update.failed")
+            finally:
+                engine_lock.release()
         return job.state
 
     def _fail(self, job, e):
+        job.state, job.user_action = self._classify(job, e), None
+        self._emit(job, "update.failed")
+        return job.state
+
+    def _classify(self, job, e):
         if not job.touched or (e.outcome == NOT_STARTED and job.state == "WRITING"):
             job.touched, e.outcome, state = False, NOT_STARTED, "ABORTED"
         elif e.outcome == FAILED:
@@ -190,8 +210,6 @@ class Engine:
         else:
             e.outcome, state = UNKNOWN, "UNKNOWN"
         job.error = e.as_dict()
-        job.state, job.user_action = state, None
-        self._emit(job, "update.failed")
         return state
 
     def _prepare(self, job, record):

@@ -198,7 +198,7 @@ def test_port_contention(w):
     before = dict(w.radio.images)
     refused(w, w.run(), "port_busy", before)
     assert w.radio.sessions == 0
-    release()
+    release.release()
     assert w.run().state == "DONE"
 
 
