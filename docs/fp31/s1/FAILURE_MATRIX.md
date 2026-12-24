@@ -11,7 +11,13 @@
 | The radio reports a write error; read-back differs | failed | expected yes | recover |
 | Updater or Pi process dies before writing | aborted | yes | start again |
 | Updater or Pi process dies after writing began | unknown | expected yes | recover |
-| Written and verified, radio does not start | failed (`radio_did_not_start`) | usually | install a previous version |
+| Written and verified, operator says it did not start | failed (`radio_did_not_start`) | usually | recover to the last version that worked |
+| Written and verified, nobody answers, or no GET_INFO | unknown (`boot_unconfirmed`) | yes | restart, then `check`; or recover |
+| The radio answers without a callsign | unknown (`identity_unconfirmed`) | yes | `check` again, or recover |
+| Another callsign, a missing capability | failed (`post_check_failed`) | operator decides | check the radio and version; `check` or recover |
+| Gateway below contracts 2, unreachable, refusing, wrong token, unclear answer | aborted | nothing to recover | no port opened |
+| Gateway lost after writing began | the write finishes; gateway fact `unknown` | yes | check the gateway |
+| Resume accepted, radio does not come back to the gateway | firmware done, gateway `not_restored` | yes | look at the gateway; not shown as success |
 | Boot ROM does not answer | aborted or unknown | not by this tool | check cable and power; otherwise hardware |
 | Bootloader damaged | refused (`revision_mismatch`) | not by this tool | the updater never writes it |
 | Codec slot lost and no kit or recovery image | refused | **no**, by this tool | codec material is private; the FP3 kit's first install |
@@ -25,10 +31,15 @@ Covered: wrong radio, unregistered, ambiguous identity, other chip, other bootlo
 (several kinds), artifact changed on disk, missing/damaged/other codec, maker firmware, port contention, modified or
 missing tool; cable unplugged, silent, power loss and torn write at the stages before and after writing; write error;
 failed read-back; radio never answers; cancel before and during writing; process crash and restart; torn journal line;
-recovery without the application; post-restart check; radio does not start; stale or foreign web requests.
+recovery without the application; no restart answer; GET_INFO silent, contradicting or without a callsign; every row of
+`update_outcomes.json`; every hand-over transition (unreachable, timeout after release, malformed or incomplete grant,
+missing generation, lock failure, lease changed before the first write, resume refused or unknown, radio not back);
+stale or foreign web requests. Against S4's real gateway application: `test_s4_integration.py`.
 
 Not covered: real electrical behaviour, partially erased sector patterns of real flash, USB re-enumeration under another
-port name, a Windows or Pi power cut with a real file system, a real gateway lease (it does not exist yet).
+port name, a Windows or Pi power cut with a real file system, a real Pi, two real users' permissions on the lock
+directories, a Phase 10 gateway process (its directory only). Queued messages being held (I-12) is S4's behaviour and
+was not tested here.
 
 **Same-cable swap:** identification and writing are one boot-ROM session, so swapping radios needs a power loss that
 ends the session. The port number is never used as identity.

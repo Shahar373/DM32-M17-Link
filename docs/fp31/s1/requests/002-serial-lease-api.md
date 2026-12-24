@@ -8,3 +8,5 @@ another process has locked. Also a local token the updater can use.
 **Why:** without it the web update cannot get the cable: the gateway holds it.
 **Contract:** fp31 C3. Client side: `updater/m17link_updater/lease.py`.
 **Test:** `tests/fp31_updater/test_lease_postcheck.py` shows the expected answers.
+
+**Settled** by S4 `8dfc806` (lease API; an administrator token is the local token). What remains is request 005.

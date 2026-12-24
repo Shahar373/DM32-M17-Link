@@ -7,3 +7,5 @@ be a regular package, add its `__init__.py`; check that the release build includ
 **Why:** the web update API exists but no URL reaches it.
 **Contract:** fp31 C15 (auth, CSRF, second confirmation), C7.
 **Test:** `tests/fp31_updater/test_web.py`; then a viewer gets 403 on `POST /api/v1/update/jobs` in the real app.
+
+**Settled** (2026-12-24): the module has `build(ctx)` and `NAME = "update"`; S4's loader mounts it. Nothing is asked of S4.

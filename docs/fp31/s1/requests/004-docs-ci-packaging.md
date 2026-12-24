@@ -6,3 +6,5 @@
 3. `AGENTS.md` / `docs/INDEX.md`: add `updater/` and `python -m pytest -q tests/fp31_updater`.
 4. Release packaging: decide whether the Pi release should carry `updater/` (today `gateway/deployment/updater/install.sh`
    runs from a repository checkout).
+
+The state order is accepted (contracts revision 2). Items 2–4 are S7's, at the merge (UPDATER_REVIEW).

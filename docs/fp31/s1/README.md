@@ -13,6 +13,7 @@ used. Nothing was flashed.
 | [ACCEPTANCE.md](ACCEPTANCE.md) | physical acceptance procedure (**not run**) |
 | [WIRELESS_FEASIBILITY.md](WIRELESS_FEASIBILITY.md) | wireless update: study only, nothing implemented |
 | [HANDOFF.md](HANDOFF.md) | session hand-off |
+| [REVIEW_RESPONSE.md](REVIEW_RESPONSE.md) | the ten findings of UPDATER_REVIEW, one by one |
 | `requests/` | changes needed in files other sessions own |
 
 ## Code
@@ -20,8 +21,8 @@ used. Nothing was flashed.
 | Path | What |
 |---|---|
 | `updater/m17link_updater/` | engine, tool adapter, store, journal, lease, simulator, Hebrew view, Windows window, Pi agent, CLI |
-| `gateway/vgw/m17link_vgw/update/`, `.../api/routers/update.py` | web API (not mounted yet) |
-| `gateway/frontend/src/features/update/` | Hebrew web page (not mounted yet) |
+| `gateway/vgw/m17link_vgw/update/`, `.../api/routers/update.py` | web API (mounted by the gateway's loader) |
+| `gateway/frontend/src/features/update/` | Hebrew web page (registered by S4's `features/update-shell`) |
 | `gateway/deployment/updater/` | Pi service and installer ([Hebrew](../../../gateway/deployment/updater/README_HE.md)) |
 | `windows/FP31_UPDATE.bat` | starts the Windows window |
 | `tests/fp31_updater/` | tests and the timing script |

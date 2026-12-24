@@ -6,3 +6,5 @@
 `python -m m17link_updater gui`; add `updater` and `host/sdk/python` to Studio's install.
 **Why:** both screens exist and are reachable only on their own.
 **Contract:** view model `fp31.update.view` version 1. **Test:** frontend `npm run typecheck`; `test_controller.py`.
+
+**S4 part settled** (`c050989`, `features/update-shell`). The S2 part (Studio embed) is open.
