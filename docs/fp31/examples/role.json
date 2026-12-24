@@ -1,0 +1,2 @@
+{"schema": "fp31.role", "version": 1, "requested": "auto", "effective": "handheld", "source": "default",
+ "evidence": {"host_session": false, "host_role_declared": false, "callsign_match": false, "host_heartbeat_age_s": null}}

@@ -1,0 +1,5 @@
+{"schema": "fp31.device", "version": 1, "device_id": "00000000-0000-4000-8000-00000000000b", "binding": "verified",
+ "callsign": "SHAHARG1",
+ "fingerprint": {"program_flash_jedec": "c84014", "data_flash_jedec": "ef4018", "calibration_addr": "0x0A7000", "calibration_sha256": null},
+ "capabilities": {"control_version": 1, "bits": [8, 10, 11, 12, 13, 14, 16, 17, 18, 19]},
+ "note": "Illustration. The bit list is not a reading of a radio."}

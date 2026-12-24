@@ -1,0 +1,7 @@
+{"schema": "fp31.linkq", "version": 1, "peer": "SHAHAR-1", "max_age_s": 60,
+ "metrics": [
+  {"name": "rssi", "value": -105.0, "unit": "dBm", "kind": "estimated", "direction": "inbound", "source": "dm32", "measured_at": 1798106400.0},
+  {"name": "frame_loss", "value": 0.08, "unit": "ratio", "kind": "derived", "direction": "inbound", "source": "stream_counters", "measured_at": 1798106400.0},
+  {"name": "frame_loss", "value": null, "unit": "ratio", "kind": "unavailable", "direction": "outbound", "source": "peer_report", "measured_at": null, "why": "no report from the peer"},
+  {"name": "ber", "value": null, "unit": "ratio", "kind": "unavailable", "direction": "inbound", "source": "dm32", "measured_at": null, "why": "no known test pattern in voice traffic"}
+ ]}

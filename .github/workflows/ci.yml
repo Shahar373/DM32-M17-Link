@@ -205,6 +205,8 @@ jobs:
         run: pip install pytest jsonschema
       - name: Memory tools
         run: python -m pytest -q tests/memory
+      - name: FP3.1 coordination package (contract fixtures, ownership rules)
+        run: python -m pytest -q -p no:cacheprovider tests/fp31
       - name: Firmware validation toolkit tests (Phase 16.1 IR1; own pytest process, stdlib only)
         run: python -m pytest -q -p no:cacheprovider tests/firmware_validation
       - name: Documentation links (offline; relative links and files only)

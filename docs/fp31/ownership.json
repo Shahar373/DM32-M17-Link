@@ -1,0 +1,344 @@
+{
+ "schema": "fp31.ownership",
+ "version": 1,
+ "comment": "First match wins, so every path has exactly one owner. S7 = integration (also the frozen paths: see OWNERSHIP.md).",
+ "sessions": {
+  "S1": "feature/fp31-quick-updater",
+  "S2": "feature/fp31-studio-cps",
+  "S3": "feature/fp31-firmware-experience",
+  "S4": "feature/fp31-gateway-operations",
+  "S5": "research/fp31-adaptive-link",
+  "S6": "feature/fp31-mapping-analytics",
+  "S7": "integration/field-preview-3.1"
+ },
+ "rules": [
+  {
+   "owner": "S1",
+   "glob": "gateway/tests/**/test_fp31_s1_*"
+  },
+  {
+   "owner": "S1",
+   "glob": ".github/workflows/fp31-s1-*"
+  },
+  {
+   "owner": "S1",
+   "glob": "docs/fp31/s1/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "gateway/tests/**/test_fp31_s2_*"
+  },
+  {
+   "owner": "S2",
+   "glob": ".github/workflows/fp31-s2-*"
+  },
+  {
+   "owner": "S2",
+   "glob": "docs/fp31/s2/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "gateway/tests/**/test_fp31_s3_*"
+  },
+  {
+   "owner": "S3",
+   "glob": ".github/workflows/fp31-s3-*"
+  },
+  {
+   "owner": "S3",
+   "glob": "docs/fp31/s3/**"
+  },
+  {
+   "owner": "S4",
+   "glob": "gateway/tests/**/test_fp31_s4_*"
+  },
+  {
+   "owner": "S4",
+   "glob": ".github/workflows/fp31-s4-*"
+  },
+  {
+   "owner": "S4",
+   "glob": "docs/fp31/s4/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/tests/**/test_fp31_s6_*"
+  },
+  {
+   "owner": "S6",
+   "glob": ".github/workflows/fp31-s6-*"
+  },
+  {
+   "owner": "S6",
+   "glob": "docs/fp31/s6/**"
+  },
+  {
+   "owner": "S5",
+   "glob": "research/fp31-adaptive-link/**"
+  },
+  {
+   "owner": "S5",
+   "glob": "docs/fp31/s5/**"
+  },
+  {
+   "owner": "S5",
+   "glob": ".github/workflows/fp31-s5-*"
+  },
+  {
+   "owner": "S7",
+   "glob": "docs/fp31/**"
+  },
+  {
+   "owner": "S7",
+   "glob": ".github/**"
+  },
+  {
+   "owner": "S1",
+   "glob": "updater/**"
+  },
+  {
+   "owner": "S1",
+   "glob": "tests/fp31_updater/**"
+  },
+  {
+   "owner": "S1",
+   "glob": "windows/FP31_UPDATE*"
+  },
+  {
+   "owner": "S1",
+   "glob": "gateway/vgw/m17link_vgw/update/**"
+  },
+  {
+   "owner": "S1",
+   "glob": "gateway/vgw/m17link_vgw/api/routers/update*.py"
+  },
+  {
+   "owner": "S1",
+   "glob": "gateway/frontend/src/features/update/**"
+  },
+  {
+   "owner": "S1",
+   "glob": "gateway/deployment/updater/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "studio/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "host/sdk/python/m17link/cps.py"
+  },
+  {
+   "owner": "S2",
+   "glob": "host/sdk/python/m17link/domain/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "adapters/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "windows/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "tools/apps/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "tools/windows/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "gateway/frontend/src/features/cps/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "gateway/vgw/m17link_vgw/api/routers/cps*.py"
+  },
+  {
+   "owner": "S2",
+   "glob": "tests/fp31_studio/**"
+  },
+  {
+   "owner": "S2",
+   "glob": "tests/sdk/test_cps*"
+  },
+  {
+   "owner": "S3",
+   "glob": "firmware/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "core/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "host/kiss/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "host/sdk/python/m17link/kiss.py"
+  },
+  {
+   "owner": "S3",
+   "glob": "docs/protocol/KISS_INTERFACE.md"
+  },
+  {
+   "owner": "S3",
+   "glob": "docs/fp3/HOST_CONTRACT.md"
+  },
+  {
+   "owner": "S3",
+   "glob": "docs/fp3/HD_VOICE_SERIAL.md"
+  },
+  {
+   "owner": "S3",
+   "glob": "tests/fp3/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "tests/unit/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "tests/fp31_firmware/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "tools/fp3/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "tools/fwmatrix/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "tools/radio_ui/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "tools/ui_mock/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "tools/ui_previews/**"
+  },
+  {
+   "owner": "S3",
+   "glob": "tools/firmware-validation/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "station_map/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "sdr/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "tests/station_map/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "tests/sdr/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "host/sdk/python/m17link/location.py"
+  },
+  {
+   "owner": "S6",
+   "glob": "host/sdk/python/m17link/telemetry/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/vgw/m17link_vgw/location/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/vgw/m17link_vgw/fieldtelemetry.py"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/vgw/m17link_vgw/gwpos.py"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/vgw/m17link_vgw/lab/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/vgw/m17link_vgw/api/routers/maps*.py"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/vgw/m17link_vgw/api/routers/lab*.py"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/frontend/src/pages/MapPage.tsx"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/frontend/src/pages/Telemetry*.tsx"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/frontend/src/components/MapView.tsx"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/frontend/src/components/tileStack.ts"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/frontend/src/components/charts.tsx"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/frontend/src/components/Telemetry.tsx"
+  },
+  {
+   "owner": "S6",
+   "glob": "gateway/frontend/src/features/lab/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "tools/analyzer/**"
+  },
+  {
+   "owner": "S6",
+   "glob": "tools/station_map/**"
+  },
+  {
+   "owner": "S4",
+   "glob": "gateway/**"
+  },
+  {
+   "owner": "S4",
+   "glob": "datavoice/**"
+  },
+  {
+   "owner": "S4",
+   "glob": "tests/gateway/**"
+  },
+  {
+   "owner": "S4",
+   "glob": "tests/datavoice/**"
+  },
+  {
+   "owner": "S4",
+   "glob": "tests/sdk/**"
+  },
+  {
+   "owner": "S4",
+   "glob": "host/**"
+  },
+  {
+   "owner": "S7",
+   "glob": "**"
+  }
+ ]
+}

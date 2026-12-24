@@ -1,0 +1,3 @@
+{"seq": 13, "ts": 1798106401.0, "type": "update.failed",
+ "data": {"source": "updater", "job_id": "00000000-0000-4000-8000-000000000001",
+          "error": {"code": "readback_mismatch", "detail": "program flash differs from the artifact", "retryable": false, "outcome": "failed"}}}

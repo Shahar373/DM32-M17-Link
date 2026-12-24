@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: MIT
+"""The FP3.1 coordination package against the code it describes (docs/fp31). Standard library and pytest only."""
+import ast
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCS = ROOT / "docs" / "fp31"
+EXAMPLES = sorted((DOCS / "examples").glob("*.json"))
+CONTRACTS = (DOCS / "SHARED_CONTRACTS.md").read_text(encoding="utf-8")
+
+spec = importlib.util.spec_from_file_location("check_ownership", ROOT / "tools" / "fp31" / "check_ownership.py")
+ownership = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ownership)
+
+
+@pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.name)
+def test_example_is_json_with_an_envelope(path):
+    d = json.loads(path.read_text(encoding="utf-8"))
+    assert ("schema" in d and "version" in d) or {"seq", "ts", "type", "data"} <= set(d)
+
+
+def test_message_states_are_the_gateways():
+    tree = ast.parse((ROOT / "gateway/vgw/m17link_vgw/core/messages.py").read_text(encoding="utf-8"))
+    names = next([e.id for e in n.value.elts] for n in tree.body
+                 if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "STATES")
+    section = CONTRACTS.split("## C12.")[1].split("## C13.")[0]
+    assert all(f"`{s}`" in section for s in names), names
+
+
+def test_reserved_capability_bits_are_free():
+    """bits 7 and 20-23 are not set by this baseline. When S3 assigns one, it updates the contract and this test"""
+    src = (ROOT / "host/sdk/python/m17link/kiss.py").read_text(encoding="utf-8")
+    used = {int(m) for m in re.findall(r"^CAP_\w+\s*=\s*1\s*<<\s*(\d+)", src, re.M)}
+    assert used, "no capability bit found"
+    assert not used & {7, 20, 21, 22, 23}, used
+
+
+def test_cps_example_matches_the_schema_the_sdk_writes():
+    src = (ROOT / "host/sdk/python/m17link/cps.py").read_text(encoding="utf-8")
+    ex = json.loads((DOCS / "examples/config_revision.json").read_text(encoding="utf-8"))["codeplug"]
+    assert f'SCHEMA, VERSION = "{ex["schema"]}", {ex["version"]}' in src
+
+
+def test_link_metrics_never_report_a_value_that_is_unavailable():
+    for m in json.loads((DOCS / "examples/linkq.json").read_text(encoding="utf-8"))["metrics"]:
+        assert m["kind"] in ("measured", "estimated", "derived", "unavailable")
+        assert m["direction"] in ("inbound", "outbound")
+        assert (m["value"] is None) == (m["kind"] == "unavailable"), m
+
+
+def test_every_tracked_file_has_one_owner():
+    data, rules = ownership.load()
+    for p in ownership.git("ls-files"):
+        assert ownership.owner(p, rules) in data["sessions"], p
+
+
+@pytest.mark.parametrize("path,who", [
+    ("firmware/overlays/2200-m17link-fp3-full.patch", "S3"),
+    ("host/sdk/python/m17link/kiss.py", "S3"),
+    ("host/sdk/python/m17link/cps.py", "S2"),
+    ("host/sdk/python/m17link/devlock.py", "S4"),
+    ("host/sdk/python/m17link/location.py", "S6"),
+    ("gateway/vgw/m17link_vgw/api/__init__.py", "S4"),
+    ("gateway/vgw/m17link_vgw/api/routers/update.py", "S1"),
+    ("gateway/tests/unit/test_fp31_s6_lab.py", "S6"),
+    ("gateway/frontend/src/App.tsx", "S4"),
+    ("gateway/frontend/src/pages/MapPage.tsx", "S6"),
+    ("windows/FP31_UPDATE.bat", "S1"),
+    ("windows/STUDIO.bat", "S2"),
+    ("research/fp31-adaptive-link/sim.py", "S5"),
+    ("research/m17link-hd-voice-data/README.md", "S7"),
+    ("tools/fp3-kit/candidate.json", "S7"),
+    ("docs/fp31/s3/notes.md", "S3"),
+    ("docs/fp31/SHARED_CONTRACTS.md", "S7"),
+])
+def test_owner(path, who):
+    assert ownership.owner(path, ownership.load()[1]) == who

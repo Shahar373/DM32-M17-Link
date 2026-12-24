@@ -1,0 +1,5 @@
+{"schema": "fp31.config", "version": 1, "revision_id": "00000000-0000-4000-8000-000000000002", "parent_id": null,
+ "digest": "0000000000000000", "device_id": null, "origin": "imported", "created": "2026-12-24T10:00:00Z", "note": "example",
+ "codeplug": {"schema": "m17link-cps", "version": 2, "radio": "DM-32UV", "callsign": "N0CALL",
+   "channels": [{"name": "M17 test", "rx_hz": 433475000, "tx_hz": null, "mode": "M17", "power": "Low", "bandwidth_khz": 12.5, "can": 0}],
+   "zones": [{"name": "Test", "channels": ["M17 test"]}], "contacts": [], "talkgroups": [], "scan_lists": []}}

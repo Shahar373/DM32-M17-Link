@@ -1,0 +1,2 @@
+{"schema": "fp31.lease", "version": 1, "key": "ttyUSB0", "owner": "updater", "pid": 4242, "since": "2026-12-24T10:00:00Z",
+ "purpose": "firmware update", "yieldable": false, "generation": 7}

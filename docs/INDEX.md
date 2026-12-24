@@ -2,6 +2,8 @@
 
 Start here. Newest material first; older phase folders are kept as history.
 
+**Field Preview 3.1 (coordination, no product code yet):** [package](fp31/README.md)
+
 **Field Preview 3 RC1:** [hand-off](field-preview-3/README.md) · [feature matrix](field-preview-3/FEATURE_MATRIX.md)
 
 ## Project
