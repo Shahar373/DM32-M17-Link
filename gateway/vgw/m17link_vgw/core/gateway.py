@@ -24,7 +24,7 @@ from ..radio.scheduler import RadioScheduler
 from ..radio.txgate import TxGate
 from ..services.system import NetworkMonitor, SystemMonitor
 from ..storage import Database
-from .messages import MessageService
+from .messages import MessageError, MessageService
 from .stations import StationService
 from .stopwords import stop_words
 from .dataonly import DataOnlyService
@@ -153,6 +153,8 @@ class Gateway:
         self.autonomy = AutonomyManager(self)
         self.backend.on_rx(self._dispatch)
         self.backend.on_state(self._radio_state)
+        from .radio_lease import RadioLease
+        self.lease = RadioLease(self)    # C3: the cable can be lent to the updater or the CPS
         self.recovery: dict = {}
         self._radio_down_since: float | None = None
         self.own_rx = 0                  # frames that carried our own callsign (our transmitter heard by our receiver)
@@ -184,8 +186,12 @@ class Gateway:
             self.log("error", "database", f"database was corrupt and moved aside to {self.db.recovered_from}")
         self.scheduler.start()
         self._claim_task = None
-        if not await self._start_radio():
+        if self.lease.active:
+            self.backend.set_state("stopped", "the cable is released; resume it to use the radio again")
+            self.log("warning", "lease", f"started while the cable is released ({self.lease.state}): the radio is not opened")
+        elif not await self._start_radio():
             self._claim_task = asyncio.create_task(self._claim_loop(), name="radio-claim")
+        self.lease.start()
         if self.monitor:
             self.monitor.start()
         self.messages.start()
@@ -211,6 +217,7 @@ class Gateway:
         if self.monitor:
             await self.monitor.stop()
             await self.diversity.stop()
+        await self.lease.stop()
         await self.autonomy.stop_loop()          # a session never outlives the service
         await self.return_telemetry.stop()
         for t in self._tasks:
@@ -228,7 +235,8 @@ class Gateway:
         if self._claim_task:
             self._claim_task.cancel()
         try:
-            await self.backend.stop()
+            if not self.lease.active:            # a lent cable is closed already
+                await self.backend.stop()
         except Exception:  # noqa: BLE001
             pass
         self.claim.release()
@@ -262,6 +270,32 @@ class Gateway:
     async def _claim_loop(self) -> None:
         while not await self._start_radio():
             await asyncio.sleep(self.CLAIM_RETRY_S)
+
+    @property
+    def claim_waiting(self) -> bool:
+        """Another program holds the radio and the gateway is waiting for it (K17)."""
+        return self._claim_task is not None and not self._claim_task.done()
+
+    async def start_radio_for_lease(self) -> bool:
+        """Open the radio again after a lease. False: another program still holds it."""
+        if not await self._start_radio():
+            return False
+        self._claim_task = None
+        return True
+
+    async def reconnect_radio(self) -> None:
+        """An operator's reconnect. Never while the cable is lent out: it would open the port under another program."""
+        if self.lease.active:
+            raise MessageError("radio_leased", "the radio cable is released; resume it first", 409)
+        await self.backend.reconnect()
+
+    def hold_queued(self) -> int:
+        """Nothing that was queued before a hand-over of the radio is sent without an operator releasing it (C3)."""
+        n = self.messages.hold_for_handover()
+        n += self.db.execute("UPDATE voice SET held=1 WHERE state='QUEUED' AND direction='out' AND held=0").rowcount
+        if n:
+            self.log("warning", "lease", f"{n} queued item(s) held for an operator")
+        return n
 
     def _record_tx(self, frame, res, airtime_s: float) -> None:
         a = getattr(self.backend, "adapter", None)
@@ -416,7 +450,9 @@ class Gateway:
             a.append({"level": level, "code": code, "text": text})
 
         st = self.backend.state
-        if self.sdr_released:
+        if self.lease.active:
+            add("warning", "radio_leased", f"The radio cable is released for {self.lease.info.get('owner')} ({self.lease.state})")
+        elif self.sdr_released:
             add("warning", "radio", "The RSP1B is released for another program; take it back on the Radio page")
         elif st not in ("connected", "rx", "tx"):
             add("error" if st in ("unavailable", "error") else "warning", "radio",
@@ -481,7 +517,9 @@ class Gateway:
                 "radio": {"backend": b.kind, "state": b.state, "physical": b.physical,
                           "simulated": not b.physical, "rx_only": self.cfg.rx_only, "tx": self.gate.to_dict(),
                           "tx_check": self.scheduler.check().to_dict(), "stop": b.stop_status(),
-                          "on_air": self.scheduler.tx_active.ref if self.scheduler.tx_active else None},
+                          "on_air": self.scheduler.tx_active.ref if self.scheduler.tx_active else None,
+                          "lease": {"state": self.lease.state, "owner": self.lease.info.get("owner") if self.lease.active else "gateway",
+                                    "generation": self.lease.generation}},
                 "hddata": {"enabled": self.cfg.hddata.enabled, "receive_only": self.hddata.receive_only},
                 "monitor": {"state": self.monitor.backend.state, "released": self.monitor.released} if self.monitor else None,
                 "live_voice": b.capabilities().live_voice, "live_codecs": list(b.capabilities().live_codecs), "text_max": self.messages.text_max(),
@@ -541,7 +579,8 @@ class Gateway:
             cmp["queue"] = {**s["queue"], "detail": {**s["queue"]["detail"],
                                                      "oldest_wait_s": int(s["queue"]["detail"]["oldest_wait_s"] // 60)}}
             cmp["radio"] = {k: v for k, v in s["radio"]["tx"].items() if k != "arm_remaining_s"} | \
-                {"state": s["radio"]["state"], "stop": s["radio"]["stop"], "on_air": s["radio"]["on_air"]}
+                {"state": s["radio"]["state"], "stop": s["radio"]["stop"], "on_air": s["radio"]["on_air"],
+                 "lease": s["radio"]["lease"]}
             if cmp != self._last_status:
                 self._last_status = cmp
                 self.bus.publish("status", s)

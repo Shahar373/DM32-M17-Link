@@ -20,6 +20,7 @@ import zipfile
 from typing import Literal
 from urllib.parse import quote
 
+from ..capabilities import CONTRACTS, features as feature_report
 from ..config import norm_callsign
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
@@ -35,6 +36,7 @@ from ..events import TYPES
 from ..location import LocationError
 from ..radio.base import RadioError, RxFrame
 from ..security import RateLimit, Sessions, TokenStore, redact
+from .ext import FeatureContext, mount_features, run_hooks
 
 COOKIE = "m17gw_session"
 
@@ -124,7 +126,8 @@ class SimAction(BaseModel):
     user_id: int | None = None
 
 
-def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True) -> FastAPI:
+def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True,
+               routers_package: str = "m17link_vgw.api.routers") -> FastAPI:
     cfg = gw.cfg
     tokens = TokenStore(cfg.security.token_file or os.path.join(cfg.gateway.data_dir, "tokens.json"))
     sessions = Sessions(cfg.security.session_ttl_s)
@@ -138,8 +141,10 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         if start:
             await gw.start()
         try:
+            await run_hooks(app.state.features, app.state.feature_ctx, "startup")
             yield
         finally:
+            await run_hooks(app.state.features, app.state.feature_ctx, "shutdown")
             if start:
                 await gw.stop()
 
@@ -357,11 +362,13 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.post("/api/v1/radio/reconnect")
     async def reconnect(u=Depends(admin)):
         gw.log("info", "radio", f"reconnect requested by {u['name']}")
-        await gw.backend.reconnect()
+        await gw.reconnect_radio()
         return gw.backend.health()
 
     @app.post("/api/v1/radio/config")
     async def radio_config(body: RadioConfigBody, u=Depends(admin)):
+        if gw.lease.active:
+            raise HTTPException(409, {"error": "radio_leased", "detail": "the radio cable is released; resume it first"})
         try:
             v = await gw.backend.configure(**body.values)
         except (RadioError, TypeError, ValueError) as e:
@@ -799,7 +806,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.get("/api/v1/system")
     async def system(_=Depends(viewer)):
-        return {"now": gw.last_metrics or gw.sysmon.sample(),
+        return {"contracts": dict(CONTRACTS), "now": gw.last_metrics or gw.sysmon.sample(),
                 "history": gw.db.all("SELECT * FROM metrics WHERE at>=? ORDER BY at", (time.time() - 6 * 3600,))}
 
     @app.get("/api/v1/diagnostics")
@@ -942,7 +949,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     # ---- WebSocket ---------------------------------------------------------------------------------------------------
     def _ws_user(sock: WebSocket) -> dict | None:
-        """The user of an audio socket. A browser must come from this site: a page elsewhere could otherwise use the cookie."""
+        """The user of a WebSocket. A browser must come from this site: a page elsewhere could otherwise use the cookie."""
         origin = sock.headers.get("origin")
         if origin and origin.partition("://")[2] != sock.headers.get("host", ""):
             return None
@@ -1048,14 +1055,9 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.websocket("/api/v1/ws")
     async def ws(sock: WebSocket):
-        if cfg.security.auth_required:
-            ok = sessions.get(sock.cookies.get(COOKIE))
-            h = sock.headers.get("authorization", "")
-            if not ok and h.lower().startswith("bearer "):
-                ok = tokens.check(h[7:].strip())
-            if not ok:
-                await sock.close(code=4401)
-                return
+        if not _ws_user(sock):
+            await sock.close(code=4401)
+            return
         await sock.accept()
         since = int(sock.query_params.get("since", "0") or 0)
         sub = gw.bus.subscribe(maxsize=1000)
@@ -1080,6 +1082,16 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             pass
         finally:
             sub.close()
+
+    # ---- feature routers (api/ext.py): after the core routes, before the web application ------------------------
+    ctx = FeatureContext(gw, cfg, user=user, viewer=viewer, admin=admin, actor=actor, ws_user=_ws_user)
+    app.state.feature_ctx = ctx
+
+    @app.get("/api/v1/features")
+    async def feature_list(_=Depends(viewer)):
+        """Which optional modules this gateway has, and what the connected radio reports."""
+        return feature_report(gw, app.state.features)
+    app.state.features = mount_features(app, ctx, routers_package)
 
     # ---- web application ----------------------------------------------------------------------------------------
     sd = static_dir or cfg.server.static_dir or _default_static()

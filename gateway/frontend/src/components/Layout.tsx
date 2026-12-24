@@ -12,11 +12,22 @@ import { StatusBar } from './StatusBar';
 import { HeldBanner } from './HeldBanner';
 import { AutonomyBanner } from './Autonomy';
 import { SimBadge } from './ui';
+import { FEATURES } from '../features/registry';
+import { moduleAvailable, useFeatures } from '../features/hooks';
 
+/** The core menu and the features' entries, each with its text. Features go before "settings". */
 function useNavItems() {
   const { status } = useLive();
+  const { t, lang } = usePrefs();
+  const { features } = useFeatures();
   const sim = !!status?.radio.simulated;
-  return NAV.filter((n) => (!n.simOnly || sim) && (!n.hdOnly || !!status?.hddata?.enabled));
+  const core = NAV.filter((n) => (!n.simOnly || sim) && (!n.hdOnly || !!status?.hddata?.enabled))
+    .map((n) => ({ to: n.to, icon: n.icon, simOnly: !!n.simOnly, text: t(n.label) }));
+  const extra = FEATURES.filter((f) => moduleAvailable(features, f.requires)).flatMap((f) => (f.nav ?? [])
+    .filter((n) => !n.simOnly || sim)
+    .map((n) => ({ to: n.to, icon: n.icon, simOnly: !!n.simOnly, text: f.catalog[lang]?.[n.label] ?? f.catalog.he[n.label] })));
+  const at = core.findIndex((n) => n.to === '/settings');
+  return [...core.slice(0, at), ...extra, ...core.slice(at)];
 }
 
 function Sidebar() {
@@ -40,7 +51,7 @@ function Sidebar() {
               className={({ isActive }) => cls('flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px]',
                 isActive ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-raised hover:text-fg')}>
               <Icon name={n.icon} size={17} />
-              <span className="flex-1 truncate">{t(n.label)}</span>
+              <span className="flex-1 truncate">{n.text}</span>
               {n.simOnly && <SimBadge small />}
             </NavLink>
           </li>
@@ -76,7 +87,7 @@ function BottomNav() {
               <NavLink to={n.to} end={n.to === '/'} className={({ isActive }) => cls('flex h-14 flex-col items-center justify-center gap-0.5 text-[10.5px]',
                 isActive ? 'text-accent' : 'text-muted')}>
                 <Icon name={n.icon} size={20} />
-                <span className="max-w-full truncate px-1">{t(n.label)}</span>
+                <span className="max-w-full truncate px-1">{n.text}</span>
               </NavLink>
             </li>
           ))}
@@ -100,7 +111,7 @@ function BottomNav() {
                   <NavLink to={n.to} className={({ isActive }) => cls('flex flex-col items-center gap-1 rounded-lg border px-2 py-3 text-xs',
                     isActive ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line bg-raised text-fg')}>
                     <Icon name={n.icon} size={20} />
-                    <span className="max-w-full truncate">{t(n.label)}</span>
+                    <span className="max-w-full truncate">{n.text}</span>
                   </NavLink>
                 </li>
               ))}

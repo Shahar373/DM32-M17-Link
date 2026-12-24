@@ -37,7 +37,7 @@ PHYSICAL_AUTONOMY_AUTHORIZED = False
 @dataclass
 class GateDecision:
     allowed: bool
-    reason: str = ""          # machine code: tx_disabled | not_armed | arm_expired | inhibited | device_inhibited |
+    reason: str = ""          # machine code: radio_leased | tx_disabled | not_armed | arm_expired | inhibited | device_inhibited |
     #                           budget | airtime_budget | device_not_ready | ""
     detail: str = ""
 
@@ -66,9 +66,12 @@ class TxGate:
         self.autonomous_by = ""
         self._history: collections.deque[tuple[float, float]] = collections.deque()   # (clock, airtime_s)
         self.on_close = lambda why: None             # every closing of the gate, also one that is only noticed; any thread
+        self.hold = ""                               # why nothing may be transmitted at all (the radio is lent out, C3)
 
     # ---- operator actions -------------------------------------------------------------------------------------
     def arm(self, by: str) -> GateDecision:
+        if self.hold:
+            return GateDecision(False, "radio_leased", self.hold)
         if not self.needs_arming:
             return GateDecision(True, "", "simulator: no arming needed")
         if not self.tx_enabled:
@@ -93,6 +96,8 @@ class TxGate:
 
     # ---- autonomous session (G16) -------------------------------------------------------------------------------
     def start_autonomous(self, duration_s: float, by: str) -> GateDecision:
+        if self.hold:
+            return GateDecision(False, "radio_leased", self.hold)
         if self.physical and not PHYSICAL_AUTONOMY_AUTHORIZED:
             return GateDecision(False, "physical_autonomy_not_authorized",
                                 "unattended transmission through a physical radio is not authorized")
@@ -198,6 +203,8 @@ class TxGate:
 
     def check(self, device_inhibited: bool | None = None, device_ready: tuple[bool, str] = (True, "")) \
             -> GateDecision:
+        if self.hold:
+            return GateDecision(False, "radio_leased", self.hold)
         if self.inhibited:
             return GateDecision(False, "inhibited", "the gateway's TX inhibit is on")
         if device_inhibited:
