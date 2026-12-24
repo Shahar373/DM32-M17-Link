@@ -31,29 +31,34 @@
  #if CONFIG_M17LINK_ROLE && !CONFIG_M17LINK_KISS
  #error "CONFIG_M17LINK_ROLE needs CONFIG_M17LINK_KISS"
  #endif
+--- a/core/input/input_forward.h
++++ b/core/input/input_forward.h
+@@ -9,4 +9,14 @@
+ // Forward raw edges to the radio; blocking PTT also blocks burst DOWN, but never either UP.
+ void input_forward(const input_event_t *ev, bool ptt_blocked);
+ 
++// DM32-M17-Link (overlay 3300): the operator's own PTT key comes before a computer on the cable. One line in input_task.c, so that its line
++// numbers, which its assertions hold, and with them every image without the switch, stay as they were
++#if CONFIG_M17LINK_ROLE_AUTO
++void m17link_local_ptt(bool down);	// core/m17link/m17link_rf.c
++#define INPUT_LOCAL_PTT(ev, source)	((ev)->action == ACT_PTT && (source) != INPUT_SRC_HOST && \
++	((ev)->gesture == GESTURE_DOWN || (ev)->gesture == GESTURE_UP) ? m17link_local_ptt((ev)->gesture == GESTURE_DOWN) : (void)0)
++#else
++#define INPUT_LOCAL_PTT(ev, source)	((void)0)
++#endif
++
+ #endif
 --- a/core/input/input_task.c
 +++ b/core/input/input_task.c
-@@ -12,6 +12,9 @@
- #include "input/input_forward.h"
- #include "input/switch_follow.h"
- #include "radio/radio.h"
-+#if CONFIG_M17LINK_ROLE_AUTO
-+#include "m17link/m17link_role_ui.h"
-+#endif
- #include "debuglink/dlog.h"
- #include "FreeRTOS.h"
- #include "task.h"
-@@ -61,6 +64,10 @@ static void emit(const input_event_t *ev, void *ctx)
- 		dlog("input: PTT down (%s, keys 0x%08x%s)", last_source == INPUT_SRC_HOST ? "host" : "keys",
- 		     (unsigned)raw_keys, ptt_blocked ? ", blocked" : "");
- 	}
-+#if CONFIG_M17LINK_ROLE_AUTO
-+	if (ev->action == ACT_PTT && last_source != INPUT_SRC_HOST && (ev->gesture == GESTURE_DOWN || ev->gesture == GESTURE_UP))
-+		m17link_local_ptt(ev->gesture == GESTURE_DOWN);	// overlay 3300: the operator comes before the computer
-+#endif
- 	input_forward(ev, ptt_blocked);
- 	if (xQueueSend(events, ev, 0) != pdTRUE && ev->action == ACT_ENC_STEP) {
- 		// The UI is behind: keep the detents for the next scan instead of losing them (a full queue drops key
+@@ -54,7 +54,7 @@ static volatile int32_t switch_hold = -1;	// input_switch_hold's zone, taken by
+ 
+ static void emit(const input_event_t *ev, void *ctx)
+ {
+-	(void)ctx;
++	(void)ctx, INPUT_LOCAL_PTT(ev, last_source);
+ 	if (ev->action == ACT_PTT && ev->gesture == GESTURE_DOWN) {
+ 		// Every press is logged with where it came from: a transmission nobody asked for shows its cause
+ 		ptt_downs++;
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
 @@ -11825,3 +11825,83 @@ msgstr "שיוך לאזורים"
