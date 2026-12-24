@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """The radio's serial port lease (``fp31.lease`` v1; core/radio_lease.py). Errors are ``{"error": code, "detail": text}``:
 ``no_serial_radio``, ``lease_busy``, ``port_busy``, ``stale_lease``, ``lease_used``, ``stop_unconfirmed``,
-``tx_active``, ``cancelled``."""
+``tx_active``, ``cancelled``, ``resume_failed``."""
 from __future__ import annotations
 
 import asyncio
