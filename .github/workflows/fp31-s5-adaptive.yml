@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+# Adaptive link research (session S5). HOST / SIMULATION only: nothing here transmits, flashes or builds firmware.
+name: fp31-s5-adaptive
+on:
+  push:
+    paths:
+      - "research/fp31-adaptive-link/**"
+      - ".github/workflows/fp31-s5-adaptive.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -q -r research/fp31-adaptive-link/requirements.txt
+      - run: sh research/fp31-adaptive-link/native/build.sh
+      - run: research/fp31-adaptive-link/_work/lr_san
+      - run: python -m pytest -q research/fp31-adaptive-link/tests

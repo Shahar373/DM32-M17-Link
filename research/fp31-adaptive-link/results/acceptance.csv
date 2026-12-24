@@ -1,0 +1,50 @@
+criterion,candidate,measure,against,result,verdict
+AR-2,A symmetric,usable share,every fixed mode,-99.3% in 'very weak static'; 16 of 25 below -5 %,FAIL
+AR-2,A symmetric,usable share,fixed modes without Codec2 1600,-3.8% in 'simultaneous changes'; 0 of 24 below -5 %,pass
+AR-2,A symmetric,weighted by machine word accuracy,every fixed mode,-98.3% in 'very weak static'; 16 of 25 below -5 %,FAIL
+AR-2,A symmetric,weighted by machine word accuracy,fixed modes without Codec2 1600,-33.9% in 'one direction dead'; 15 of 24 below -5 %,FAIL
+AR-2,B directional,usable share,every fixed mode,-99.3% in 'very weak static'; 16 of 25 below -5 %,FAIL
+AR-2,B directional,usable share,fixed modes without Codec2 1600,-8.4% in 'simultaneous changes'; 1 of 24 below -5 %,FAIL
+AR-2,B directional,weighted by machine word accuracy,every fixed mode,-98.3% in 'very weak static'; 16 of 25 below -5 %,FAIL
+AR-2,B directional,weighted by machine word accuracy,fixed modes without Codec2 1600,-33.9% in 'one direction dead'; 15 of 24 below -5 %,FAIL
+AR-2,"B, three modes",usable share,every fixed mode,-12.5% in 'threshold oscillation'; 6 of 25 below -5 %,FAIL
+AR-2,"B, three modes",usable share,fixed modes without Codec2 1600,-1.8% in 'one FP3 peer'; 0 of 24 below -5 %,pass
+AR-2,"B, three modes",weighted by machine word accuracy,every fixed mode,-71.7% in 'one direction dead'; 21 of 25 below -5 %,FAIL
+AR-2,"B, three modes",weighted by machine word accuracy,fixed modes without Codec2 1600,-71.7% in 'one direction dead'; 21 of 24 below -5 %,FAIL
+AR-2,C hybrid,usable share,every fixed mode,-99.3% in 'very weak static'; 16 of 25 below -5 %,FAIL
+AR-2,C hybrid,usable share,fixed modes without Codec2 1600,-4.0% in 'simultaneous changes'; 0 of 24 below -5 %,pass
+AR-2,C hybrid,weighted by machine word accuracy,every fixed mode,-98.3% in 'very weak static'; 16 of 25 below -5 %,FAIL
+AR-2,C hybrid,weighted by machine word accuracy,fixed modes without Codec2 1600,-33.9% in 'one direction dead'; 15 of 24 below -5 %,FAIL
+AR-3,A symmetric,usable share,every fixed mode,0 of 5 at +10 % or more: none,FAIL
+AR-3,A symmetric,usable share,fixed modes without Codec2 1600,0 of 5 at +10 % or more: none,FAIL
+AR-3,A symmetric,weighted by machine word accuracy,every fixed mode,0 of 5 at +10 % or more: none,FAIL
+AR-3,A symmetric,weighted by machine word accuracy,fixed modes without Codec2 1600,0 of 5 at +10 % or more: none,FAIL
+AR-3,B directional,usable share,every fixed mode,0 of 5 at +10 % or more: none,FAIL
+AR-3,B directional,usable share,fixed modes without Codec2 1600,0 of 5 at +10 % or more: none,FAIL
+AR-3,B directional,weighted by machine word accuracy,every fixed mode,1 of 5 at +10 % or more: asymmetric 6 dB,FAIL
+AR-3,B directional,weighted by machine word accuracy,fixed modes without Codec2 1600,1 of 5 at +10 % or more: asymmetric 6 dB,FAIL
+AR-3,"B, three modes",usable share,every fixed mode,0 of 5 at +10 % or more: none,FAIL
+AR-3,"B, three modes",usable share,fixed modes without Codec2 1600,"3 of 5 at +10 % or more: asymmetric 6 dB, slow fading 1 Hz, fast fading 10 Hz",pass
+AR-3,"B, three modes",weighted by machine word accuracy,every fixed mode,1 of 5 at +10 % or more: asymmetric 6 dB,FAIL
+AR-3,"B, three modes",weighted by machine word accuracy,fixed modes without Codec2 1600,1 of 5 at +10 % or more: asymmetric 6 dB,FAIL
+AR-3,C hybrid,usable share,every fixed mode,0 of 5 at +10 % or more: none,FAIL
+AR-3,C hybrid,usable share,fixed modes without Codec2 1600,0 of 5 at +10 % or more: none,FAIL
+AR-3,C hybrid,weighted by machine word accuracy,every fixed mode,1 of 5 at +10 % or more: asymmetric 6 dB,FAIL
+AR-3,C hybrid,weighted by machine word accuracy,fixed modes without Codec2 1600,1 of 5 at +10 % or more: asymmetric 6 dB,FAIL
+AR-4,receiver,"wrong mode, late entry, two frames that agree on format and place",,0 of 30000 (95 % bound 9.99e-05); standard M17 traffic 0 of 10000,pass
+AR-5,receiver,speech within 1 s of joining,,hd at 46.0 dB-Hz 100%; mbe24r3 at 45.0 dB-Hz 100%; c16x2 at 43.0 dB-Hz 100%,pass
+AR-6,A symmetric,no report ever arrives,,"stays in the control mode, as the fixed mode does",pass
+AR-6,B directional,no report ever arrives,,"stays in the control mode, as the fixed mode does",pass
+AR-6,"B, three modes",no report ever arrives,,"stays in the control mode, as the fixed mode does",pass
+AR-6,C hybrid,no report ever arrives,,"stays in the control mode, as the fixed mode does",pass
+AR-7,A symmetric,mean time to the right mode,,"down 11 s, up 44 s, up after total loss 43 s (60 = not before the next step)",FAIL
+AR-7,B directional,mean time to the right mode,,"down 19 s, up 44 s, up after total loss 43 s (60 = not before the next step)",FAIL
+AR-7,"B, three modes",mean time to the right mode,,"down 11 s, up 60 s, up after total loss 77 s (60 = not before the next step)",FAIL
+AR-7,C hybrid,mean time to the right mode,,"down 11 s, up 44 s, up after total loss 43 s (60 = not before the next step)",FAIL
+AR-8,A symmetric,mode changes a minute,,"most in steady and threshold scenarios 0.20, anywhere 1.79",pass
+AR-8,B directional,mode changes a minute,,"most in steady and threshold scenarios 0.20, anywhere 1.83",pass
+AR-8,"B, three modes",mode changes a minute,,"most in steady and threshold scenarios 2.35, anywhere 2.35",pass
+AR-8,C hybrid,mode changes a minute,,"most in steady and threshold scenarios 0.20, anywhere 1.84",pass
+AR-9,resources,,,see docs/RESOURCES.md: no DM32 time measured,open
+AR-10,data,robust frames where voice has gone,,see delivery.csv,simulated only
+AR-11,controller,,,"the interface has no key-up, power, frequency or bandwidth call",pass by design

@@ -1,0 +1,201 @@
+scenario,kind,direction,how,messages,delivered,confirmed,seconds_median,seconds_p95
+strong static,position,AB,fp3,240,1.0,1.0,0.2,0.2
+strong static,position,AB,robust,240,1.0,1.0,0.76,0.76
+strong static,position,BA,fp3,240,1.0,1.0,0.2,0.2
+strong static,position,BA,robust,240,1.0,1.0,0.76,0.76
+strong static,text,AB,fp3,240,1.0,1.0,0.32,0.32
+strong static,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+strong static,text,BA,fp3,240,1.0,1.0,0.32,0.32
+strong static,text,BA,robust,240,1.0,1.0,2.04,2.04
+weak static,position,AB,fp3,240,0.8958,0.8667,1.18,3.14
+weak static,position,AB,robust,240,1.0,1.0,0.76,0.76
+weak static,position,BA,fp3,240,0.9125,0.8875,1.18,3.14
+weak static,position,BA,robust,240,1.0,1.0,0.76,0.76
+weak static,text,AB,fp3,240,0.8458,0.7833,2.28,3.46
+weak static,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+weak static,text,BA,fp3,240,0.8125,0.7875,2.28,3.46
+weak static,text,BA,robust,240,1.0,1.0,2.04,2.04
+very weak static,position,AB,fp3,240,0.0125,0.0042,0.2,2.04
+very weak static,position,AB,robust,240,1.0,1.0,0.76,2.5
+very weak static,position,BA,fp3,240,0.0083,0.0042,0.2,0.2
+very weak static,position,BA,robust,240,1.0,1.0,0.76,2.5
+very weak static,text,AB,fp3,240,0.0,0.0,,
+very weak static,text,AB,robust,240,0.9958,0.9958,2.04,5.06
+very weak static,text,BA,fp3,240,0.0042,0.0,2.52,2.52
+very weak static,text,BA,robust,240,0.9958,0.9958,2.04,5.06
+gradual separation,position,AB,fp3,240,0.7708,0.7667,0.2,1.22
+gradual separation,position,AB,robust,240,1.0,0.9875,0.76,2.5
+gradual separation,position,BA,fp3,240,0.7542,0.75,0.2,1.18
+gradual separation,position,BA,robust,240,1.0,0.9875,0.76,2.5
+gradual separation,text,AB,fp3,240,0.7583,0.75,0.32,2.36
+gradual separation,text,AB,robust,240,0.9917,0.9833,2.04,5.06
+gradual separation,text,BA,fp3,240,0.7083,0.7,0.32,1.91
+gradual separation,text,BA,robust,240,0.9917,0.9792,2.04,5.06
+threshold oscillation,position,AB,fp3,240,0.7917,0.7708,0.2,2.22
+threshold oscillation,position,AB,robust,240,1.0,1.0,0.76,0.76
+threshold oscillation,position,BA,fp3,240,0.8167,0.7875,0.2,2.2
+threshold oscillation,position,BA,robust,240,1.0,1.0,0.76,0.85
+threshold oscillation,text,AB,fp3,240,0.7708,0.7542,0.32,2.39
+threshold oscillation,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+threshold oscillation,text,BA,fp3,240,0.7708,0.7458,0.32,3.29
+threshold oscillation,text,BA,robust,240,1.0,1.0,2.04,2.04
+asymmetric 6 dB,position,AB,fp3,240,1.0,0.9583,0.2,0.2
+asymmetric 6 dB,position,AB,robust,240,1.0,1.0,0.76,0.76
+asymmetric 6 dB,position,BA,fp3,240,0.5583,0.5583,1.22,3.22
+asymmetric 6 dB,position,BA,robust,240,1.0,1.0,0.76,0.85
+asymmetric 6 dB,text,AB,fp3,240,1.0,0.9708,0.32,0.32
+asymmetric 6 dB,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+asymmetric 6 dB,text,BA,fp3,240,0.35,0.35,2.5,3.53
+asymmetric 6 dB,text,BA,robust,240,1.0,1.0,2.04,2.04
+"asymmetric, shadowed",position,AB,fp3,240,0.9917,0.825,0.2,0.2
+"asymmetric, shadowed",position,AB,robust,240,1.0,0.9708,0.76,0.76
+"asymmetric, shadowed",position,BA,fp3,240,0.7917,0.7917,0.2,2.24
+"asymmetric, shadowed",position,BA,robust,240,1.0,1.0,0.76,2.5
+"asymmetric, shadowed",text,AB,fp3,240,0.9833,0.8542,0.32,0.32
+"asymmetric, shadowed",text,AB,robust,240,0.9958,0.9833,2.04,2.34
+"asymmetric, shadowed",text,BA,fp3,240,0.7708,0.7708,0.32,3.13
+"asymmetric, shadowed",text,BA,robust,240,0.9833,0.9833,2.04,5.06
+shadowing 6 dB,position,AB,fp3,240,0.8875,0.875,0.2,2.24
+shadowing 6 dB,position,AB,robust,240,0.9958,0.9875,0.76,2.5
+shadowing 6 dB,position,BA,fp3,240,0.85,0.85,0.2,1.18
+shadowing 6 dB,position,BA,robust,240,0.975,0.9625,0.76,2.5
+shadowing 6 dB,text,AB,fp3,240,0.8583,0.8542,0.32,2.42
+shadowing 6 dB,text,AB,robust,240,0.9667,0.9667,2.04,5.06
+shadowing 6 dB,text,BA,fp3,240,0.8167,0.8167,0.32,1.66
+shadowing 6 dB,text,BA,robust,240,0.9708,0.9583,2.04,5.06
+slow fading 1 Hz,position,AB,fp3,240,0.9958,0.9958,0.2,1.22
+slow fading 1 Hz,position,AB,robust,240,1.0,1.0,0.76,0.76
+slow fading 1 Hz,position,BA,fp3,240,0.9958,0.9875,0.2,2.16
+slow fading 1 Hz,position,BA,robust,240,1.0,1.0,0.76,0.76
+slow fading 1 Hz,text,AB,fp3,240,1.0,1.0,0.32,1.5
+slow fading 1 Hz,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+slow fading 1 Hz,text,BA,fp3,240,0.9917,0.9917,0.32,1.46
+slow fading 1 Hz,text,BA,robust,240,1.0,1.0,2.04,2.04
+fast fading 10 Hz,position,AB,fp3,240,0.9917,0.9917,0.2,2.16
+fast fading 10 Hz,position,AB,robust,240,1.0,1.0,0.76,0.76
+fast fading 10 Hz,position,BA,fp3,240,1.0,1.0,0.2,2.16
+fast fading 10 Hz,position,BA,robust,240,1.0,1.0,0.76,0.76
+fast fading 10 Hz,text,AB,fp3,240,0.9958,0.9958,1.3,2.37
+fast fading 10 Hz,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+fast fading 10 Hz,text,BA,fp3,240,0.9917,0.9917,1.3,2.33
+fast fading 10 Hz,text,BA,robust,240,1.0,1.0,2.04,2.04
+burst losses,position,AB,fp3,240,1.0,1.0,0.2,1.22
+burst losses,position,AB,robust,240,1.0,1.0,0.76,0.76
+burst losses,position,BA,fp3,240,1.0,1.0,0.2,1.22
+burst losses,position,BA,robust,240,1.0,1.0,0.76,2.5
+burst losses,text,AB,fp3,240,1.0,1.0,0.32,1.46
+burst losses,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+burst losses,text,BA,fp3,240,1.0,1.0,0.32,1.46
+burst losses,text,BA,robust,240,1.0,1.0,2.04,2.04
+interference 7 s in 35 s,position,AB,fp3,240,0.8708,0.8583,0.2,2.24
+interference 7 s in 35 s,position,AB,robust,240,0.9958,0.9917,0.76,4.24
+interference 7 s in 35 s,position,BA,fp3,240,0.8792,0.8625,0.2,2.24
+interference 7 s in 35 s,position,BA,robust,240,1.0,0.9792,0.76,4.24
+interference 7 s in 35 s,text,AB,fp3,240,0.8958,0.8917,0.32,2.6
+interference 7 s in 35 s,text,AB,robust,240,0.9958,0.9958,2.04,8.08
+interference 7 s in 35 s,text,BA,fp3,240,0.95,0.9458,0.32,2.6
+interference 7 s in 35 s,text,BA,robust,240,1.0,1.0,2.04,5.06
+random interference at one end,position,AB,fp3,240,0.8917,0.8917,0.2,2.2
+random interference at one end,position,AB,robust,240,1.0,1.0,0.76,0.76
+random interference at one end,position,BA,fp3,240,1.0,0.9875,0.2,0.2
+random interference at one end,position,BA,robust,240,1.0,1.0,0.76,0.76
+random interference at one end,text,AB,fp3,240,0.9,0.9,0.32,3.27
+random interference at one end,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+random interference at one end,text,BA,fp3,240,1.0,0.9875,0.32,0.32
+random interference at one end,text,BA,robust,240,1.0,1.0,2.04,2.04
+frequency offset 1200 Hz,position,AB,fp3,240,1.0,1.0,0.2,1.18
+frequency offset 1200 Hz,position,AB,robust,240,1.0,1.0,0.76,0.76
+frequency offset 1200 Hz,position,BA,fp3,240,1.0,1.0,0.2,1.18
+frequency offset 1200 Hz,position,BA,robust,240,1.0,1.0,0.76,0.76
+frequency offset 1200 Hz,text,AB,fp3,240,1.0,1.0,0.32,1.3
+frequency offset 1200 Hz,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+frequency offset 1200 Hz,text,BA,fp3,240,1.0,1.0,0.32,1.3
+frequency offset 1200 Hz,text,BA,robust,240,1.0,1.0,2.04,2.04
+clock mismatch 50 ppm,position,AB,fp3,240,1.0,1.0,0.2,1.18
+clock mismatch 50 ppm,position,AB,robust,240,1.0,1.0,0.76,0.76
+clock mismatch 50 ppm,position,BA,fp3,240,1.0,1.0,0.2,1.18
+clock mismatch 50 ppm,position,BA,robust,240,1.0,1.0,0.76,0.76
+clock mismatch 50 ppm,text,AB,fp3,240,1.0,1.0,0.32,1.3
+clock mismatch 50 ppm,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+clock mismatch 50 ppm,text,BA,fp3,240,1.0,1.0,0.32,1.3
+clock mismatch 50 ppm,text,BA,robust,240,1.0,1.0,2.04,2.04
+missing feedback 50 %,position,AB,fp3,240,0.8708,0.8625,0.2,2.16
+missing feedback 50 %,position,AB,robust,240,0.9833,0.9792,0.76,2.5
+missing feedback 50 %,position,BA,fp3,240,0.8625,0.85,0.2,2.2
+missing feedback 50 %,position,BA,robust,240,0.9958,0.9792,0.76,2.5
+missing feedback 50 %,text,AB,fp3,240,0.8625,0.8583,0.32,1.46
+missing feedback 50 %,text,AB,robust,240,0.9667,0.9625,2.04,5.06
+missing feedback 50 %,text,BA,fp3,240,0.8583,0.8542,0.32,2.31
+missing feedback 50 %,text,BA,robust,240,0.9792,0.975,2.04,5.06
+missing feedback 100 %,position,AB,fp3,240,0.8792,0.875,0.2,1.22
+missing feedback 100 %,position,AB,robust,240,0.9833,0.9708,0.76,2.5
+missing feedback 100 %,position,BA,fp3,240,0.8833,0.8792,0.2,2.16
+missing feedback 100 %,position,BA,robust,240,0.9833,0.9792,0.76,2.5
+missing feedback 100 %,text,AB,fp3,240,0.8375,0.8292,0.32,2.52
+missing feedback 100 %,text,AB,robust,240,0.9708,0.9583,2.04,5.06
+missing feedback 100 %,text,BA,fp3,240,0.8542,0.8542,0.32,1.46
+missing feedback 100 %,text,BA,robust,240,0.9875,0.9792,2.04,8.08
+delayed feedback,position,AB,fp3,240,0.9042,0.8875,0.2,1.22
+delayed feedback,position,AB,robust,240,0.9917,0.9875,0.76,2.5
+delayed feedback,position,BA,fp3,240,0.8583,0.8583,0.2,1.93
+delayed feedback,position,BA,robust,240,0.9958,0.9958,0.76,2.5
+delayed feedback,text,AB,fp3,240,0.8375,0.8333,0.32,2.36
+delayed feedback,text,AB,robust,240,0.9667,0.9625,2.04,5.06
+delayed feedback,text,BA,fp3,240,0.85,0.85,0.32,2.44
+delayed feedback,text,BA,robust,240,0.9958,0.9917,2.04,5.06
+corrupted feedback 20 %,position,AB,fp3,240,0.9125,0.9083,0.2,1.31
+corrupted feedback 20 %,position,AB,robust,240,0.9958,0.9958,0.76,2.5
+corrupted feedback 20 %,position,BA,fp3,240,0.875,0.8708,0.2,2.2
+corrupted feedback 20 %,position,BA,robust,240,0.9875,0.9792,0.76,2.5
+corrupted feedback 20 %,text,AB,fp3,240,0.8375,0.8375,0.32,1.46
+corrupted feedback 20 %,text,AB,robust,240,0.9833,0.9833,2.04,5.06
+corrupted feedback 20 %,text,BA,fp3,240,0.9125,0.9,0.32,2.36
+corrupted feedback 20 %,text,BA,robust,240,0.9917,0.9917,2.04,5.06
+simultaneous changes,position,AB,fp3,240,0.8375,0.7833,0.2,3.14
+simultaneous changes,position,AB,robust,240,1.0,1.0,0.76,0.76
+simultaneous changes,position,BA,fp3,240,0.8292,0.7833,0.2,3.14
+simultaneous changes,position,BA,robust,240,1.0,1.0,0.76,0.85
+simultaneous changes,text,AB,fp3,240,0.7875,0.7375,0.32,3.44
+simultaneous changes,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+simultaneous changes,text,BA,fp3,240,0.75,0.6875,0.32,3.42
+simultaneous changes,text,BA,robust,240,1.0,1.0,2.04,2.04
+reboot of either radio,position,AB,fp3,240,1.0,1.0,0.2,0.2
+reboot of either radio,position,AB,robust,240,1.0,1.0,0.76,0.76
+reboot of either radio,position,BA,fp3,240,1.0,1.0,0.2,0.2
+reboot of either radio,position,BA,robust,240,1.0,1.0,0.76,0.76
+reboot of either radio,text,AB,fp3,240,1.0,1.0,0.32,0.32
+reboot of either radio,text,AB,robust,240,0.9958,0.9958,2.04,2.04
+reboot of either radio,text,BA,fp3,240,1.0,1.0,0.32,0.32
+reboot of either radio,text,BA,robust,240,1.0,1.0,2.04,2.04
+"long silence, then PTT",position,AB,fp3,240,0.9167,0.9083,0.2,2.2
+"long silence, then PTT",position,AB,robust,240,1.0,1.0,0.76,0.76
+"long silence, then PTT",position,BA,fp3,240,0.9208,0.8792,0.2,3.14
+"long silence, then PTT",position,BA,robust,240,1.0,1.0,0.76,0.76
+"long silence, then PTT",text,AB,fp3,240,0.8958,0.8625,0.32,3.35
+"long silence, then PTT",text,AB,robust,240,0.9958,0.9958,2.04,2.04
+"long silence, then PTT",text,BA,fp3,240,0.8375,0.8042,0.32,3.38
+"long silence, then PTT",text,BA,robust,240,1.0,1.0,2.04,2.04
+complete loss and recovery,position,AB,fp3,240,0.8292,0.8292,0.2,0.2
+complete loss and recovery,position,AB,robust,240,0.8292,0.825,0.76,0.76
+complete loss and recovery,position,BA,fp3,240,0.7417,0.7417,0.2,0.2
+complete loss and recovery,position,BA,robust,240,0.7583,0.7542,0.76,2.5
+complete loss and recovery,text,AB,fp3,240,0.7792,0.775,0.32,0.32
+complete loss and recovery,text,AB,robust,240,0.7833,0.7792,2.04,5.06
+complete loss and recovery,text,BA,fp3,240,0.7708,0.7708,0.32,0.32
+complete loss and recovery,text,BA,robust,240,0.7917,0.7917,2.04,2.04
+one direction dead,position,AB,fp3,240,1.0,0.0,0.2,0.2
+one direction dead,position,AB,robust,240,1.0,0.0,0.76,0.76
+one direction dead,position,BA,fp3,240,0.0,0.0,,
+one direction dead,position,BA,robust,240,0.0,0.0,,
+one direction dead,text,AB,fp3,240,1.0,0.0,0.32,0.32
+one direction dead,text,AB,robust,240,0.9958,0.0,2.04,2.04
+one direction dead,text,BA,fp3,240,0.0,0.0,,
+one direction dead,text,BA,robust,240,0.0,0.0,,
+one FP3 peer,position,AB,fp3,240,0.9375,0.9375,0.2,1.21
+one FP3 peer,position,AB,robust,240,0.9958,0.9958,0.76,0.76
+one FP3 peer,position,BA,fp3,240,0.9208,0.9125,0.2,0.2
+one FP3 peer,position,BA,robust,240,0.9958,0.9958,0.76,2.5
+one FP3 peer,text,AB,fp3,240,0.9,0.9,0.32,1.46
+one FP3 peer,text,AB,robust,240,0.9958,0.9958,2.04,5.06
+one FP3 peer,text,BA,fp3,240,0.9167,0.9167,0.32,1.3
+one FP3 peer,text,BA,robust,240,0.9958,0.9917,2.04,2.04

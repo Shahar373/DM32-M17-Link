@@ -1,0 +1,693 @@
+scenario,algorithm,metric,best_fixed,best_fixed_value,value,relative_difference,difference,difference_lo95,difference_hi95
+strong static,A symmetric,usable,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,B directional,usable,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,C hybrid,usable,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,own signal only,usable,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,"B, three modes",usable,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,oracle (raw),usable,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,oracle (words),usable,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,A symmetric,worst_direction,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,B directional,worst_direction,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,C hybrid,worst_direction,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,own signal only,worst_direction,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,"B, three modes",worst_direction,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,oracle (raw),worst_direction,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,oracle (words),worst_direction,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,A symmetric,both_ways,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,B directional,both_ways,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,C hybrid,both_ways,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,own signal only,both_ways,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,"B, three modes",both_ways,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,oracle (raw),both_ways,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,oracle (words),both_ways,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,A symmetric,words_weighted,fixed HD,1.0,0.9803,-0.0197,-0.0197,-0.0211,-0.0183
+strong static,B directional,words_weighted,fixed HD,1.0,0.9803,-0.0197,-0.0197,-0.0211,-0.0183
+strong static,C hybrid,words_weighted,fixed HD,1.0,0.9803,-0.0197,-0.0197,-0.0212,-0.0183
+strong static,own signal only,words_weighted,fixed HD,1.0,0.9949,-0.0051,-0.0051,-0.0057,-0.0046
+strong static,"B, three modes",words_weighted,fixed HD,1.0,0.9383,-0.0617,-0.0617,-0.0651,-0.0586
+strong static,oracle (raw),words_weighted,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+strong static,oracle (words),words_weighted,fixed HD,1.0,1.0,0.0,0.0,0.0,0.0
+weak static,A symmetric,usable,fixed Codec2 1600,0.9892,0.7283,-0.2637,-0.2609,-0.2669,-0.2548
+weak static,B directional,usable,fixed Codec2 1600,0.9892,0.7283,-0.2637,-0.2609,-0.2668,-0.2549
+weak static,C hybrid,usable,fixed Codec2 1600,0.9892,0.7283,-0.2637,-0.2609,-0.2663,-0.2547
+weak static,own signal only,usable,fixed Codec2 1600,0.9892,0.7283,-0.2637,-0.2609,-0.2666,-0.255
+weak static,"B, three modes",usable,fixed Codec2 1600,0.9892,0.9892,0.0,0.0,0.0,0.0
+weak static,oracle (raw),usable,fixed Codec2 1600,0.9892,0.9892,0.0,0.0,0.0,0.0
+weak static,oracle (words),usable,fixed Codec2 1600,0.9892,0.757,-0.2348,-0.2322,-0.2375,-0.2272
+weak static,A symmetric,worst_direction,fixed Codec2 1600,0.9856,0.714,-0.2756,-0.2717,-0.2783,-0.265
+weak static,B directional,worst_direction,fixed Codec2 1600,0.9856,0.714,-0.2756,-0.2717,-0.2783,-0.2655
+weak static,C hybrid,worst_direction,fixed Codec2 1600,0.9856,0.714,-0.2756,-0.2717,-0.2783,-0.2654
+weak static,own signal only,worst_direction,fixed Codec2 1600,0.9856,0.714,-0.2756,-0.2717,-0.2784,-0.265
+weak static,"B, three modes",worst_direction,fixed Codec2 1600,0.9856,0.9856,0.0,0.0,0.0,0.0
+weak static,oracle (raw),worst_direction,fixed Codec2 1600,0.9856,0.9856,0.0,0.0,0.0,0.0
+weak static,oracle (words),worst_direction,fixed Codec2 1600,0.9856,0.7405,-0.2487,-0.2451,-0.2512,-0.239
+weak static,A symmetric,both_ways,fixed Codec2 1600,0.9779,0.6267,-0.3591,-0.3512,-0.3596,-0.3432
+weak static,B directional,both_ways,fixed Codec2 1600,0.9779,0.6267,-0.3591,-0.3512,-0.359,-0.3429
+weak static,C hybrid,both_ways,fixed Codec2 1600,0.9779,0.6267,-0.3591,-0.3512,-0.3589,-0.3433
+weak static,own signal only,both_ways,fixed Codec2 1600,0.9779,0.6267,-0.3591,-0.3512,-0.3591,-0.3426
+weak static,"B, three modes",both_ways,fixed Codec2 1600,0.9779,0.9779,0.0,0.0,0.0,0.0
+weak static,oracle (raw),both_ways,fixed Codec2 1600,0.9779,0.9779,0.0,0.0,0.0,0.0
+weak static,oracle (words),both_ways,fixed Codec2 1600,0.9779,0.6789,-0.3057,-0.299,-0.3052,-0.2923
+weak static,A symmetric,words_weighted,fixed long range,0.4815,0.4815,0.0,0.0,0.0,0.0
+weak static,B directional,words_weighted,fixed long range,0.4815,0.4815,0.0,0.0,0.0,0.0
+weak static,C hybrid,words_weighted,fixed long range,0.4815,0.4815,0.0,0.0,0.0,0.0
+weak static,own signal only,words_weighted,fixed long range,0.4815,0.4815,0.0,0.0,0.0,0.0
+weak static,"B, three modes",words_weighted,fixed long range,0.4815,0.2805,-0.4174,-0.201,-0.2047,-0.1971
+weak static,oracle (raw),words_weighted,fixed long range,0.4815,0.3182,-0.3391,-0.1632,-0.1665,-0.1597
+weak static,oracle (words),words_weighted,fixed long range,0.4815,0.4838,0.0048,0.0023,0.0019,0.0028
+very weak static,A symmetric,usable,fixed Codec2 1600,0.8199,0.0059,-0.9928,-0.814,-0.8197,-0.8087
+very weak static,B directional,usable,fixed Codec2 1600,0.8199,0.0059,-0.9928,-0.814,-0.8195,-0.8087
+very weak static,C hybrid,usable,fixed Codec2 1600,0.8199,0.0059,-0.9928,-0.814,-0.8197,-0.8087
+very weak static,own signal only,usable,fixed Codec2 1600,0.8199,0.0059,-0.9928,-0.814,-0.8196,-0.8089
+very weak static,"B, three modes",usable,fixed Codec2 1600,0.8199,0.8199,0.0,0.0,0.0,0.0
+very weak static,oracle (raw),usable,fixed Codec2 1600,0.8199,0.8199,0.0,0.0,0.0,0.0
+very weak static,oracle (words),usable,fixed Codec2 1600,0.8199,0.8198,-0.0002,-0.0001,-0.0004,0.0
+very weak static,A symmetric,worst_direction,fixed Codec2 1600,0.807,0.0036,-0.9956,-0.8035,-0.8102,-0.7962
+very weak static,B directional,worst_direction,fixed Codec2 1600,0.807,0.0036,-0.9956,-0.8035,-0.8103,-0.7962
+very weak static,C hybrid,worst_direction,fixed Codec2 1600,0.807,0.0036,-0.9956,-0.8035,-0.8104,-0.796
+very weak static,own signal only,worst_direction,fixed Codec2 1600,0.807,0.0036,-0.9956,-0.8035,-0.8104,-0.7959
+very weak static,"B, three modes",worst_direction,fixed Codec2 1600,0.807,0.807,0.0,0.0,0.0,0.0
+very weak static,oracle (raw),worst_direction,fixed Codec2 1600,0.807,0.807,0.0,0.0,0.0,0.0
+very weak static,oracle (words),worst_direction,fixed Codec2 1600,0.807,0.8069,-0.0001,-0.0001,-0.0003,0.0
+very weak static,A symmetric,both_ways,fixed Codec2 1600,0.7287,0.0002,-0.9997,-0.7285,-0.7356,-0.7212
+very weak static,B directional,both_ways,fixed Codec2 1600,0.7287,0.0002,-0.9997,-0.7285,-0.7356,-0.7216
+very weak static,C hybrid,both_ways,fixed Codec2 1600,0.7287,0.0002,-0.9997,-0.7285,-0.7355,-0.722
+very weak static,own signal only,both_ways,fixed Codec2 1600,0.7287,0.0002,-0.9997,-0.7285,-0.7357,-0.7218
+very weak static,"B, three modes",both_ways,fixed Codec2 1600,0.7287,0.7287,0.0,0.0,0.0,0.0
+very weak static,oracle (raw),both_ways,fixed Codec2 1600,0.7287,0.7287,0.0,0.0,0.0,0.0
+very weak static,oracle (words),both_ways,fixed Codec2 1600,0.7287,0.728,-0.0009,-0.0007,-0.0018,0.0
+very weak static,A symmetric,words_weighted,fixed Codec2 1600,0.2325,0.0039,-0.9833,-0.2286,-0.2303,-0.2271
+very weak static,B directional,words_weighted,fixed Codec2 1600,0.2325,0.0039,-0.9833,-0.2286,-0.2302,-0.2271
+very weak static,C hybrid,words_weighted,fixed Codec2 1600,0.2325,0.0039,-0.9833,-0.2286,-0.2302,-0.2272
+very weak static,own signal only,words_weighted,fixed Codec2 1600,0.2325,0.0039,-0.9833,-0.2286,-0.2303,-0.2271
+very weak static,"B, three modes",words_weighted,fixed Codec2 1600,0.2325,0.2325,0.0,0.0,0.0,0.0
+very weak static,oracle (raw),words_weighted,fixed Codec2 1600,0.2325,0.2325,0.0001,0.0,0.0,0.0001
+very weak static,oracle (words),words_weighted,fixed Codec2 1600,0.2325,0.2326,0.0001,0.0,0.0,0.0001
+gradual separation,A symmetric,usable,fixed Codec2 1600,0.7635,0.6654,-0.1284,-0.0981,-0.1062,-0.09
+gradual separation,B directional,usable,fixed Codec2 1600,0.7635,0.6543,-0.143,-0.1092,-0.1173,-0.1013
+gradual separation,C hybrid,usable,fixed Codec2 1600,0.7635,0.6634,-0.131,-0.1001,-0.1083,-0.0913
+gradual separation,own signal only,usable,fixed Codec2 1600,0.7635,0.6783,-0.1115,-0.0851,-0.094,-0.077
+gradual separation,"B, three modes",usable,fixed Codec2 1600,0.7635,0.7121,-0.0672,-0.0513,-0.0561,-0.0467
+gradual separation,oracle (raw),usable,fixed Codec2 1600,0.7635,0.7636,0.0002,0.0002,0.0,0.0003
+gradual separation,oracle (words),usable,fixed Codec2 1600,0.7635,0.7323,-0.0408,-0.0312,-0.0355,-0.0272
+gradual separation,A symmetric,worst_direction,fixed Codec2 1600,0.7449,0.6389,-0.1423,-0.106,-0.1145,-0.0972
+gradual separation,B directional,worst_direction,fixed Codec2 1600,0.7449,0.6289,-0.1557,-0.116,-0.1237,-0.1079
+gradual separation,C hybrid,worst_direction,fixed Codec2 1600,0.7449,0.6363,-0.1457,-0.1085,-0.1178,-0.0992
+gradual separation,own signal only,worst_direction,fixed Codec2 1600,0.7449,0.6525,-0.124,-0.0923,-0.1006,-0.084
+gradual separation,"B, three modes",worst_direction,fixed Codec2 1600,0.7449,0.6919,-0.0711,-0.053,-0.0598,-0.0467
+gradual separation,oracle (raw),worst_direction,fixed Codec2 1600,0.7449,0.7449,0.0,0.0,0.0,0.0
+gradual separation,oracle (words),worst_direction,fixed Codec2 1600,0.7449,0.7132,-0.0425,-0.0317,-0.0367,-0.0268
+gradual separation,A symmetric,both_ways,fixed Codec2 1600,0.742,0.6283,-0.1532,-0.1137,-0.1244,-0.1032
+gradual separation,B directional,both_ways,fixed Codec2 1600,0.742,0.6153,-0.1707,-0.1267,-0.1372,-0.1166
+gradual separation,C hybrid,both_ways,fixed Codec2 1600,0.742,0.6249,-0.1578,-0.1171,-0.1276,-0.1063
+gradual separation,own signal only,both_ways,fixed Codec2 1600,0.742,0.649,-0.1253,-0.093,-0.1034,-0.0823
+gradual separation,"B, three modes",both_ways,fixed Codec2 1600,0.742,0.6665,-0.1018,-0.0755,-0.0819,-0.0691
+gradual separation,oracle (raw),both_ways,fixed Codec2 1600,0.742,0.7424,0.0005,0.0004,0.0,0.0009
+gradual separation,oracle (words),both_ways,fixed Codec2 1600,0.742,0.6955,-0.0627,-0.0466,-0.0522,-0.0406
+gradual separation,A symmetric,words_weighted,fixed HD,0.5572,0.5922,0.0628,0.035,0.0273,0.0423
+gradual separation,B directional,words_weighted,fixed HD,0.5572,0.5884,0.0561,0.0312,0.0237,0.0388
+gradual separation,C hybrid,words_weighted,fixed HD,0.5572,0.5923,0.063,0.0351,0.0279,0.0424
+gradual separation,own signal only,words_weighted,fixed HD,0.5572,0.606,0.0877,0.0488,0.0402,0.0577
+gradual separation,"B, three modes",words_weighted,fixed HD,0.5572,0.5432,-0.0252,-0.014,-0.0201,-0.0077
+gradual separation,oracle (raw),words_weighted,fixed HD,0.5572,0.6157,0.105,0.0585,0.0535,0.0639
+gradual separation,oracle (words),words_weighted,fixed HD,0.5572,0.6393,0.1474,0.0821,0.0761,0.0884
+threshold oscillation,A symmetric,usable,fixed Codec2 1600,0.9869,0.7689,-0.2209,-0.218,-0.2225,-0.2137
+threshold oscillation,B directional,usable,fixed Codec2 1600,0.9869,0.763,-0.2269,-0.2239,-0.2293,-0.2187
+threshold oscillation,C hybrid,usable,fixed Codec2 1600,0.9869,0.7689,-0.2209,-0.218,-0.2223,-0.2136
+threshold oscillation,own signal only,usable,fixed Codec2 1600,0.9869,0.7302,-0.2601,-0.2567,-0.2627,-0.2506
+threshold oscillation,"B, three modes",usable,fixed Codec2 1600,0.9869,0.8636,-0.125,-0.1234,-0.1321,-0.114
+threshold oscillation,oracle (raw),usable,fixed Codec2 1600,0.9869,0.9871,0.0002,0.0002,0.0,0.0004
+threshold oscillation,oracle (words),usable,fixed Codec2 1600,0.9869,0.8899,-0.0983,-0.097,-0.1015,-0.0924
+threshold oscillation,A symmetric,worst_direction,fixed Codec2 1600,0.984,0.7489,-0.2389,-0.2351,-0.2426,-0.2279
+threshold oscillation,B directional,worst_direction,fixed Codec2 1600,0.984,0.743,-0.2448,-0.2409,-0.2491,-0.2333
+threshold oscillation,C hybrid,worst_direction,fixed Codec2 1600,0.984,0.7489,-0.2389,-0.2351,-0.2431,-0.228
+threshold oscillation,own signal only,worst_direction,fixed Codec2 1600,0.984,0.7074,-0.281,-0.2765,-0.285,-0.2678
+threshold oscillation,"B, three modes",worst_direction,fixed Codec2 1600,0.984,0.8384,-0.1479,-0.1456,-0.1549,-0.1358
+threshold oscillation,oracle (raw),worst_direction,fixed Codec2 1600,0.984,0.9842,0.0002,0.0002,0.0,0.0005
+threshold oscillation,oracle (words),worst_direction,fixed Codec2 1600,0.984,0.8735,-0.1122,-0.1104,-0.1161,-0.1046
+threshold oscillation,A symmetric,both_ways,fixed Codec2 1600,0.9722,0.6435,-0.3381,-0.3287,-0.3366,-0.3213
+threshold oscillation,B directional,both_ways,fixed Codec2 1600,0.9722,0.6345,-0.3473,-0.3376,-0.3454,-0.3301
+threshold oscillation,C hybrid,both_ways,fixed Codec2 1600,0.9722,0.6435,-0.3381,-0.3287,-0.3357,-0.3218
+threshold oscillation,own signal only,both_ways,fixed Codec2 1600,0.9722,0.6017,-0.3811,-0.3705,-0.3794,-0.3621
+threshold oscillation,"B, three modes",both_ways,fixed Codec2 1600,0.9722,0.7572,-0.2212,-0.215,-0.2256,-0.2038
+threshold oscillation,oracle (raw),both_ways,fixed Codec2 1600,0.9722,0.9726,0.0005,0.0005,0.0001,0.001
+threshold oscillation,oracle (words),both_ways,fixed Codec2 1600,0.9722,0.8197,-0.1569,-0.1525,-0.1589,-0.1462
+threshold oscillation,A symmetric,words_weighted,fixed long range,0.5085,0.5084,-0.0002,-0.0001,-0.0004,0.0
+threshold oscillation,B directional,words_weighted,fixed long range,0.5085,0.5046,-0.0077,-0.0039,-0.0055,-0.0025
+threshold oscillation,C hybrid,words_weighted,fixed long range,0.5085,0.5084,-0.0002,-0.0001,-0.0004,0.0
+threshold oscillation,own signal only,words_weighted,fixed long range,0.5085,0.5428,0.0674,0.0343,0.0302,0.0381
+threshold oscillation,"B, three modes",words_weighted,fixed long range,0.5085,0.2813,-0.4469,-0.2272,-0.2317,-0.2225
+threshold oscillation,oracle (raw),words_weighted,fixed long range,0.5085,0.584,0.1485,0.0755,0.0707,0.0807
+threshold oscillation,oracle (words),words_weighted,fixed long range,0.5085,0.6531,0.2844,0.1446,0.1423,0.1469
+asymmetric 6 dB,A symmetric,usable,fixed Codec2 1600,0.9889,0.7664,-0.225,-0.2225,-0.2267,-0.2184
+asymmetric 6 dB,B directional,usable,fixed Codec2 1600,0.9889,0.7664,-0.225,-0.2225,-0.2266,-0.2184
+asymmetric 6 dB,C hybrid,usable,fixed Codec2 1600,0.9889,0.7664,-0.225,-0.2225,-0.2266,-0.2181
+asymmetric 6 dB,own signal only,usable,fixed Codec2 1600,0.9889,0.5,-0.4944,-0.4889,-0.4903,-0.4873
+asymmetric 6 dB,"B, three modes",usable,fixed Codec2 1600,0.9889,0.989,0.0,0.0,0.0,0.0001
+asymmetric 6 dB,oracle (raw),usable,fixed Codec2 1600,0.9889,0.989,0.0001,0.0001,0.0,0.0002
+asymmetric 6 dB,oracle (words),usable,fixed Codec2 1600,0.9889,0.8548,-0.1357,-0.1342,-0.1409,-0.1273
+asymmetric 6 dB,A symmetric,worst_direction,fixed Codec2 1600,0.978,0.5329,-0.4551,-0.4451,-0.4532,-0.437
+asymmetric 6 dB,B directional,worst_direction,fixed Codec2 1600,0.978,0.5329,-0.4551,-0.4451,-0.4534,-0.4372
+asymmetric 6 dB,C hybrid,worst_direction,fixed Codec2 1600,0.978,0.5329,-0.4551,-0.4451,-0.4534,-0.4369
+asymmetric 6 dB,own signal only,worst_direction,fixed Codec2 1600,0.978,0.0,-1.0,-0.978,-0.981,-0.9748
+asymmetric 6 dB,"B, three modes",worst_direction,fixed Codec2 1600,0.978,0.978,0.0,0.0,0.0,0.0
+asymmetric 6 dB,oracle (raw),worst_direction,fixed Codec2 1600,0.978,0.978,0.0,0.0,0.0,0.0
+asymmetric 6 dB,oracle (words),worst_direction,fixed Codec2 1600,0.978,0.7095,-0.2745,-0.2685,-0.2819,-0.2553
+asymmetric 6 dB,A symmetric,both_ways,fixed Codec2 1600,0.9767,0.5304,-0.4569,-0.4463,-0.4547,-0.4377
+asymmetric 6 dB,B directional,both_ways,fixed Codec2 1600,0.9767,0.5304,-0.4569,-0.4463,-0.455,-0.4374
+asymmetric 6 dB,C hybrid,both_ways,fixed Codec2 1600,0.9767,0.5304,-0.4569,-0.4463,-0.4549,-0.4379
+asymmetric 6 dB,own signal only,both_ways,fixed Codec2 1600,0.9767,0.0,-1.0,-0.9767,-0.9801,-0.9727
+asymmetric 6 dB,"B, three modes",both_ways,fixed Codec2 1600,0.9767,0.9768,0.0,0.0,0.0,0.0001
+asymmetric 6 dB,oracle (raw),both_ways,fixed Codec2 1600,0.9767,0.9768,0.0001,0.0001,0.0,0.0003
+asymmetric 6 dB,oracle (words),both_ways,fixed Codec2 1600,0.9767,0.7275,-0.2551,-0.2492,-0.2622,-0.2366
+asymmetric 6 dB,A symmetric,words_weighted,fixed long range,0.5081,0.5081,0.0,0.0,0.0,0.0
+asymmetric 6 dB,B directional,words_weighted,fixed long range,0.5081,0.6688,0.3163,0.1607,0.158,0.1635
+asymmetric 6 dB,C hybrid,words_weighted,fixed long range,0.5081,0.6637,0.3061,0.1556,0.1529,0.1584
+asymmetric 6 dB,own signal only,words_weighted,fixed long range,0.5081,0.3338,-0.3431,-0.1744,-0.1782,-0.1704
+asymmetric 6 dB,"B, three modes",words_weighted,fixed long range,0.5081,0.6093,0.199,0.1011,0.0964,0.1058
+asymmetric 6 dB,oracle (raw),words_weighted,fixed long range,0.5081,0.6454,0.2702,0.1373,0.1331,0.1417
+asymmetric 6 dB,oracle (words),words_weighted,fixed long range,0.5081,0.689,0.3559,0.1809,0.1781,0.1837
+"asymmetric, shadowed",A symmetric,usable,fixed Codec2 1600,0.9053,0.8329,-0.08,-0.0724,-0.0782,-0.0668
+"asymmetric, shadowed",B directional,usable,fixed Codec2 1600,0.9053,0.8211,-0.093,-0.0842,-0.0909,-0.0775
+"asymmetric, shadowed",C hybrid,usable,fixed Codec2 1600,0.9053,0.8243,-0.0895,-0.081,-0.0872,-0.0749
+"asymmetric, shadowed",own signal only,usable,fixed Codec2 1600,0.9053,0.7736,-0.1454,-0.1316,-0.1401,-0.1233
+"asymmetric, shadowed","B, three modes",usable,fixed Codec2 1600,0.9053,0.8648,-0.0447,-0.0404,-0.0444,-0.0368
+"asymmetric, shadowed",oracle (raw),usable,fixed Codec2 1600,0.9053,0.9054,0.0002,0.0001,0.0,0.0004
+"asymmetric, shadowed",oracle (words),usable,fixed Codec2 1600,0.9053,0.8519,-0.0589,-0.0534,-0.0588,-0.048
+"asymmetric, shadowed",A symmetric,worst_direction,fixed Codec2 1600,0.8174,0.6826,-0.1649,-0.1348,-0.1453,-0.1241
+"asymmetric, shadowed",B directional,worst_direction,fixed Codec2 1600,0.8174,0.6817,-0.166,-0.1357,-0.1465,-0.1254
+"asymmetric, shadowed",C hybrid,worst_direction,fixed Codec2 1600,0.8174,0.6821,-0.1655,-0.1353,-0.1465,-0.1242
+"asymmetric, shadowed",own signal only,worst_direction,fixed Codec2 1600,0.8174,0.5662,-0.3072,-0.2511,-0.2682,-0.2352
+"asymmetric, shadowed","B, three modes",worst_direction,fixed Codec2 1600,0.8174,0.7666,-0.0621,-0.0508,-0.0569,-0.0444
+"asymmetric, shadowed",oracle (raw),worst_direction,fixed Codec2 1600,0.8174,0.8176,0.0002,0.0002,0.0,0.0005
+"asymmetric, shadowed",oracle (words),worst_direction,fixed Codec2 1600,0.8174,0.729,-0.1081,-0.0884,-0.097,-0.0794
+"asymmetric, shadowed",A symmetric,both_ways,fixed Codec2 1600,0.8159,0.6842,-0.1614,-0.1317,-0.1429,-0.1207
+"asymmetric, shadowed",B directional,both_ways,fixed Codec2 1600,0.8159,0.6801,-0.1665,-0.1358,-0.1468,-0.1257
+"asymmetric, shadowed",C hybrid,both_ways,fixed Codec2 1600,0.8159,0.6818,-0.1644,-0.1341,-0.1452,-0.1236
+"asymmetric, shadowed",own signal only,both_ways,fixed Codec2 1600,0.8159,0.5687,-0.3029,-0.2472,-0.2653,-0.2304
+"asymmetric, shadowed","B, three modes",both_ways,fixed Codec2 1600,0.8159,0.7598,-0.0687,-0.0561,-0.0622,-0.0504
+"asymmetric, shadowed",oracle (raw),both_ways,fixed Codec2 1600,0.8159,0.8163,0.0005,0.0004,0.0,0.0011
+"asymmetric, shadowed",oracle (words),both_ways,fixed Codec2 1600,0.8159,0.7327,-0.102,-0.0832,-0.091,-0.0752
+"asymmetric, shadowed",A symmetric,words_weighted,fixed HD,0.7558,0.6198,-0.1799,-0.136,-0.1435,-0.1285
+"asymmetric, shadowed",B directional,words_weighted,fixed HD,0.7558,0.7084,-0.0628,-0.0475,-0.0519,-0.0427
+"asymmetric, shadowed",C hybrid,words_weighted,fixed HD,0.7558,0.6898,-0.0873,-0.066,-0.0719,-0.0604
+"asymmetric, shadowed",own signal only,words_weighted,fixed HD,0.7558,0.6767,-0.1047,-0.0791,-0.0851,-0.0727
+"asymmetric, shadowed","B, three modes",words_weighted,fixed HD,0.7558,0.6109,-0.1917,-0.1449,-0.1526,-0.1377
+"asymmetric, shadowed",oracle (raw),words_weighted,fixed HD,0.7558,0.7495,-0.0084,-0.0063,-0.0123,-0.0007
+"asymmetric, shadowed",oracle (words),words_weighted,fixed HD,0.7558,0.794,0.0506,0.0382,0.0349,0.0416
+shadowing 6 dB,A symmetric,usable,fixed Codec2 1600,0.8567,0.7891,-0.079,-0.0676,-0.0723,-0.0626
+shadowing 6 dB,B directional,usable,fixed Codec2 1600,0.8567,0.7757,-0.0946,-0.0811,-0.0871,-0.0749
+shadowing 6 dB,C hybrid,usable,fixed Codec2 1600,0.8567,0.7849,-0.0839,-0.0719,-0.0775,-0.0666
+shadowing 6 dB,own signal only,usable,fixed Codec2 1600,0.8567,0.7694,-0.1019,-0.0873,-0.0937,-0.0807
+shadowing 6 dB,"B, three modes",usable,fixed Codec2 1600,0.8567,0.8114,-0.0529,-0.0453,-0.0497,-0.041
+shadowing 6 dB,oracle (raw),usable,fixed Codec2 1600,0.8567,0.8569,0.0002,0.0001,0.0,0.0003
+shadowing 6 dB,oracle (words),usable,fixed Codec2 1600,0.8567,0.7934,-0.0739,-0.0633,-0.0696,-0.0572
+shadowing 6 dB,A symmetric,worst_direction,fixed Codec2 1600,0.8432,0.7724,-0.084,-0.0708,-0.0763,-0.0658
+shadowing 6 dB,B directional,worst_direction,fixed Codec2 1600,0.8432,0.7593,-0.0995,-0.0839,-0.0904,-0.0774
+shadowing 6 dB,C hybrid,worst_direction,fixed Codec2 1600,0.8432,0.7691,-0.0878,-0.074,-0.0798,-0.0686
+shadowing 6 dB,own signal only,worst_direction,fixed Codec2 1600,0.8432,0.7503,-0.1102,-0.0929,-0.1002,-0.0851
+shadowing 6 dB,"B, three modes",worst_direction,fixed Codec2 1600,0.8432,0.7967,-0.0551,-0.0464,-0.0515,-0.0412
+shadowing 6 dB,oracle (raw),worst_direction,fixed Codec2 1600,0.8432,0.8433,0.0001,0.0001,0.0,0.0003
+shadowing 6 dB,oracle (words),worst_direction,fixed Codec2 1600,0.8432,0.7798,-0.0751,-0.0633,-0.07,-0.0561
+shadowing 6 dB,A symmetric,both_ways,fixed Codec2 1600,0.7914,0.7007,-0.1146,-0.0907,-0.0976,-0.0838
+shadowing 6 dB,B directional,both_ways,fixed Codec2 1600,0.7914,0.6841,-0.1356,-0.1073,-0.116,-0.0987
+shadowing 6 dB,C hybrid,both_ways,fixed Codec2 1600,0.7914,0.6945,-0.1224,-0.0968,-0.1048,-0.0888
+shadowing 6 dB,own signal only,both_ways,fixed Codec2 1600,0.7914,0.6697,-0.1538,-0.1217,-0.131,-0.112
+shadowing 6 dB,"B, three modes",both_ways,fixed Codec2 1600,0.7914,0.729,-0.0788,-0.0624,-0.0674,-0.0573
+shadowing 6 dB,oracle (raw),both_ways,fixed Codec2 1600,0.7914,0.7916,0.0003,0.0003,0.0,0.0006
+shadowing 6 dB,oracle (words),both_ways,fixed Codec2 1600,0.7914,0.7149,-0.0966,-0.0765,-0.0837,-0.0692
+shadowing 6 dB,A symmetric,words_weighted,fixed HD,0.7281,0.6258,-0.1406,-0.1023,-0.1116,-0.0939
+shadowing 6 dB,B directional,words_weighted,fixed HD,0.7281,0.6381,-0.1236,-0.09,-0.0978,-0.0826
+shadowing 6 dB,C hybrid,words_weighted,fixed HD,0.7281,0.6321,-0.1319,-0.096,-0.1042,-0.0875
+shadowing 6 dB,own signal only,words_weighted,fixed HD,0.7281,0.7081,-0.0275,-0.02,-0.0239,-0.0164
+shadowing 6 dB,"B, three modes",words_weighted,fixed HD,0.7281,0.5043,-0.3075,-0.2239,-0.2373,-0.2102
+shadowing 6 dB,oracle (raw),words_weighted,fixed HD,0.7281,0.6928,-0.0486,-0.0354,-0.0409,-0.0302
+shadowing 6 dB,oracle (words),words_weighted,fixed HD,0.7281,0.7525,0.0335,0.0244,0.0217,0.0271
+slow fading 1 Hz,A symmetric,usable,fixed Codec2 1600,0.7496,0.671,-0.1049,-0.0786,-0.0824,-0.075
+slow fading 1 Hz,B directional,usable,fixed Codec2 1600,0.7496,0.6708,-0.1051,-0.0788,-0.0825,-0.0752
+slow fading 1 Hz,C hybrid,usable,fixed Codec2 1600,0.7496,0.671,-0.1049,-0.0786,-0.0823,-0.0749
+slow fading 1 Hz,own signal only,usable,fixed Codec2 1600,0.7496,0.5222,-0.3033,-0.2274,-0.2337,-0.2213
+slow fading 1 Hz,"B, three modes",usable,fixed Codec2 1600,0.7496,0.7491,-0.0007,-0.0005,-0.0012,-0.0001
+slow fading 1 Hz,oracle (raw),usable,fixed Codec2 1600,0.7496,0.7508,0.0016,0.0012,0.0008,0.0017
+slow fading 1 Hz,oracle (words),usable,fixed Codec2 1600,0.7496,0.589,-0.2142,-0.1606,-0.1648,-0.1564
+slow fading 1 Hz,A symmetric,worst_direction,fixed Codec2 1600,0.7353,0.6527,-0.1124,-0.0827,-0.0871,-0.0778
+slow fading 1 Hz,B directional,worst_direction,fixed Codec2 1600,0.7353,0.6525,-0.1127,-0.0829,-0.0874,-0.0786
+slow fading 1 Hz,C hybrid,worst_direction,fixed Codec2 1600,0.7353,0.6527,-0.1124,-0.0827,-0.087,-0.0785
+slow fading 1 Hz,own signal only,worst_direction,fixed Codec2 1600,0.7353,0.5027,-0.3163,-0.2326,-0.2401,-0.2253
+slow fading 1 Hz,"B, three modes",worst_direction,fixed Codec2 1600,0.7353,0.7346,-0.001,-0.0007,-0.002,0.0
+slow fading 1 Hz,oracle (raw),worst_direction,fixed Codec2 1600,0.7353,0.7362,0.0012,0.0009,0.0004,0.0015
+slow fading 1 Hz,oracle (words),worst_direction,fixed Codec2 1600,0.7353,0.5742,-0.2192,-0.1612,-0.1662,-0.1558
+slow fading 1 Hz,A symmetric,both_ways,fixed Codec2 1600,0.6506,0.5635,-0.134,-0.0872,-0.0916,-0.0826
+slow fading 1 Hz,B directional,both_ways,fixed Codec2 1600,0.6506,0.5632,-0.1343,-0.0874,-0.0917,-0.083
+slow fading 1 Hz,C hybrid,both_ways,fixed Codec2 1600,0.6506,0.5635,-0.134,-0.0872,-0.0916,-0.0828
+slow fading 1 Hz,own signal only,both_ways,fixed Codec2 1600,0.6506,0.4133,-0.3647,-0.2373,-0.2446,-0.2301
+slow fading 1 Hz,"B, three modes",both_ways,fixed Codec2 1600,0.6506,0.6501,-0.0009,-0.0006,-0.0014,-0.0
+slow fading 1 Hz,oracle (raw),both_ways,fixed Codec2 1600,0.6506,0.652,0.0022,0.0014,0.0007,0.0023
+slow fading 1 Hz,oracle (words),both_ways,fixed Codec2 1600,0.6506,0.4942,-0.2405,-0.1564,-0.161,-0.1519
+slow fading 1 Hz,A symmetric,words_weighted,fixed HD,0.5201,0.4434,-0.1476,-0.0768,-0.0824,-0.0708
+slow fading 1 Hz,B directional,words_weighted,fixed HD,0.5201,0.4434,-0.1476,-0.0768,-0.0822,-0.0707
+slow fading 1 Hz,C hybrid,words_weighted,fixed HD,0.5201,0.4434,-0.1476,-0.0768,-0.0822,-0.071
+slow fading 1 Hz,own signal only,words_weighted,fixed HD,0.5201,0.5186,-0.003,-0.0015,-0.0021,-0.0009
+slow fading 1 Hz,"B, three modes",words_weighted,fixed HD,0.5201,0.2143,-0.588,-0.3059,-0.3139,-0.2978
+slow fading 1 Hz,oracle (raw),words_weighted,fixed HD,0.5201,0.3804,-0.2687,-0.1397,-0.1458,-0.134
+slow fading 1 Hz,oracle (words),words_weighted,fixed HD,0.5201,0.5415,0.041,0.0213,0.0191,0.0235
+fast fading 10 Hz,A symmetric,usable,fixed Codec2 1600,0.8444,0.754,-0.107,-0.0904,-0.0967,-0.0844
+fast fading 10 Hz,B directional,usable,fixed Codec2 1600,0.8444,0.754,-0.107,-0.0904,-0.0969,-0.0846
+fast fading 10 Hz,C hybrid,usable,fixed Codec2 1600,0.8444,0.754,-0.107,-0.0904,-0.0963,-0.0843
+fast fading 10 Hz,own signal only,usable,fixed Codec2 1600,0.8444,0.1889,-0.7763,-0.6555,-0.6642,-0.6471
+fast fading 10 Hz,"B, three modes",usable,fixed Codec2 1600,0.8444,0.8444,0.0,0.0,0.0,0.0
+fast fading 10 Hz,oracle (raw),usable,fixed Codec2 1600,0.8444,0.8497,0.0063,0.0053,0.0041,0.0067
+fast fading 10 Hz,oracle (words),usable,fixed Codec2 1600,0.8444,0.7515,-0.11,-0.0929,-0.0986,-0.0874
+fast fading 10 Hz,A symmetric,worst_direction,fixed Codec2 1600,0.825,0.7301,-0.115,-0.0949,-0.1026,-0.0873
+fast fading 10 Hz,B directional,worst_direction,fixed Codec2 1600,0.825,0.7301,-0.115,-0.0949,-0.1026,-0.0873
+fast fading 10 Hz,C hybrid,worst_direction,fixed Codec2 1600,0.825,0.7301,-0.115,-0.0949,-0.1023,-0.0873
+fast fading 10 Hz,own signal only,worst_direction,fixed Codec2 1600,0.825,0.1647,-0.8004,-0.6603,-0.6713,-0.6502
+fast fading 10 Hz,"B, three modes",worst_direction,fixed Codec2 1600,0.825,0.825,0.0,0.0,0.0,0.0
+fast fading 10 Hz,oracle (raw),worst_direction,fixed Codec2 1600,0.825,0.8305,0.0067,0.0055,0.0038,0.0075
+fast fading 10 Hz,oracle (words),worst_direction,fixed Codec2 1600,0.825,0.7269,-0.119,-0.0981,-0.1057,-0.0909
+fast fading 10 Hz,A symmetric,both_ways,fixed Codec2 1600,0.764,0.6551,-0.1425,-0.1089,-0.1176,-0.1011
+fast fading 10 Hz,B directional,both_ways,fixed Codec2 1600,0.764,0.6551,-0.1425,-0.1089,-0.1176,-0.1006
+fast fading 10 Hz,C hybrid,both_ways,fixed Codec2 1600,0.764,0.6551,-0.1425,-0.1089,-0.1171,-0.1012
+fast fading 10 Hz,own signal only,both_ways,fixed Codec2 1600,0.764,0.0971,-0.8729,-0.6669,-0.6765,-0.6571
+fast fading 10 Hz,"B, three modes",both_ways,fixed Codec2 1600,0.764,0.764,0.0,0.0,0.0,0.0
+fast fading 10 Hz,oracle (raw),both_ways,fixed Codec2 1600,0.764,0.7711,0.0092,0.007,0.0052,0.009
+fast fading 10 Hz,oracle (words),both_ways,fixed Codec2 1600,0.764,0.6505,-0.1486,-0.1136,-0.1202,-0.107
+fast fading 10 Hz,A symmetric,words_weighted,fixed long range,0.4984,0.4984,0.0,0.0,0.0,0.0
+fast fading 10 Hz,B directional,words_weighted,fixed long range,0.4984,0.4984,0.0,0.0,0.0,0.0
+fast fading 10 Hz,C hybrid,words_weighted,fixed long range,0.4984,0.4984,0.0,0.0,0.0,0.0
+fast fading 10 Hz,own signal only,words_weighted,fixed long range,0.4984,0.1849,-0.6291,-0.3135,-0.3208,-0.306
+fast fading 10 Hz,"B, three modes",words_weighted,fixed long range,0.4984,0.2395,-0.5195,-0.2589,-0.264,-0.2532
+fast fading 10 Hz,oracle (raw),words_weighted,fixed long range,0.4984,0.3838,-0.2299,-0.1146,-0.1196,-0.1098
+fast fading 10 Hz,oracle (words),words_weighted,fixed long range,0.4984,0.5002,0.0037,0.0018,0.0014,0.0023
+burst losses,A symmetric,usable,fixed long range,0.7504,0.7504,0.0,0.0,0.0,0.0
+burst losses,B directional,usable,fixed long range,0.7504,0.7503,-0.0002,-0.0002,-0.0004,0.0
+burst losses,C hybrid,usable,fixed long range,0.7504,0.7504,-0.0001,-0.0001,-0.0002,0.0
+burst losses,own signal only,usable,fixed long range,0.7504,0.7487,-0.0023,-0.0017,-0.0024,-0.0011
+burst losses,"B, three modes",usable,fixed long range,0.7504,0.7493,-0.0015,-0.0011,-0.0017,-0.0006
+burst losses,oracle (raw),usable,fixed long range,0.7504,0.7505,0.0001,0.0001,0.0,0.0002
+burst losses,oracle (words),usable,fixed long range,0.7504,0.7487,-0.0023,-0.0017,-0.0024,-0.0011
+burst losses,A symmetric,worst_direction,fixed long range,0.7347,0.7347,0.0,0.0,0.0,0.0
+burst losses,B directional,worst_direction,fixed long range,0.7347,0.7346,-0.0001,-0.0001,-0.0003,0.0
+burst losses,C hybrid,worst_direction,fixed long range,0.7347,0.7347,0.0,0.0,0.0,0.0
+burst losses,own signal only,worst_direction,fixed long range,0.7347,0.7323,-0.0033,-0.0024,-0.0034,-0.0015
+burst losses,"B, three modes",worst_direction,fixed long range,0.7347,0.7336,-0.0016,-0.0011,-0.0019,-0.0005
+burst losses,oracle (raw),worst_direction,fixed long range,0.7347,0.7348,0.0001,0.0001,0.0,0.0003
+burst losses,oracle (words),worst_direction,fixed long range,0.7347,0.7323,-0.0033,-0.0024,-0.0034,-0.0015
+burst losses,A symmetric,both_ways,fixed long range,0.6438,0.6438,0.0,0.0,0.0,0.0
+burst losses,B directional,both_ways,fixed long range,0.6438,0.6436,-0.0003,-0.0002,-0.0004,0.0
+burst losses,C hybrid,both_ways,fixed long range,0.6438,0.6437,-0.0001,-0.0001,-0.0002,0.0
+burst losses,own signal only,both_ways,fixed long range,0.6438,0.6419,-0.0029,-0.0018,-0.0025,-0.0012
+burst losses,"B, three modes",both_ways,fixed long range,0.6438,0.6429,-0.0013,-0.0008,-0.0013,-0.0004
+burst losses,oracle (raw),both_ways,fixed long range,0.6438,0.6438,0.0001,0.0001,0.0,0.0002
+burst losses,oracle (words),both_ways,fixed long range,0.6438,0.642,-0.0027,-0.0017,-0.0024,-0.0011
+burst losses,A symmetric,words_weighted,fixed HD,0.7487,0.4973,-0.3359,-0.2515,-0.254,-0.249
+burst losses,B directional,words_weighted,fixed HD,0.7487,0.5085,-0.3209,-0.2402,-0.2434,-0.237
+burst losses,C hybrid,words_weighted,fixed HD,0.7487,0.5015,-0.3302,-0.2473,-0.2502,-0.2445
+burst losses,own signal only,words_weighted,fixed HD,0.7487,0.7408,-0.0106,-0.008,-0.0091,-0.0068
+burst losses,"B, three modes",words_weighted,fixed HD,0.7487,0.2281,-0.6954,-0.5207,-0.5261,-0.5153
+burst losses,oracle (raw),words_weighted,fixed HD,0.7487,0.7464,-0.0032,-0.0024,-0.0033,-0.0015
+burst losses,oracle (words),words_weighted,fixed HD,0.7487,0.7488,0.0,0.0,0.0,0.0
+interference 7 s in 35 s,A symmetric,usable,fixed Codec2 1600,0.7757,0.7755,-0.0002,-0.0001,-0.0004,0.0001
+interference 7 s in 35 s,B directional,usable,fixed Codec2 1600,0.7757,0.7754,-0.0003,-0.0002,-0.0005,0.0
+interference 7 s in 35 s,C hybrid,usable,fixed Codec2 1600,0.7757,0.7755,-0.0002,-0.0002,-0.0005,0.0001
+interference 7 s in 35 s,own signal only,usable,fixed Codec2 1600,0.7757,0.775,-0.0009,-0.0007,-0.0011,-0.0003
+interference 7 s in 35 s,"B, three modes",usable,fixed Codec2 1600,0.7757,0.7755,-0.0002,-0.0001,-0.0003,0.0
+interference 7 s in 35 s,oracle (raw),usable,fixed Codec2 1600,0.7757,0.7758,0.0001,0.0001,0.0,0.0003
+interference 7 s in 35 s,oracle (words),usable,fixed Codec2 1600,0.7757,0.775,-0.0008,-0.0006,-0.001,-0.0003
+interference 7 s in 35 s,A symmetric,worst_direction,fixed long range,0.7436,0.7436,0.0,0.0,0.0,0.0
+interference 7 s in 35 s,B directional,worst_direction,fixed long range,0.7436,0.7436,0.0,0.0,0.0,0.0
+interference 7 s in 35 s,C hybrid,worst_direction,fixed long range,0.7436,0.7436,0.0,0.0,0.0,0.0
+interference 7 s in 35 s,own signal only,worst_direction,fixed long range,0.7436,0.7433,-0.0004,-0.0003,-0.0007,0.0
+interference 7 s in 35 s,"B, three modes",worst_direction,fixed long range,0.7436,0.7434,-0.0003,-0.0002,-0.0005,0.0
+interference 7 s in 35 s,oracle (raw),worst_direction,fixed long range,0.7436,0.7437,0.0001,0.0001,0.0,0.0003
+interference 7 s in 35 s,oracle (words),worst_direction,fixed long range,0.7436,0.7433,-0.0004,-0.0003,-0.0007,0.0
+interference 7 s in 35 s,A symmetric,both_ways,fixed Codec2 1600,0.5987,0.5984,-0.0004,-0.0002,-0.0009,0.0003
+interference 7 s in 35 s,B directional,both_ways,fixed Codec2 1600,0.5987,0.5983,-0.0006,-0.0004,-0.001,0.0002
+interference 7 s in 35 s,C hybrid,both_ways,fixed Codec2 1600,0.5987,0.5984,-0.0005,-0.0003,-0.001,0.0002
+interference 7 s in 35 s,own signal only,both_ways,fixed Codec2 1600,0.5987,0.5978,-0.0015,-0.0009,-0.0015,-0.0003
+interference 7 s in 35 s,"B, three modes",both_ways,fixed Codec2 1600,0.5987,0.5985,-0.0003,-0.0002,-0.0004,0.0
+interference 7 s in 35 s,oracle (raw),both_ways,fixed Codec2 1600,0.5987,0.5989,0.0004,0.0002,0.0,0.0006
+interference 7 s in 35 s,oracle (words),both_ways,fixed Codec2 1600,0.5987,0.5981,-0.0011,-0.0006,-0.0011,-0.0001
+interference 7 s in 35 s,A symmetric,words_weighted,fixed HD,0.7755,0.5198,-0.3297,-0.2557,-0.2579,-0.2532
+interference 7 s in 35 s,B directional,words_weighted,fixed HD,0.7755,0.5746,-0.2591,-0.2009,-0.2058,-0.1959
+interference 7 s in 35 s,C hybrid,words_weighted,fixed HD,0.7755,0.5501,-0.2906,-0.2253,-0.2305,-0.2202
+interference 7 s in 35 s,own signal only,words_weighted,fixed HD,0.7755,0.7572,-0.0235,-0.0183,-0.0214,-0.0153
+interference 7 s in 35 s,"B, three modes",words_weighted,fixed HD,0.7755,0.3302,-0.5742,-0.4453,-0.4581,-0.4328
+interference 7 s in 35 s,oracle (raw),words_weighted,fixed HD,0.7755,0.7743,-0.0015,-0.0012,-0.0019,-0.0006
+interference 7 s in 35 s,oracle (words),words_weighted,fixed HD,0.7755,0.7755,0.0,0.0,0.0,0.0
+random interference at one end,A symmetric,usable,fixed Codec2 1600,0.996,0.9025,-0.0938,-0.0935,-0.0989,-0.0879
+random interference at one end,B directional,usable,fixed Codec2 1600,0.996,0.9025,-0.0938,-0.0935,-0.099,-0.0879
+random interference at one end,C hybrid,usable,fixed Codec2 1600,0.996,0.9025,-0.0938,-0.0935,-0.0988,-0.0879
+random interference at one end,own signal only,usable,fixed Codec2 1600,0.996,0.8566,-0.14,-0.1394,-0.1486,-0.1293
+random interference at one end,"B, three modes",usable,fixed Codec2 1600,0.996,0.9499,-0.0463,-0.0461,-0.051,-0.0416
+random interference at one end,oracle (raw),usable,fixed Codec2 1600,0.996,0.996,0.0,0.0,0.0,0.0
+random interference at one end,oracle (words),usable,fixed Codec2 1600,0.996,0.9285,-0.0678,-0.0675,-0.0734,-0.062
+random interference at one end,A symmetric,worst_direction,fixed Codec2 1600,0.9919,0.805,-0.1885,-0.1869,-0.1973,-0.176
+random interference at one end,B directional,worst_direction,fixed Codec2 1600,0.9919,0.805,-0.1885,-0.1869,-0.1978,-0.176
+random interference at one end,C hybrid,worst_direction,fixed Codec2 1600,0.9919,0.805,-0.1885,-0.1869,-0.1977,-0.1754
+random interference at one end,own signal only,worst_direction,fixed Codec2 1600,0.9919,0.7131,-0.2811,-0.2788,-0.2972,-0.2601
+random interference at one end,"B, three modes",worst_direction,fixed Codec2 1600,0.9919,0.8997,-0.0929,-0.0922,-0.1016,-0.0828
+random interference at one end,oracle (raw),worst_direction,fixed Codec2 1600,0.9919,0.9919,0.0,0.0,0.0,0.0
+random interference at one end,oracle (words),worst_direction,fixed Codec2 1600,0.9919,0.8569,-0.1361,-0.135,-0.1457,-0.124
+random interference at one end,A symmetric,both_ways,fixed Codec2 1600,0.9913,0.8003,-0.1927,-0.1911,-0.2017,-0.1797
+random interference at one end,B directional,both_ways,fixed Codec2 1600,0.9913,0.8003,-0.1927,-0.1911,-0.2018,-0.1796
+random interference at one end,C hybrid,both_ways,fixed Codec2 1600,0.9913,0.8003,-0.1927,-0.1911,-0.202,-0.1796
+random interference at one end,own signal only,both_ways,fixed Codec2 1600,0.9913,0.706,-0.2878,-0.2853,-0.3051,-0.2665
+random interference at one end,"B, three modes",both_ways,fixed Codec2 1600,0.9913,0.8992,-0.0929,-0.0921,-0.1006,-0.0841
+random interference at one end,oracle (raw),both_ways,fixed Codec2 1600,0.9913,0.9913,0.0,0.0,0.0,0.0
+random interference at one end,oracle (words),both_ways,fixed Codec2 1600,0.9913,0.8669,-0.1255,-0.1244,-0.1348,-0.1143
+random interference at one end,A symmetric,words_weighted,fixed HD,0.8542,0.677,-0.2075,-0.1773,-0.1852,-0.1685
+random interference at one end,B directional,words_weighted,fixed HD,0.8542,0.7904,-0.0747,-0.0638,-0.0685,-0.0588
+random interference at one end,C hybrid,words_weighted,fixed HD,0.8542,0.7669,-0.1022,-0.0873,-0.0926,-0.0817
+random interference at one end,own signal only,words_weighted,fixed HD,0.8542,0.811,-0.0506,-0.0432,-0.0478,-0.0392
+random interference at one end,"B, three modes",words_weighted,fixed HD,0.8542,0.6863,-0.1965,-0.1679,-0.1744,-0.1612
+random interference at one end,oracle (raw),words_weighted,fixed HD,0.8542,0.8362,-0.0211,-0.018,-0.0231,-0.0126
+random interference at one end,oracle (words),words_weighted,fixed HD,0.8542,0.8835,0.0343,0.0293,0.0261,0.0328
+frequency offset 1200 Hz,A symmetric,usable,fixed Codec2 1600,0.9935,0.977,-0.0166,-0.0165,-0.0183,-0.0147
+frequency offset 1200 Hz,B directional,usable,fixed Codec2 1600,0.9935,0.977,-0.0166,-0.0165,-0.0184,-0.0148
+frequency offset 1200 Hz,C hybrid,usable,fixed Codec2 1600,0.9935,0.977,-0.0166,-0.0165,-0.0183,-0.0147
+frequency offset 1200 Hz,own signal only,usable,fixed Codec2 1600,0.9935,0.977,-0.0166,-0.0165,-0.0184,-0.0147
+frequency offset 1200 Hz,"B, three modes",usable,fixed Codec2 1600,0.9935,0.9798,-0.0138,-0.0137,-0.0152,-0.0122
+frequency offset 1200 Hz,oracle (raw),usable,fixed Codec2 1600,0.9935,0.9936,0.0001,0.0001,0.0,0.0002
+frequency offset 1200 Hz,oracle (words),usable,fixed Codec2 1600,0.9935,0.9719,-0.0218,-0.0216,-0.024,-0.0193
+frequency offset 1200 Hz,A symmetric,worst_direction,fixed Codec2 1600,0.9912,0.9721,-0.0193,-0.0191,-0.0211,-0.0172
+frequency offset 1200 Hz,B directional,worst_direction,fixed Codec2 1600,0.9912,0.9721,-0.0193,-0.0191,-0.0211,-0.0171
+frequency offset 1200 Hz,C hybrid,worst_direction,fixed Codec2 1600,0.9912,0.9721,-0.0193,-0.0191,-0.0212,-0.0171
+frequency offset 1200 Hz,own signal only,worst_direction,fixed Codec2 1600,0.9912,0.9721,-0.0193,-0.0191,-0.0212,-0.0171
+frequency offset 1200 Hz,"B, three modes",worst_direction,fixed Codec2 1600,0.9912,0.9754,-0.0159,-0.0158,-0.0177,-0.0141
+frequency offset 1200 Hz,oracle (raw),worst_direction,fixed Codec2 1600,0.9912,0.9914,0.0002,0.0002,0.0,0.0004
+frequency offset 1200 Hz,oracle (words),worst_direction,fixed Codec2 1600,0.9912,0.9652,-0.0263,-0.026,-0.0292,-0.023
+frequency offset 1200 Hz,A symmetric,both_ways,fixed Codec2 1600,0.9862,0.9566,-0.03,-0.0296,-0.0331,-0.0262
+frequency offset 1200 Hz,B directional,both_ways,fixed Codec2 1600,0.9862,0.9566,-0.03,-0.0296,-0.033,-0.0262
+frequency offset 1200 Hz,C hybrid,both_ways,fixed Codec2 1600,0.9862,0.9566,-0.03,-0.0296,-0.0332,-0.0264
+frequency offset 1200 Hz,own signal only,both_ways,fixed Codec2 1600,0.9862,0.9566,-0.03,-0.0296,-0.033,-0.0262
+frequency offset 1200 Hz,"B, three modes",both_ways,fixed Codec2 1600,0.9862,0.9616,-0.025,-0.0247,-0.0276,-0.0217
+frequency offset 1200 Hz,oracle (raw),both_ways,fixed Codec2 1600,0.9862,0.9864,0.0002,0.0002,0.0,0.0004
+frequency offset 1200 Hz,oracle (words),both_ways,fixed Codec2 1600,0.9862,0.9418,-0.045,-0.0444,-0.0497,-0.0393
+frequency offset 1200 Hz,A symmetric,words_weighted,fixed strong-code 3200,0.7048,0.6458,-0.0837,-0.059,-0.0625,-0.0556
+frequency offset 1200 Hz,B directional,words_weighted,fixed strong-code 3200,0.7048,0.6458,-0.0837,-0.059,-0.0623,-0.0554
+frequency offset 1200 Hz,C hybrid,words_weighted,fixed strong-code 3200,0.7048,0.6458,-0.0837,-0.059,-0.0624,-0.0556
+frequency offset 1200 Hz,own signal only,words_weighted,fixed strong-code 3200,0.7048,0.6458,-0.0837,-0.059,-0.0625,-0.0556
+frequency offset 1200 Hz,"B, three modes",words_weighted,fixed strong-code 3200,0.7048,0.5827,-0.1732,-0.1221,-0.1305,-0.1131
+frequency offset 1200 Hz,oracle (raw),words_weighted,fixed strong-code 3200,0.7048,0.6071,-0.1386,-0.0977,-0.1024,-0.0928
+frequency offset 1200 Hz,oracle (words),words_weighted,fixed strong-code 3200,0.7048,0.6469,-0.0821,-0.0579,-0.0612,-0.0544
+clock mismatch 50 ppm,A symmetric,usable,fixed Codec2 1600,0.9968,0.9959,-0.0009,-0.0009,-0.0013,-0.0005
+clock mismatch 50 ppm,B directional,usable,fixed Codec2 1600,0.9968,0.9959,-0.0009,-0.0009,-0.0013,-0.0005
+clock mismatch 50 ppm,C hybrid,usable,fixed Codec2 1600,0.9968,0.9959,-0.0009,-0.0009,-0.0013,-0.0005
+clock mismatch 50 ppm,own signal only,usable,fixed Codec2 1600,0.9968,0.9959,-0.0009,-0.0009,-0.0013,-0.0005
+clock mismatch 50 ppm,"B, three modes",usable,fixed Codec2 1600,0.9968,0.996,-0.0008,-0.0008,-0.0012,-0.0004
+clock mismatch 50 ppm,oracle (raw),usable,fixed Codec2 1600,0.9968,0.9968,0.0,0.0,0.0,0.0
+clock mismatch 50 ppm,oracle (words),usable,fixed Codec2 1600,0.9968,0.86,-0.1373,-0.1368,-0.1427,-0.1312
+clock mismatch 50 ppm,A symmetric,worst_direction,fixed Codec2 1600,0.995,0.9935,-0.0015,-0.0015,-0.0022,-0.0008
+clock mismatch 50 ppm,B directional,worst_direction,fixed Codec2 1600,0.995,0.9935,-0.0015,-0.0015,-0.0022,-0.0008
+clock mismatch 50 ppm,C hybrid,worst_direction,fixed Codec2 1600,0.995,0.9935,-0.0015,-0.0015,-0.0022,-0.0008
+clock mismatch 50 ppm,own signal only,worst_direction,fixed Codec2 1600,0.995,0.9935,-0.0015,-0.0015,-0.0022,-0.0008
+clock mismatch 50 ppm,"B, three modes",worst_direction,fixed Codec2 1600,0.995,0.9936,-0.0014,-0.0014,-0.0021,-0.0007
+clock mismatch 50 ppm,oracle (raw),worst_direction,fixed Codec2 1600,0.995,0.995,0.0,0.0,0.0,0.0
+clock mismatch 50 ppm,oracle (words),worst_direction,fixed Codec2 1600,0.995,0.8479,-0.1478,-0.1471,-0.154,-0.1404
+clock mismatch 50 ppm,A symmetric,both_ways,fixed Codec2 1600,0.9938,0.9918,-0.002,-0.002,-0.003,-0.0011
+clock mismatch 50 ppm,B directional,both_ways,fixed Codec2 1600,0.9938,0.9918,-0.002,-0.002,-0.003,-0.0011
+clock mismatch 50 ppm,C hybrid,both_ways,fixed Codec2 1600,0.9938,0.9918,-0.002,-0.002,-0.003,-0.0011
+clock mismatch 50 ppm,own signal only,both_ways,fixed Codec2 1600,0.9938,0.9918,-0.002,-0.002,-0.0031,-0.0011
+clock mismatch 50 ppm,"B, three modes",both_ways,fixed Codec2 1600,0.9938,0.9921,-0.0017,-0.0017,-0.0026,-0.0009
+clock mismatch 50 ppm,oracle (raw),both_ways,fixed Codec2 1600,0.9938,0.9938,0.0,0.0,0.0,0.0
+clock mismatch 50 ppm,oracle (words),both_ways,fixed Codec2 1600,0.9938,0.7944,-0.2006,-0.1994,-0.2049,-0.1936
+clock mismatch 50 ppm,A symmetric,words_weighted,fixed HD,0.7578,0.6583,-0.1313,-0.0995,-0.1055,-0.0928
+clock mismatch 50 ppm,B directional,words_weighted,fixed HD,0.7578,0.6583,-0.1313,-0.0995,-0.1059,-0.0934
+clock mismatch 50 ppm,C hybrid,words_weighted,fixed HD,0.7578,0.6583,-0.1313,-0.0995,-0.1061,-0.0933
+clock mismatch 50 ppm,own signal only,words_weighted,fixed HD,0.7578,0.6583,-0.1313,-0.0995,-0.1058,-0.0933
+clock mismatch 50 ppm,"B, three modes",words_weighted,fixed HD,0.7578,0.6145,-0.1891,-0.1433,-0.1515,-0.1355
+clock mismatch 50 ppm,oracle (raw),words_weighted,fixed HD,0.7578,0.7011,-0.0749,-0.0567,-0.0627,-0.0509
+clock mismatch 50 ppm,oracle (words),words_weighted,fixed HD,0.7578,0.7857,0.0368,0.0279,0.0253,0.0306
+missing feedback 50 %,A symmetric,usable,fixed Codec2 1600,0.8693,0.807,-0.0717,-0.0623,-0.0706,-0.0547
+missing feedback 50 %,B directional,usable,fixed Codec2 1600,0.8693,0.7962,-0.0842,-0.0732,-0.0816,-0.0655
+missing feedback 50 %,C hybrid,usable,fixed Codec2 1600,0.8693,0.8054,-0.0736,-0.064,-0.072,-0.0568
+missing feedback 50 %,own signal only,usable,fixed Codec2 1600,0.8693,0.7838,-0.0984,-0.0855,-0.0936,-0.078
+missing feedback 50 %,"B, three modes",usable,fixed Codec2 1600,0.8693,0.8359,-0.0385,-0.0335,-0.0387,-0.0285
+missing feedback 50 %,oracle (raw),usable,fixed Codec2 1600,0.8693,0.8695,0.0002,0.0001,0.0,0.0003
+missing feedback 50 %,oracle (words),usable,fixed Codec2 1600,0.8693,0.81,-0.0682,-0.0593,-0.0643,-0.0543
+missing feedback 50 %,A symmetric,worst_direction,fixed Codec2 1600,0.855,0.7888,-0.0774,-0.0662,-0.0762,-0.0571
+missing feedback 50 %,B directional,worst_direction,fixed Codec2 1600,0.855,0.7784,-0.0896,-0.0766,-0.0862,-0.067
+missing feedback 50 %,C hybrid,worst_direction,fixed Codec2 1600,0.855,0.7868,-0.0798,-0.0683,-0.0785,-0.0585
+missing feedback 50 %,own signal only,worst_direction,fixed Codec2 1600,0.855,0.7625,-0.1082,-0.0925,-0.1021,-0.0837
+missing feedback 50 %,"B, three modes",worst_direction,fixed Codec2 1600,0.855,0.8193,-0.0418,-0.0358,-0.042,-0.03
+missing feedback 50 %,oracle (raw),worst_direction,fixed Codec2 1600,0.855,0.8552,0.0002,0.0002,0.0,0.0005
+missing feedback 50 %,oracle (words),worst_direction,fixed Codec2 1600,0.855,0.791,-0.0749,-0.064,-0.0715,-0.0579
+missing feedback 50 %,A symmetric,both_ways,fixed Codec2 1600,0.812,0.7303,-0.1006,-0.0817,-0.0903,-0.0737
+missing feedback 50 %,B directional,both_ways,fixed Codec2 1600,0.812,0.7162,-0.118,-0.0958,-0.1048,-0.0868
+missing feedback 50 %,C hybrid,both_ways,fixed Codec2 1600,0.812,0.7285,-0.1029,-0.0836,-0.0925,-0.0751
+missing feedback 50 %,own signal only,both_ways,fixed Codec2 1600,0.812,0.6942,-0.1451,-0.1179,-0.1268,-0.1094
+missing feedback 50 %,"B, three modes",both_ways,fixed Codec2 1600,0.812,0.7632,-0.0601,-0.0488,-0.0567,-0.0416
+missing feedback 50 %,oracle (raw),both_ways,fixed Codec2 1600,0.812,0.8123,0.0003,0.0003,0.0,0.0006
+missing feedback 50 %,oracle (words),both_ways,fixed Codec2 1600,0.812,0.7409,-0.0876,-0.0712,-0.0767,-0.0658
+missing feedback 50 %,A symmetric,words_weighted,fixed HD,0.7459,0.6207,-0.1678,-0.1252,-0.132,-0.1179
+missing feedback 50 %,B directional,words_weighted,fixed HD,0.7459,0.6314,-0.1535,-0.1145,-0.1213,-0.1074
+missing feedback 50 %,C hybrid,words_weighted,fixed HD,0.7459,0.6243,-0.163,-0.1216,-0.1286,-0.1141
+missing feedback 50 %,own signal only,words_weighted,fixed HD,0.7459,0.7239,-0.0295,-0.022,-0.0255,-0.0183
+missing feedback 50 %,"B, three modes",words_weighted,fixed HD,0.7459,0.4599,-0.3835,-0.2861,-0.2987,-0.2726
+missing feedback 50 %,oracle (raw),words_weighted,fixed HD,0.7459,0.7166,-0.0393,-0.0293,-0.0347,-0.0242
+missing feedback 50 %,oracle (words),words_weighted,fixed HD,0.7459,0.7715,0.0343,0.0256,0.0223,0.0289
+missing feedback 100 %,A symmetric,usable,fixed Codec2 1600,0.8649,0.814,-0.0588,-0.0509,-0.0577,-0.0445
+missing feedback 100 %,B directional,usable,fixed Codec2 1600,0.8649,0.814,-0.0588,-0.0509,-0.0579,-0.0445
+missing feedback 100 %,C hybrid,usable,fixed Codec2 1600,0.8649,0.814,-0.0588,-0.0509,-0.0577,-0.0444
+missing feedback 100 %,own signal only,usable,fixed Codec2 1600,0.8649,0.7782,-0.1002,-0.0867,-0.0953,-0.0783
+missing feedback 100 %,"B, three modes",usable,fixed Codec2 1600,0.8649,0.8649,0.0,0.0,0.0,0.0
+missing feedback 100 %,oracle (raw),usable,fixed Codec2 1600,0.8649,0.8649,0.0001,0.0,0.0,0.0001
+missing feedback 100 %,oracle (words),usable,fixed Codec2 1600,0.8649,0.8064,-0.0676,-0.0585,-0.0661,-0.051
+missing feedback 100 %,A symmetric,worst_direction,fixed Codec2 1600,0.8464,0.7921,-0.0642,-0.0543,-0.0625,-0.0468
+missing feedback 100 %,B directional,worst_direction,fixed Codec2 1600,0.8464,0.7921,-0.0642,-0.0543,-0.0624,-0.0464
+missing feedback 100 %,C hybrid,worst_direction,fixed Codec2 1600,0.8464,0.7921,-0.0642,-0.0543,-0.0622,-0.0473
+missing feedback 100 %,own signal only,worst_direction,fixed Codec2 1600,0.8464,0.7541,-0.1091,-0.0923,-0.1037,-0.0825
+missing feedback 100 %,"B, three modes",worst_direction,fixed Codec2 1600,0.8464,0.8464,0.0,0.0,0.0,0.0
+missing feedback 100 %,oracle (raw),worst_direction,fixed Codec2 1600,0.8464,0.8464,0.0,0.0,0.0,0.0
+missing feedback 100 %,oracle (words),worst_direction,fixed Codec2 1600,0.8464,0.7881,-0.0688,-0.0583,-0.066,-0.0513
+missing feedback 100 %,A symmetric,both_ways,fixed Codec2 1600,0.8066,0.7424,-0.0796,-0.0642,-0.073,-0.0558
+missing feedback 100 %,B directional,both_ways,fixed Codec2 1600,0.8066,0.7424,-0.0796,-0.0642,-0.0724,-0.0557
+missing feedback 100 %,C hybrid,both_ways,fixed Codec2 1600,0.8066,0.7424,-0.0796,-0.0642,-0.073,-0.0559
+missing feedback 100 %,own signal only,both_ways,fixed Codec2 1600,0.8066,0.6861,-0.1494,-0.1205,-0.1322,-0.1094
+missing feedback 100 %,"B, three modes",both_ways,fixed Codec2 1600,0.8066,0.8066,0.0,0.0,0.0,0.0
+missing feedback 100 %,oracle (raw),both_ways,fixed Codec2 1600,0.8066,0.8066,0.0001,0.0001,0.0,0.0002
+missing feedback 100 %,oracle (words),both_ways,fixed Codec2 1600,0.8066,0.7365,-0.0869,-0.0701,-0.0794,-0.0619
+missing feedback 100 %,A symmetric,words_weighted,fixed HD,0.7415,0.538,-0.2745,-0.2036,-0.216,-0.1905
+missing feedback 100 %,B directional,words_weighted,fixed HD,0.7415,0.538,-0.2745,-0.2036,-0.2161,-0.1905
+missing feedback 100 %,C hybrid,words_weighted,fixed HD,0.7415,0.538,-0.2745,-0.2036,-0.2159,-0.1907
+missing feedback 100 %,own signal only,words_weighted,fixed HD,0.7415,0.7169,-0.0333,-0.0247,-0.0283,-0.0211
+missing feedback 100 %,"B, three modes",words_weighted,fixed HD,0.7415,0.2452,-0.6693,-0.4963,-0.5194,-0.4727
+missing feedback 100 %,oracle (raw),words_weighted,fixed HD,0.7415,0.7116,-0.0404,-0.03,-0.0366,-0.0237
+missing feedback 100 %,oracle (words),words_weighted,fixed HD,0.7415,0.7666,0.0337,0.025,0.0224,0.0278
+delayed feedback,A symmetric,usable,fixed Codec2 1600,0.86,0.7869,-0.085,-0.0731,-0.0795,-0.0672
+delayed feedback,B directional,usable,fixed Codec2 1600,0.86,0.7703,-0.1042,-0.0896,-0.0969,-0.0826
+delayed feedback,C hybrid,usable,fixed Codec2 1600,0.86,0.7785,-0.0948,-0.0815,-0.0885,-0.0747
+delayed feedback,own signal only,usable,fixed Codec2 1600,0.86,0.7605,-0.1156,-0.0994,-0.1078,-0.0917
+delayed feedback,"B, three modes",usable,fixed Codec2 1600,0.86,0.8131,-0.0545,-0.0469,-0.0518,-0.042
+delayed feedback,oracle (raw),usable,fixed Codec2 1600,0.86,0.8601,0.0002,0.0001,0.0,0.0003
+delayed feedback,oracle (words),usable,fixed Codec2 1600,0.86,0.7889,-0.0826,-0.0711,-0.0775,-0.0643
+delayed feedback,A symmetric,worst_direction,fixed Codec2 1600,0.8404,0.7633,-0.0917,-0.0771,-0.0852,-0.07
+delayed feedback,B directional,worst_direction,fixed Codec2 1600,0.8404,0.7487,-0.1091,-0.0917,-0.1012,-0.0833
+delayed feedback,C hybrid,worst_direction,fixed Codec2 1600,0.8404,0.7559,-0.1005,-0.0845,-0.0931,-0.0763
+delayed feedback,own signal only,worst_direction,fixed Codec2 1600,0.8404,0.7355,-0.1248,-0.1049,-0.115,-0.095
+delayed feedback,"B, three modes",worst_direction,fixed Codec2 1600,0.8404,0.7946,-0.0545,-0.0458,-0.0522,-0.0396
+delayed feedback,oracle (raw),worst_direction,fixed Codec2 1600,0.8404,0.8405,0.0001,0.0001,0.0,0.0003
+delayed feedback,oracle (words),worst_direction,fixed Codec2 1600,0.8404,0.7676,-0.0866,-0.0728,-0.081,-0.0655
+delayed feedback,A symmetric,both_ways,fixed Codec2 1600,0.7944,0.6936,-0.1268,-0.1007,-0.1093,-0.0921
+delayed feedback,B directional,both_ways,fixed Codec2 1600,0.7944,0.6764,-0.1485,-0.118,-0.1274,-0.1088
+delayed feedback,C hybrid,both_ways,fixed Codec2 1600,0.7944,0.6838,-0.1392,-0.1106,-0.1203,-0.1018
+delayed feedback,own signal only,both_ways,fixed Codec2 1600,0.7944,0.6532,-0.1777,-0.1412,-0.1519,-0.1298
+delayed feedback,"B, three modes",both_ways,fixed Codec2 1600,0.7944,0.7299,-0.0812,-0.0645,-0.0733,-0.0566
+delayed feedback,oracle (raw),both_ways,fixed Codec2 1600,0.7944,0.7946,0.0003,0.0002,0.0,0.0005
+delayed feedback,oracle (words),both_ways,fixed Codec2 1600,0.7944,0.7072,-0.1097,-0.0871,-0.0952,-0.08
+delayed feedback,A symmetric,words_weighted,fixed HD,0.7117,0.5916,-0.1687,-0.1201,-0.1275,-0.1124
+delayed feedback,B directional,words_weighted,fixed HD,0.7117,0.6106,-0.1421,-0.1011,-0.1065,-0.0954
+delayed feedback,C hybrid,words_weighted,fixed HD,0.7117,0.6022,-0.1538,-0.1094,-0.1157,-0.1034
+delayed feedback,own signal only,words_weighted,fixed HD,0.7117,0.6902,-0.0302,-0.0215,-0.0255,-0.0175
+delayed feedback,"B, three modes",words_weighted,fixed HD,0.7117,0.4441,-0.3759,-0.2675,-0.2795,-0.2546
+delayed feedback,oracle (raw),words_weighted,fixed HD,0.7117,0.6798,-0.0448,-0.0319,-0.0372,-0.0265
+delayed feedback,oracle (words),words_weighted,fixed HD,0.7117,0.7421,0.0427,0.0304,0.027,0.0341
+corrupted feedback 20 %,A symmetric,usable,fixed Codec2 1600,0.8795,0.809,-0.0801,-0.0705,-0.0754,-0.0654
+corrupted feedback 20 %,B directional,usable,fixed Codec2 1600,0.8795,0.7941,-0.097,-0.0853,-0.0917,-0.0789
+corrupted feedback 20 %,C hybrid,usable,fixed Codec2 1600,0.8795,0.8055,-0.0841,-0.074,-0.0797,-0.0686
+corrupted feedback 20 %,own signal only,usable,fixed Codec2 1600,0.8795,0.7846,-0.1079,-0.0949,-0.1021,-0.087
+corrupted feedback 20 %,"B, three modes",usable,fixed Codec2 1600,0.8795,0.8298,-0.0565,-0.0497,-0.0551,-0.0445
+corrupted feedback 20 %,oracle (raw),usable,fixed Codec2 1600,0.8795,0.8795,0.0001,0.0,0.0,0.0001
+corrupted feedback 20 %,oracle (words),usable,fixed Codec2 1600,0.8795,0.8103,-0.0786,-0.0691,-0.0755,-0.0625
+corrupted feedback 20 %,A symmetric,worst_direction,fixed Codec2 1600,0.8556,0.7809,-0.0873,-0.0747,-0.0813,-0.0686
+corrupted feedback 20 %,B directional,worst_direction,fixed Codec2 1600,0.8556,0.766,-0.1047,-0.0895,-0.0964,-0.0824
+corrupted feedback 20 %,C hybrid,worst_direction,fixed Codec2 1600,0.8556,0.7781,-0.0905,-0.0774,-0.0841,-0.0712
+corrupted feedback 20 %,own signal only,worst_direction,fixed Codec2 1600,0.8556,0.7561,-0.1162,-0.0994,-0.1086,-0.0909
+corrupted feedback 20 %,"B, three modes",worst_direction,fixed Codec2 1600,0.8556,0.805,-0.059,-0.0505,-0.0578,-0.0437
+corrupted feedback 20 %,oracle (raw),worst_direction,fixed Codec2 1600,0.8556,0.8556,0.0,0.0,0.0,0.0
+corrupted feedback 20 %,oracle (words),worst_direction,fixed Codec2 1600,0.8556,0.7849,-0.0826,-0.0706,-0.0779,-0.0631
+corrupted feedback 20 %,A symmetric,both_ways,fixed Codec2 1600,0.8168,0.7183,-0.1206,-0.0985,-0.106,-0.091
+corrupted feedback 20 %,B directional,both_ways,fixed Codec2 1600,0.8168,0.7009,-0.1419,-0.1159,-0.1235,-0.1078
+corrupted feedback 20 %,C hybrid,both_ways,fixed Codec2 1600,0.8168,0.7134,-0.1266,-0.1034,-0.1115,-0.0955
+corrupted feedback 20 %,own signal only,both_ways,fixed Codec2 1600,0.8168,0.6814,-0.1657,-0.1354,-0.1455,-0.1257
+corrupted feedback 20 %,"B, three modes",both_ways,fixed Codec2 1600,0.8168,0.7455,-0.0872,-0.0713,-0.0782,-0.0649
+corrupted feedback 20 %,oracle (raw),both_ways,fixed Codec2 1600,0.8168,0.8168,0.0001,0.0001,0.0,0.0002
+corrupted feedback 20 %,oracle (words),both_ways,fixed Codec2 1600,0.8168,0.7316,-0.1042,-0.0851,-0.0919,-0.078
+corrupted feedback 20 %,A symmetric,words_weighted,fixed HD,0.7404,0.6294,-0.1499,-0.111,-0.119,-0.1029
+corrupted feedback 20 %,B directional,words_weighted,fixed HD,0.7404,0.6416,-0.1335,-0.0988,-0.1059,-0.0916
+corrupted feedback 20 %,C hybrid,words_weighted,fixed HD,0.7404,0.634,-0.1437,-0.1064,-0.1135,-0.0994
+corrupted feedback 20 %,own signal only,words_weighted,fixed HD,0.7404,0.7171,-0.0315,-0.0234,-0.0275,-0.0191
+corrupted feedback 20 %,"B, three modes",words_weighted,fixed HD,0.7404,0.497,-0.3288,-0.2434,-0.2581,-0.2285
+corrupted feedback 20 %,oracle (raw),words_weighted,fixed HD,0.7404,0.7031,-0.0504,-0.0374,-0.0434,-0.0311
+corrupted feedback 20 %,oracle (words),words_weighted,fixed HD,0.7404,0.7679,0.0371,0.0275,0.024,0.0308
+simultaneous changes,A symmetric,usable,fixed Codec2 1600,0.9891,0.7564,-0.2353,-0.2328,-0.2374,-0.2282
+simultaneous changes,B directional,usable,fixed Codec2 1600,0.9891,0.7202,-0.2719,-0.2689,-0.274,-0.2634
+simultaneous changes,C hybrid,usable,fixed Codec2 1600,0.9891,0.7551,-0.2366,-0.234,-0.2386,-0.2295
+simultaneous changes,own signal only,usable,fixed Codec2 1600,0.9891,0.7338,-0.2581,-0.2553,-0.2605,-0.25
+simultaneous changes,"B, three modes",usable,fixed Codec2 1600,0.9891,0.9074,-0.0826,-0.0817,-0.0877,-0.0755
+simultaneous changes,oracle (raw),usable,fixed Codec2 1600,0.9891,0.9891,0.0,0.0,0.0,0.0
+simultaneous changes,oracle (words),usable,fixed Codec2 1600,0.9891,0.841,-0.1497,-0.1481,-0.1539,-0.1428
+simultaneous changes,A symmetric,worst_direction,fixed Codec2 1600,0.9848,0.7402,-0.2485,-0.2447,-0.2513,-0.238
+simultaneous changes,B directional,worst_direction,fixed Codec2 1600,0.9848,0.7032,-0.286,-0.2816,-0.2879,-0.2755
+simultaneous changes,C hybrid,worst_direction,fixed Codec2 1600,0.9848,0.7382,-0.2505,-0.2467,-0.2538,-0.2397
+simultaneous changes,own signal only,worst_direction,fixed Codec2 1600,0.9848,0.714,-0.275,-0.2709,-0.2777,-0.2639
+simultaneous changes,"B, three modes",worst_direction,fixed Codec2 1600,0.9848,0.8946,-0.0916,-0.0902,-0.0976,-0.0826
+simultaneous changes,oracle (raw),worst_direction,fixed Codec2 1600,0.9848,0.9848,0.0,0.0,0.0,0.0
+simultaneous changes,oracle (words),worst_direction,fixed Codec2 1600,0.9848,0.824,-0.1633,-0.1608,-0.1684,-0.1538
+simultaneous changes,A symmetric,both_ways,fixed Codec2 1600,0.9763,0.6597,-0.3242,-0.3165,-0.3251,-0.3073
+simultaneous changes,B directional,both_ways,fixed Codec2 1600,0.9763,0.6118,-0.3733,-0.3644,-0.3725,-0.3566
+simultaneous changes,C hybrid,both_ways,fixed Codec2 1600,0.9763,0.6575,-0.3266,-0.3188,-0.3281,-0.3101
+simultaneous changes,own signal only,both_ways,fixed Codec2 1600,0.9763,0.623,-0.3619,-0.3533,-0.3612,-0.3452
+simultaneous changes,"B, three modes",both_ways,fixed Codec2 1600,0.9763,0.8485,-0.1309,-0.1278,-0.1366,-0.1191
+simultaneous changes,oracle (raw),both_ways,fixed Codec2 1600,0.9763,0.9763,0.0,0.0,0.0,0.0
+simultaneous changes,oracle (words),both_ways,fixed Codec2 1600,0.9763,0.7797,-0.2013,-0.1966,-0.2031,-0.1904
+simultaneous changes,A symmetric,words_weighted,fixed long range,0.5196,0.5542,0.0666,0.0346,0.0318,0.0375
+simultaneous changes,B directional,words_weighted,fixed long range,0.5196,0.5304,0.0208,0.0108,0.0076,0.014
+simultaneous changes,C hybrid,words_weighted,fixed long range,0.5196,0.5534,0.0649,0.0337,0.0308,0.0368
+simultaneous changes,own signal only,words_weighted,fixed long range,0.5196,0.6291,0.2107,0.1095,0.1065,0.1125
+simultaneous changes,"B, three modes",words_weighted,fixed long range,0.5196,0.3531,-0.3205,-0.1665,-0.1708,-0.1623
+simultaneous changes,oracle (raw),words_weighted,fixed long range,0.5196,0.6046,0.1636,0.085,0.08,0.0902
+simultaneous changes,oracle (words),words_weighted,fixed long range,0.5196,0.6806,0.3097,0.161,0.1592,0.1626
+reboot of either radio,A symmetric,usable,fixed HD,0.9638,0.9638,0.0,0.0,0.0,0.0
+reboot of either radio,B directional,usable,fixed HD,0.9638,0.9638,0.0,0.0,0.0,0.0
+reboot of either radio,C hybrid,usable,fixed HD,0.9638,0.9638,0.0,0.0,0.0,0.0
+reboot of either radio,own signal only,usable,fixed HD,0.9638,0.9638,0.0,0.0,0.0,0.0
+reboot of either radio,"B, three modes",usable,fixed HD,0.9638,0.9638,0.0,0.0,0.0,0.0
+reboot of either radio,oracle (raw),usable,fixed HD,0.9638,0.9638,0.0,0.0,0.0,0.0
+reboot of either radio,oracle (words),usable,fixed HD,0.9638,0.9638,0.0,0.0,0.0,0.0
+reboot of either radio,A symmetric,worst_direction,fixed HD,0.9524,0.9524,0.0,0.0,0.0,0.0
+reboot of either radio,B directional,worst_direction,fixed HD,0.9524,0.9524,0.0,0.0,0.0,0.0
+reboot of either radio,C hybrid,worst_direction,fixed HD,0.9524,0.9524,0.0,0.0,0.0,0.0
+reboot of either radio,own signal only,worst_direction,fixed HD,0.9524,0.9524,0.0,0.0,0.0,0.0
+reboot of either radio,"B, three modes",worst_direction,fixed HD,0.9524,0.9524,0.0,0.0,0.0,0.0
+reboot of either radio,oracle (raw),worst_direction,fixed HD,0.9524,0.9524,0.0,0.0,0.0,0.0
+reboot of either radio,oracle (words),worst_direction,fixed HD,0.9524,0.9524,0.0,0.0,0.0,0.0
+reboot of either radio,A symmetric,both_ways,fixed HD,0.9382,0.9382,0.0,0.0,0.0,0.0
+reboot of either radio,B directional,both_ways,fixed HD,0.9382,0.9382,0.0,0.0,0.0,0.0
+reboot of either radio,C hybrid,both_ways,fixed HD,0.9382,0.9382,0.0,0.0,0.0,0.0
+reboot of either radio,own signal only,both_ways,fixed HD,0.9382,0.9382,0.0,0.0,0.0,0.0
+reboot of either radio,"B, three modes",both_ways,fixed HD,0.9382,0.9382,0.0,0.0,0.0,0.0
+reboot of either radio,oracle (raw),both_ways,fixed HD,0.9382,0.9382,0.0,0.0,0.0,0.0
+reboot of either radio,oracle (words),both_ways,fixed HD,0.9382,0.9382,0.0,0.0,0.0,0.0
+reboot of either radio,A symmetric,words_weighted,fixed HD,0.964,0.9018,-0.0645,-0.0622,-0.0652,-0.0591
+reboot of either radio,B directional,words_weighted,fixed HD,0.964,0.9116,-0.0543,-0.0524,-0.0551,-0.0496
+reboot of either radio,C hybrid,words_weighted,fixed HD,0.964,0.9031,-0.0631,-0.0609,-0.0639,-0.0579
+reboot of either radio,own signal only,words_weighted,fixed HD,0.964,0.9568,-0.0075,-0.0072,-0.0083,-0.0061
+reboot of either radio,"B, three modes",words_weighted,fixed HD,0.964,0.828,-0.141,-0.1359,-0.1407,-0.1311
+reboot of either radio,oracle (raw),words_weighted,fixed HD,0.964,0.964,0.0,0.0,0.0,0.0
+reboot of either radio,oracle (words),words_weighted,fixed HD,0.964,0.964,0.0,0.0,0.0,0.0
+"long silence, then PTT",A symmetric,usable,fixed Codec2 1600,0.9947,0.8612,-0.1342,-0.1334,-0.1398,-0.1271
+"long silence, then PTT",B directional,usable,fixed Codec2 1600,0.9947,0.8612,-0.1342,-0.1334,-0.1394,-0.1272
+"long silence, then PTT",C hybrid,usable,fixed Codec2 1600,0.9947,0.8612,-0.1342,-0.1334,-0.1397,-0.1272
+"long silence, then PTT",own signal only,usable,fixed Codec2 1600,0.9947,0.8612,-0.1342,-0.1334,-0.1397,-0.1275
+"long silence, then PTT","B, three modes",usable,fixed Codec2 1600,0.9947,0.9947,0.0,0.0,0.0,0.0
+"long silence, then PTT",oracle (raw),usable,fixed Codec2 1600,0.9947,0.9947,0.0,0.0,0.0,0.0
+"long silence, then PTT",oracle (words),usable,fixed Codec2 1600,0.9947,0.8819,-0.1134,-0.1128,-0.1183,-0.1067
+"long silence, then PTT",A symmetric,worst_direction,fixed Codec2 1600,0.9902,0.8395,-0.1522,-0.1507,-0.1594,-0.1424
+"long silence, then PTT",B directional,worst_direction,fixed Codec2 1600,0.9902,0.8395,-0.1522,-0.1507,-0.1593,-0.1422
+"long silence, then PTT",C hybrid,worst_direction,fixed Codec2 1600,0.9902,0.8395,-0.1522,-0.1507,-0.1594,-0.1423
+"long silence, then PTT",own signal only,worst_direction,fixed Codec2 1600,0.9902,0.8395,-0.1522,-0.1507,-0.1592,-0.1422
+"long silence, then PTT","B, three modes",worst_direction,fixed Codec2 1600,0.9902,0.9902,0.0,0.0,0.0,0.0
+"long silence, then PTT",oracle (raw),worst_direction,fixed Codec2 1600,0.9902,0.9902,0.0,0.0,0.0,0.0
+"long silence, then PTT",oracle (words),worst_direction,fixed Codec2 1600,0.9902,0.8646,-0.1268,-0.1256,-0.1327,-0.1184
+"long silence, then PTT",A symmetric,both_ways,fixed Codec2 1600,0.9868,0.799,-0.1903,-0.1878,-0.1994,-0.177
+"long silence, then PTT",B directional,both_ways,fixed Codec2 1600,0.9868,0.799,-0.1903,-0.1878,-0.199,-0.1764
+"long silence, then PTT",C hybrid,both_ways,fixed Codec2 1600,0.9868,0.799,-0.1903,-0.1878,-0.1996,-0.1769
+"long silence, then PTT",own signal only,both_ways,fixed Codec2 1600,0.9868,0.799,-0.1903,-0.1878,-0.1987,-0.1764
+"long silence, then PTT","B, three modes",both_ways,fixed Codec2 1600,0.9868,0.9868,0.0,0.0,0.0,0.0
+"long silence, then PTT",oracle (raw),both_ways,fixed Codec2 1600,0.9868,0.9868,0.0,0.0,0.0,0.0
+"long silence, then PTT",oracle (words),both_ways,fixed Codec2 1600,0.9868,0.8342,-0.1547,-0.1526,-0.16,-0.1454
+"long silence, then PTT",A symmetric,words_weighted,fixed HD,0.5965,0.634,0.0629,0.0375,0.0314,0.0443
+"long silence, then PTT",B directional,words_weighted,fixed HD,0.5965,0.634,0.0629,0.0375,0.0308,0.0441
+"long silence, then PTT",C hybrid,words_weighted,fixed HD,0.5965,0.634,0.0629,0.0375,0.0311,0.044
+"long silence, then PTT",own signal only,words_weighted,fixed HD,0.5965,0.7317,0.2267,0.1352,0.1292,0.1411
+"long silence, then PTT","B, three modes",words_weighted,fixed HD,0.5965,0.3548,-0.4052,-0.2417,-0.2474,-0.2359
+"long silence, then PTT",oracle (raw),words_weighted,fixed HD,0.5965,0.71,0.1904,0.1136,0.1095,0.118
+"long silence, then PTT",oracle (words),words_weighted,fixed HD,0.5965,0.7707,0.2921,0.1742,0.1694,0.1789
+complete loss and recovery,A symmetric,usable,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+complete loss and recovery,B directional,usable,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+complete loss and recovery,C hybrid,usable,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+complete loss and recovery,own signal only,usable,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+complete loss and recovery,"B, three modes",usable,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+complete loss and recovery,oracle (raw),usable,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+complete loss and recovery,oracle (words),usable,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+complete loss and recovery,A symmetric,worst_direction,fixed HD,0.7806,0.7806,0.0,0.0,0.0,0.0
+complete loss and recovery,B directional,worst_direction,fixed HD,0.7806,0.7806,0.0,0.0,0.0,0.0
+complete loss and recovery,C hybrid,worst_direction,fixed HD,0.7806,0.7806,0.0,0.0,0.0,0.0
+complete loss and recovery,own signal only,worst_direction,fixed HD,0.7806,0.7806,0.0,0.0,0.0,0.0
+complete loss and recovery,"B, three modes",worst_direction,fixed HD,0.7806,0.7806,0.0,0.0,0.0,0.0
+complete loss and recovery,oracle (raw),worst_direction,fixed HD,0.7806,0.7806,0.0,0.0,0.0,0.0
+complete loss and recovery,oracle (words),worst_direction,fixed HD,0.7806,0.7806,0.0,0.0,0.0,0.0
+complete loss and recovery,A symmetric,both_ways,fixed HD,0.783,0.783,0.0,0.0,0.0,0.0
+complete loss and recovery,B directional,both_ways,fixed HD,0.783,0.783,0.0,0.0,0.0,0.0
+complete loss and recovery,C hybrid,both_ways,fixed HD,0.783,0.783,0.0,0.0,0.0,0.0
+complete loss and recovery,own signal only,both_ways,fixed HD,0.783,0.783,0.0,0.0,0.0,0.0
+complete loss and recovery,"B, three modes",both_ways,fixed HD,0.783,0.783,0.0,0.0,0.0,0.0
+complete loss and recovery,oracle (raw),both_ways,fixed HD,0.783,0.783,0.0,0.0,0.0,0.0
+complete loss and recovery,oracle (words),both_ways,fixed HD,0.783,0.783,0.0,0.0,0.0,0.0
+complete loss and recovery,A symmetric,words_weighted,fixed HD,0.7949,0.7527,-0.053,-0.0422,-0.0439,-0.0403
+complete loss and recovery,B directional,words_weighted,fixed HD,0.7949,0.7529,-0.0528,-0.042,-0.0436,-0.0402
+complete loss and recovery,C hybrid,words_weighted,fixed HD,0.7949,0.7529,-0.0529,-0.042,-0.0437,-0.0401
+complete loss and recovery,own signal only,words_weighted,fixed HD,0.7949,0.7865,-0.0105,-0.0084,-0.0094,-0.0073
+complete loss and recovery,"B, three modes",words_weighted,fixed HD,0.7949,0.6671,-0.1608,-0.1278,-0.1313,-0.1239
+complete loss and recovery,oracle (raw),words_weighted,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+complete loss and recovery,oracle (words),words_weighted,fixed HD,0.7949,0.7949,0.0,0.0,0.0,0.0
+one direction dead,A symmetric,usable,fixed HD,0.5,0.5,0.0,0.0,0.0,0.0
+one direction dead,B directional,usable,fixed HD,0.5,0.5,0.0,0.0,0.0,0.0
+one direction dead,C hybrid,usable,fixed HD,0.5,0.5,0.0,0.0,0.0,0.0
+one direction dead,own signal only,usable,fixed HD,0.5,0.5,0.0,0.0,0.0,0.0
+one direction dead,"B, three modes",usable,fixed HD,0.5,0.4994,-0.0011,-0.0006,-0.0009,-0.0003
+one direction dead,oracle (raw),usable,fixed HD,0.5,0.5,0.0,0.0,0.0,0.0
+one direction dead,oracle (words),usable,fixed HD,0.5,0.5,0.0,0.0,0.0,0.0
+one direction dead,A symmetric,worst_direction,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,B directional,worst_direction,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,C hybrid,worst_direction,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,own signal only,worst_direction,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,"B, three modes",worst_direction,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,oracle (raw),worst_direction,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,oracle (words),worst_direction,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,A symmetric,both_ways,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,B directional,both_ways,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,C hybrid,both_ways,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,own signal only,both_ways,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,"B, three modes",both_ways,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,oracle (raw),both_ways,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,oracle (words),both_ways,fixed HD,0.0,0.0,0.0,0.0,0.0,0.0
+one direction dead,A symmetric,words_weighted,fixed HD,0.5009,0.3311,-0.339,-0.1698,-0.1722,-0.1674
+one direction dead,B directional,words_weighted,fixed HD,0.5009,0.3311,-0.339,-0.1698,-0.1723,-0.1674
+one direction dead,C hybrid,words_weighted,fixed HD,0.5009,0.3311,-0.339,-0.1698,-0.1721,-0.1674
+one direction dead,own signal only,words_weighted,fixed HD,0.5009,0.3311,-0.339,-0.1698,-0.1722,-0.1673
+one direction dead,"B, three modes",words_weighted,fixed HD,0.5009,0.1419,-0.7168,-0.359,-0.3641,-0.3539
+one direction dead,oracle (raw),words_weighted,fixed HD,0.5009,0.5009,0.0,0.0,0.0,0.0
+one direction dead,oracle (words),words_weighted,fixed HD,0.5009,0.5009,0.0,0.0,0.0,0.0
+one FP3 peer,A symmetric,usable,fixed HD,0.8364,0.8217,-0.0176,-0.0147,-0.0169,-0.0124
+one FP3 peer,B directional,usable,fixed HD,0.8364,0.8217,-0.0176,-0.0147,-0.0168,-0.0125
+one FP3 peer,C hybrid,usable,fixed HD,0.8364,0.8217,-0.0176,-0.0147,-0.0171,-0.0125
+one FP3 peer,own signal only,usable,fixed HD,0.8364,0.8221,-0.017,-0.0142,-0.0163,-0.0122
+one FP3 peer,"B, three modes",usable,fixed HD,0.8364,0.8217,-0.0176,-0.0147,-0.0169,-0.0124
+one FP3 peer,A symmetric,worst_direction,fixed HD,0.815,0.797,-0.0222,-0.0181,-0.0233,-0.0128
+one FP3 peer,B directional,worst_direction,fixed HD,0.815,0.797,-0.0222,-0.0181,-0.0235,-0.0132
+one FP3 peer,C hybrid,worst_direction,fixed HD,0.815,0.797,-0.0222,-0.0181,-0.0232,-0.013
+one FP3 peer,own signal only,worst_direction,fixed HD,0.815,0.7979,-0.021,-0.0171,-0.0222,-0.0121
+one FP3 peer,"B, three modes",worst_direction,fixed HD,0.815,0.797,-0.0222,-0.0181,-0.0234,-0.0129
+one FP3 peer,A symmetric,both_ways,fixed HD,0.7669,0.754,-0.0168,-0.0129,-0.0152,-0.0107
+one FP3 peer,B directional,both_ways,fixed HD,0.7669,0.754,-0.0168,-0.0129,-0.0152,-0.0107
+one FP3 peer,C hybrid,both_ways,fixed HD,0.7669,0.754,-0.0168,-0.0129,-0.0153,-0.0107
+one FP3 peer,own signal only,both_ways,fixed HD,0.7669,0.7547,-0.0158,-0.0121,-0.0136,-0.0105
+one FP3 peer,"B, three modes",both_ways,fixed HD,0.7669,0.754,-0.0168,-0.0129,-0.0152,-0.0107
+one FP3 peer,A symmetric,words_weighted,fixed HD,0.8363,0.8214,-0.0177,-0.0148,-0.0171,-0.0127
+one FP3 peer,B directional,words_weighted,fixed HD,0.8363,0.8214,-0.0177,-0.0148,-0.0171,-0.0127
+one FP3 peer,C hybrid,words_weighted,fixed HD,0.8363,0.8214,-0.0177,-0.0148,-0.0171,-0.0125
+one FP3 peer,own signal only,words_weighted,fixed HD,0.8363,0.8219,-0.0172,-0.0144,-0.0164,-0.0124
+one FP3 peer,"B, three modes",words_weighted,fixed HD,0.8363,0.8214,-0.0177,-0.0148,-0.0171,-0.0126

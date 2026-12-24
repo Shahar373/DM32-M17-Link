@@ -1,0 +1,4 @@
+# tests and simulation; bench/speech.py also needs pystoi and soundfile, bench/plots.py matplotlib
+numpy==2.5.5
+scipy==1.18.1
+pytest
