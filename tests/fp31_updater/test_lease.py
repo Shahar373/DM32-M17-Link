@@ -342,3 +342,12 @@ def test_get_info_against_the_simulated_tnc():
     assert info["capabilities"] and info["profile"] is not None
     assert postcheck.judge(info, {"callsign": info["callsign"] or "X"}, {"capabilities": []})[0] == (
         "verified" if info["callsign"] else "unknown")
+
+
+def test_the_client_as_the_coordinators_participants_use_it(tmp_path):
+    """tests/fp31_integration/participants.py: no state folder, and the lease is called to give the cable back."""
+    m = Model(tmp_path / "locks")
+    held = lease.GatewayLease(m).acquire(PORT, "test")
+    assert m.calls.count("release") == 1
+    held()
+    assert "resume" in m.calls and m.state_ == "gateway"

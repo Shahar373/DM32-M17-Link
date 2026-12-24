@@ -49,6 +49,8 @@ class Lease:
     def release(self, resume=True):
         return self._release(resume)
 
+    __call__ = release          # the shape the first client had; the coordinator's acceptance participants use it
+
 
 class _Held:
     """The lock on the port in one or more directories, all or none, with the generation in each sidecar."""
@@ -195,9 +197,11 @@ def _grant(s):
 class GatewayLease:
     managed = True
 
-    def __init__(self, client, state_dir, extra_dirs=(), sleep=time.sleep):
+    def __init__(self, client, state_dir=None, extra_dirs=(), sleep=time.sleep):
+        """``state_dir``: where a kept lease is noted, so that a restarted updater can take it up again. Without one
+        nothing is noted and a kept lease is never adopted."""
         self.client, self.extra, self.sleep = client, list(extra_dirs), sleep
-        self.path = os.path.join(state_dir, "gateway-lease.json")
+        self.path = os.path.join(state_dir, "gateway-lease.json") if state_dir else ""
 
     def _record(self):
         try:
@@ -207,6 +211,8 @@ class GatewayLease:
             return {}
 
     def _note(self, **rec):
+        if not self.path:
+            return
         layout.write_atomic(self.path, json.dumps(rec).encode("utf-8"))
 
     def _forget(self):
