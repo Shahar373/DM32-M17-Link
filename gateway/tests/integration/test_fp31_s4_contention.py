@@ -35,16 +35,28 @@ def release(c, owner):
     return c.post("/api/v1/radio/lease/release", json={"owner": owner, "purpose": "test"})
 
 
-def test_neither_program_takes_a_port_the_gateway_uses(make_cfg, tmp_path):
-    r = Rig(make_cfg, tmp_path, "both")
-    with client(r):
-        connected(r)
+def test_neither_program_takes_a_port_the_gateway_uses(tmp_path):
+    """The simulated radio has no port, so this is the gateway's real serial transport, on a pseudo terminal."""
+    pytest.importorskip("serial")
+    import os
+
+    from m17link_gateway.radio import ExclusiveSerialTransport
+
+    main, far = os.openpty()
+    port, run_dir = os.ttyname(far), str(tmp_path / "locks")
+    gateway = ExclusiveSerialTransport(port, lock_dir=run_dir)
+    gateway.open()
+    try:
         with pytest.raises(UpdateError, match="port_busy"):
-            updater.LocalLease(r.dir).acquire(PORT, "update")
+            updater.LocalLease(run_dir).acquire(port, "update")
         with pytest.raises(cps.LeaseError) as e:
-            cps.SerialLease(PORT, "read", run_dir=r.dir).acquire()
+            cps.SerialLease(port, "read", run_dir=run_dir).acquire()
         assert e.value.code == "lease_busy"
-        assert r.be.state == "connected"
+    finally:
+        gateway.close()
+        os.close(main)
+        os.close(far)
+    updater.LocalLease(run_dir).acquire(port, "update")()
 
 
 @pytest.mark.parametrize("first", ["updater", "cps"])
