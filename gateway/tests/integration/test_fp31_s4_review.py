@@ -124,3 +124,80 @@ async def test_a_radio_start_that_raises_leaves_a_lease_that_can_be_resumed(make
         monkeypatch.undo()
         assert (await r.gw.lease.resume(1, by="a"))["state"] == "gateway"
         await wait_for(lambda: r.be.state == "connected", timeout=10, what="connected")
+
+
+# ---- S4-3 -----------------------------------------------------------------------------------------------------------
+def nobody_can_take_it(r):
+    with pytest.raises(DeviceBusy):
+        DeviceLock(r.dir, key_for(PORT), "m17link-updater").acquire()
+
+
+async def test_a_close_that_fails_is_never_reported_as_released(make_cfg, tmp_path, monkeypatch):
+    from m17link.peer_sim import PeerTransport
+    r, legacy = rig_with_phase10(make_cfg, tmp_path, "s43")
+    async with r:
+        real = PeerTransport.close
+
+        def boom(self):
+            raise OSError("injected")
+        monkeypatch.setattr(PeerTransport, "close", boom)
+        with pytest.raises(LeaseError) as e:
+            await r.gw.lease.release("updater", "u", by="a")
+        assert e.value.code == "close_failed"
+        s = r.gw.lease.snapshot()
+        assert s["state"] == "releasing" and s["problem"] and r.gw.gate.hold and r.be.state == "unavailable"
+        nobody_can_take_it(r)
+        old, said = run(PHASE10, legacy, PORT)
+        old.wait(10)
+        assert said == "refused"
+        with pytest.raises(LeaseError) as e:                  # still not closed: no second open in this process either
+            await r.gw.lease.resume(1, by="a")
+        assert e.value.code == "close_failed"
+        nobody_can_take_it(r)
+        monkeypatch.setattr(PeerTransport, "close", real)
+        for guard in list(r.be._unclosed):
+            guard.close()
+        assert (await r.gw.lease.resume(1, by="a"))["state"] == "gateway"
+        await wait_for(lambda: r.be.state == "connected", timeout=10, what="connected")
+
+
+async def test_a_backend_stop_that_raises_before_closing_is_not_released(make_cfg, tmp_path, monkeypatch):
+    async with Rig(make_cfg, tmp_path, "s43b") as r:
+        async def boom():
+            raise RuntimeError("injected")
+        monkeypatch.setattr(r.be, "stop", boom)
+        with pytest.raises(LeaseError) as e:
+            await r.gw.lease.release("updater", "u", by="a")
+        assert e.value.code == "close_failed" and r.gw.lease.state == "releasing"
+        nobody_can_take_it(r)
+        monkeypatch.undo()
+        assert (await r.gw.lease.cancel(1, by="a"))["state"] == "gateway"
+
+
+async def test_a_stuck_release_is_recovered_by_a_restart(make_cfg, tmp_path, monkeypatch):
+    r = Rig(make_cfg, tmp_path, "s43c")
+    await r.__aenter__()
+
+    async def boom():
+        raise RuntimeError("injected")
+    monkeypatch.setattr(r.be, "stop", boom)
+    with pytest.raises(LeaseError):
+        await r.gw.lease.release("updater", "u", by="a")
+    await r.gw.stop()
+    monkeypatch.undo()
+    r.make()
+    await r.gw.start()
+    try:
+        assert r.gw.lease.state == "returned" and r.be.state == "stopped"
+        assert (await r.gw.lease.resume(1, by="a"))["state"] == "gateway"
+    finally:
+        await r.gw.stop()
+
+
+def test_the_operating_system_is_asked_whether_the_port_is_open(tmp_path):
+    from m17link_vgw.radio.dm32.portguard import open_in_this_process
+    port = tmp_path / "tty"
+    port.write_bytes(b"")
+    with open(port, "rb"):
+        assert open_in_this_process(str(port)) is True
+    assert open_in_this_process(str(port)) is False and open_in_this_process(str(tmp_path / "gone")) is None
