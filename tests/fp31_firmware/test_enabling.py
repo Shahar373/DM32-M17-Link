@@ -98,3 +98,14 @@ def test_baseline_is_the_documented_one():
     assert not resource_report.over_budget(r["used"])
     assert len(resource_report.over_budget({"flash": 765_953, "ram": 179_738})) == 2
     assert not resource_report.over_budget({"flash": 765_952, "ram": 179_737})
+
+
+def test_new_names_are_free_in_the_firmware():
+    """kiss.h is included beside every one of these: a name used twice stops the firmware build, not the host build."""
+    new = set(re.findall(r"\bM17L_(?:ROLEREC|ATTACH|IDENT|HOSTCAP|POLICY|ROLESRC|REV|ROLEWHY|RRF)_\w+", HEADER))
+    assert len(new) > 40
+    for d in ("firmware/apps", "firmware/rf_tree", "firmware/overlays"):
+        for f in (ROOT / d).rglob("*"):
+            if f.suffix in (".h", ".patch"):
+                defined = set(re.findall(r"^\+?\s*(?:#define\s+)?(M17L_\w+)\s*(?:=|,)", f.read_text(errors="replace"), re.M))
+                assert not defined & new, f
