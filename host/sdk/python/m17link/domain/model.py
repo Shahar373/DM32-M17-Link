@@ -16,7 +16,7 @@ from .. import cps
 
 # C10. "auto" is reserved: FP3.1 never selects a mode by itself.
 LINK_MODES = ("m17_3200", "m17_1600", "hd_live", "hd_data", "fm", "dmr", "text_only", "location_only", "unknown")
-CHANNEL_EXT_KEYS = ("link_mode", "profile", "note")
+CHANNEL_EXT_KEYS = ("link_mode", "profile", "note", "alias")  # alias: a name kept on the computer only
 PROFILE_KEYS = ("name", "link_mode", "power", "can", "destination")
 MAX_NOTE = 200
 
@@ -67,7 +67,7 @@ def _check_codeplug(cp: cps.Codeplug) -> None:
 class Document:
     """A codeplug and its extensions."""
     codeplug: cps.Codeplug = field(default_factory=cps.Codeplug)
-    channel_ext: dict = field(default_factory=dict)   # channel name -> {link_mode, profile, note}
+    channel_ext: dict = field(default_factory=dict)   # channel name -> {link_mode, profile, note, alias}
     profiles: list = field(default_factory=list)      # [{name, link_mode, power, can, destination}]
 
     def channel(self, name: str) -> cps.Channel | None:

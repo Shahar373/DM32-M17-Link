@@ -9,8 +9,7 @@ from .model import LINK_MODES, MAX_NOTE, Document
 
 _MODE_FOR_LINK = {"m17_3200": "M17", "m17_1600": "M17", "hd_live": "M17", "hd_data": "M17", "text_only": "M17",
                   "location_only": "M17", "fm": "FM", "dmr": "DMR"}
-_LIMIT_KINDS = (("channels", "channels_max"), ("zones", "zones_max"), ("contacts", "contacts_max"),
-                ("talkgroups", "talkgroups_max"), ("scan_lists", "scan_lists_max"))
+_LIMIT_KINDS = (("channels", "channels_max"), ("zones", "zones_max"), ("talkgroups", "talkgroups_max"), ("scan_lists", "scan_lists_max"))
 
 
 def _issue(level, code, message, kind="", name=None, **params) -> cps.Issue:
@@ -49,11 +48,27 @@ def validate(doc: Document, *, capabilities: set[int] | None = None,
         if top is not None and count > top:
             out.append(_issue("error", "limit_exceeded", f"too many {kind}", kind.rstrip("s"), kind, limit=top,
                               count=count))
+    shared = len(cp.contacts) + len(cp.talkgroups)
+    if limits.contacts_max is not None and shared > limits.contacts_max:
+        out.append(_issue("error", "limit_exceeded", "too many contacts and talkgroups", "contact", "contacts",
+                          limit=limits.contacts_max, count=shared))
+    if limits.scan_lists_supported is False and cp.scan_lists:
+        out.append(_issue("warning", "scan_lists_unsupported", "the radio has no scan lists", "scan_list",
+                          cp.scan_lists[0].get("name")))
+    step = limits.freq_step_hz
+    for c in cp.channels:
+        if step and any(f is not None and f % step for f in (c.rx_hz, c.tx_hz)):
+            out.append(_issue("error", "freq_step", "frequency is not a multiple of the radio's step", "channel",
+                              c.name, step=step))
     name_bytes = limits.name_bytes_max
     for kind, rows in (("channel", [c.name for c in cp.channels]), ("zone", [z.get("name", "") for z in cp.zones]),
-                       ("contact", [c.get("name", "") for c in cp.contacts])):
+                       ("contact", [c.get("name", "") for c in cp.contacts]),
+                       ("talkgroup", [c.get("name", "") for c in cp.talkgroups])):
         for n in rows:
             size = len(n.encode())
+            if limits.scan_lists_supported is not None and not L.storable_name(n):
+                out.append(_issue("error", "name_unsupported", "the radio cannot store this name; use an alias",
+                                  kind, n))
             if name_bytes is not None and size > name_bytes:
                 out.append(_issue("error", "name_bytes", "name is too long for the radio", kind, n,
                                   limit=name_bytes, count=size))

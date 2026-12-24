@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 """Per-device limits (contract C9). No firmware limit is guessed: an unknown one is `None` and not enforced.
 
-Session 3 publishes the firmware's numbers; `load()` reads them from an `fp31.limits` JSON file, so the change is
-data, not code. Capability bits are `m17link.kiss.CAP_*` positions (GET_INFO); unknown bits are ignored.
+`DM32` holds the numbers Session 3 read from the pinned firmware source (docs/fp31/s3/data/cps_limits.json,
+`m17link.cps_limits` v1). They are SOURCE evidence: no radio was asked. `load()` reads that file, or an
+`fp31.limits` file. Capability bits are `m17link.kiss.CAP_*` positions (GET_INFO); unknown bits are ignored.
 """
 from __future__ import annotations
 
@@ -11,6 +12,9 @@ from dataclasses import dataclass, replace
 
 LIMIT_KEYS = ("channels_max", "zones_max", "zone_channels_max", "contacts_max", "talkgroups_max", "scan_lists_max",
               "scan_channels_max", "name_bytes_max")
+# the names of the same limits in Session 3's file
+_CPS_KEYS = {"channels": "channels_max", "zones": "zones_max", "channels_per_zone": "zone_channels_max",
+             "contacts": "contacts_max", "name_bytes": "name_bytes_max"}
 
 
 @dataclass(frozen=True)
@@ -19,29 +23,54 @@ class DeviceLimits:
     channels_max: int | None = None
     zones_max: int | None = None
     zone_channels_max: int | None = None
-    contacts_max: int | None = None
+    contacts_max: int | None = None          # contacts and talkgroups together: the firmware has one table
     talkgroups_max: int | None = None
     scan_lists_max: int | None = None
     scan_channels_max: int | None = None
     name_bytes_max: int | None = None
+    scan_lists_supported: bool | None = None
+    freq_step_hz: int | None = None
     source: str = "unverified"
 
     def unverified(self) -> list[str]:
-        return [k for k in LIMIT_KEYS if getattr(self, k) is None]
+        skip = set()
+        if self.scan_lists_supported is False:
+            skip |= {"scan_lists_max", "scan_channels_max"}
+        if self.contacts_max is not None:
+            skip.add("talkgroups_max")
+        return [k for k in LIMIT_KEYS if getattr(self, k) is None and k not in skip]
 
     def to_dict(self) -> dict:
-        return {"model": self.model, "source": self.source, **{k: getattr(self, k) for k in LIMIT_KEYS}}
+        return {"model": self.model, "source": self.source, "scan_lists_supported": self.scan_lists_supported,
+                **{k: getattr(self, k) for k in LIMIT_KEYS}}
 
 
-DM32 = DeviceLimits()
+UNKNOWN = DeviceLimits()
+DM32 = DeviceLimits(channels_max=1024, zones_max=68, zone_channels_max=80,   # 16 with the older zone records
+                    contacts_max=1024, name_bytes_max=16, scan_lists_supported=False, freq_step_hz=10,
+                    source="firmware source, m17link-fp3-full 5ea1b0d (S3 cps_limits v1); not read from a radio")
 
 
-def load(text: str, base: DeviceLimits = DM32) -> DeviceLimits:
+def load(text: str, base: DeviceLimits = UNKNOWN) -> DeviceLimits:
     d = json.loads(text)
+    if d.get("format") == "m17link.cps_limits" and d.get("version") == 1:
+        table = d.get("limits", {})
+        vals = {ours: table[theirs]["value"] for theirs, ours in _CPS_KEYS.items() if theirs in table}
+        if "supported" in d.get("scan_lists", {}):
+            vals["scan_lists_supported"] = bool(d["scan_lists"]["supported"])
+        if "step_hz" in d.get("frequencies", {}):
+            vals["freq_step_hz"] = d["frequencies"]["step_hz"]
+        return replace(base, model=d.get("device", base.model), source=str(d.get("evidence", "file")), **vals)
     if d.get("schema") != "fp31.limits" or d.get("version") != 1:
-        raise ValueError("not an fp31.limits version 1 file")
+        raise ValueError("not a limits file of a known format and version")
     vals = {k: d[k] for k in LIMIT_KEYS if isinstance(d.get(k), int) and d[k] > 0}
     return replace(base, model=d.get("model", base.model), source=str(d.get("source", "file")), **vals)
+
+
+def storable_name(name: str) -> bool:
+    """What the radio's name check accepts: printable ASCII, or a 3-byte UTF-8 character. A 2-byte one is not
+    accepted; Hebrew is among them, and enough bad records make the radio hide the whole codeplug."""
+    return all(" " <= c <= "~" or ("\u0800" <= c <= "\uffff" and not "\ud800" <= c <= "\udfff") for c in name)
 
 
 # link mode -> the GET_INFO capability bits it needs (all of them)

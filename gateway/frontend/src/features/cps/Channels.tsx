@@ -27,7 +27,7 @@ export function Editor({ draft, channel, isNew, canEdit, run, onClose }: { draft
   const bad = rxHz === null || (tx.trim() !== '' && txHz === null);
   const submit = async () => {
     const next = { ...c, rx_hz: rxHz!, tx_hz: txHz };
-    const e = { link_mode: ext.link_mode ?? '', profile: ext.profile ?? '', note: ext.note ?? '' };
+    const e = { link_mode: ext.link_mode ?? '', profile: ext.profile ?? '', note: ext.note ?? '', alias: ext.alias ?? '' };
     if (await run(isNew ? 'add_channel' : 'update_channel', isNew ? { channel: next, ext: e } : { name: channel.name, changes: next, ext: e })) onClose();
   };
   const destinations = ['@ALL', ...[...draft.codeplug.contacts, ...draft.codeplug.talkgroups].map((x) => x.name)];
@@ -35,6 +35,7 @@ export function Editor({ draft, channel, isNew, canEdit, run, onClose }: { draft
     <Card title={isNew ? he.add : he.edit} actions={<button className="btn btn-sm btn-ghost" onClick={onClose}>{he.close}</button>}>
       <form className="grid grid-cols-2 gap-2" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <Field label={he.name}><input className="input bidi" value={c.name} maxLength={16} onChange={(e) => set('name', e.target.value)} /></Field>
+        <Field label={he.alias}><input className="input bidi" maxLength={40} value={ext.alias ?? ''} onChange={(e) => setExt({ ...ext, alias: e.target.value })} /></Field>
         <Field label={he.mode}><Select value={c.mode} onChange={(v) => set('mode', v)} options={MODES} /></Field>
         <Field label={he.rx}><input className="input num" dir="ltr" inputMode="decimal" value={rx} onChange={(e) => setRx(e.target.value)} aria-invalid={rxHz === null} /></Field>
         <Field label={he.tx}><input className="input num" dir="ltr" inputMode="decimal" value={tx} placeholder={he.rxOnly} onChange={(e) => setTx(e.target.value)} /></Field>
@@ -66,7 +67,7 @@ export function Channels({ draft, canEdit, run, picked, setPicked }: { draft: Dr
   const [open, setOpen] = useState<{ channel: Channel; isNew: boolean } | null>(null);
   const all = draft.codeplug.channels;
   const index = useMemo(() => new Map(all.map((c, i) => [c.name, i])), [all]);
-  const found = useMemo(() => { const s = q.trim().toLowerCase(); return s ? all.filter((c) => c.name.toLowerCase().includes(s) || toMHz(c.rx_hz).includes(s)) : all; }, [all, q]);
+  const found = useMemo(() => { const s = q.trim().toLowerCase(); return s ? all.filter((c) => c.name.toLowerCase().includes(s) || (draft.ext.channels[c.name]?.alias ?? '').toLowerCase().includes(s) || toMHz(c.rx_hz).includes(s)) : all; }, [all, q, draft.ext.channels]);
   const pages = Math.max(1, Math.ceil(found.length / PAGE));
   const at = Math.min(page, pages - 1);
   const rows = found.slice(at * PAGE, (at + 1) * PAGE);
@@ -111,7 +112,8 @@ export function Channels({ draft, canEdit, run, picked, setPicked }: { draft: Dr
                     <td className="hidden text-faint sm:table-cell sm:p-2"><Ltr>{index.get(c.name)! + 1}</Ltr></td>
                     <td className="sm:p-2"><button className="bidi font-medium hover:text-accent" onClick={() => setOpen({ channel: c, isNew: false })}>{c.name}</button>
                       {draft.active_channel === c.name && <span className="ms-2 rounded bg-ok/15 px-1.5 text-xs text-ok">{he.active}</span>}
-                      {bad.has(c.name) && <span className="ms-2 text-bad" role="img" aria-label={he.errorsN}>⚠</span>}</td>
+                      {bad.has(c.name) && <span className="ms-2 text-bad" role="img" aria-label={he.errorsN}>⚠</span>}
+                      {draft.ext.channels[c.name]?.alias && <bdi className="block text-xs text-muted">{draft.ext.channels[c.name].alias}</bdi>}</td>
                     <td className="sm:p-2"><Ltr>{toMHz(c.rx_hz)}</Ltr></td>
                     <td className="sm:p-2">{c.tx_hz === null ? <span className="text-faint">{he.rxOnly}</span> : <Ltr>{toMHz(c.tx_hz)}</Ltr>}</td>
                     <td className="sm:p-2"><Ltr>{c.mode}</Ltr></td><td className="sm:p-2"><Ltr>{c.power}</Ltr></td>

@@ -27,7 +27,7 @@ export const he = {
   read: 'קריאה מהמכשיר', write: 'כתיבה למכשיר', writePreview: 'בדיקה לפני כתיבה', writeConfirm: 'אישור וכתיבה',
   writeAsk: 'לכתוב את התצורה הזו למכשיר הזה?', outcomeDone: 'הכתיבה הושלמה ואומתה בקריאה חוזרת',
   outcomeFailed: 'הכתיבה נכשלה', outcomeUnknown: 'מצב המכשיר אינו ידוע', outcomeNot: 'לא נכתב דבר',
-  capabilities: 'יכולות (ביטים)', deviceId: 'מזהה מכשיר', digest: 'טביעת התצורה במכשיר', unavailable: 'לא זמין', limitsNote: 'מגבלות הקושחה טרם אומתו, ולכן אינן נאכפות.',
+  capabilities: 'יכולות (ביטים)', deviceId: 'מזהה מכשיר', digest: 'טביעת התצורה במכשיר', unavailable: 'לא זמין', alias: 'כינוי (במחשב בלבד)', limitsNote: 'המגבלות נקראו מקוד הקושחה ולא אומתו על מכשיר. שם שנשמר במכשיר: עד 16 בתים, בלי עברית.',
   readOnly: 'צפייה בלבד: עריכה דורשת הרשאת מנהל', loading: 'טוען…', netError: 'אין תקשורת עם השירות', noRadioHw:
     'עריכה, שמירה, ייצוא וגיבוי עובדים ללא מכשיר.',
 } as const;

@@ -47,17 +47,18 @@ try {
   await tab('channels');
   await page.locator('[data-channel="M17 Lab"]').waitFor();
   await button('הוספה').click();
-  await page.getByLabel('שם').last().fill('ממסר 70 ס״מ');
+  await page.getByLabel('שם').last().fill('Relay 70cm');
+  await page.getByLabel('כינוי (במחשב בלבד)').fill('ממסר 70 ס״מ');
   await page.getByLabel('קליטה (MHz)').fill('438.800');
   await page.getByLabel('שידור (MHz)').fill('431.200');
   await button('החלה').last().click();
-  await page.locator('[data-channel="ממסר 70 ס״מ"]').waitFor();
+  await page.locator('[data-channel="Relay 70cm"]').waitFor();
   await page.locator('[data-channel="Local FM"] input[type=checkbox]').check();
   await button('שכפול').click();
   await page.locator('[data-channel="Local FM 2"]').waitFor();
   await button('בטל').click();
   await page.locator('[data-channel="Local FM 2"]').waitFor({ state: 'detached' });
-  await page.locator('[data-channel="ממסר 70 ס״מ"] button').click();
+  await page.locator('[data-channel="Relay 70cm"] button').click();
   await shot('02-channel-editor');
 
   await tab('compare');
@@ -84,7 +85,7 @@ try {
   await shot('07-copy-a-to-b');
   await button('החלה').click();
   await tab('channels');
-  await page.locator('[data-channel="ממסר 70 ס״מ"]').waitFor();
+  await page.locator('[data-channel="Relay 70cm"]').waitFor();
   await see('SHAHARG1');
 
   await tab('transfer');
