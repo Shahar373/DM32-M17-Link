@@ -92,6 +92,31 @@ def test_update_api_in_the_gateway(sim_app, tmp_path, monkeypatch):
     assert not (tmp_path / "spool" / "requests").exists()
 
 
+@pytest.mark.skipif(not HAS_LAB, reason="the S6 laboratory is not in this build")
+def test_lab_in_the_gateway_records_what_the_gateway_hears(sim_app):
+    gw, app, ts, head = secured(sim_app, "lab", field={"station": "4X1ABC"})
+    a = "/api/v1/lab"
+    with TestClient(app) as c:
+        m = {x["name"]: x for x in c.get("/api/v1/features", headers=head["viewer"]).json()["modules"]}
+        assert m["lab"]["available"] and m["maps"]["available"], m
+        assert c.get(f"{a}/experiments").status_code == 401
+        assert c.get(f"{a}/experiments", headers=head["viewer"]).json()["can_record"] is True
+        assert c.get("/api/v1/maps/offline", headers=head["viewer"]).status_code == 200
+        assert c.post(f"{a}/demo", json={}, headers=head["viewer"]).status_code == 403
+        csrf = c.post("/api/v1/auth/login", json={"token": ts.create("web", "admin")}).json()["csrf"]
+        assert c.post(f"{a}/demo", json={}).json()["error"] == "csrf"
+        h = {"X-CSRF-Token": csrf}
+        exp = c.post(f"{a}/experiments", json={"name": "drive"}, headers=h).json()["id"]
+        assert c.post(f"{a}/experiments/{exp}/record", headers=h).status_code == 200
+        c.portal.call(gw.bus.publish, "radio.rx", {"src": "4X1ABC", "signal": {"rssi_dbm": -90, "snr_db": 12.0}})
+        rows = {e["id"]: e for e in c.get(f"{a}/experiments").json()["experiments"]}
+        assert rows[exp]["records"] == 1
+        assert c.get(f"{a}/experiments/{exp}/summary").json()["categories"] == ["SIMULATION"]
+        assert c.post(f"{a}/experiments/{exp}/record?on=false", headers=h).status_code == 200
+        assert any(e["kind"] == "audit" for e in c.get("/api/v1/diagnostics").json()["events"])
+        assert os.path.exists(os.path.join(gw.cfg.gateway.data_dir, "lab.sqlite3")) and gw.db.version() == 7
+
+
 # ---- the updater's hand-over, seen from the gateway -----------------------------------------------------------------
 async def test_a_killed_updater_leaves_the_cable_until_an_operator_takes_it(make_cfg, tmp_path):
     async with Rig(make_cfg, tmp_path, "kill") as r:

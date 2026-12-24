@@ -3,9 +3,9 @@
 // rules in types.ts is left out, with a warning in the console; the application runs without it.
 import type { FeatureModule } from './types';
 
-// A default export of
+// features/lab/index.tsx is a page, not a module: lab-shell registers it and loads it on demand. A default export of
 // null means "the page this entry is for is not part of this build".
-const found = import.meta.glob<{ default?: FeatureModule | null }>('./*/index.{ts,tsx}', { eager: true });
+const found = import.meta.glob<{ default?: FeatureModule | null }>(['./*/index.{ts,tsx}', '!./lab/index.tsx'], { eager: true });
 
 export function accept(entries: [string, FeatureModule | undefined][]): FeatureModule[] {
   const out: FeatureModule[] = [];
