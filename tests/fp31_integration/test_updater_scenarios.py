@@ -1,0 +1,291 @@
+# SPDX-License-Identifier: MIT
+"""The 14 mandatory scenarios of S1 and S4 together (docs/fp31/UPDATE_ARCHITECTURE.md): S1's updater, S4's gateway, real HTTP, real locks.
+
+SIMULATION. The updater's radio is the pinned flasher's simulated one, the gateway's radio is its own simulated one, and GET_INFO is answered by a function:
+no simulator is both. The bench is S1's (tests/fp31_updater); the expectations are S7's. Collected only where the updater is (conftest.py).
+Without the flasher (M17LINK_RF_TOOL) this fails, it does not skip."""
+import io
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+
+import pytest
+import rig
+
+sys.path[:0] = [str(rig.ROOT / p) for p in ("updater", "tests/fp31_updater", "sdr")]
+import test_s4_integration as s1  # noqa: E402
+from m17link.devlock import DeviceLock, key_for  # noqa: E402
+from m17link_updater import lease, service, spool  # noqa: E402
+from m17link_updater.errors import UNKNOWN, UpdateError  # noqa: E402
+from m17link_vgw import capabilities  # noqa: E402
+from m17link_vgw.core import radio_lease  # noqa: E402
+
+PORT, WRITE, SUM = s1.PORT, s1.WRITE, s1.SUM
+CASES = {c["case"]: c for c in json.loads((rig.ROOT / "docs/fp31/examples/update_outcomes.json").read_text(encoding="utf-8"))["cases"]}
+
+
+@pytest.fixture
+def b(tmp_path, monkeypatch):
+    assert os.environ.get("M17LINK_RF_TOOL"), "set M17LINK_RF_TOOL to the pinned flasher: a skipped mandatory scenario is not a pass"
+    assert capabilities.CONTRACTS["fp31"] >= 2, "S4's lease fixes are not in this tree; no stand-in is used here"
+    monkeypatch.setenv("M17LINK_RUN_DIR", str(tmp_path / "elsewhere"))
+    bench = s1.Bench(tmp_path, os.environ["M17LINK_RF_TOOL"])
+    yield bench
+    bench.ctl.wait(90)
+    bench.g.stop()
+
+
+def is_case(job, name):
+    """All facts, the state and the next step as in update_outcomes.json"""
+    c = CASES[name]
+    assert {k: job.facts[k] for k in c["facts"]} == c["facts"] and (job.state, job.next) == (c["state"], c["next"]), job.data()
+
+
+def answers(b, change):
+    """`change(path, answer or None)` sees every request of the updater to the gateway: it may raise, or return bytes to give instead."""
+    client = b.ctl.engine.leases.client
+    real = client.opener
+
+    def opener(req, timeout=None):
+        path = req.full_url.split("/api/v1", 1)[1]
+        early = change(path, None)
+        if early is not None:
+            return io.BytesIO(early)
+        with real(req, timeout=timeout) as r:
+            body = r.read()
+        return io.BytesIO(change(path, json.loads(body)) or body)
+    client.opener = opener
+
+
+def refuse(status):
+    raise urllib.error.HTTPError("http://gateway", status, "refused", {}, io.BytesIO(b'{"error": "test", "detail": "test"}'))
+
+
+def untouched(b, job, before):
+    assert job.state == "ABORTED" and job.next == "none", job.data()
+    assert b.w.radio.images == before and b.w.radio.sessions == 0, "the updater opened the port"
+    for d in (b.locks, b.phase10):
+        assert (s1.locked(d) or {}).get("owner") != "m17link-updater"
+
+
+def test_i1_whole_update(b):
+    seen = []
+    b.w.radio.on_request = lambda op, n: seen.append(b.state()) if op == WRITE and n == 1 else None
+    b.start()
+    job = b.finish()
+    assert seen[0]["state"] == "held" and seen[0]["owner"] == "updater" and seen[0]["held_by"]["pid"] == os.getpid()
+    is_case(job, "update with a gateway")
+    b.gateway_back()
+    assert b.w.app_region()[:len(b.w.v2)] == b.w.v2
+
+
+FAULTS = {"unreachable": lambda: (_ for _ in ()).throw(urllib.error.URLError(ConnectionRefusedError(111, "refused"))),
+          "timeout": lambda: (_ for _ in ()).throw(TimeoutError("timed out")), "not JSON": lambda: b"<html>",
+          **{str(n): (lambda n=n: refuse(n)) for n in (401, 403, 404, 409, 422, 500)}}
+
+
+@pytest.mark.parametrize("where", ["at once", "at the release"])
+@pytest.mark.parametrize("fault", FAULTS)
+def test_i2_a_gateway_that_does_not_answer_well(b, fault, where):
+    answers(b, lambda path, a: FAULTS[fault]() if a is None and (where == "at once" or path.endswith("/release")) else None)
+    before = dict(b.w.radio.images)
+    b.start()
+    untouched(b, b.finish(), before)
+    assert b.g.be.state == "connected" and b.state()["state"] == "gateway"
+
+
+def test_i3_unconfirmed_stop(b, monkeypatch):
+    monkeypatch.setattr(radio_lease, "STOP_WAIT_S", 1.5)
+    b.g.mute = {s1.K.OP_TX_DISARM}
+    before = dict(b.w.radio.images)
+    b.start()
+    job = b.finish()
+    untouched(b, job, before)
+    assert job.error["code"] == "stop_unconfirmed" and b.state()["state"] == "gateway"
+
+
+def test_i4_locks_where_the_gateway_says(b, tmp_path):
+    seen = []
+    b.w.radio.on_request = lambda op, n: seen.append((s1.locked(b.locks), s1.locked(str(tmp_path / "elsewhere")), b.state()["state"])) if op == WRITE and n == 1 else None
+    b.start()
+    assert b.finish().state == "DONE"
+    assert seen[0][0]["owner"] == "m17link-updater" and seen[0][1] is None and seen[0][2] == "held"
+
+
+def test_i5_resume_by_an_administrator_during_the_write(b):
+    said = []
+    b.w.radio.on_request = lambda op, n: said.append(b.http("POST", "/api/v1/radio/lease/resume", json={"generation": b.state()["generation"]})) if op == WRITE and n == 2 else None
+    b.start()
+    job = b.finish()
+    assert (said[0].status_code, said[0].json()["error"]) == (409, "port_busy")
+    is_case(job, "update with a gateway")
+
+
+@pytest.mark.parametrize("what", ["the generation changes", "another program has the lock"])
+def test_i6_the_lease_is_lost_before_the_first_write(b, what):
+    other, late = DeviceLock(b.locks, key_for(PORT), "something-else"), []
+    if what == "another program has the lock":
+        def change(path, a):
+            if a and path.endswith("/release"):
+                other.acquire(wait_s=2)
+    else:
+        b.w.radio.on_request = lambda op, n: late.append(1) if op == SUM else None
+
+        def change(path, a):
+            if a and path == "/radio/lease" and late:
+                return json.dumps(dict(a, generation=a["generation"] + 1)).encode()
+    answers(b, change)
+    before = dict(b.w.radio.images)
+    b.start()
+    job = b.finish()
+    assert job.state == "ABORTED" and not job.facts["recovery_required"] and b.w.radio.images == before, job.data()
+    assert job.error["code"] in ("port_busy", "handover_lost") and job.facts["gateway"] != "restored"
+    if what == "another program has the lock":
+        assert b.w.radio.sessions == 0
+        other.release()
+
+
+def test_i7_the_gateway_restarts_during_the_write(b):
+    done = []
+
+    def restart(op, n):
+        if op == WRITE and n == 2 and not done:
+            b.g.stop()
+            b.g = s1.GatewayProcess(b.cfg, b.port)
+            time.sleep(1.5)
+            done.append((b.g.be.state, b.state()["state"]))
+    b.w.radio.on_request = restart
+    b.start()
+    job = b.finish()
+    assert done == [("stopped", "held")]
+    is_case(job, "update with a gateway")
+    b.gateway_back()
+
+
+DIES = s1.OTHER_PROCESS.replace('c.start(', '''import os
+where = sys.argv[7]
+if where != "after":
+    op, n = (0x07, 1) if where == "before" else (0x0E, 2)
+    w.radio.on_request = lambda o, i: os._exit(9) if (o, i) == (op, n) else None
+c.start(''').replace('''        c.restarted(c.current_job.id, True)''', '''        os._exit(9)''')
+
+
+@pytest.mark.parametrize("where,state,code", [("before", "ABORTED", "interrupted"), ("during", "UNKNOWN", "interrupted"), ("after", "UNKNOWN", "boot_unconfirmed")])
+def test_i8_the_updater_is_killed(b, tmp_path, where, state, code):
+    path = ":".join(str(rig.ROOT / p) for p in ("updater", "host/sdk/python", "tests/fp31_updater"))
+    r = subprocess.run([sys.executable, "-c", DIES, path, os.environ["M17LINK_RF_TOOL"], b.url, b.admin, str(tmp_path / "other"), PORT, where],
+                       timeout=120, capture_output=True, text=True)
+    assert r.returncode == 9, r.stderr[-2000:]
+    s1.until(lambda: b.state()["state"] == "returned", "the gateway sees that the holder is gone")
+    b.g.stop()
+    b.g = s1.GatewayProcess(b.cfg, b.port)
+    b.stays_off(2.0)                                            # nobody resumes by itself, also not after a restart
+    data = tmp_path / "other" / "data"
+    ctl = service.Controller(str(data), tool=b.w.tool, port=PORT, port_factory=b.w.radio.port, only_label="B",
+                             leases=lease.GatewayLease(lease.GatewayClient(b.url, b.admin), str(data)), post_check=b.w.answer)
+    ctl.engine.recover_jobs()
+    job = ctl.journal.jobs()[-1]
+    assert (job["state"], job["error"]["code"]) == (state, code), job
+    assert not ctl.busy() and b.state()["state"] == "returned"
+
+
+@pytest.mark.parametrize("silent", ["the operator", "GET_INFO"])
+def test_i9_no_confirmed_start(b, silent):
+    ctl = b.controller(restart_wait_s=0.5) if silent == "the operator" else b.ctl
+    if silent == "GET_INFO":
+        def nothing(port):
+            raise UpdateError("post_check_no_answer", "no answer", UNKNOWN, retryable=True)
+        ctl.engine.post_check = nothing
+    b.start(ctl=ctl)
+    job = b.finish(answer=None if silent == "the operator" else True, ctl=ctl)
+    is_case(job, "nobody confirmed the restart in time" if silent == "the operator" else "the operator restarted it, GET_INFO is not answered")
+    assert job.error["code"] == "boot_unconfirmed"
+    b.stays_off()
+    b.ctl.engine.post_check = b.w.answer
+    b.start("check")
+    job = b.finish()
+    assert (job.state, job.facts["gateway"]) == ("DONE", "restored"), job.data()
+    b.gateway_back()
+
+
+@pytest.mark.parametrize("case,change", [("another callsign answers", {"callsign": "OTHER1"}), ("no callsign is reported", {"callsign": None}),
+                                         ("a capability bit is missing", {"capabilities": 0})])
+def test_i10_the_wrong_or_an_unnamed_radio_answers(b, case, change):
+    b.ctl.engine.post_check = lambda port: dict(b.w.answer(port), **change)
+    man, app = s1.sim.artifact(b.w.v2, 3)
+    man["capabilities"] = [0, 9]
+    sha = b.w.store.add(man, app)
+    b.w.store.authorize(sha, b.dev, sha[-8:])
+    b.start(sha=sha)
+    is_case(b.finish(), case)
+    b.stays_off()
+
+
+def test_i11_the_gateway_is_not_back_after_a_good_installation(b, monkeypatch):
+    monkeypatch.setattr(lease, "RESTORE_WAIT_S", 3.0)
+    b.w.radio.on_request = lambda op, n: setattr(b.g, "mute", set(range(256))) if op == WRITE and n == 1 else None
+    b.start()
+    job = b.finish()
+    is_case(job, "resume accepted, the radio does not connect")
+    assert job.error is None and not job.facts["recovery_required"]
+    s = b.ctl.status()
+    assert not s["needs_recovery"] and not s["job"]["success"]
+    print("SHOWN", json.dumps(s["job"], ensure_ascii=False))                # for the review of the words
+    b.w.radio.on_request, writes = None, b.w.radio.sessions
+    b.g.mute = set()
+    s1.until(lambda: b.ctl.give_back(b.dev) == {"gateway": "restored"} and b.g.be.state == "connected", "the gateway comes back", 60)
+    assert b.w.radio.sessions == writes                         # without touching the firmware again
+
+
+def test_i12_a_message_queued_before_is_held(b):
+    b.g.gw.disarm_tx("test")
+    r = b.http("POST", "/api/v1/messages", json={"station": s1.FIELD, "text": "queued before"})
+    assert r.status_code == 201, r.text
+    mid = r.json()["id"]
+    b.start()
+    assert b.finish().state == "DONE"
+    b.gateway_back()
+    b.g.gw.arm_tx("test")                                        # even with TX armed again it waits for a person
+    time.sleep(3)
+    m = b.g.gw.messages.get(mid)
+    assert m["held"] is True and m["state"] == "QUEUED", m
+
+
+def test_i13_the_phase_10_folder_is_locked_all_the_time(b):
+    seen = []
+    b.w.radio.on_request = lambda op, n: seen.append((s1.locked(b.phase10) or {}).get("owner"))
+    b.start()
+    assert b.finish().state == "DONE"
+    assert len(seen) > 10 and set(seen) == {"m17link-updater"}
+
+
+def test_a_named_folder_that_cannot_be_locked_ends_the_job(b, tmp_path):
+    """C3, rule 3: a folder that cannot be locked counts as held. Not being able to see it is no proof that nobody is there (S1-11)."""
+    (tmp_path / "file").write_text("")
+    answers(b, lambda path, a: json.dumps(dict(a, extra_lock_dirs=a["extra_lock_dirs"] + [str(tmp_path / "file" / "run")])).encode()
+            if a and path.endswith("/release") else None)
+    before = dict(b.w.radio.images)
+    b.start()
+    untouched(b, b.finish(), before)
+
+
+def test_i14_the_router(b, tmp_path, monkeypatch):
+    server = spool.Server(str(tmp_path / "spool"), b.ctl)
+    server.step()
+    monkeypatch.setenv("M17LINK_UPDATER_SPOOL", str(tmp_path / "spool"))
+    mods = {m["name"]: m for m in b.http("GET", "/api/v1/features").json()["modules"]}
+    assert mods["update"]["available"] and not mods["update"]["problem"]
+    body = {"kind": "identify", "device_id": b.dev}
+    with s1.httpx.Client(base_url=b.url, trust_env=False) as c:
+        assert c.post("/api/v1/update/jobs", json=body).status_code == 401
+        assert c.post("/api/v1/update/jobs", json=body, headers={"Authorization": "Bearer " + b.viewer}).status_code == 403
+        assert c.post("/api/v1/auth/login", json={"token": b.admin}).status_code == 200
+        r = c.post("/api/v1/update/jobs", json=body)
+        assert (r.status_code, r.json()["error"]) == (403, "csrf")
+    said, real = [], b.g.gw.log
+    monkeypatch.setattr(b.g.gw, "log", lambda level, source, text, *a, **k: (said.append((source, text)), real(level, source, text, *a, **k))[1])
+    assert b.http("POST", "/api/v1/update/jobs", json=body).status_code in (200, 201, 202)
+    assert any(source == "audit" and "update: asked for identify" in text for source, text in said), said

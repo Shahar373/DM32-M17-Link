@@ -11,6 +11,9 @@ for p in ("host/sdk/python", "gateway/vgw", "gateway"):
 sys.path.insert(0, str(HERE))
 import rig  # noqa: E402
 
+# the 14 scenarios need the updater; test_updater_gate.py makes sure that they come with it
+collect_ignore = [] if (ROOT / "updater/m17link_updater").is_dir() else ["test_updater_scenarios.py"]
+
 
 @pytest.fixture
 def cable():

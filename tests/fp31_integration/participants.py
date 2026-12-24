@@ -77,7 +77,7 @@ def cps_managed(port, shared, phase10):
 def updater_managed(port, shared, phase10):
     """S1: GatewayLease against the running gateway."""
     from m17link_updater import lease as L
-    return L.GatewayLease(L.GatewayClient(os.environ["FP31_GATEWAY"], os.environ["FP31_TOKEN"])).acquire(port, "test")
+    return L.GatewayLease(L.GatewayClient(os.environ["FP31_GATEWAY"], os.environ["FP31_TOKEN"]), os.path.dirname(shared)).acquire(port, "test")
 
 
 MANAGED = {"cps_managed": "cps", "updater_managed": "updater"}
@@ -103,7 +103,7 @@ def main() -> None:
     if name == "cps_managed":
         keep.__exit__(None, None, None)
     elif name == "updater_managed":
-        keep()
+        assert keep.release() == "restored"
 
 
 if __name__ == "__main__":

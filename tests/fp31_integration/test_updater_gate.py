@@ -18,7 +18,7 @@ def problems(updater_present: bool, source: str | None) -> list[str]:
         return ["the updater is in the tree without test_updater_scenarios.py"]
     have = {int(n) for n in re.findall(r"^(?:async )?def test_i(\d+)_", source, re.M)}
     out = [f"{i} has no test" for i in IDS if int(i[2:]) not in have]
-    if re.search(r"\bskip|xfail|importorskip", source):
+    if re.search(r"\bskip(if)?\(|mark\.skip|xfail|importorskip", source):
         out.append("a scenario may be skipped or fail as expected")
     return out
 
