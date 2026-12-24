@@ -40,6 +40,7 @@ jobs:
           (cd gateway/frontend && npm ci)
           sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
           pip install PySide6 pyserial
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
       - name: Typecheck and build the screens
         run: |
           (cd gateway/frontend && npm run typecheck && npx vite build --config src/features/cps/studio/vite.config.ts)
@@ -51,6 +52,7 @@ jobs:
         run: |
           (cd gateway/frontend && npx playwright install --with-deps chromium)
           NODE_PATH=gateway/frontend/node_modules node tools/apps/studio_demo.mjs "$RUNNER_TEMP/screens"
+          NODE_PATH=gateway/frontend/node_modules node tools/apps/owner_demo.mjs "$RUNNER_TEMP/screens/owner"
       - uses: actions/upload-artifact@v4
         with:
           name: studio-screens
