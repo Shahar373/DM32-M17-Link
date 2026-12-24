@@ -12,6 +12,13 @@ on:
       - "gateway/deployment/**"
       - "gateway/scripts/**"
       - "gateway/pytest.ini"
+      # the gateway runs this code from the checkout (m17link_vgw/_paths.py): a change there is a change of the gateway
+      - "host/sdk/python/**"
+      - "core/**"
+      - "hddata/m17link_hd/**"
+      - "datavoice/m17link_dv/**"
+      - "sdr/m17link_sdr/**"
+      - "station_map/m17link_station_map/**"
       - ".github/workflows/gateway-ci.yml"
   pull_request:
     paths:
@@ -21,6 +28,13 @@ on:
       - "gateway/deployment/**"
       - "gateway/scripts/**"
       - "gateway/pytest.ini"
+      # the gateway runs this code from the checkout (m17link_vgw/_paths.py): a change there is a change of the gateway
+      - "host/sdk/python/**"
+      - "core/**"
+      - "hddata/m17link_hd/**"
+      - "datavoice/m17link_dv/**"
+      - "sdr/m17link_sdr/**"
+      - "station_map/m17link_station_map/**"
       - ".github/workflows/gateway-ci.yml"
   workflow_dispatch:
 
@@ -56,7 +70,7 @@ jobs:
           pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
           pip install --no-deps -e gateway -e station_map -e gateway/vgw
       - name: Gateway tests (unit + integration)
-        run: python -m pytest -q gateway/tests -m "not endurance" -o faulthandler_timeout=120
+        run: python -m pytest -q -rs gateway/tests -m "not endurance" -o faulthandler_timeout=120
       - name: The real datavoice engine is exercised once datavoice/ is in the tree (PR #39)
         run: |
           if [ -d datavoice/m17link_dv ]; then
@@ -98,7 +112,7 @@ jobs:
         run: |
           python -c "from m17link_vgw.radio.modem import sdr_modem_parts, sdr_version; print('m17link_sdr', sdr_version(), 'ModemReceiver:', sdr_modem_parts() is not None)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Gateway tests against that sdr/
-        run: python -m pytest -q gateway/tests -m "not endurance" -o faulthandler_timeout=120
+        run: python -m pytest -q -rs gateway/tests -m "not endurance" -o faulthandler_timeout=120
 
   frontend:
     runs-on: ubuntu-24.04

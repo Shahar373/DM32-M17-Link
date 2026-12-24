@@ -44,7 +44,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         # faulthandler_timeout: a test still running after 5 minutes dumps every thread's stack (diagnostic only;
         # nothing is failed or skipped by it), so a hang shows where it is instead of a silent step timeout
-        run: python -m pytest -q -o faulthandler_timeout=300 tests/integration tests/sdk tests/tools tests/sdr
+        run: python -m pytest -q -rs -o faulthandler_timeout=300 tests/integration tests/sdk tests/tools tests/sdr
       - name: End-to-end voice+data through IQ and SP5WWP's independent decoders, and the cross-check (simulation)
         run: |
           sudo apt-get install -y -q libsndfile1-dev
@@ -671,6 +671,16 @@ jobs:
           # Phase 16C: evidence-based floors per task (measured free minus 32 B), on top of "every task fits"
           python tools/fwmatrix/stack_gate.py --floors firmware/stack_floors.json \
             $(for p in m17link-daily m17link-integration m17link-experimental m17link-lean m17link-lean-net m17link-preview m17link-preview-next m17link-preview-rc2-fp2 m17link-preview-rc2-fp21 m17link-fp3-base m17link-fp3-hd-lab m17link-fp3-full; do echo "$p=stack-$p.txt"; done)
+      - name: "FP3.1: flash, RAM and stack against the recorded baseline (static estimates; a report, the gates are above)"
+        run: >
+          python tools/fp31/resource_report.py --evidence . --baseline tools/fp31/resource_baseline.json
+          --md "$GITHUB_STEP_SUMMARY" --json resource-report.json
+      - name: "FP3.1: the small snprintf against the sources linked into the FP3 images (skipped everywhere else: it needs these builds)"
+        run: |
+          set -o pipefail
+          pip install -q pytest
+          python -m pytest -q -rs -p no:cacheprovider tests/memory/test_small_libc_formats.py | tee small-libc.txt
+          if grep -q "skipped" small-libc.txt; then echo "::error::a test that needs the FP3 builds was skipped although they are here"; exit 1; fi
       - name: "FP3 HD: who uses the buffers in the modem SRAM (place, alignment, tasks; docs/fp3/HD_LAB.md)"
         run: |
           python tools/fp3/modem_sram_check.py --build build/m17link-m17link-fp3-hd-lab --profile m17link-fp3-hd-lab
@@ -715,7 +725,7 @@ jobs:
           b=firmware/_work/pr/build/m17link-daily-rx-only-novoice
           cp $b/flags $b/version $d/
           cp build-checks.txt build-checks-rxtx.txt fw_preflight.txt fw_preflight.json $d/
-          cp pf-*.json stack-*.txt $d/
+          cp pf-*.json stack-*.txt resource-report.json $d/
           python tools/repo/firmware_evidence.py --build-root firmware/_work/pr/build --out $d/firmware_sizes.json
           python tools/repo/check_no_binaries.py $d
       - uses: actions/upload-artifact@v4
