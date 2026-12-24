@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: MIT
+"""FP3.1 S4: registration of the updater (S1) and the RF laboratory (S6), and the gateway's side of an updater's
+hand-over. SIMULATION: simulated DM32, no port, no RF. The tests of the other sessions' routers are skipped on a
+build that does not have them (they run in an integration checkout)."""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import os
+import subprocess
+import sys
+
+import pytest
+from fastapi.testclient import TestClient
+from test_fp31_s4_lease import FIELD, PORT, Rig
+from vgw_fakes import wait_for
+
+from m17link.devlock import key_for
+from m17link_vgw.api import create_app
+from m17link_vgw.core import radio_lease
+from m17link_vgw.security import TokenStore
+
+pytestmark = pytest.mark.integration
+
+HAS_UPDATE = importlib.util.find_spec("m17link_vgw.api.routers.update") is not None
+HAS_LAB = importlib.util.find_spec("m17link_vgw.api.routers.lab") is not None
+
+FACTORY = '''
+from fastapi import APIRouter, Depends
+def build_router(viewer, admin, log=None):
+    r = APIRouter(prefix="/api/v1/update")
+    @r.get("/status")
+    def status(_=Depends(viewer)):
+        return {"installed": False}
+    @r.post("/jobs")
+    def jobs(u=Depends(admin)):
+        log("warning", "update", u["name"])
+        return {}
+    return r
+'''
+
+
+def secured(sim_app, sub, **kw):
+    gw, app = sim_app(sub, security={"auth_required": True}, **kw)
+    ts = TokenStore(gw.cfg.gateway.data_dir + "/tokens.json")
+    head = {role: {"Authorization": f"Bearer {ts.create(role, role)}"} for role in ("admin", "viewer")}
+    return gw, app, ts, head
+
+
+def test_a_router_factory_module_is_wired_with_the_gateways_roles(sim_app, tmp_path, monkeypatch):
+    pkg = tmp_path / "fakerouters"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("")
+    (pkg / "update.py").write_text(FACTORY)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    gw, _app, ts, head = secured(sim_app, "factory")
+    with TestClient(create_app(gw, static_dir="/nonexistent", routers_package="fakerouters")) as c:
+        assert c.get("/api/v1/update/status").status_code == 401
+        assert c.get("/api/v1/update/status", headers=head["viewer"]).status_code == 200
+        assert c.post("/api/v1/update/jobs", headers=head["viewer"]).status_code == 403
+        assert c.post("/api/v1/update/jobs", headers=head["admin"]).status_code == 200      # log from a worker thread
+        c.post("/api/v1/auth/login", json={"token": ts.create("web", "admin")})
+        assert c.post("/api/v1/update/jobs").json()["error"] == "csrf"
+
+
+@pytest.mark.skipif(HAS_UPDATE or HAS_LAB, reason="this build has the optional features")
+def test_without_the_optional_features(sim_app):
+    _gw, app, _ts, head = secured(sim_app, "absent")
+    with TestClient(app) as c:
+        f = c.get("/api/v1/features", headers=head["viewer"]).json()
+        assert not {"update", "lab", "maps"} & {m["name"] for m in f["modules"]}
+        for path in ("/api/v1/update/status", "/api/v1/lab/experiments", "/api/v1/maps/offline"):
+            assert c.get(path, headers=head["admin"]).status_code == 404
+        assert c.get("/api/v1/status", headers=head["viewer"]).status_code == 200
+
+
+@pytest.mark.skipif(not HAS_UPDATE, reason="the S1 updater is not in this build")
+def test_update_api_in_the_gateway(sim_app, tmp_path, monkeypatch):
+    monkeypatch.setenv("M17LINK_UPDATER_SPOOL", str(tmp_path / "spool"))          # no service is running
+    _gw, app, ts, head = secured(sim_app, "update")
+    body = {"kind": "identify", "device_id": "x"}
+    with TestClient(app) as c:
+        m = {x["name"]: x for x in c.get("/api/v1/features", headers=head["viewer"]).json()["modules"]}
+        assert m["update"]["available"], m["update"]
+        assert c.get("/api/v1/update/status").status_code == 401
+        s = c.get("/api/v1/update/status", headers=head["viewer"]).json()
+        assert s["online"] is False
+        assert c.post("/api/v1/update/jobs", json=body, headers=head["viewer"]).status_code == 403
+        assert c.post("/api/v1/update/jobs", json=body, headers=head["admin"]).status_code == 503
+        c.post("/api/v1/auth/login", json={"token": ts.create("web", "admin")})
+        assert c.post("/api/v1/update/jobs", json=body).json()["error"] == "csrf"
+    assert not (tmp_path / "spool" / "requests").exists()
+
+
+# ---- the updater's hand-over, seen from the gateway -----------------------------------------------------------------
+async def test_a_killed_updater_leaves_the_cable_until_an_operator_takes_it(make_cfg, tmp_path):
+    async with Rig(make_cfg, tmp_path, "kill") as r:
+        lease = r.gw.lease
+        await lease.release("updater", "u", by="a", resume_if_unclaimed=True)
+        holder = subprocess.Popen(
+            [sys.executable, "-c", "import sys,time\nfrom m17link.devlock import DeviceLock\n"
+             "DeviceLock(sys.argv[1], sys.argv[2], 'm17link-updater').acquire()\nprint('held', flush=True)\n"
+             "time.sleep(60)", r.dir, key_for(PORT)], stdout=subprocess.PIPE, text=True,
+            env={**os.environ, "PYTHONPATH": ":".join(sys.path)})
+        try:
+            assert holder.stdout.readline().strip() == "held"
+            await wait_for(lambda: lease.state == "held", timeout=5, what="held")
+            with pytest.raises(radio_lease.LeaseError) as e:                      # restoring while it works: refused
+                await lease.resume(1, by="a")
+            assert e.value.code == "port_busy"
+        finally:
+            holder.kill()
+            holder.wait()
+        await wait_for(lambda: lease.state == "returned", timeout=5, what="returned")
+        await asyncio.sleep(1.0)
+        assert r.be.state == "stopped" and r.gw.arm_tx("t").reason == "radio_leased"
+
+
+async def test_what_was_queued_during_a_lease_is_held(make_cfg, tmp_path):
+    async with Rig(make_cfg, tmp_path, "queued") as r:
+        await r.gw.lease.release("updater", "u", by="a")
+        mid = r.gw.messages.create(FIELD, "written while the cable was away", origin="web")["id"]
+        await r.gw.lease.resume(1, by="a")
+        assert r.gw.messages.get(mid)["held"] is True and not r.gw.gate.armed
+        r.gw.arm_tx("t")
+        await asyncio.sleep(1.0)
+        assert r.gw.messages.get(mid)["state"] == "QUEUED"
+
+
+async def test_a_failed_restoration_keeps_the_lease(make_cfg, tmp_path, monkeypatch):
+    async with Rig(make_cfg, tmp_path, "failed") as r:
+        lease = r.gw.lease
+        await lease.release("updater", "u", by="a")
+
+        async def busy():
+            return False
+        monkeypatch.setattr(r.gw, "start_radio_for_lease", busy)
+        with pytest.raises(radio_lease.LeaseError) as e:
+            await lease.resume(1, by="a")
+        assert e.value.code == "port_busy" and lease.active and r.gw.gate.hold and r.be.state == "stopped"
+        monkeypatch.undo()
+        await lease.resume(1, by="a")
+        with pytest.raises(radio_lease.LeaseError) as e:                          # an old client, a later lease
+            await lease.release("updater", "u", by="a")
+            await lease.resume(1, by="a")
+        assert e.value.code == "stale_lease" and lease.active
+
+
+def test_the_updater_signs_in_with_an_administrator_token(make_cfg, tmp_path):
+    r = Rig(make_cfg, tmp_path, "token")
+    r.cfg.security.auth_required = True
+    ts = TokenStore(r.cfg.gateway.data_dir + "/tokens.json")
+    head = {"Authorization": f"Bearer {ts.create('updater', 'admin')}"}
+    with TestClient(create_app(r.gw, static_dir="/nonexistent")) as c:
+        assert c.post("/api/v1/radio/lease/release", json={"owner": "updater"}).status_code == 401
+        # a request that does not name its owner is refused before anything is touched
+        assert c.post("/api/v1/radio/lease/release", json={"purpose": "u"}, headers=head).status_code == 422
+        s = c.post("/api/v1/radio/lease/release", json={"owner": "updater", "purpose": "u"}, headers=head).json()
+        assert s["state"] == "released" and s["lock_dir"] == r.dir
+        r2 = c.post("/api/v1/radio/lease/resume", json={"generation": s["generation"]}, headers=head)
+        assert r2.json()["state"] == "gateway"

@@ -6,6 +6,7 @@
 
 * The hand-over stops new transmissions, tells the radio to stop and needs its ``confirmed`` (or ``not_connected``),
   holds everything queued, closes the port and releases the lock. An unconfirmed stop refuses the hand-over.
+* What waits when the port comes back, queued before or during the lease, is held for an operator.
 * The gateway takes the port back only on an explicit ``resume`` (or ``cancel`` of a lease nobody used). A holder that
   dies or disconnects leaves ``returned``: what it did to the radio is unknown, so nothing is resumed by itself.
 * ``claim_within_s``: how long the requester has to take the lock before the lease says ``expired``. The port stays
@@ -207,6 +208,7 @@ class RadioLease:
         if self.state == HELD:
             h = self.info.get("held_by") or {}
             raise LeaseError("port_busy", f"the port is held by {h.get('owner') or 'another program'} (pid {h.get('pid')})")
+        self.gw.hold_queued()          # also what was queued while the cable was away: an operator releases it
         before = self.state
         self.state = RESUMING
         self._persist()

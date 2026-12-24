@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 // The operator's answer to "can I talk, and to whom": both radios, the active role, the mode, why nothing can be sent,
 // and how old what we know is. Values come from GET /operations only.
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { api } from '../api/client';
 import { useResource, useTick } from '../api/live';
 import type { Operations } from '../api/types';
 import { usePrefs } from '../lib/prefs';
 import { codeText } from '../lib/errors';
 import { fmtAgo } from '../lib/format';
 import type { Key } from '../i18n/en';
-import { Card, Chip, ErrorNote, Ltr } from './ui';
+import type { RadioLease } from '../features/types';
+import { ActionButton, Card, Chip, ErrorNote, Ltr, Modal, useAction } from './ui';
 
 export function OperationsCard() {
   const { t, level } = usePrefs();
@@ -28,6 +31,7 @@ export function OperationsCard() {
               : <Chip tone="ok" dot>{t('ops.txOk')}</Chip>}
             {level === 'advanced' && o.tx_refusal?.detail && <bdi dir="ltr" className="text-xs text-faint">{o.tx_refusal.detail}</bdi>}
           </div>
+          <LeaseNotice />
           <div className="grid gap-2 sm:grid-cols-2">
             {o.radios.map((x) => (
               <div key={x.id} className="rounded-md border border-line bg-panel2 p-2 text-[13px]" data-testid={`ops-radio-${x.id}`}>
@@ -70,5 +74,34 @@ function PendingRow({ name, to, p }: { name: string; to: string; p: { queued: nu
         {p.held > 0 && <span className="text-warn"> · {t('ops.held')}: <bdi>{p.held}</bdi></span>}
         {p.unknown > 0 && <span className="block text-warn">{t('ops.unknownDelivery')}: <bdi>{p.unknown}</bdi></span>}</dd>
     </>
+  );
+}
+
+// The cable was lent to another program (updater, CPS). Nothing takes it back by itself: after a crash, a failed update
+// or an unclear hand-over, this is the operator's way back.
+function LeaseNotice() {
+  const { t } = usePrefs();
+  const r = useResource<RadioLease>('/radio/lease', { events: ['lease.', 'status'], debounce: 300 });
+  const [ask, setAsk] = useState(false);
+  const act = useAction();
+  const l = r.data;
+  if (!l || l.state === 'gateway') return null;
+  const canTake = ['released', 'returned', 'expired'].includes(l.state);
+  const state = t(`lease.${l.state}` as Key);
+  return (
+    <div role="status" data-testid="ops-lease" data-state={l.state} className="space-y-1.5 rounded-md border border-warn/45 bg-warn/10 p-2.5 text-[13px]">
+      <p className="font-semibold text-warn">{t('lease.title')} <bdi dir="ltr">{l.owner}</bdi></p>
+      <p>{state === `lease.${l.state}` ? l.state : state}</p>
+      {canTake && <ActionButton className="btn-sm" onClick={() => setAsk(true)}>{t('lease.take')}</ActionButton>}
+      <Modal open={ask} onClose={() => setAsk(false)} title={t('lease.take')}>
+        <div className="space-y-3 text-[13px]">
+          <p>{t('lease.check')}</p>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn" onClick={() => setAsk(false)}>{t('c.cancel')}</button>
+            <ActionButton className="btn-primary" onClick={() => { setAsk(false); act(() => api.post('/radio/lease/resume', { generation: l.generation })); }}>{t('lease.confirm')}</ActionButton>
+          </div>
+        </div>
+      </Modal>
+    </div>
   );
 }

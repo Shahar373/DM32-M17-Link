@@ -3,7 +3,9 @@
 // rules in types.ts is left out, with a warning in the console; the application runs without it.
 import type { FeatureModule } from './types';
 
-const found = import.meta.glob<{ default?: FeatureModule }>('./*/index.{ts,tsx}', { eager: true });
+// A default export of
+// null means "the page this entry is for is not part of this build".
+const found = import.meta.glob<{ default?: FeatureModule | null }>('./*/index.{ts,tsx}', { eager: true });
 
 export function accept(entries: [string, FeatureModule | undefined][]): FeatureModule[] {
   const out: FeatureModule[] = [];
@@ -22,4 +24,5 @@ export function accept(entries: [string, FeatureModule | undefined][]): FeatureM
   return out;
 }
 
-export const FEATURES: FeatureModule[] = accept(Object.entries(found).map(([file, m]) => [file, m.default]));
+export const FEATURES: FeatureModule[] = accept(Object.entries(found)
+  .filter(([, m]) => m.default !== null).map(([file, m]) => [file, m.default ?? undefined]));

@@ -869,6 +869,16 @@ export const en = {
   'ops.voice': 'Voice and recordings',
   'why.station_blocked': 'transmission to this station is disabled',
   'err.alert': 'Alert (code {c})',
+  'lease.title': 'The vehicle radio cable is lent to:',
+  'lease.releasing': 'Handing the cable over.',
+  'lease.released': 'Released, not yet taken. No transmit, no receive.',
+  'lease.held': 'The other program is using the cable now.',
+  'lease.returned': 'The program let go. The radio\'s state is unknown.',
+  'lease.expired': 'Nobody took the cable in time.',
+  'lease.resuming': 'Taking the cable back.',
+  'lease.take': 'Take the cable back',
+  'lease.check': 'Check that the radio is on and started normally. After a failed or unverified update, recover it first. Nothing waiting is sent without a manual release, and TX stays disarmed.',
+  'lease.confirm': 'Checked, take it back',
 } as const;
 
 export type Key = keyof typeof en;
