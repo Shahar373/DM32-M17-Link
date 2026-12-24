@@ -211,13 +211,34 @@ class RadioLease:
         before = self.state
         self.state = RESUMING
         self._persist()
-        if not await self.gw.start_radio_for_lease():
+        try:
+            opened = await self.gw.start_radio_for_lease()
+        except BaseException as e:
+            # whatever was half opened is closed again, and the lease goes back to a state from which resume works
+            try:
+                await self.gw.backend.stop()
+            except Exception as again:  # noqa: BLE001
+                self.gw.log("error", "lease", f"closing after a failed hand-back: {again}")
+            self.gw.claim.release()
+            self.gw.backend.set_state("stopped", "the cable could not be taken back; try again")
+            self.state = before
+            self._persist()
+            self._publish()
+            if not isinstance(e, Exception):
+                raise
+            self.gw.log("error", "lease", f"the radio was not taken back: {type(e).__name__}: {e}")
+            raise LeaseError("resume_failed", f"the radio was not taken back ({type(e).__name__}); try again") from e
+        if not opened:
             self.state = before
             self._persist()
             raise LeaseError("port_busy", "another program holds the radio")
         owner = self.info.get("owner")
-        await asyncio.to_thread(self.gw.hddata.start)
-        self._back_to_gateway()
+        try:
+            await asyncio.to_thread(self.gw.hddata.start)
+        except Exception as e:  # noqa: BLE001 - HD DATA is optional; the port is the gateway's again either way
+            self.gw.log("error", "lease", f"HD DATA did not start after the cable came back: {type(e).__name__}: {e}")
+        finally:
+            self._back_to_gateway()          # also when cancelled: the radio is open, so the lease is over
         self.gw.log("info", "lease", f"cable taken back from {owner} by {by}; TX stays disarmed")
 
     def _back_to_gateway(self) -> None:

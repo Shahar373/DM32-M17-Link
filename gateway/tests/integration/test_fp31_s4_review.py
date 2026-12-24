@@ -93,3 +93,34 @@ def test_features_and_snapshot_report_revision_2(make_cfg, tmp_path):
     with TestClient(create_app(r.gw, static_dir="/nonexistent")) as c:
         assert c.get("/api/v1/features").json()["contracts"]["fp31"] == 2
         assert c.get("/api/v1/radio/lease").json()["extra_lock_dirs"] == []
+
+
+# ---- S4-2 -----------------------------------------------------------------------------------------------------------
+async def test_hddata_that_fails_to_start_does_not_leave_the_lease_resuming(make_cfg, tmp_path, monkeypatch):
+    async with Rig(make_cfg, tmp_path, "s42") as r:
+        await r.gw.lease.release("updater", "u", by="a")
+
+        def boom():
+            raise RuntimeError("injected")
+        monkeypatch.setattr(r.gw.hddata, "start", boom)
+        s = await r.gw.lease.resume(1, by="a")
+        assert s["state"] == "gateway" and not r.gw.gate.hold and not r.gw.gate.armed
+        await wait_for(lambda: r.be.state == "connected", timeout=10, what="connected")
+        monkeypatch.undo()
+        assert (await r.gw.lease.release("cps", "c", by="a"))["state"] == "released"
+
+
+async def test_a_radio_start_that_raises_leaves_a_lease_that_can_be_resumed(make_cfg, tmp_path, monkeypatch):
+    async with Rig(make_cfg, tmp_path, "s42b") as r:
+        await r.gw.lease.release("updater", "u", by="a")
+
+        async def boom():
+            raise RuntimeError("injected")
+        monkeypatch.setattr(r.gw, "start_radio_for_lease", boom)
+        with pytest.raises(LeaseError) as e:
+            await r.gw.lease.resume(1, by="a")
+        assert e.value.code == "resume_failed" and r.gw.lease.state == "released" and r.gw.gate.hold
+        assert r.be.state == "stopped" and not r.gw.claim.held
+        monkeypatch.undo()
+        assert (await r.gw.lease.resume(1, by="a"))["state"] == "gateway"
+        await wait_for(lambda: r.be.state == "connected", timeout=10, what="connected")
