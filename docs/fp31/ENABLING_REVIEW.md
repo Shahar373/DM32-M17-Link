@@ -111,4 +111,6 @@ Findings F1 to F5 are in [request 002](s7/requests/002-phase-2.md). None can rea
 
 ### Suites on the merged tree
 
-@@SUITES@@
+Local, on `4c255c83` with S7's additions: `gateway/tests` 1017 passed, 12 skipped; `sdk` 556; `integration` 171; `tools` 173, 1 skipped; `gateway` 105; `system` 50;
+`firmware_validation` 33, 1 skipped; `device_diagnostics` 83; `fp3_kit` 75, **93 skipped**; `fp31` 64; `fp31_firmware` 19, 1 skipped; `fp31_studio` 29; `fp31_integration` 21; C tests 38 of 38.
+**Not run locally:** `tests/fp3` (all 3 modules skip) and the skipped kit tests need RadioFoundry; only CI has it. Their result for this tree comes with the next CI run.

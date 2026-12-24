@@ -54,7 +54,19 @@ therefore not carried through the firmware chain in CI.
 | G-14 | A newer push cancels a run that is still **waiting**. With seven branches and full queues most `ci` runs end as "cancelled" | few pushes; cancelled is not passed |
 | G-15 | Nothing checked every Python file against 3.11, the oldest version in use. S4's syntax error was found only because `gateway-ci` imports that file | **closed**: `tests/fp31/test_python311.py`, run with 3.11 in `memory-and-docs` |
 
-@@RUNS@@
+## Runs of the integration branch
+
+Read on 2026-12-24, 23:34 UTC, job by job. Waiting, running and cancelled are **not** passed.
+
+| Commit | Workflow | Result |
+|---|---|---|
+| `60333a17` | `ci` [51680703940](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51680703940) | **not finished**: 6 of 17 jobs passed (`gateway`, `windows-apps`, `memory-and-docs`, `apps-arm64`, `storage`, `windows-msvc`), none failed. Skipped there: 5 in `windows-apps`, 11 in `memory-and-docs` |
+| `ff26f3b4` | `gateway-ci` 51680474869 | waiting |
+| `ff26f3b4`, `29f77959`, `02a594bc` | `ci` | cancelled, replaced by a newer push |
+| `29f77959` | `gateway-ci` 51680460728 | all 7 jobs passed; `gateway/tests` 1014 passed, 12 skipped, on x86-64 and arm64 |
+| `29f77959` | `sdr-modem` 51680460721 | shows success, but job `gateway-integration` **failed** (1 of 71): intermittent, a test race older than the merge ([evidence](s7/requests/001-s6-ack-race.md)). Nothing was reverted |
+
+Classes used for a red job: product regression, test regression, existing baseline failure, infrastructure, missing dependency, intermittent, superseded.
 
 ## Intermittent failure: `test_a_lost_final_report_is_asked_for`
 

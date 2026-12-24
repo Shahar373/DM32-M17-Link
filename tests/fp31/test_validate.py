@@ -101,3 +101,16 @@ def test_only_validation_branches_start_it_and_nothing_else_runs_there():
         on = f.read_text().split("\non:")[1].split("\njobs:")[0]
         if f.name != "fp31-validation.yml" and "\n  push:" in on:
             assert "!validation/**" in on or re.search(r"push:\n\s+branches: \[(feature|research)/", on), f.name
+
+
+@pytest.mark.parametrize("rc,ok", [(0, True), (-15, True), (-9, False), (-11, False), (1, False), (None, False)])
+def test_only_an_ordinary_end_is_clean(rc, ok):
+    assert V.clean_end(rc)[1] is ok
+
+
+@pytest.mark.parametrize("script", ["package_windows.sh", "make_phase9_kit.sh"])
+def test_a_package_with_the_diagnostics_has_their_lock(script):
+    """m17kiss.py and tnc_status.py import port_lock.py from their own folder"""
+    lines = (ROOT / "tools/scripts" / script).read_text(encoding="utf-8").splitlines()
+    copied = [x for x in lines if x.startswith(("cp ", "for f in ")) and "m17kiss.py" in x]
+    assert copied and all("port_lock.py" in x for x in copied)

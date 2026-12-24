@@ -118,6 +118,12 @@ def judge(checks):
     return {"checks": rows, "pass": all(r["result"] == "pass" for r in rows)}
 
 
+def clean_end(rc):
+    """SIGTERM was sent. uvicorn shuts down and then raises the same signal again, so -15 is its normal end. A gateway that hangs is
+    killed by the harness (-9), and a crash gives another number."""
+    return ("clean end after SIGTERM", rc in (0, -15), rc)
+
+
 def judge_gateway(rep, minutes):
     cr, ws = rep.get("crash_recovery") or {}, rep["ws"]
     g = growth_per_h(rep["samples"])
@@ -133,7 +139,7 @@ def judge_gateway(rep, minutes):
             ("no gap in the event stream", not ws["seq_gaps"], ws["seq_gaps"]),
             (f"memory grows less than {RSS_MB_PER_H:.0f} MB/h", None if g is None else g < RSS_MB_PER_H, g if g is None else round(g, 1)),
             ("no error in the harness", rep["error_count"] == 0, rep["errors"][:3]),
-            ("clean end", rep["clean_exit_code"] == 0, rep["clean_exit_code"])]
+            clean_end(rep["clean_exit_code"])]
 
 
 def judge_vehicle(rep, minutes):
@@ -143,7 +149,7 @@ def judge_vehicle(rep, minutes):
     other = [c for c in skipped if not (c.startswith("heartbeats") and minutes < 120)]
     return [("every expectation of the vehicle run", not bad, bad[:5] or rep["checks_summary"]),
             ("every expectation was checked", None if other else True, skipped),
-            ("clean end", rep["clean_exit_code"] == 0, rep["clean_exit_code"])]
+            clean_end(rep["clean_exit_code"])]
 
 
 def judge_apps(rep, minutes):
@@ -152,7 +158,8 @@ def judge_apps(rep, minutes):
            ("ran for the whole time", rep["minutes"] >= minutes * 0.99, rep["minutes"])]
     for n, p in rep["processes"].items():
         s = p["rss_slope_kb_per_hour_second_half"]
-        out += [(f"{n}: memory grows less than {RSS_MB_PER_H:.0f} MB/h", None if s is None or minutes < 20 else s / 1024 < RSS_MB_PER_H, s),
+        out += [(f"{n}: memory grows less than {RSS_MB_PER_H:.0f} MB/h", None if s is None or minutes < 20 else s / 1024 < RSS_MB_PER_H,
+                 s if s is None else round(s / 1024, 1)),
                 (f"{n}: open files", p["fds_last"] - p["fds_first"] <= FD_GROWTH, [p["fds_first"], p["fds_last"]]),
                 (f"{n}: threads", p["threads_last"] - p["threads_first"] <= THREAD_GROWTH, [p["threads_first"], p["threads_last"]])]
     return out

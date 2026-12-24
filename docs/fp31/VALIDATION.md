@@ -36,7 +36,7 @@ python tools/fp31/validate.py run lease --out results
 
 | Suite | What | Fails on |
 |---|---|---|
-| `gateway` | vehicle gateway in accelerated operation, and Phase 10 with faults | lost or doubled messages, stale transmission after a restart, RSS above 40 MB/h, more than 20 open files or 8 threads gained |
+| `gateway` | vehicle gateway: the story of a long drive, and load with a SIGKILL halfway | lost or doubled messages, stale transmission after a restart, RSS above 40 MB/h, more than 20 open files or 8 threads gained |
 | `lease` | hand-over, restart and recovery in rounds | any failure or skip |
 | `apps` | Station Map, Home Station, messenger | the same limits; heap above 20 KB a round |
 | `storage` | campaigns of `long.yml` | any failure |
@@ -45,13 +45,41 @@ python tools/fp31/validate.py run lease --out results
 
 A verdict of "not checked" is not a pass. The images are deleted in the job; hashes and sizes stay.
 
+The gateway ends with -15 after SIGTERM: uvicorn shuts down and then raises the signal again. That counts as a clean end; -9 (it hung) and any other number do not.
+
+## Calibration
+
+`60333a17`, 30 minutes each, all three at once on a development machine with 4 cores. **SIMULATION; not Raspberry Pi numbers.**
+
+| Run | Result | Measured |
+|---|---|---|
+| vehicle gateway, the story of a long drive | pass | 27 expectations pass; one (heartbeat to Telegram, mocked) needs two hours and was not checked |
+| vehicle gateway under load, killed halfway | pass | killed and healthy after 0.6 s; **nothing sent by itself afterwards**; at most 108 transmissions in an hour (limit 120); 3.5 MB/h |
+| gateway, map, home station | pass | 0.2, 4.7 and 0.8 MB/h; at most 3 more open files and 1 more thread; no failed request |
+| storage, short form | pass | all campaigns |
+| lease, 3 rounds | pass | 16 tests, none skipped |
+| SDR, 30 minutes of signal | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
+
+## Firmware builds
+
+BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equal images. Nothing was flashed and no image left the runner.
+
+| Source | Profile | Bytes | SHA-256 | Run |
+|---|---|---|---|---|
+| `5ea1b0df`, installed | `m17link-fp3-full` | 764,152 | `b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be`, **equal to the recorded installed image** | [51682509151](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682509151) |
+| S3 `e700aa73` | `m17link-fp3-full` | 764,152 | `625cb36bf18f70cc8143ccabd5c66f25b0764f489a9440a290e87e8497050bee` | [51682516740](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682516740) |
+| S3 `e700aa73` | `m17link-dedicated` | 688,536 | `909e1558d873f626d4809261a760dd5439aa01c23ac05c0630dcece09d26ee78` | same |
+| S3 `e700aa73` | `m17link-engineering` | 713,576 | `a6a6896a800c93ba4f6c501a9216a35abcb8fd47dd4d8c29a114c7a3f45c41fb` | same; **second runner still waiting** at the time of writing, so only two images, from one runner |
+
+S3's profiles are candidates that S7 has not reviewed. That a build is reproducible says nothing about how it behaves on a radio.
+
 ## Time and cost
 
 The repository is public, so standard runners are free of charge. The price is **queue time**, which the six sessions share.
 
 | Run | Job minutes | By the clock, runners free |
 |---|---|---|
-| 30 minutes, everything, 3 profiles × 2 builds | about 138 (estimate) | about 34 min |
+| 30 minutes, everything, 3 profiles × 2 builds | about 138 (estimate; the firmware jobs took 2 to 3.5 min each) | about 34 min |
 | 2 hours, `gateway` and `apps` | about 250 (estimate) | about 2 h 5 min |
 | 12 hours, `gateway` alone | about 725 | **not possible in one job**: GitHub stops a job after 6 hours. Run it locally |
 
