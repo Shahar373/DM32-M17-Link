@@ -66,7 +66,7 @@ These images contain no codec, as before.
 | `tests/fp3_kit`, `tests/firmware_validation`, `tests/device_diagnostics`, `tests/fp31` | 156, 34, 83, 30 passed |
 | Ownership checker | 0 files outside S3 |
 
-**IMBE:** the voice path's sources are unchanged, and FP3 Full builds to the same bytes. The codec itself was not run here, so voice quality on
+**IMBE:** no codec or audio file was changed, and FP3 Full builds to the same bytes. The role work does change PTT handling in `radio_m17.c`. The codec itself was not run here, so voice quality on
 the new images is not verified.
 
 Known failures: **13**, all lists owned by S7 that name the allowed profiles. [Request 001](requests/001-profile-allowlists.md) has the patch;
