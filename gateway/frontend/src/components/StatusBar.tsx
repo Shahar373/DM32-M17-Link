@@ -151,8 +151,9 @@ export function svcLabel(t: ReturnType<typeof useT>, v: string | null | undefine
 
 /** The gateway's alert texts are English; the code gives a translated headline, the text stays as the detail. */
 export function AlertText({ code, text }: { code: string; text: string }) {
-  const t = useT();
+  const { t, level } = usePrefs();
   const known = label(t, 'al', code);
+  if (level === 'normal') return <span className="min-w-0 flex-1 font-medium">{known !== code ? known : t('err.alert', { c: code })}</span>;
   return (
     <span className="min-w-0 flex-1">
       {known !== code && <span className="block font-medium">{known}</span>}

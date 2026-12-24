@@ -853,4 +853,5 @@ export const he: Record<Key, string> = {
   'ops.unknownDelivery': 'מסירה לא ידועה (לא יישלח שוב אוטומטית)',
   'ops.voice': 'קול והקלטות',
   'why.station_blocked': 'שידור לתחנה הזו חסום',
+  'err.alert': 'התראה (קוד {c})',
 };
