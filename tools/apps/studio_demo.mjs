@@ -98,8 +98,8 @@ try {
   await page.getByLabel('כתובת השער').fill('http://127.0.0.1:1');
   await button('שמירה ובדיקה').click();
   await see('השער לא עונה');
-  await nav('update');
-  await see('לא מתבצעת שום צריבה');
+  await nav('firmware');
+  await page.locator('[data-feature="firmware_update"][data-state]').waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await nav('channels');

@@ -33,14 +33,15 @@ const client: CpsClient = {
 };
 
 type System = { version: string; simulated: boolean; data_dir: string; ports: { device: string; description: string }[];
-  leases: { key: string; owner: string }[]; update: { available: boolean; reason: string } };
+  leases: { key: string; owner: string }[] };
+type Feature = { id: string; state: 'unavailable' | 'installed' | 'simulated' | 'connected' | 'unknown'; page: string | null; can_launch: boolean; reason: string | null };
 type Gateway = { url: string };
 type Probe = { reachable: boolean; version?: string; code?: string };
 
-type Page = 'overview' | 'radios' | 'channels' | 'compare' | 'transfer' | 'backups' | 'update' | 'gateway' | 'tools';
+type Page = 'overview' | 'radios' | 'channels' | 'compare' | 'transfer' | 'backups' | 'firmware' | 'gateway' | 'lab';
 const PAGES: [Page, string, boolean][] = [ // [page, label, only in the advanced level]
   ['overview', st.overview, false], ['radios', st.radios, false], ['channels', st.editor, false], ['compare', cps.compare, true],
-  ['transfer', cps.transfer, false], ['backups', cps.backups, false], ['update', st.update, false], ['gateway', st.gateway, false], ['tools', st.tools, true]];
+  ['transfer', cps.transfer, false], ['backups', cps.backups, false], ['firmware', st.update, false], ['gateway', st.gateway, false], ['lab', st.tools, false]];
 const CPS_TAB: Partial<Record<Page, Tab>> = { radios: 'device', channels: 'channels', compare: 'compare', transfer: 'transfer', backups: 'backups' };
 
 export function App() {
@@ -103,18 +104,8 @@ export function App() {
           </div>
         )}
         {page === 'gateway' && <GatewayPage key={gw.url} url={gw.url} probe={probe} onTest={test} />}
-        {page === 'update' && (
-          <Card title={st.update}>
-            <p className="text-sm text-warn">{st.updateMissing}</p>
-            <p className="mt-1 text-sm text-muted">{st.updateBackup}</p>
-            <button className="btn mt-2" disabled>{st.updateNow}</button>
-          </Card>)}
-        {page === 'tools' && (
-          <div className="grid gap-3 md:grid-cols-2">
-            {([[st.map, '/map', st.mapHint], [st.lab, '/lab', st.labHint]] as const).map(([title, path, hint]) => (
-              <Card key={path} title={title}><p className="text-sm text-muted">{hint}</p>
-                {gw.url ? <a className="btn mt-2" href={gw.url.replace(/\/+$/, '') + path} target="_blank" rel="noreferrer noopener">{st.open}</a> : <p className="mt-2 text-sm text-warn">{st.needGateway}</p>}</Card>))}
-          </div>)}
+        {page === 'firmware' && <Features ids={['firmware_update', 'version_history', 'recovery']} url={gw.url} note={st.updateBackup} />}
+        {page === 'lab' && <Features ids={['mapping', 'rf_lab', 'experiment_reports']} url={gw.url} note={st.gatewayHint} />}
       </main>
     </div>
   );
@@ -132,5 +123,26 @@ function GatewayPage({ url, probe, onTest }: { url: string; probe: Probe | null;
       {url && <a className="btn mt-2" href={url} target="_blank" rel="noreferrer noopener">{st.openWeb}</a>}
       <p className="mt-2 text-xs text-muted">{st.gatewayHint}</p>
     </Card>
+  );
+}
+
+function Features({ ids, url, note }: { ids: string[]; url: string; note: string }) {
+  const [list, setList] = useState<Feature[]>([]);
+  const [started, setStarted] = useState(false);
+  useEffect(() => { client.get<Feature[]>('/studio/features').then(setList).catch(() => setList([])); }, []);
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-3">
+        {list.filter((f) => ids.includes(f.id)).map((f) => (
+          <Card key={f.id} title={st.features[f.id]}>
+            <p data-feature={f.id} data-state={f.state} className={`text-sm ${f.state === 'connected' ? 'text-ok' : f.state === 'unavailable' ? 'text-faint' : 'text-warn'}`}>{st.states[f.state]}</p>
+            {f.reason && <p className="mt-1 text-xs text-muted">{st.reasons[f.reason] ?? f.reason}</p>}
+            {f.page && url && <a className="btn mt-2" href={url.replace(/\/+$/, '') + f.page} target="_blank" rel="noreferrer noopener">{st.open}</a>}
+            {f.can_launch && <button className="btn mt-2" onClick={() => void client.post('/studio/features/updater/launch').then(() => setStarted(true))}>{st.launch}</button>}
+          </Card>))}
+      </div>
+      {started && <p role="status" className="text-sm text-ok">{st.launched}</p>}
+      <p className="text-sm text-muted">{note}</p>
+    </div>
   );
 }

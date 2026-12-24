@@ -24,7 +24,7 @@ from m17link.domain.service import CpsService
 from m17link.domain.webapi import build_router
 
 from .. import __version__
-from .extensions import update_status
+from . import features
 
 MAX_BODY = 5 * 1024 * 1024
 CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
@@ -56,13 +56,20 @@ def clean_gateway_url(url: str) -> str | None:
 
 
 def probe_gateway(url: str, timeout: float = 4.0) -> dict:
-    """Only the gateway's unauthenticated health endpoint; no token is sent, no redirect is followed."""
+    """Health, and the feature list if the gateway gives it without a login. No token is sent, no redirect followed."""
     try:
         with urllib.request.build_opener(_NoRedirect).open(url + "/api/v1/health", timeout=timeout) as r:
             d = json.loads(r.read(4096))
-        return {"reachable": bool(d.get("ok")), "version": str(d.get("version", ""))[:40]}
+        out = {"reachable": bool(d.get("ok")), "version": str(d.get("version", ""))[:40], "modules": None}
     except (urllib.error.URLError, OSError, ValueError, AttributeError):
         return {"reachable": False}
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(url + "/api/v1/features", timeout=timeout) as r:
+            listed = json.loads(r.read(65536))["modules"]
+        out["modules"] = sorted(str(m["name"])[:40] for m in listed if m.get("available"))
+    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass                                              # an older gateway, or one that wants a login
+    return out
 
 
 def serial_ports() -> list[dict]:
@@ -81,6 +88,7 @@ def create_app(data_dir: str, *, token: str | None = None, web_dir: str | None =
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
     app.state.token, app.state.service = token, service
     app.state.last_seen = None
+    app.state.probe = None
     settings = os.path.join(data_dir, "settings.json")
     allowed = hosts or {"127.0.0.1", "localhost"}
 
@@ -122,8 +130,7 @@ def create_app(data_dir: str, *, token: str | None = None, web_dir: str | None =
     def system():
         return {"version": __version__, "simulated": simulated, "data_dir": data_dir, "ports": serial_ports(),
                 "leases": [{"key": h["key"], "owner": h["owner"]}
-                           for h in devlock.held_locks([devlock.default_run_dir()])],
-                "update": update_status()}
+                           for h in devlock.held_locks([devlock.default_run_dir()])]}
 
     @app.get("/api/v1/studio/gateway")
     def gateway():
@@ -137,12 +144,24 @@ def create_app(data_dir: str, *, token: str | None = None, web_dir: str | None =
         os.makedirs(data_dir, exist_ok=True)
         with open(settings, "w", encoding="utf-8") as f:
             json.dump({**load_settings(), "gateway_url": url}, f)
+        app.state.probe = None                            # it was about the old address
         return {"url": url}
 
     @app.post("/api/v1/studio/gateway/test")
     def test_gateway():
         url = load_settings().get("gateway_url")
-        return probe_gateway(url) if url else {"reachable": False}
+        app.state.probe = probe_gateway(url) if url else None
+        return app.state.probe or {"reachable": False}
+
+    @app.get("/api/v1/studio/features")
+    def feature_states():
+        return features.catalog(demo=simulated, probe=app.state.probe)
+
+    @app.post("/api/v1/studio/features/updater/launch")
+    def launch():
+        if not features.launch_updater(demo=simulated):
+            return JSONResponse({"error": "updater_not_available"}, 409)
+        return {"started": True}
 
     @app.post("/api/v1/studio/alive")
     def alive():

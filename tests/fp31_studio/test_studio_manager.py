@@ -31,7 +31,7 @@ def test_every_api_call_needs_the_token_and_a_loopback_host(client):
 
 def test_system_reports_that_no_updater_is_connected(client):
     s = client.get("/api/v1/studio/system", headers=H).json()
-    assert s["update"] == {"available": False, "reason": "updater_not_integrated"}
+    assert "update" not in s
 
 
 @pytest.mark.parametrize("url", ["ftp://x", "file:///etc/passwd", "http://u:p@x", "http://x?a=1", "http://x:99999", "x"])
