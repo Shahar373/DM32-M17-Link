@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: MIT
+"""Capability-aware validation. The v2 rules are `cps.validate` (one implementation); this adds references,
+extensions, limits and capabilities. Every issue has a stable code; Hebrew comes from `he.py`."""
+from __future__ import annotations
+
+from .. import cps
+from . import limits as L
+from .model import LINK_MODES, MAX_NOTE, Document
+
+_MODE_FOR_LINK = {"m17_3200": "M17", "m17_1600": "M17", "hd_live": "M17", "hd_data": "M17", "text_only": "M17",
+                  "location_only": "M17", "fm": "FM", "dmr": "DMR"}
+_LIMIT_KINDS = (("channels", "channels_max"), ("zones", "zones_max"), ("contacts", "contacts_max"),
+                ("talkgroups", "talkgroups_max"), ("scan_lists", "scan_lists_max"))
+
+
+def _issue(level, code, message, kind="", name=None, **params) -> cps.Issue:
+    return cps._issue(level, f"{kind} '{name}'" if kind else code, code, message, kind, name, **params)
+
+
+def validate(doc: Document, *, capabilities: set[int] | None = None,
+             limits: L.DeviceLimits = L.DM32) -> list[cps.Issue]:
+    """`capabilities` is the radio's GET_INFO bit set, or None when no radio was read (then nothing is assumed)."""
+    cp = doc.codeplug
+    out = cps.validate(cp)
+    names = set(doc.names())
+
+    seen = set()
+    for z in cp.zones:
+        n = z.get("name", "")
+        if not n:
+            out.append(_issue("error", "name_missing", "zone needs a name", "zone", n))
+        if n in seen:
+            out.append(_issue("error", "name_duplicate", "duplicate zone name", "zone", n))
+        seen.add(n)
+        members = z.get("channels", [])
+        if not members:
+            out.append(_issue("warning", "zone_empty", "zone is empty", "zone", n))
+        if len(set(members)) != len(members):
+            out.append(_issue("error", "zone_duplicate_member", "channel listed twice", "zone", n))
+        if limits.zone_channels_max is not None and len(members) > limits.zone_channels_max:
+            out.append(_issue("error", "limit_exceeded", "too many channels in the zone", "zone", n,
+                              limit=limits.zone_channels_max, count=len(members)))
+    for sl in cp.scan_lists:
+        if limits.scan_channels_max is not None and len(sl.get("channels", [])) > limits.scan_channels_max:
+            out.append(_issue("error", "limit_exceeded", "too many channels in the scan list", "scan_list",
+                              sl.get("name"), limit=limits.scan_channels_max, count=len(sl["channels"])))
+    for kind, key in _LIMIT_KINDS:
+        top, count = getattr(limits, key), len(getattr(cp, kind))
+        if top is not None and count > top:
+            out.append(_issue("error", "limit_exceeded", f"too many {kind}", kind.rstrip("s"), kind, limit=top,
+                              count=count))
+    name_bytes = limits.name_bytes_max
+    for kind, rows in (("channel", [c.name for c in cp.channels]), ("zone", [z.get("name", "") for z in cp.zones]),
+                       ("contact", [c.get("name", "") for c in cp.contacts])):
+        for n in rows:
+            size = len(n.encode())
+            if name_bytes is not None and size > name_bytes:
+                out.append(_issue("error", "name_bytes", "name is too long for the radio", kind, n,
+                                  limit=name_bytes, count=size))
+            elif name_bytes is None and size > 16:
+                # Hebrew is 2 bytes a letter; what the radio stores is not verified yet
+                out.append(_issue("warning", "name_bytes_unverified", "name is over 16 bytes", kind, n, count=size))
+
+    profile_names = set()
+    for p in doc.profiles:
+        n = p.get("name", "")
+        if not n:
+            out.append(_issue("error", "name_missing", "profile needs a name", "profile", n))
+        if n in profile_names:
+            out.append(_issue("error", "name_duplicate", "duplicate profile name", "profile", n))
+        profile_names.add(n)
+        if p.get("link_mode") is not None and p["link_mode"] not in LINK_MODES:
+            out.append(_issue("error", "link_mode_unknown", "unknown link mode", "profile", n))
+        if p.get("power") is not None and p["power"] not in ("Low", "Mid", "High"):
+            out.append(_issue("error", "power_invalid", "power must be Low, Mid or High", "profile", n))
+        if p.get("can") is not None and not (isinstance(p["can"], int) and 0 <= p["can"] <= 15):
+            out.append(_issue("error", "m17_can", "M17 CAN must be 0-15", "profile", n))
+
+    modes = {c.name: c.mode for c in cp.channels}
+    for name, ext in doc.channel_ext.items():
+        if name not in names:
+            out.append(_issue("error", "unknown_channel", "settings for a channel that does not exist",
+                              "channel", name, channel=name))
+            continue
+        if len(ext.get("note", "")) > MAX_NOTE:
+            out.append(_issue("error", "note_length", "note is too long", "channel", name, limit=MAX_NOTE))
+        if ext.get("profile") and ext["profile"] not in profile_names:
+            out.append(_issue("error", "unknown_profile", "unknown communication profile", "channel", name,
+                              profile=ext["profile"]))
+        lm = ext.get("link_mode")
+        if not lm or lm == "unknown":
+            continue
+        if lm not in LINK_MODES:
+            out.append(_issue("error", "link_mode_unknown", "unknown link mode", "channel", name))
+            continue
+        if modes[name] != _MODE_FOR_LINK[lm]:
+            out.append(_issue("error", "link_mode_mismatch", "link mode does not fit the channel mode",
+                              "channel", name, link_mode=lm, mode=modes[name]))
+        if lm in L.LINK_MODE_BITS:
+            if capabilities is None:
+                out.append(_issue("warning", "capability_unknown", "the radio's capabilities were not read",
+                                  "channel", name, link_mode=lm))
+            elif L.missing_bits(lm, capabilities):
+                # C4: a missing bit disables the function with a reason; it is not an error
+                out.append(_issue("warning", "capability_missing", "this radio's firmware does not offer the mode",
+                                  "channel", name, link_mode=lm))
+    return out
+
+
+def errors(issues: list[cps.Issue]) -> list[cps.Issue]:
+    return [i for i in issues if i.level == "error"]
+
+
+def issue_dict(i: cps.Issue) -> dict:
+    return {"level": i.level, "code": i.code, "message": i.message, "params": i.params}
