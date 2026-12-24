@@ -49,7 +49,11 @@ enum { HM_CODEC = M17HS_MODES, HM_RCPT, HM_POS, HM_TEL, HM_CANCEL, HM_STATUS, HM
 static uint8_t hm_sure;			// the report whose second press sends it
 
 static bool hm_sending(const m17hs_status_t *s) { return s->link == M17HD_LINK_WAITING || s->link == M17HD_LINK_ON_AIR; }
+#if CONFIG_M17LINK_NAV4 && !CONFIG_M17LINK_HD_SELF
+static uint16_t hm_count(void) { return HM_SELF; }	// FP3.1: the last row is not listed where the self-test is not built
+#else
 static uint16_t hm_count(void) { return HM_N; }
+#endif
 
 static void hm_item(uint16_t i, ui_item_t *it)
 {

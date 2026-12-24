@@ -18,7 +18,11 @@ static uint64_t own(const m17l_msgr_t *m)
 }
 
 static const char *const default_quick[] = {
+#if M17L_QUICK_HE       /* FP3.1 Hebrew-only images: eight that the ten built-in Hebrew replies do not have */
+    "קיבלתי", "תודה", "בסדר", "מאחר מעט", "נפגש שם", "איפה אתם?", "סיימתי להיום", "בדיקת קשר",
+#else
     "QSL", "On my way", "Call me", "OK", "Standing by", "QRT for now", "Where are you?", "Test, please reply",
+#endif
 };
 #define DEFAULT_QUICK (sizeof default_quick / sizeof default_quick[0])
 

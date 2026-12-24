@@ -24,6 +24,10 @@ bool m17r_svc_set_role(uint8_t role);
 
 void m17r_open_role(void);	// Device role: the three roles, then Gateway status
 void m17r_open_status(void);	// Gateway status
+#if CONFIG_M17LINK_NAV4
+#include "ui/ui_screens.h"
+void m17r_role_value(ui_item_t *it);	// a row's value: the role in force
+#endif
 
 #define M17R_MENU_ROW 1
 #else

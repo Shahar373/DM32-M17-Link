@@ -31,6 +31,16 @@ static const char *role_word(uint8_t role)
 	}
 }
 
+#if CONFIG_M17LINK_NAV4
+// The Device role row's value on the Settings menu and the Now page
+void m17r_role_value(ui_item_t *it)
+{
+	m17l_gwstat_t s;
+	if (m17r_svc_status(&s))
+		str_copy(it->value, sizeof it->value, role_word(s.role));
+}
+#endif
+
 static uint16_t rr_count(void) { return RR_N; }
 
 static void rr_item(uint16_t i, ui_item_t *it)

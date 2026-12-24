@@ -192,7 +192,7 @@ CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS
 	# m17link-engineering: the same plus the bench tools. EXPERIMENTAL, never on a radio; m17link-fp3-full stays as it is, the way back
 	m17link-dedicated) echo "$(vars m17link-engineering | sed 's/M17LINK_PROFILE=m17link-engineering/M17LINK_PROFILE=m17link-dedicated/; s/CONFIG_M17LINK_AUDIO_TEST=3/CONFIG_M17LINK_AUDIO_TEST=0/; s/CONFIG_M17LINK_AUDIO_TEST_POOL=8192/CONFIG_M17LINK_AUDIO_TEST_POOL=7912/; s/CONFIG_M17LINK_HD_SELF=y/CONFIG_M17LINK_HD_SELF=n/') CONFIG_GPS_SKY=n CONFIG_DEBUG_MEM=n" ;;
 	m17link-engineering) echo "$(vars m17link-fp3-full | sed 's/M17LINK_PROFILE=m17link-fp3-full/M17LINK_PROFILE=m17link-engineering/') CONFIG_LANG_DEFAULT_HE=y CONFIG_M17LINK_HEBREW_ONLY=y \
-CONFIG_BCAST_FM=n CONFIG_SIG_TONES=n CONFIG_CRASH_REPORT=n CONFIG_DMR_DATA_ALARM_ONLY=y CONFIG_M17LINK_UI_STACK_128=y" ;;
+CONFIG_BCAST_FM=n CONFIG_SIG_TONES=n CONFIG_CRASH_REPORT=n CONFIG_DMR_DATA_ALARM_ONLY=y CONFIG_M17LINK_UI_STACK_128=y CONFIG_M17LINK_NAV4=y" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
 	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
 	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;

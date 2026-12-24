@@ -66,14 +66,21 @@ def test_no_stack_floor_is_below_the_installed_firmware():
 
 @needs_tree
 def test_hebrew_only_table_has_the_hebrew_and_keeps_the_rest(tmp_path):
-    """Every key shows what the two-language build shows in Hebrew: the translation, or the English where there is none"""
+    """Every key shows what the two-language build shows in Hebrew (the translation, or the English where there is none), with the words
+    of core/m17link/he_only.po (overlay 3200) in place of the catalog's own"""
     code = """
 import sys; sys.path.insert(0, 'tools')
 import i18n
 i18n.hebrew_compact = True
+read_po = i18n.read_po
+def with_own_words(path, *a, **k):
+    head, body = read_po(path, *a, **k)
+    return head, i18n.hebrew_only_body(body) if str(path).endswith('/he.po') else body
+i18n.read_po = with_own_words
 ids, translated, en, langs = i18n.tables()
 he = next(l for l in langs if l[0] == 'he')
 both = {k: i18n.tr(ids, translated, en, he, k) for k in ids}
+i18n.read_po = read_po
 i18n.hebrew_only = True
 ids2, translated2, one, langs2 = i18n.tables()
 assert ids2 == ids and all(not l[5] for l in langs2)

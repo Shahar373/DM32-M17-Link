@@ -1266,6 +1266,27 @@ static __attribute__((noinline)) int dest_row(const radio_view_t *v, const e3_in
 #endif
 }
 
+#if CONFIG_M17LINK_NAV4
+// FP3.1: GPS validity at the start side, the chosen Gateway and its connection at the end side; quiet handheld only
+// (the Gateway home has its own panel). Drawn only when both fit: the GPS alone else
+static __attribute__((noinline)) int now_row(const e3_info_t *h, int y)
+{
+	const font_t *f = ui_layout.tiny;
+	char g[24], w[40], out[40];
+	sbuf_t b;
+	sb_init(&b, g, sizeof g);
+	bool gps = m17t_home_gps(&b);
+	int lx = at_start(h, f, y, g, gfx_width() / 2, gps ? ui_col.rx : ui_col.dim);
+	int lw = h->rtl ? gfx_width() - lx : lx;
+	sb_init(&b, w, sizeof w);
+	bool up = m17t_home_gateway(&b);
+	int tw = disp_fit(f, w, gfx_width() - lw - f->w, out, sizeof out);
+	if (w[0] != '\0')
+		gfx_text(f, h->rtl ? 0 : gfx_width() - tw, y, out, up ? ui_col.rx : ui_col.dim);
+	return y + f->h + 2;
+}
+#endif
+
 static void draw_e3(const radio_view_t *v, const ui_state_t *s, int bottom)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -1280,6 +1301,10 @@ static void draw_e3(const radio_view_t *v, const ui_state_t *s, int bottom)
 	y = draw_mode_row(v, &h, y);
 	if (!rx && !tx)
 		y = dest_row(v, &h, y);
+#if CONFIG_M17LINK_NAV4
+	if (!rx && !tx)
+		y = now_row(&h, y);
+#endif
 	y = draw_status_row(v, &h, y);
 	sep(y);
 	y += 3;
