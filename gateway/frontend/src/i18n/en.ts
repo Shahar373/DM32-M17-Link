@@ -879,6 +879,7 @@ export const en = {
   'lease.take': 'Take the cable back',
   'lease.check': 'Check that the radio is on and started normally. After a failed or unverified update, recover it first. Nothing waiting is sent without a manual release, and TX stays disarmed.',
   'lease.confirm': 'Checked, take it back',
+  'lease.stuck': 'The port did not close; the cable is not released. Try taking it back; if that fails, restart the gateway service.',
 } as const;
 
 export type Key = keyof typeof en;

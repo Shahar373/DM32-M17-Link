@@ -86,12 +86,12 @@ function LeaseNotice() {
   const act = useAction();
   const l = r.data;
   if (!l || l.state === 'gateway') return null;
-  const canTake = ['released', 'returned', 'expired'].includes(l.state);
+  const canTake = ['released', 'returned', 'expired'].includes(l.state) || !!l.problem;
   const state = t(`lease.${l.state}` as Key);
   return (
     <div role="status" data-testid="ops-lease" data-state={l.state} className="space-y-1.5 rounded-md border border-warn/45 bg-warn/10 p-2.5 text-[13px]">
       <p className="font-semibold text-warn">{t('lease.title')} <bdi dir="ltr">{l.owner}</bdi></p>
-      <p>{state === `lease.${l.state}` ? l.state : state}</p>
+      <p>{l.problem ? t('lease.stuck') : state === `lease.${l.state}` ? l.state : state}</p>
       {canTake && <ActionButton className="btn-sm" onClick={() => setAsk(true)}>{t('lease.take')}</ActionButton>}
       <Modal open={ask} onClose={() => setAsk(false)} title={t('lease.take')}>
         <div className="space-y-3 text-[13px]">

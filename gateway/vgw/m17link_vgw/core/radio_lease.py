@@ -22,7 +22,7 @@ import time
 from typing import Callable
 
 from m17link import lease as sidecar
-from m17link.devlock import default_run_dir, holder, key_for, lock_path
+from m17link.devlock import DeviceBusy, DeviceLock, default_run_dir, holder, key_for, lock_path
 
 from ..aio import stop_task
 
@@ -50,6 +50,7 @@ class RadioLease:
         self._task: asyncio.Task | None = None
         self._cancel = False
         self._deadline: float | None = None              # monotonic: the claim window
+        self._quarantine = None                          # our own lock on a port that did not close (S4-3)
         saved = gw.db.kv_get(KV) or {}
         self.generation = int(saved.get("generation", 0))
         self.state = saved.get("state", GATEWAY)
@@ -88,7 +89,7 @@ class RadioLease:
                 "key": i.get("key") or (key_for(self.cfg.radio.dm32.port) if ok else None),
                 "port": i.get("port") or (self.cfg.radio.dm32.port if ok else None),
                 "lock_dir": i.get("lock_dir") or (self._lock_dir() if ok else None),
-                "extra_lock_dirs": self._extra_dirs() if ok else []}
+                "extra_lock_dirs": self._extra_dirs() if ok else [], "problem": i.get("problem") or ""}
 
     # ---- life cycle ---------------------------------------------------------------------------------------------
     def start(self) -> None:
@@ -99,6 +100,7 @@ class RadioLease:
     async def stop(self) -> None:
         t, self._task = self._task, None
         await stop_task(t)
+        self._drop_quarantine()
 
     # ---- requests -----------------------------------------------------------------------------------------------
     async def release(self, owner: str, purpose: str, *, by: str, claim_within_s: float = CLAIM_DEFAULT_S,
@@ -131,28 +133,42 @@ class RadioLease:
             self.gw.hold_queued()
             try:
                 # closed like at a shutdown: on start again, a transfer that was queued or under way waits for the operator
-                await asyncio.to_thread(self.gw.hddata.stop)
-                await self.gw.backend.stop()
+                for what, step in (("HD DATA", lambda: asyncio.to_thread(self.gw.hddata.stop)), ("radio", self.gw.backend.stop)):
+                    try:
+                        await step()
+                    except Exception as e:  # noqa: BLE001 - whether the port is closed is asked below, not assumed
+                        self.gw.log("error", "lease", f"{what} did not stop cleanly: {type(e).__name__}: {e}")
             finally:
-                self.gw.claim.release()
-                sidecar.remove_sidecar(self.info["lock_dir"], self.info["key"])
-                self.gw.backend.set_state("stopped", f"the cable is released for {owner}")
-                wait = max(1.0, min(CLAIM_MAX_S, float(claim_within_s)))
-                self._deadline = time.monotonic() + wait
-                self.state = RELEASED
-                self.info.update(claim_by=time.time() + wait, stamp=self._stamp())
-                self._persist()
-                self._publish()
+                why = self.gw.backend.port_problem()
+                if why:
+                    self._keep_the_port(why)
+                else:
+                    self.gw.claim.release()
+                    sidecar.remove_sidecar(self.info["lock_dir"], self.info["key"])
+                    self.gw.backend.set_state("stopped", f"the cable is released for {owner}")
+                    wait = max(1.0, min(CLAIM_MAX_S, float(claim_within_s)))
+                    self._deadline = time.monotonic() + wait
+                    self.state = RELEASED
+                    self.info.update(claim_by=time.time() + wait, stamp=self._stamp())
+                    self._persist()
+                    self._publish()
+            if why:
+                raise LeaseError("close_failed", f"{why}; the cable is not released. Resume it, or restart the gateway service")
             self.gw.log("info", "lease", f"cable released for {owner} by {by}: {self.info['purpose']}")
         if self._cancel or abandoned():                  # asked for while the port was being closed: nobody will take it
             return await self.cancel(self.generation, by=by)
         return self.snapshot()
 
+    @property
+    def stuck(self) -> bool:
+        """The port did not close: the hand-over is neither done nor undone."""
+        return self.state == RELEASING and bool(self.info.get("problem"))
+
     async def resume(self, generation: int, *, by: str) -> dict:
         self._check_generation(generation)
         if self.state == GATEWAY:
             return self.snapshot()
-        if self.state in (RELEASING, RESUMING) or self._lock.locked():
+        if self.state in (RELEASING, RESUMING) and not self.stuck or self._lock.locked():
             raise LeaseError("lease_busy", f"a hand-over is in progress ({self.state})")
         async with self._lock:
             await self._resume(by)
@@ -161,14 +177,14 @@ class RadioLease:
     async def cancel(self, generation: int, *, by: str) -> dict:
         """Give the lease up without having used the port. Refused once anything has taken the lock: then ``resume``."""
         self._check_generation(generation)
-        if self.state == RELEASING:
+        if self.state == RELEASING and not self.stuck:
             self._cancel = True
             return self.snapshot()
         if self.state == GATEWAY:
             return self.snapshot()
         async with self._lock:
             self._observe()
-            if self.state not in (RELEASED, EXPIRED):
+            if self.state not in (RELEASED, EXPIRED) and not self.stuck:
                 raise LeaseError("lease_used", f"the port has been taken ({self.state}); release it and use resume")
             await self._resume(by)
         return self.snapshot()
@@ -205,6 +221,8 @@ class RadioLease:
 
     async def _resume(self, by: str) -> None:
         """Take the port back. ``_lock`` held."""
+        if self.stuck:
+            await self._close_again()
         self._observe()
         if self.state == HELD:
             h = self.info.get("held_by") or {}
@@ -246,7 +264,7 @@ class RadioLease:
     def _back_to_gateway(self) -> None:
         self.state = GATEWAY
         self._deadline = None
-        self.info.update(held_by=None, claim_by=None, stamp=None, resume_if_unclaimed=False)
+        self.info.update(held_by=None, claim_by=None, stamp=None, resume_if_unclaimed=False, problem="")
         self.gw.gate.hold = ""
         self._persist()
         self._describe_gateway()
@@ -254,6 +272,37 @@ class RadioLease:
 
     def _block(self) -> None:
         self.gw.gate.hold = f"the radio cable is released for {self.info.get('owner') or 'another program'}"
+
+    def _keep_the_port(self, why: str) -> None:
+        """The port may still be open here: nothing else may take it. The state stays ``releasing``."""
+        try:
+            self._quarantine = DeviceLock(self.info["lock_dir"], self.info["key"], "m17link-vgw").acquire()
+        except (DeviceBusy, OSError):
+            pass                                          # the transport's own lock is still there
+        self.info["problem"] = why
+        self.gw.backend.set_state("unavailable", f"the serial port did not close: {why}")
+        self._persist()
+        self._publish()
+        self.gw.log("error", "lease", f"the cable is NOT released: {why}")
+
+    def _drop_quarantine(self) -> None:
+        lk, self._quarantine = self._quarantine, None
+        if lk is not None:
+            lk.release()
+
+    async def _close_again(self) -> None:
+        try:
+            await self.gw.backend.stop()
+        except Exception as e:  # noqa: BLE001
+            self.gw.log("error", "lease", f"closing again: {type(e).__name__}: {e}")
+        why = self.gw.backend.port_problem()
+        if why:
+            raise LeaseError("close_failed", f"{why}; restart the gateway service")
+        self._drop_quarantine()
+        self.gw.claim.release()
+        self.info["problem"] = ""
+        self.state = RETURNED
+        self._persist()
 
     # ---- watching the lock --------------------------------------------------------------------------------------
     def _lock_dir(self) -> str:

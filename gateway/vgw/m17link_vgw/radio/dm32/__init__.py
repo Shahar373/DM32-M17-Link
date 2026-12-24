@@ -37,6 +37,7 @@ from ..base import (Capabilities, ChannelState, Identity, RadioBackend, RadioErr
                     TxResult)
 from . import devstatus
 from .line import HD_CALL, IDLE, QUIET, LineConfig, LineDecision, LineState, LineWatch, decide
+from .portguard import PortGuard, open_in_this_process
 from .session import SessionPolicy, SessionTracker
 from .stop import MAY_STILL_GO, TAKEN_BACK, RadioStop
 from .voice_rx import Dm32VoiceRx
@@ -62,6 +63,7 @@ class Dm32SerialBackend(RadioBackend):
         self.device_simulated = device_simulated
         self.cfg = cfg
         self._factory = transport_factory
+        self._unclosed: set = set()              # transports whose port is not proven closed (portguard.py)
         self._describe = describe
         self.adapter = None
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -120,6 +122,17 @@ class Dm32SerialBackend(RadioBackend):
         self.session = SessionTracker(SessionPolicy(session_s=self.line.cfg.session_s,
                                                     arm_status_max_age_s=max(15.0, min(25.0, 1.5 * d.idle_status_interval_s))))
 
+    def port_problem(self) -> str:
+        """"" when the serial port is certainly closed, else why that is not certain."""
+        if self._pump and self._pump.is_alive():
+            return "the thread that uses the port did not stop"
+        held = open_in_this_process(self.cfg.radio.dm32.port)
+        if held:
+            return "the port is still open in the gateway"
+        if held is None and self._unclosed:
+            return "the port did not close cleanly"
+        return ""
+
     # ---- wiring ---------------------------------------------------------------------------------------------
     def _make_adapter(self):
         try:
@@ -138,7 +151,7 @@ class Dm32SerialBackend(RadioBackend):
         inner = factory
 
         def watched():
-            self.watch = LineWatch(inner(), self.line.cfg)
+            self.watch = LineWatch(PortGuard(inner(), self._unclosed), self.line.cfg)
             return self.hdlink.tap(self.watch) if self.hdlink else self.watch
         a = RadioAdapter(self.cfg.gateway.callsign, watched, simulated=self.device_simulated, describe=desc,
                          reconnect_backoff=self.cfg.radio.reconnect_backoff_s,
@@ -653,7 +666,8 @@ class Dm32SerialBackend(RadioBackend):
         self._stop.set()
         if self._pump:
             await asyncio.to_thread(self._pump.join, 3)
-        self._pump = None
+            if not self._pump.is_alive():
+                self._pump = None
         with self._lock:
             if self.adapter:
                 self.wire_start = self.adapter.next_wire
