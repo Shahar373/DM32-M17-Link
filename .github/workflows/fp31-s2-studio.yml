@@ -122,6 +122,35 @@ jobs:
           $p = Start-Process "$env:RUNNER_TEMP\installed\M17LinkStudio.exe" -ArgumentList "--check","--demo","--data","$env:RUNNER_TEMP\data2" -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "installed program exit code $($p.ExitCode)" }
           "{0:N1} MB installer" -f ((Get-Item build\studio-dist\M17LinkStudio-Setup.exe).Length / 1MB)
+      - name: Upgrade and uninstall on a path with spaces and Hebrew; the user's data stays
+        shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP\תוכניות שלי\M17Link Studio"
+          $data = "$env:RUNNER_TEMP\הנתונים שלי"
+          function Run($file, $argList) {
+            $p = Start-Process -FilePath $file -ArgumentList $argList -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "$file exit code $($p.ExitCode)" }
+          }
+          function Install { Run build\studio-dist\M17LinkStudio-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES `"/DIR=$app`"" }
+          Install
+          Run "$app\M17LinkStudio.exe" "--check --demo --data `"$data`""
+          Set-Content "$data\mine.txt" "keep" -Encoding utf8
+          Set-Content "$app\_internal\left-over.pyd" "old"
+          Install
+          if (Test-Path "$app\_internal\left-over.pyd") { throw "the upgrade left an old library" }
+          Run "$app\M17LinkStudio.exe" "--check --demo --data `"$data`""
+          $p = Start-Process "$app\M17LinkStudio.exe" -ArgumentList "--window none --demo --data `"$data`"" -PassThru
+          Start-Sleep 8
+          $s = Start-Process build\studio-dist\M17LinkStudio-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES `"/DIR=$app`"" -PassThru -Wait
+          if ($s.ExitCode -eq 0) { throw "setup ran over a running Studio" }
+          Stop-Process -Id $p.Id
+          $p.WaitForExit()
+          Run "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES"
+          Start-Sleep 5
+          if (Test-Path "$app\M17LinkStudio.exe") { throw "the program is still there" }
+          if (-not (Test-Path "$data\mine.txt")) { throw "the user's data was removed" }
+      - name: SHA-256 sums
+        run: python tools/windows/studio/sha256sums.py build/studio-dist
       - uses: actions/upload-artifact@v4
         with:
           name: M17LinkStudio-windows-unsigned
@@ -129,3 +158,4 @@ jobs:
           path: |
             build/studio-dist/M17LinkStudio-Setup.exe
             build/studio-dist/M17LinkStudio-portable.zip
+            build/studio-dist/SHA256SUMS

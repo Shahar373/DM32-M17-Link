@@ -77,6 +77,22 @@ def open_qt(url: str) -> bool:
     return True
 
 
+def running_marker() -> None:
+    """A named mutex the installer and uninstaller look for (AppMutex), so they do not work over a running program.
+    Windows frees it when the process ends."""
+    if sys.platform.startswith("win"):
+        import ctypes
+        ctypes.windll.kernel32.CreateMutexW(None, False, "M17LinkStudio")
+
+
+def open_app_window(browser: str, url: str, profile: str) -> subprocess.Popen | None:
+    """Edge or Chrome as a plain window, or None when it cannot be started (the default browser is used then)."""
+    try:
+        return subprocess.Popen([browser, f"--app={url}", "--no-first-run", f"--user-data-dir={profile}"])
+    except OSError:
+        return None
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -132,8 +148,9 @@ def main(argv: list[str] | None = None) -> int:
         url = f"{base}/#t={token}"
         if a.check:
             return check(base, token)
-        with open(instance, "w", encoding="utf-8") as f:
-            os.chmod(instance, 0o600)
+        running_marker()
+        fd = os.open(instance, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # holds the token
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump({"url": url}, f)
         if a.window == "none":
             print(url, flush=True)
@@ -142,11 +159,12 @@ def main(argv: list[str] | None = None) -> int:
             pass
         else:
             browser = find_app_browser() if a.window == "auto" else None
-            if browser:
-                proc = subprocess.Popen([browser, f"--app={url}", "--no-first-run",
-                                         f"--user-data-dir={os.path.join(data, 'window-profile')}"])
+            proc = open_app_window(browser, url, os.path.join(data, "window-profile")) if browser else None
+            if proc:
                 while proc.poll() is None and not stop.wait(0.5):
                     pass
+                if proc.poll() is None:                    # "exit" was pressed: do not leave the window behind
+                    proc.terminate()
             else:
                 webbrowser.open(url)
                 while not stop.wait(5):

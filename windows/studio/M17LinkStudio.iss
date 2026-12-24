@@ -14,10 +14,16 @@ OutputBaseFilename=M17LinkStudio-Setup
 Compression=lzma2
 SolidCompression=yes
 DisableProgramGroupPage=yes
+; refuse to install over, or remove, a running Studio
+AppMutex=M17LinkStudio
 ; the user's data (%LOCALAPPDATA%\M17Link) is not part of the program and is never removed
 
 [Languages]
 Name: "he"; MessagesFile: "compiler:Languages\Hebrew.isl"
+
+[InstallDelete]
+; an upgrade leaves no library of the older version behind
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "..\..\build\studio-dist\M17LinkStudio\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
