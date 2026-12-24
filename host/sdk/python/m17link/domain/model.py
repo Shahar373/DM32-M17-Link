@@ -16,7 +16,9 @@ from .. import cps
 
 # C10. "auto" is reserved: FP3.1 never selects a mode by itself.
 LINK_MODES = ("m17_3200", "m17_1600", "hd_live", "hd_data", "fm", "dmr", "text_only", "location_only", "unknown")
-CHANNEL_EXT_KEYS = ("link_mode", "profile", "note", "alias")  # alias: a name kept on the computer only
+CHANNEL_EXT_KEYS = ("link_mode", "profile", "note", "alias", "power_level")
+# alias: a name kept on the computer only. power_level: position in the radio's own power table, lowest "1";
+# it is not derived from, or turned into, the v2 Low/Mid/High
 PROFILE_KEYS = ("name", "link_mode", "power", "can", "destination")
 MAX_NOTE = 200
 
@@ -116,7 +118,9 @@ class Document:
         for name, v in ext.get("channels", {}).items():
             if not isinstance(v, dict):
                 raise DocumentError("document_malformed", "channel extension must be an object")
-            kept = {k: v[k] for k in CHANNEL_EXT_KEYS if isinstance(v.get(k), str) and v[k]}   # unknown keys ignored
+            # known keys are text; a key from a newer version is kept as it is
+            kept = {k: x for k, x in v.items() if (isinstance(x, str) and x) or
+                    (k not in CHANNEL_EXT_KEYS and isinstance(x, (int, float, bool)))}
             if kept:
                 chans[name] = kept
         profiles = []

@@ -126,7 +126,7 @@ export function Backups({ client, draft, call, fail }: { client: CpsClient; draf
   );
 }
 
-type Plan = { device_id: string; device_digest: string; token: string | null; simulated: boolean; diff: Diff; issues: Issue[] };
+type Plan = { device_id: string; device_digest: string; token: string | null; simulated: boolean; diff: Diff; issues: Issue[]; local_only: Record<string, number> };
 
 export function Device({ draft, target, call, msg, canEdit }: { draft: Draft; target: Target; call: Call; msg: Msg; canEdit: boolean }) {
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -150,12 +150,18 @@ export function Device({ draft, target, call, msg, canEdit }: { draft: Draft; ta
         </div>
         {[...new Set([!d.can_read && d.read_reason, !d.can_write && d.write_reason])].filter(Boolean).map((r) => <p key={String(r)} className="mt-2 text-sm text-warn">{msg[String(r)] ?? String(r)}</p>)}
         {!d.can_write && <p className="mt-1 text-xs text-muted">{he.noRadioHw}</p>}
+        <ol className="mt-3 flex flex-wrap gap-2 text-xs" aria-label={he.stagesTitle}>
+          {d.stages.map((s, i) => <li key={s.stage} title={s.reason ? msg[s.reason] ?? s.reason : ''}
+            className={`rounded border px-2 py-1 ${s.available ? 'border-ok/50 text-ok' : 'border-line text-faint'}`}>
+            <Ltr>{i + 1}</Ltr>. {he.stageNames[s.stage] ?? s.stage}: {s.available ? he.available : he.unavailable}</li>)}
+        </ol>
         {result && <p role="status" className={`mt-2 text-sm font-semibold ${result.outcome === 'done' ? 'text-ok' : 'text-bad'}`}>{outcome[result.outcome]}{result.code && <> — {msg[result.code] ?? result.code}</>}</p>}
       </Card>
       {plan && (
         <Card title={he.writePreview}>
           <p className="text-xs text-muted">{he.deviceId}: <Ltr>{plan.device_id}</Ltr> · {he.digest}: <Ltr>{plan.device_digest.slice(0, 16)}</Ltr></p>
           <div className="my-2"><DiffView diff={plan.diff} /></div>
+          <p className="text-sm text-muted">{he.staysLocal}: {he.alias} <Ltr>{plan.local_only.alias}</Ltr> · {he.note} <Ltr>{plan.local_only.note}</Ltr> · {he.powerLevel} <Ltr>{plan.local_only.power_level}</Ltr> · {he.linkMode} <Ltr>{plan.local_only.link_mode}</Ltr> · {he.profiles} <Ltr>{plan.local_only.profiles}</Ltr></p>
           {plan.issues.map((i, n) => <p key={n} className="text-sm text-bad">{msg[i.code] ?? i.code} <bdi>{String(i.params.name ?? '')}</bdi></p>)}
           <button className="btn btn-danger" disabled={!plan.token} onClick={async () => {
             if (!window.confirm(`${he.writeAsk}\n\u2066${plan.device_id}\u2069`)) return;

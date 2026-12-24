@@ -27,9 +27,15 @@ export function Editor({ draft, channel, isNew, canEdit, run, onClose }: { draft
   const bad = rxHz === null || (tx.trim() !== '' && txHz === null);
   const submit = async () => {
     const next = { ...c, rx_hz: rxHz!, tx_hz: txHz };
-    const e = { link_mode: ext.link_mode ?? '', profile: ext.profile ?? '', note: ext.note ?? '', alias: ext.alias ?? '' };
+    const e = { link_mode: ext.link_mode ?? '', profile: ext.profile ?? '', note: ext.note ?? '', alias: ext.alias ?? '', power_level: ext.power_level ?? '' };
     if (await run(isNew ? 'add_channel' : 'update_channel', isNew ? { channel: next, ext: e } : { name: channel.name, changes: next, ext: e })) onClose();
   };
+  const lim = draft.limits as { name_bytes_max?: number | null; utf8_names?: boolean; power_vhf?: string[]; power_uhf?: string[] };
+  const levels = ((txHz ?? rxHz ?? 0) >= 300_000_000 ? lim.power_uhf : lim.power_vhf) ?? [];
+  const nameBytes = new TextEncoder().encode(c.name).length;
+  const nameMax = lim.name_bytes_max ?? null;
+  // the server's rule (limits.storable_name), repeated only to answer while typing; the server decides
+  const storable = lim.utf8_names || /^[\x20-\x7E\u0800-\uD7FF\uE000-\uFFFF]*$/.test(c.name);
   const destinations = ['@ALL', ...[...draft.codeplug.contacts, ...draft.codeplug.talkgroups].map((x) => x.name)];
   return (
     <Card title={isNew ? he.add : he.edit} actions={<button className="btn btn-sm btn-ghost" onClick={onClose}>{he.close}</button>}>
@@ -39,7 +45,10 @@ export function Editor({ draft, channel, isNew, canEdit, run, onClose }: { draft
         <Field label={he.mode}><Select value={c.mode} onChange={(v) => set('mode', v)} options={MODES} /></Field>
         <Field label={he.rx}><input className="input num" dir="ltr" inputMode="decimal" value={rx} onChange={(e) => setRx(e.target.value)} aria-invalid={rxHz === null} /></Field>
         <Field label={he.tx}><input className="input num" dir="ltr" inputMode="decimal" value={tx} placeholder={he.rxOnly} onChange={(e) => setTx(e.target.value)} /></Field>
-        <Field label={he.power}><Select value={c.power} onChange={(v) => set('power', v)} options={['Low', 'Mid', 'High']} /></Field>
+        <Field label={he.powerLegacy}><Select value={c.power} onChange={(v) => set('power', v)} options={['Low', 'Mid', 'High']} /></Field>
+        <Field label={he.powerLevel}><Select value={ext.power_level ?? ''} onChange={(v) => setExt({ ...ext, power_level: v })}
+          options={[['', he.notSet], ...levels.map((w, i): [string, string] => [String(i + 1), `${he.level} ${i + 1}: ${w}`]),
+            ...(ext.power_level && !levels[Number(ext.power_level) - 1] ? [[ext.power_level, ext.power_level] as [string, string]] : [])]} /></Field>
         <Field label={he.bandwidth}><Select value={String(c.bandwidth_khz)} onChange={(v) => set('bandwidth_khz', Number(v))} options={[...new Set(['12.5', '25', '200', String(c.bandwidth_khz)])]} /></Field>
         {c.mode === 'M17' && <Field label={he.can}><input className="input num" dir="ltr" type="number" min={0} max={15} value={c.can ?? ''} onChange={(e) => set('can', num(e.target.value))} /></Field>}
         {(c.mode === 'M17' || c.mode === 'DMR') && (
@@ -54,6 +63,15 @@ export function Editor({ draft, channel, isNew, canEdit, run, onClose }: { draft
         <Field label={he.linkMode}><Select value={ext.link_mode ?? ''} onChange={(v) => setExt({ ...ext, link_mode: v })} options={LINK} /></Field>
         <Field label={he.profile}><Select value={ext.profile ?? ''} onChange={(v) => setExt({ ...ext, profile: v })} options={[['', he.none], ...draft.ext.profiles.map((p) => p.name)]} /></Field>
         <div className="col-span-2"><Field label={he.note}><input className="input bidi" maxLength={200} value={ext.note ?? ''} onChange={(e) => setExt({ ...ext, note: e.target.value })} /></Field></div>
+        <div className="col-span-2 rounded-lg border border-line p-2 text-sm" data-testid="name-preview">
+          <p>{he.displayName}: <bdi className="font-medium">{ext.alias || c.name}</bdi></p>
+          <p>{he.deviceName}: <bdi dir="ltr" className="font-medium">{c.name}</bdi>{' '}
+            <span className={!storable || (nameMax !== null && nameBytes > nameMax) ? 'text-bad' : 'text-ok'}>
+              <Ltr>{nameBytes}/{nameMax ?? '?'}</Ltr> {he.bytes} · {!storable ? he.nameBad : nameMax !== null && nameBytes > nameMax ? he.nameLong : he.nameOk}</span></p>
+          <p className="text-muted">{he.written}: {he.writtenList}</p>
+          <p className="text-muted">{he.staysLocal}: {he.localList}</p>
+          <p className="text-faint">{he.noWriteYet}</p>
+        </div>
         <div className="col-span-2 flex gap-2"><button className="btn btn-primary" type="submit" disabled={!canEdit || bad || !c.name.trim()}>{he.apply}</button>
           <button className="btn" type="button" onClick={onClose}>{he.cancel}</button></div>
       </form>

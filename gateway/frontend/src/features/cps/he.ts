@@ -27,7 +27,10 @@ export const he = {
   read: 'קריאה מהמכשיר', write: 'כתיבה למכשיר', writePreview: 'בדיקה לפני כתיבה', writeConfirm: 'אישור וכתיבה',
   writeAsk: 'לכתוב את התצורה הזו למכשיר הזה?', outcomeDone: 'הכתיבה הושלמה ואומתה בקריאה חוזרת',
   outcomeFailed: 'הכתיבה נכשלה', outcomeUnknown: 'מצב המכשיר אינו ידוע', outcomeNot: 'לא נכתב דבר',
-  capabilities: 'יכולות (ביטים)', deviceId: 'מזהה מכשיר', digest: 'טביעת התצורה במכשיר', unavailable: 'לא זמין', alias: 'כינוי (במחשב בלבד)', limitsNote: 'המגבלות נקראו מקוד הקושחה ולא אומתו על מכשיר. שם שנשמר במכשיר: עד 16 בתים, בלי עברית.',
+  capabilities: 'יכולות (ביטים)', deviceId: 'מזהה מכשיר', digest: 'טביעת התצורה במכשיר', unavailable: 'לא זמין', alias: 'כינוי (במחשב בלבד)', powerLevel: 'הספק במכשיר (5 רמות)', level: 'רמה', notSet: 'לא נבחר', powerLegacy: 'עוצמה (תאימות ישנה)',
+  deviceName: 'שם שנשמר במכשיר', displayName: 'שם לתצוגה', bytes: 'בתים', nameOk: 'תואם לקושחה', nameBad: 'המכשיר לא יכול לשמור את השם הזה', nameLong: 'ארוך מדי למכשיר',
+  written: 'ייכתב למכשיר', staysLocal: 'נשאר במחשב', writtenList: 'שם המכשיר, תדרים, מצב, עוצמה (Low/Mid/High), רוחב סרט, טונים, CAN ויעד', localList: 'כינוי, הערה, רמת הספק מתוך 5, מצב קישור ופרופיל', noWriteYet: 'אין עדיין פרוטוקול כתיבה למכשיר אמיתי.', stagesTitle: 'שלבי העבודה מול המכשיר', available: 'זמין',
+  stageNames: { capabilities: 'קריאת יכולות', identify_format: 'זיהוי מבנה התצורה', read: 'קריאה', compare: 'השוואה', preview: 'תצוגה מקדימה', backup: 'גיבוי מאומת', write: 'כתיבה', readback: 'קריאה חוזרת', after_reboot: 'בדיקה אחרי הפעלה מחדש' } as Record<string, string>, limitsNote: 'המגבלות נקראו מקוד הקושחה ולא אומתו על מכשיר. שם שנשמר במכשיר: עד 16 בתים, בלי עברית.',
   readOnly: 'צפייה בלבד: עריכה דורשת הרשאת מנהל', loading: 'טוען…', netError: 'אין תקשורת עם השירות', noRadioHw:
     'עריכה, שמירה, ייצוא וגיבוי עובדים ללא מכשיר.',
 } as const;

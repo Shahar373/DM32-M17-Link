@@ -30,6 +30,7 @@ class DeviceInfo:
     write_reason: str | None = None
     simulated: bool = False
     fingerprint: dict = field(default_factory=dict)
+    zone_channels_max: int | None = None     # 16 or 80, from the codeplug's zone record format; None: not read
 
     def to_dict(self) -> dict:
         d = dict(self.__dict__)
@@ -43,7 +44,31 @@ class AdapterError(RuntimeError):
         self.code, self.detail = code, detail
 
 
+# The steps of talking to a radio, in order (docs/fp31/s2/ADAPTER_CONTRACT.md). An adapter says for each whether it
+# can do it and why not; a step is never available when an earlier one it needs is not.
+STAGES = ("capabilities", "identify_format", "read", "compare", "preview", "backup", "write", "readback",
+          "after_reboot")
+_READ_STAGES = STAGES[:6]
+
+
+def stages(info: DeviceInfo, *, post_reboot: bool = False) -> list[dict]:
+    """A file backup is always possible; these are the steps against the device."""
+    out = []
+    for name in STAGES:
+        if name in _READ_STAGES:
+            ok, why = info.can_read, info.read_reason or "no_read_protocol"
+        else:
+            ok, why = info.can_read and info.can_write, info.write_reason or "no_write_protocol"
+        if name == "after_reboot" and ok and not post_reboot:
+            ok, why = False, "needs_reboot_support"
+        out.append({"stage": name, "available": ok, "reason": None if ok else why})
+    return out
+
+
 class DM32Adapter:
+    """The real radio. No codeplug protocol exists in the firmware, so every step is unavailable. Nothing here opens
+    a port, and there is no raw flash path."""
+
     def info(self) -> DeviceInfo:
         return DeviceInfo(read_reason="no_read_protocol", write_reason="no_write_protocol")
 

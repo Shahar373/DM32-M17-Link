@@ -217,3 +217,71 @@ def test_our_table_matches_the_one_session_3_publishes():
     for key in ("channels_max", "zones_max", "zone_channels_max", "contacts_max", "name_bytes_max",
                 "scan_lists_supported", "freq_step_hz"):
         assert getattr(theirs, key) == getattr(limits.DM32, key), key
+
+
+def _channels(n, name=lambda i: f"c{i}"):
+    return [cps.Channel(name(i), 433_000_000 + i * 100) for i in range(n)]
+
+
+def _limit_hits(doc, table=limits.DM32):
+    return [(i.params.get("object"), i.params["limit"]) for i in validate.validate(doc, limits=table)
+            if i.code in ("limit_exceeded", "name_bytes", "name_length", "m17_can") and "limit" in i.params]
+
+
+@pytest.mark.parametrize("zones,over", [(68, []), (69, [("zone", 68)])])
+def test_zone_count_boundary(zones, over):
+    doc = Document(cps.Codeplug(callsign="N0CALL", channels=_channels(1),
+                                zones=[{"name": f"z{i}", "channels": ["c0"]} for i in range(zones)]))
+    assert _limit_hits(doc) == over
+
+
+def test_current_and_old_zone_records():
+    chans = _channels(81)
+    doc = lambda n: Document(cps.Codeplug(callsign="N0CALL", channels=chans,
+                                          zones=[{"name": "z", "channels": [c.name for c in chans[:n]]}]))
+    codes = lambda n, t: {i.code for i in validate.validate(doc(n), limits=t)}
+    assert not codes(16, limits.DM32) & {"zone_over_legacy", "limit_exceeded"}
+    assert "zone_over_legacy" in codes(17, limits.DM32) and "limit_exceeded" not in codes(80, limits.DM32)
+    assert "limit_exceeded" in codes(81, limits.DM32)
+    assert "limit_exceeded" not in codes(16, limits.DM32.legacy_zones())
+    assert "limit_exceeded" in codes(17, limits.DM32.legacy_zones())
+
+
+def test_name_length_and_shared_contact_table_boundaries():
+    named = lambda s: Document(cps.Codeplug(callsign="N0CALL", channels=[cps.Channel(s, 433_000_000)]))
+    codes = lambda d: {i.code for i in validate.validate(d)}
+    assert not codes(named("x" * 16)) & {"name_bytes", "name_length"}
+    assert {"name_bytes", "name_length"} <= codes(named("x" * 17))
+    mixed = Document(cps.Codeplug(callsign="N0CALL", channels=_channels(1),
+                                  contacts=[{"name": f"m{i}", "kind": "M17", "address": "N0CALL"} for i in range(1000)],
+                                  talkgroups=[{"name": f"t{i}", "id": i + 1} for i in range(24)]))
+    assert not _limit_hits(mixed)
+    mixed.codeplug.talkgroups.append({"name": "one more", "id": 99})
+    assert ("contact", 1024) in _limit_hits(mixed)
+
+
+def test_radio_power_level_is_separate_from_low_mid_high_and_unknown_values_survive():
+    doc = Document(cps.Codeplug(callsign="N0CALL", channels=[cps.Channel("u", 433_000_000, 433_000_000, power="Mid")]))
+    assert list(limits.DM32.power_labels(433_000_000))[-1] == "8W" and limits.DM32.power_vhf[-1] == "9W"
+    for level in "12345":
+        doc.channel_ext["u"] = {"power_level": level}
+        assert "power_level_unknown" not in {i.code for i in validate.validate(doc)}
+    doc.channel_ext["u"] = {"power_level": "7", "future_key": "x", "future_number": 3}
+    issues = validate.validate(doc)
+    assert "power_level_unknown" in {i.code for i in issues} and not validate.errors(issues)
+    again = Document.from_text(model.make_backup(doc))
+    assert again.channel_ext == doc.channel_ext and again.codeplug.channels[0].power == "Mid"
+    _, ext, errs = csvio.parse_channels(csvio.export_channels(doc))
+    assert not errs and ext["u"]["power_level"] == "7"
+    assert '"power_level"' not in doc.codeplug.to_json()
+
+
+def test_hebrew_device_names_only_with_a_firmware_that_says_so():
+    from dataclasses import replace
+    doc = Document(cps.Codeplug(callsign="N0CALL", channels=[cps.Channel("ממסר", 433_000_000)]))
+    codes = lambda t: {i.code for i in validate.validate(doc, limits=t)}
+    assert "name_unsupported" in codes(limits.DM32)
+    future = replace(limits.DM32, utf8_names=True)
+    assert "name_unsupported" not in codes(future)
+    doc.codeplug.channels[0].name = "א" * 9                    # 18 bytes: still the byte limit
+    assert "name_bytes" in codes(future)

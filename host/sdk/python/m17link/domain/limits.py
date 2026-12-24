@@ -30,7 +30,17 @@ class DeviceLimits:
     name_bytes_max: int | None = None
     scan_lists_supported: bool | None = None
     freq_step_hz: int | None = None
+    power_vhf: tuple = ()                    # the firmware's labels, lowest first; empty: not known
+    power_uhf: tuple = ()
+    utf8_names: bool = False                 # True only when a firmware stores any UTF-8 name (none does today)
     source: str = "unverified"
+
+    def legacy_zones(self) -> "DeviceLimits":
+        """A radio whose codeplug still has the older zone records (`codeplug_zone_capacity`)."""
+        return replace(self, zone_channels_max=LEGACY_ZONE_CHANNELS)
+
+    def power_labels(self, freq_hz: int) -> tuple:
+        return self.power_uhf if freq_hz >= 300_000_000 else self.power_vhf
 
     def unverified(self) -> list[str]:
         skip = set()
@@ -42,12 +52,17 @@ class DeviceLimits:
 
     def to_dict(self) -> dict:
         return {"model": self.model, "source": self.source, "scan_lists_supported": self.scan_lists_supported,
+                "power_vhf": list(self.power_vhf), "power_uhf": list(self.power_uhf), "utf8_names": self.utf8_names,
+                "freq_step_hz": self.freq_step_hz,
                 **{k: getattr(self, k) for k in LIMIT_KEYS}}
 
+
+LEGACY_ZONE_CHANNELS = 16
 
 UNKNOWN = DeviceLimits()
 DM32 = DeviceLimits(channels_max=1024, zones_max=68, zone_channels_max=80,   # 16 with the older zone records
                     contacts_max=1024, name_bytes_max=16, scan_lists_supported=False, freq_step_hz=10,
+                    power_vhf=("500mW", "1W", "2.5W", "5W", "9W"), power_uhf=("500mW", "1W", "2.5W", "5W", "8W"),
                     source="firmware source, m17link-fp3-full 5ea1b0d (S3 cps_limits v1); not read from a radio")
 
 
@@ -60,6 +75,9 @@ def load(text: str, base: DeviceLimits = UNKNOWN) -> DeviceLimits:
             vals["scan_lists_supported"] = bool(d["scan_lists"]["supported"])
         if "step_hz" in d.get("frequencies", {}):
             vals["freq_step_hz"] = d["frequencies"]["step_hz"]
+        for band, key in (("vhf", "power_vhf"), ("uhf", "power_uhf")):
+            if isinstance(d.get("power_levels", {}).get(band), list):
+                vals[key] = tuple(str(x) for x in d["power_levels"][band])
         return replace(base, model=d.get("device", base.model), source=str(d.get("evidence", "file")), **vals)
     if d.get("schema") != "fp31.limits" or d.get("version") != 1:
         raise ValueError("not a limits file of a known format and version")
@@ -67,9 +85,11 @@ def load(text: str, base: DeviceLimits = UNKNOWN) -> DeviceLimits:
     return replace(base, model=d.get("model", base.model), source=str(d.get("source", "file")), **vals)
 
 
-def storable_name(name: str) -> bool:
+def storable_name(name: str, utf8: bool = False) -> bool:
     """What the radio's name check accepts: printable ASCII, or a 3-byte UTF-8 character. A 2-byte one is not
     accepted; Hebrew is among them, and enough bad records make the radio hide the whole codeplug."""
+    if utf8:
+        return all(c >= " " and not "\ud800" <= c <= "\udfff" for c in name)
     return all(" " <= c <= "~" or ("\u0800" <= c <= "\uffff" and not "\ud800" <= c <= "\udfff") for c in name)
 
 

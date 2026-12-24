@@ -41,6 +41,14 @@ def locked(fn):
     return inner
 
 
+def local_only(doc: Document) -> dict:
+    """How much of the configuration stays on the computer: the radio gets the v2 codeplug only."""
+    count = lambda key: sum(1 for v in doc.channel_ext.values() if v.get(key))  # noqa: E731
+    return {"alias": count("alias"), "note": count("note"), "power_level": count("power_level"),
+            "link_mode": count("link_mode"), "profiles": len(doc.profiles),
+            "scan_lists": len(doc.codeplug.scan_lists)}
+
+
 class CpsService:
     def __init__(self, root: str, *, simulated: bool = False, adapters: dict | None = None,
                  limits: L.DeviceLimits = L.DM32):
@@ -128,9 +136,10 @@ class CpsService:
         for t, v in TARGETS.items():
             row = {"id": t, **v}
             try:
-                row["device"] = self.adapters[t].info().to_dict()
+                info = self.adapters[t].info()
             except A.AdapterError as e:
-                row["device"] = {**A.DeviceInfo().to_dict(), "read_reason": e.code, "write_reason": e.code}
+                info = A.DeviceInfo(read_reason=e.code, write_reason=e.code)
+            row["device"] = {**info.to_dict(), "stages": A.stages(info)}
             doc = self._draft(t)["session"].doc
             row.update(channels=len(doc.codeplug.channels), head_revision_id=self.store.head_id(t),
                        dirty=self._dirty(t, doc), backups=len(self.store.backups(t)))
@@ -231,6 +240,11 @@ class CpsService:
             header = text.lstrip("\ufeff").split("\n", 1)[0].replace('"', "").strip().split(",")
             if not set(csvio.EXT_COLUMNS) & set(header):       # a plain channel table keeps the host's settings
                 ext = {n: v for n, v in new.channel_ext.items() if n in names}
+            else:                                              # keys this version does not know have no column
+                for n, v in new.channel_ext.items():
+                    unknown = {k: x for k, x in v.items() if k not in csvio.EXT_COLUMNS}
+                    if unknown and n in names:
+                        ext[n] = {**unknown, **ext.get(n, {})}
             new.channel_ext = ext
             # a channel list carries no zones: references to channels it dropped are removed, and shown
             for r in new.codeplug.zones + new.codeplug.scan_lists:
@@ -324,9 +338,12 @@ class CpsService:
             raise A.AdapterError(info.write_reason or "no_write_protocol")
         current, _ = self.adapters[t].read()
         digest = current.codeplug.digest()
-        problems = errors(validate(doc, capabilities=info.capabilities, limits=self.limits))
+        limits = self.limits
+        if info.zone_channels_max == L.LEGACY_ZONE_CHANNELS:
+            limits = limits.legacy_zones()
+        problems = errors(validate(doc, capabilities=info.capabilities, limits=limits))
         return {"device_id": info.device_id, "device_digest": digest, "simulated": info.simulated,
-                "diff": diff(current, Document(doc.codeplug)), "issues": [issue_dict(i) for i in problems],
+                "diff": diff(current, Document(doc.codeplug)), "local_only": local_only(doc), "issues": [issue_dict(i) for i in problems],
                 "token": None if problems else A.approval_token(doc, operator, info.device_id, digest)}
 
     @locked

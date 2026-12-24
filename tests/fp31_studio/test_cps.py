@@ -290,3 +290,21 @@ def test_http_api_roles_conflicts_and_hebrew(tmp_path):
         "version": d["version"], "device_id": p["device_id"], "device_digest": p["device_digest"], "token": p["token"]})
     assert w.json()["outcome"] == "done"
     assert [a[1] for a in audit].count("config.write") == 1
+
+
+def test_production_mode_offers_no_device_step_and_never_writes(tmp_path):
+    from m17link.domain.adapters import STAGES, AdapterError
+    from m17link.domain.service import CpsService
+    service = CpsService(str(tmp_path / "prod"))
+    for row in service.targets():
+        assert [s["stage"] for s in row["device"]["stages"]] == list(STAGES)
+        assert not any(s["available"] for s in row["device"]["stages"]) and not row["device"]["simulated"]
+        with pytest.raises(AdapterError) as e:
+            service.write_preview(row["id"], "op")
+        assert e.value.code == "no_write_protocol"
+
+
+def test_simulated_radio_lacks_only_the_reboot_check(tmp_path):
+    from m17link.domain.service import CpsService
+    row = CpsService(str(tmp_path / "sim"), simulated=True).targets()[0]
+    assert [s["stage"] for s in row["device"]["stages"] if not s["available"]] == ["after_reboot"]

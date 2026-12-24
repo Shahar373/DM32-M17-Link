@@ -15,7 +15,7 @@ export type Channel = { name: string; rx_hz: number; tx_hz: number | null; mode:
   ctcss_tx: number | null; ctcss_rx: number | null; color_code: number | null; timeslot: number | null; contact: string | null; can: number | null };
 export type Named = { name: string; [k: string]: unknown };
 export type Group = { name: string; channels: string[]; priority?: string | null };
-export type Ext = { link_mode?: string; profile?: string; note?: string; alias?: string };
+export type Ext = { link_mode?: string; profile?: string; note?: string; alias?: string; power_level?: string };
 export type Issue = { level: 'error' | 'warning'; code: string; message: string; params: Record<string, unknown> };
 export type Draft = {
   target: string; version: number; dirty: boolean; head_revision_id: string | null; active_channel: string | null; can_undo: boolean; can_redo: boolean; issues: Issue[];
@@ -26,7 +26,7 @@ export type Draft = {
 export type Target = {
   id: string; label: string; callsign: string; channels: number; dirty: boolean; backups: number; head_revision_id: string | null;
   known: Record<string, string>;
-  device: { binding: string; simulated: boolean; can_read: boolean; can_write: boolean; read_reason: string | null; write_reason: string | null;
+  device: { binding: string; simulated: boolean; can_read: boolean; can_write: boolean; read_reason: string | null; write_reason: string | null; stages: { stage: string; available: boolean; reason: string | null }[];
     device_id: string | null; capabilities: number[] | null };
 };
 export type Diff = { empty: boolean; settings: { field: string; old: unknown; new: unknown }[];

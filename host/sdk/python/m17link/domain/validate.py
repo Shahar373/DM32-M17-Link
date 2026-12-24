@@ -39,6 +39,9 @@ def validate(doc: Document, *, capabilities: set[int] | None = None,
         if limits.zone_channels_max is not None and len(members) > limits.zone_channels_max:
             out.append(_issue("error", "limit_exceeded", "too many channels in the zone", "zone", n,
                               limit=limits.zone_channels_max, count=len(members)))
+        elif limits.zone_channels_max is not None and len(members) > L.LEGACY_ZONE_CHANNELS:
+            out.append(_issue("warning", "zone_over_legacy", "a radio with old zone records holds only 16", "zone", n,
+                              limit=L.LEGACY_ZONE_CHANNELS, count=len(members)))
     for sl in cp.scan_lists:
         if limits.scan_channels_max is not None and len(sl.get("channels", [])) > limits.scan_channels_max:
             out.append(_issue("error", "limit_exceeded", "too many channels in the scan list", "scan_list",
@@ -66,7 +69,7 @@ def validate(doc: Document, *, capabilities: set[int] | None = None,
                        ("talkgroup", [c.get("name", "") for c in cp.talkgroups])):
         for n in rows:
             size = len(n.encode())
-            if limits.scan_lists_supported is not None and not L.storable_name(n):
+            if limits.scan_lists_supported is not None and not L.storable_name(n, limits.utf8_names):
                 out.append(_issue("error", "name_unsupported", "the radio cannot store this name; use an alias",
                                   kind, n))
             if name_bytes is not None and size > name_bytes:
@@ -91,6 +94,7 @@ def validate(doc: Document, *, capabilities: set[int] | None = None,
         if p.get("can") is not None and not (isinstance(p["can"], int) and 0 <= p["can"] <= 15):
             out.append(_issue("error", "m17_can", "M17 CAN must be 0-15", "profile", n))
 
+    by_name = {c.name: c for c in cp.channels}
     modes = {c.name: c.mode for c in cp.channels}
     for name, ext in doc.channel_ext.items():
         if name not in names:
@@ -102,6 +106,14 @@ def validate(doc: Document, *, capabilities: set[int] | None = None,
         if ext.get("profile") and ext["profile"] not in profile_names:
             out.append(_issue("error", "unknown_profile", "unknown communication profile", "channel", name,
                               profile=ext["profile"]))
+        level = ext.get("power_level")
+        if level:
+            c = by_name[name]
+            labels = limits.power_labels(c.tx_hz or c.rx_hz)
+            if labels and level not in [str(i) for i in range(1, len(labels) + 1)]:
+                # kept as it is: a newer firmware may have it
+                out.append(_issue("warning", "power_level_unknown", "unknown radio power level", "channel", name,
+                                  power_level=str(level)))
         lm = ext.get("link_mode")
         if not lm or lm == "unknown":
             continue
