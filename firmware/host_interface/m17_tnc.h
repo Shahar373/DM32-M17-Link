@@ -85,6 +85,7 @@ enum {
     M17_TNC_REFUSE_RADIO,          /* 10: the radio declined for a reason of its own */
     M17_TNC_REFUSE_QUEUE_FULL,     /* 11: a stream frame found the radio's queue full (frame dropped) */
     M17_TNC_REFUSE_NOT_ASKED,      /* 12: armed, but no request shortly before (M17_TNC_ASKED_MS). TX stays armed */
+    M17_TNC_REFUSE_LOCAL_PTT,      /* 13: the operator pressed PTT since the host attached (m17link_autorole.h) */
 };
 /* GET_STATUS extension, last_result: what became of the latest host TX */
 enum {
@@ -114,6 +115,17 @@ enum {
 #define M17L_TX_WITHDRAW 0
 #else
 #define M17L_TX_WITHDRAW 1
+#endif
+#endif
+/* The automatic role's operations and the unit identity (m17link_autorole.h, docs/fp31/s3/ENABLING.md). A RadioFoundry build has
+ * them only with CONFIG_M17LINK_ROLE_AUTO=1; this repository's host builds: on */
+#ifndef M17L_ROLE_AUTO
+#if defined(CONFIG_M17LINK_ROLE_AUTO)
+#define M17L_ROLE_AUTO (CONFIG_M17LINK_ROLE_AUTO && M17L_TX_WITHDRAW && M17L_GW_META)
+#elif defined(CONFIG_M17LINK_KISS)
+#define M17L_ROLE_AUTO 0
+#else
+#define M17L_ROLE_AUTO (M17L_TX_WITHDRAW && M17L_GW_META)
 #endif
 #endif
 /* requests that may be lost between two that arrive; further apart, or backwards: another program */
@@ -182,6 +194,12 @@ typedef struct {
     /* optional: M17_TNC_PKT_* of the last packet tx_packet took. Without it a packet counts as sent when it is handed over */
     uint8_t (*packet_state)(void *ctx);
 #endif
+#if M17L_ROLE_AUTO
+    /* optional: ROLE_GET, HOST_ATTACH, HOST_DETACH and IDENT, their arguments' length checked. The answer in a buffer the binding owns
+     * until the next call; 0: none. role_hold: every host transmission is refused with M17_TNC_REFUSE_LOCAL_PTT */
+    size_t (*role_op)(void *ctx, uint8_t opcode, const uint8_t *args, const uint8_t **out);
+    bool (*role_hold)(void *ctx);
+#endif
 } m17_tnc_hal_t;
 
 #define M17_TNC_QR_BUSY 0xFEu
@@ -242,6 +260,10 @@ typedef struct {
     uint32_t asked_ms;         /* ... and last proved it with the next number */
     uint8_t open_id;           /* the packet_id whose end the radio has not told yet */
     bool pkt_open, pkt_aired;
+#endif
+#if M17L_ROLE_AUTO
+    uint16_t breaks;           /* times another program took the port over (ctl_seq) */
+    bool declared;             /* the program that holds it now declared the gateway role itself */
 #endif
 } m17_tnc_t;
 

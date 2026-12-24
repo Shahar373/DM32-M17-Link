@@ -271,3 +271,7 @@ msgstr "חזרה ביטול  OK ארוך שמור"
 msgctxt "M17A_V2_UNREAD_N"
 msgid ", unread "
 msgstr ", חדשות "
+
+msgctxt "M17R_WHY_MISMATCH"
+msgid "role mismatch"
+msgstr "תפקיד שונה"

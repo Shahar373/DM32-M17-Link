@@ -1,7 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 # S3 enabling package for S1, S2 and S4
 
-Contract version `fp31-contracts 1`. This commit changes **no firmware behaviour**: it assigns numbers and formats, adds
+**Use commit `6ddb12e0b774596c2c88b85584265b12bcb61ee4`.** The first one, `3fb91aaa`, does not compile inside the firmware (two names
+collided); the formats are the same. The role of section 2 is implemented since overlay 3300: [ROLE.md](ROLE.md).
+
+Contract version `fp31-contracts 1`. The enabling commit changes **no firmware behaviour**: it assigns numbers and formats, adds
 parsers to the SDK and records measurements. The installed FP3 radios have none of the new bits.
 
 | For | What |

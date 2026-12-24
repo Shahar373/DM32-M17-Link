@@ -1,0 +1,159 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -1056,6 +1056,15 @@ ifeq ($(CONFIG_M17LINK_NAV4),y)
+     $(error CONFIG_M17LINK_NAV4=y needs RC21, RC23_GWS1, RC23_TX, HD_TX and CHANNEL_LIST on)
+   endif
+ endif
++# ROLE_AUTO (overlay 3300, docs/fp31/s3/ROLE.md): the Device role is Automatic, Standalone or Gateway. Automatic is a Gateway only while
++# a computer has attached with this radio's callsign; the operator's PTT ends what the computer may send. Off: the role of overlay 1680
++CONFIG_M17LINK_ROLE_AUTO ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_ROLE_AUTO)),-DCONFIG_M17LINK_ROLE_AUTO=1)
++ifeq ($(CONFIG_M17LINK_ROLE_AUTO),y)
++  ifneq ($(CONFIG_M17LINK_ROLE)$(CONFIG_M17LINK_NAV4),yy)
++    $(error CONFIG_M17LINK_ROLE_AUTO=y needs ROLE and NAV4 on)
++  endif
++endif
+ # DMR_DATA_ALARM_ONLY: the DMR data service keeps the emergency alarm (sent and heard) and drops what only text, IP and presence need:
+ # the packet buffers, the inbox and the answers to data packets. The build stops when any feature that needs them is on
+ CONFIG_DMR_DATA_ALARM_ONLY ?= n
+--- a/core/config.h
++++ b/core/config.h
+@@ -597,6 +597,12 @@
+ #if CONFIG_M17LINK_NAV4 && !(CONFIG_M17LINK_RC21 && CONFIG_M17LINK_RC23)
+ #error "CONFIG_M17LINK_NAV4 needs CONFIG_M17LINK_RC21 and CONFIG_M17LINK_RC23"
+ #endif
++#ifndef CONFIG_M17LINK_ROLE_AUTO
++#define CONFIG_M17LINK_ROLE_AUTO	0	// DM32-M17-Link FP3.1 (overlay 3300): the Automatic, Standalone, Gateway role
++#endif
++#if CONFIG_M17LINK_ROLE_AUTO && !(CONFIG_M17LINK_ROLE && CONFIG_M17LINK_NAV4)
++#error "CONFIG_M17LINK_ROLE_AUTO needs CONFIG_M17LINK_ROLE and CONFIG_M17LINK_NAV4"
++#endif
+ #if CONFIG_M17LINK_ROLE && !CONFIG_M17LINK_KISS
+ #error "CONFIG_M17LINK_ROLE needs CONFIG_M17LINK_KISS"
+ #endif
+--- a/core/input/input_task.c
++++ b/core/input/input_task.c
+@@ -12,6 +12,9 @@
+ #include "input/input_forward.h"
+ #include "input/switch_follow.h"
+ #include "radio/radio.h"
++#if CONFIG_M17LINK_ROLE_AUTO
++#include "m17link/m17link_role_ui.h"
++#endif
+ #include "debuglink/dlog.h"
+ #include "FreeRTOS.h"
+ #include "task.h"
+@@ -61,6 +64,10 @@ static void emit(const input_event_t *ev, void *ctx)
+ 		dlog("input: PTT down (%s, keys 0x%08x%s)", last_source == INPUT_SRC_HOST ? "host" : "keys",
+ 		     (unsigned)raw_keys, ptt_blocked ? ", blocked" : "");
+ 	}
++#if CONFIG_M17LINK_ROLE_AUTO
++	if (ev->action == ACT_PTT && last_source != INPUT_SRC_HOST && (ev->gesture == GESTURE_DOWN || ev->gesture == GESTURE_UP))
++		m17link_local_ptt(ev->gesture == GESTURE_DOWN);	// overlay 3300: the operator comes before the computer
++#endif
+ 	input_forward(ev, ptt_blocked);
+ 	if (xQueueSend(events, ev, 0) != pdTRUE && ev->action == ACT_ENC_STEP) {
+ 		// The UI is behind: keep the detents for the next scan instead of losing them (a full queue drops key
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -11825,3 +11825,83 @@ msgstr "שיוך לאזורים"
+ msgctxt "M17N_HINT_IN_ZONES"
+ msgid "OK in/out  Back"
+ msgstr "OK הוספה/הסרה  חזרה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_ROLE_AUTO"
++msgid "Automatic"
++msgstr "אוטומטי"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_ROLE_AUTO_IS"
++msgid "Auto: "
++msgstr "אוטו: "
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_ROLE_ALONE"
++msgid "Standalone"
++msgstr "עצמאי"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_ROLE_BODY"
++msgid "Automatic: Gateway only while a gateway program is attached. A role never allows transmission. Standalone lasts until the radio is turned off."
++msgstr "אוטומטי: שער רק כשתוכנת שער מצורפת. תפקיד אינו מתיר שידור. מצב עצמאי נשמר עד כיבוי המכשיר."
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_NONE"
++msgid "Computer attached"
++msgstr "מחשב מצורף"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_MANUAL"
++msgid "Chosen by hand"
++msgstr "נבחר ידנית"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_NO_SESSION"
++msgid "No computer"
++msgstr "אין מחשב"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_NOT_DECLARED"
++msgid "Not a gateway"
++msgstr "לא תוכנת שער"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_NOT_ATTACHED"
++msgid "Did not attach"
++msgstr "המחשב לא הצטרף"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_CALLSIGN"
++msgid "Other callsign"
++msgstr "אות קריאה שונה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_CAPS"
++msgid "Old program"
++msgstr "תוכנה ישנה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_STALE"
++msgid "Computer silent"
++msgstr "המחשב השתתק"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_LOCAL_PTT"
++msgid "Your PTT"
++msgstr "לחיצת PTT"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_WHY_BUSY"
++msgid "After this call"
++msgstr "בסוף השיחה"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_TOAST_AUTO"
++msgid "Role: Automatic"
++msgstr "תפקיד: אוטומטי"
++
++#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_TOAST_ALONE"
++msgid "Role: Standalone"
++msgstr "תפקיד: עצמאי"
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3571,7 +3571,7 @@ run-m17l-fp2: uiSimRC23GW uiSimRC23GWHe
+ # FP3.1 (overlay 3200): the four-row menu as the Hebrew-only images build it: their one text table (--hebrew-only, with
+ # core/m17link/he_only.po), one-byte Hebrew letters, no English to choose. SIMULATION, SYNTHETIC
+ FP31_GEN := out/gen-fp31
+-FP31_FLAGS = -iquote $(FP31_GEN) -DCONFIG_M17LINK_HEBREW_ONLY=1 -DM17L_QUICK_HE=1 -DCONFIG_M17LINK_NAV4=1 -DCONFIG_GPS_SKY=0 \
++FP31_FLAGS = -iquote $(FP31_GEN) -DCONFIG_M17LINK_HEBREW_ONLY=1 -DM17L_QUICK_HE=1 -DCONFIG_M17LINK_NAV4=1 -DCONFIG_M17LINK_ROLE_AUTO=1 -DCONFIG_GPS_SKY=0 \
+ 		$(if $(filter 1,$(HE_COMPACT)),,-DCONFIG_M17LINK_HE_COMPACT=1)
+ $(FP31_GEN)/lang_tables.h: $(wildcard $(CORE)/ui/lang/*.po $(CORE)/m17link/*.po) $(ROOT)/tools/i18n.py $(LANG_H)
+ 	mkdir -p $(FP31_GEN)
+@@ -3585,4 +3585,4 @@ uiSimFp31: M17L_CONTACTS = 1
+ uiSimFp31: $(FP21_SRC)
+ uiSimFp31: $(FP31_GEN)/lang_tables.h $(RC23_SIM_DEPS) $(FP3HD_SRC) $(CORE)/m17link/m17link_hd_ui.h sim/m17l_hd_sim.c
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
+-		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) $(FP21_FLAGS) $(FP3FULL_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(FP31_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) $(FP21_SRC) $(FP3HD_SRC) -lm
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) $(FP21_FLAGS) $(FP3FULL_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(FP31_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(CORE)/m17link/m17link_autorole.c $(RC21_SRC) $(RC23_SRC) $(FP21_SRC) $(FP3HD_SRC) -lm

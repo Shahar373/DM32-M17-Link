@@ -164,11 +164,15 @@ static void mm_item(uint16_t i, ui_item_t *it)
 #endif
 #if CONFIG_M17LINK_ROLE
 	case MM_ROLE: {	// Experimental: the role in force now, Handheld after every power-up (overlay 1680)
-		m17l_gwstat_t g;
 		str_copy(it->label, sizeof it->label, TR(M17R_TITLE_ROLE, "Device role"));
+#if CONFIG_M17LINK_NAV4
+		m17r_role_value(it);
+#else
+		m17l_gwstat_t g;
 		if (m17r_svc_status(&g))
 			sb_str(&b, g.role == M17L_DEVROLE_GATEWAY ? TR(M17R_ROLE_GATEWAY, "Gateway") :
 				   g.role == M17L_DEVROLE_PC ? TR(M17R_ROLE_PC, "PC / Terminal") : TR(M17R_ROLE_HANDHELD, "Handheld"));
+#endif
 		break;
 	}
 #endif

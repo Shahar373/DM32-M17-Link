@@ -226,10 +226,14 @@ void m17x_hub_item(uint16_t i, ui_item_t *it)
 	case X_LOCATION: m17t_hub_value(it); break;	// RC2.3: a peer report not yet shown (overlay 1696)
 #endif
 	case X_ROLE: {
+#if CONFIG_M17LINK_NAV4
+		m17r_role_value(it);
+#else
 		m17l_gwstat_t g;
 		if (m17r_svc_status(&g))
 			str_copy(it->value, sizeof it->value, g.role == M17L_DEVROLE_GATEWAY ? TR(M17R_ROLE_GATEWAY, "Gateway") :
 				 g.role == M17L_DEVROLE_PC ? TR(M17R_ROLE_PC, "PC / Terminal") : TR(M17R_ROLE_HANDHELD, "Handheld"));
+#endif
 		break;
 	}
 	default: break;

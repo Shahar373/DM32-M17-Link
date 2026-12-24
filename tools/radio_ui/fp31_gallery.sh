@@ -22,4 +22,6 @@ shot 11_menu_tx_blocked "ok 4 2 back wait:4000 expect:screen=hub expect:shows=ח
 shot 12_diagnostics     "ok 4 5 expect:screen=m17x-diag"
 shot 13_radio_settings  "ok 4 1 expect:screen=settings"
 shot 14_health          "ok 4 5 4 down down down ok expect:screen=m17a-health"
-echo "fp31 gallery: 14 screens in $out"
+shot 15_role            "ok 4 3 expect:screen=m17r-role expect:shows=אוטומטי expect:shows=עצמאי"
+shot 16_role_gateway    "dlmode:m17 host:up host:attach gw expect:screen=m17r-status expect:shows=מצורף"
+echo "fp31 gallery: 16 screens in $out"

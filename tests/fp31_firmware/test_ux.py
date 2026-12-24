@@ -152,7 +152,7 @@ def test_mixed_lines_keep_their_order(tmp_path):
 def test_the_gallery_script_draws_its_screens(sim, tmp_path):
     r = subprocess.run([str(ROOT / "tools/radio_ui/fp31_gallery.sh"), str(TREE), str(tmp_path)], capture_output=True, text=True, errors="replace")
     assert r.returncode == 0, r.stdout[-800:] + r.stderr[-800:]
-    assert len(list(tmp_path.glob("*.png"))) == 14
+    assert len(list(tmp_path.glob("*.png"))) == 16
 
 
 def test_a_hebrew_only_image_refuses_a_text_that_would_fall_back_to_english(tmp_path):
