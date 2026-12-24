@@ -54,6 +54,40 @@ jobs:
           name: studio-screens
           path: ${{ runner.temp }}/screens
 
+  integration-s4:
+    # S2 against Session 4's real gateway: a temporary merge on the runner, never pushed. Simulated radio only.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge Session 4's enabling commit on the runner
+        run: |
+          git fetch -q origin feature/fp31-gateway-operations
+          git -c user.name=ci -c user.email=ci@example.invalid merge --no-edit 8dfc806329752432421f5717d51344976c3c50b7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Native library and packages
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          pip install -e host/sdk/python
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+          (cd gateway/frontend && npm ci)
+      - name: Lease and CPS against the real gateway application
+        run: |
+          python -m pytest -q -rs gateway/tests/integration/test_fp31_s2_lease.py \
+            gateway/tests/integration/test_fp31_s2_cps_api.py gateway/tests/integration/test_fp31_s4_lease.py \
+            gateway/tests/integration/test_fp31_s4_extensions.py | tee s4.log
+          ! grep -q "SKIPPED" s4.log
+      - name: The web application with Session 4's feature registry builds with the CPS page
+        run: cd gateway/frontend && npm run typecheck && npm run build && grep -l "תכנות מכשיר" dist/assets/*.js
+
   windows:
     runs-on: windows-2022
     timeout-minutes: 30

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """The CPS router inside the real gateway app: cookie login, roles, CSRF. SIMULATION only.
 
-The gateway does not mount the router yet (docs/fp31/s2/requests/002, Session 4); the test mounts it the way the
-request asks, so the binding is exercised against the gateway's own authentication."""
+Session 4's gateway finds and mounts the router by itself. A tree without that code mounts it here the way it would,
+so that the binding is still exercised against the gateway's own authentication."""
 from fastapi.testclient import TestClient
 
 from conftest import tokens_for
@@ -14,6 +14,8 @@ from m17link_vgw.core.gateway import Gateway
 def mounted(cfg):
     gw = Gateway(cfg)
     app = create_app(gw)
+    if hasattr(app.state, "features") or any(getattr(r, "path", "").startswith("/api/v1/cps") for r in app.routes):
+        return gw, app
     find = {r.path: r for r in app.routes if hasattr(r, "path")}
     # the gateway's own dependencies, taken from routes that use them
     viewer = find["/api/v1/status"].dependant.dependencies[0].call
@@ -30,6 +32,10 @@ def test_cps_routes_use_the_gateway_roles_and_csrf(make_cfg):
     with TestClient(app) as c:
         assert c.get("/api/v1/cps/targets").status_code == 401
         csrf = c.post("/api/v1/auth/login", json={"token": admin_token}).json()["csrf"]
+        features = c.get("/api/v1/features")
+        if features.status_code == 200:                    # Session 4's discovery: mounted, with no problem reported
+            assert [m for m in features.json()["modules"] if m["name"] == "cps"] == \
+                [{"name": "cps", "available": True, "problem": ""}]
         d = c.get("/api/v1/cps/targets/a/draft").json()
         body = {"version": d["version"], "op": "add_channel",
                 "args": {"channel": {"name": "בית", "rx_hz": 433_500_000}}}

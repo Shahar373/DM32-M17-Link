@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The CPS inside the gateway web app. Session 4 adds the route and the menu entry (docs/fp31/s2/requests/002).
+// The CPS inside the gateway web app. The route and menu entry are in index.tsx.
 import { useMemo } from 'react';
 import { api, ApiError, request } from '../../api/client';
 import { useAuth } from '../../lib/auth';

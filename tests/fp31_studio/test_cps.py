@@ -8,7 +8,7 @@ from m17link import cps, devlock
 from m17link.domain import adapters as A
 from m17link.domain.copyab import copy_config
 from m17link.domain.edit import EditSession, OpError
-from m17link.domain.lease import GatewayHandover, LeaseError, SerialLease
+from m17link.domain.lease import LeaseError, SerialLease, http_transport
 from m17link.domain.model import Document, DocumentError
 from m17link.domain.revision import Conflict
 from m17link.domain.service import CpsService
@@ -245,16 +245,20 @@ def test_csv_import_removes_references_to_dropped_channels_and_keeps_host_settin
     assert done["ext"]["channels"]["Local FM"]["note"] == "n"
 
 
-def test_lease_sidecar_and_gateway_handover(tmp_path):
+def test_lease_sidecar_and_release_body(tmp_path):
+    side_path = tmp_path / "m17link-COM4.lease.json"
     with SerialLease("COM4", "configuration", run_dir=str(tmp_path)) as lease:
-        side = json.loads((tmp_path / "m17link-COM4.lease.json").read_text())
-        assert (side["owner"], side["generation"], lease.held) == ("cps", 1, True)
+        side = json.loads(side_path.read_text())
+        assert (side["owner"], side["generation"], lease.held) == ("cps", 0, True)
         with pytest.raises(LeaseError):
             SerialLease("COM4", "x", run_dir=str(tmp_path)).acquire()
-    assert GatewayHandover(lambda p, b: (200, {"generation": 4})).release("cps") == 4
-    with pytest.raises(LeaseError):
-        GatewayHandover(lambda p, b: (409, {"error": "stop_unconfirmed"})).release("cps")
-
+    assert not side_path.exists()
+    with pytest.raises(ValueError):
+        SerialLease("COM4", "x", owner="gateway")
+    for url in ("http://oldsdr:8480", "http://10.0.0.2:8480", "ftp://127.0.0.1"):
+        with pytest.raises(LeaseError) as e:
+            http_transport(url, "t")
+        assert e.value.code == "lease_not_local"
 
 def test_http_api_roles_conflicts_and_hebrew(tmp_path):
     fastapi = pytest.importorskip("fastapi")
