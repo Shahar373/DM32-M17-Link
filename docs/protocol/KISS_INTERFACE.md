@@ -324,6 +324,12 @@ A packet counts in `tx_bursts` when it goes on air, not when it is queued. `pack
 
 ABORT, disarm and a role change also take back a packet that waits in the radio for a free channel. Its result reads "aborted".
 
+### 2.10 Automatic role and unit identity (FP3.1; capabilities IDENT, bit 20, and ROLE_AUTO, bit 21)
+
+Operations 0x0B ROLE_GET, 0x0C HOST_ATTACH, 0x0D HOST_DETACH and 0x0E IDENT; 0x0F and bit 22 are reserved. Refusal 13: the
+operator pressed PTT since the host attached. FP3 images set neither bit and answer "unknown operation". Attaching never
+permits a transmission. Formats and rules: [ENABLING](../fp31/s3/ENABLING.md).
+
 ## 3. Safety rules the TNC must enforce (firmware requirements)
 
 1. It powers up **disarmed**, and any data frame is dropped and counted as `tx_refused`. Arming cannot be done from

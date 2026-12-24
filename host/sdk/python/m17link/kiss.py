@@ -245,6 +245,24 @@ CAP_DEVICE_STATUS = 1 << 13
 CAP_RX_EVENT = 1 << 14
 ROLE_KEEP, HOST_F_RX_EVENT = 0xFF, 0x01
 META_EXT_ID, META_EXT_VERSION, META_EXT_LEN, META_AGE_UNKNOWN = 0x04, 1, 12, 0xFFFF
+# FP3.1 automatic role and unit identity (docs/fp31/s3/ENABLING.md). FP3 has none of these bits and answers the operations
+# with ERR_UNKNOWN_OPCODE: check the bit first. An accepted attach is never a permission to transmit
+OP_ROLE_GET, OP_HOST_ATTACH, OP_HOST_DETACH, OP_IDENT, OP_LINK_REPORT = range(0x0B, 0x10)
+CAP_IDENT, CAP_ROLE_AUTO, CAP_LINK_REPORT = 1 << 20, 1 << 21, 1 << 22      # LINK_REPORT: reserved, never set
+HOSTCAP_RECEIPTS, HOSTCAP_STOP, HOSTCAP_NO_REPLAY, HOSTCAP_HDRAW = 1, 2, 4, 8
+HOSTCAP_REQUIRED = HOSTCAP_RECEIPTS | HOSTCAP_STOP | HOSTCAP_NO_REPLAY
+ROLEREC_VERSION, ROLEREC_LEN, ATTACH_VERSION, ATTACH_LEN, IDENT_VERSION, IDENT_LEN = 1, 20, 1, 16, 1, 13
+# the values of contract C5 (docs/fp31/SHARED_CONTRACTS.md)
+ROLE_POLICIES = {0: "auto", 1: "handheld", 2: "gateway", 3: "terminal"}
+ROLE_EFFECTIVE = {0: "handheld", 1: "gateway", 2: "terminal"}
+ROLE_SOURCES = {0: "default", 1: "radio_key", 2: "manual_setting", 3: "auto"}
+ROLE_EVIDENCE = {1: "host_session", 2: "host_role_declared", 4: "host_attached", 8: "callsign_match", 16: "host_capabilities",
+                 32: "host_fresh"}
+ROLE_WHY = {0: None, 1: "manual_choice", 2: "no_session", 3: "role_not_declared", 4: "not_attached", 5: "callsign_mismatch",
+            6: "capabilities_missing", 7: "stale", 8: "local_ptt", 9: "radio_busy"}
+ATTACH_RESULTS = {0: "ok", 1: "bad_version", 2: "bad_role", 3: "no_station", 4: "callsign_mismatch", 5: "capabilities_missing",
+                  6: "stale_nonce", 7: "role_not_declared", 8: "local_ptt", 0xFF: None}
+IDENT_SOURCES = {1: "data_flash_uid"}
 RSSI_UNKNOWN, RSSI_RAW, RSSI_ESTIMATED, RSSI_CALIBRATED = range(4)
 RSSI_BASIS = {RSSI_RAW: "raw", RSSI_ESTIMATED: "estimated", RSSI_CALIBRATED: "calibrated"}
 EVENT_TAG, EVENT_LEN = 0xE1, 5
@@ -266,7 +284,8 @@ REFUSAL_REASONS = {0: "none", 1: "not armed", 2: "TX inhibit", 3: "busy channel"
                    8: "TX not supported by this profile", 9: "maximum TX time",
                    10: "the radio declined (its own checks, e.g. a CAN other than the channel's)",
                    11: "the radio's stream queue was full (frame dropped)",
-                   12: "the status was not asked right before (send GET_STATUS, then the packet)"}
+                   12: "the status was not asked right before (send GET_STATUS, then the packet)",
+                   13: "the operator pressed PTT (attach again; nothing is sent again by itself)"}
 # last_result (v2 byte 12): what became of the latest host TX
 RESULT_NONE, RESULT_SENT, RESULT_SENT_ZERO_FILL, RESULT_ABORTED, RESULT_UNDERRUN, RESULT_MAX_TIME, RESULT_REFUSED, \
     RESULT_RADIO_ENDED, RESULT_PACKET_QUEUED, RESULT_HANDED_OFF = range(10)
@@ -345,6 +364,69 @@ class TncInfo:
                 if len(e) >= 11 and caps & CAP_RX_EVENT:
                     info.host_features = e[10]
         return info
+
+
+@dataclass
+class RoleRecord:
+    """ROLE_GET, and what follows the result byte of HOST_ATTACH: the role as contract C5 names it."""
+    requested: str
+    effective: str
+    source: str
+    evidence: list[str]
+    why: str | None                    # why an automatic role is not gateway; None: nothing is missing
+    attached: bool
+    ptt_hold: bool                     # the operator pressed PTT since the last attach: host TX is refused (13)
+    deferred: bool                     # everything is there, the change waits for the radio to be idle
+    attach_result: str | None          # of the latest HOST_ATTACH; None: none yet
+    heartbeat_age_s: float | None
+    nonce: int                         # of the attach in force, 0 = none
+    ptt_events: int
+    losses: int                        # times the automatic Gateway role was lost
+    ptt_priority: str = "local"
+
+    @classmethod
+    def unpack(cls, b: bytes) -> "RoleRecord":
+        if len(b) < ROLEREC_LEN or b[0] != ROLEREC_VERSION:      # a longer record of version 1 is read as 1
+            raise ValueError("not a role record of version 1")
+        def name(table: dict, v: int) -> str:
+            return table.get(v, "unknown")
+        age = int.from_bytes(b[10:12], "big")
+        return cls(name(ROLE_POLICIES, b[1]), name(ROLE_EFFECTIVE, b[2]), name(ROLE_SOURCES, b[3]),
+                   [v for k, v in ROLE_EVIDENCE.items() if b[4] & k], name(ROLE_WHY, b[5]), bool(b[6] & 1), bool(b[6] & 2),
+                   bool(b[6] & 4), name(ATTACH_RESULTS, b[8]), None if age == 0xFFFF else age / 10,
+                   int.from_bytes(b[12:16], "big"), int.from_bytes(b[16:18], "big"), int.from_bytes(b[18:20], "big"),
+                   "local" if b[7] == 0 else "unknown")
+
+
+def attach_args(callsign_addr: int, nonce: int, host_caps: int = HOSTCAP_REQUIRED, role: int = ROLE_GATEWAY) -> bytes:
+    """HOST_ATTACH arguments. callsign_addr: the encoded M17 address of the radio the host is configured for (compare
+    TncInfo.own_src). nonce: a new number for every attach, never 0; the radio refuses the last one it saw as stale."""
+    if not 0 < nonce <= 0xFFFFFFFF:
+        raise ValueError("the nonce is 1..2^32-1")
+    return bytes([ATTACH_VERSION, role]) + callsign_addr.to_bytes(6, "big") + host_caps.to_bytes(4, "big") + nonce.to_bytes(4, "big")
+
+
+def parse_attach(b: bytes) -> tuple[str, RoleRecord]:
+    """HOST_ATTACH's answer: the result's name and the role record."""
+    if len(b) < 1 + ROLEREC_LEN:
+        raise ValueError("attach answer too short")
+    return ATTACH_RESULTS.get(b[0]) or "unknown", RoleRecord.unpack(b[1:])
+
+
+@dataclass
+class UnitIdent:
+    """IDENT: which unit this is. It names the data flash chip on the board, not the processor: see ENABLING.md 3."""
+    source: str
+    unit_id: str                       # 16 hex digits
+    data_flash_jedec: str              # 6 hex digits
+
+    @classmethod
+    def unpack(cls, b: bytes) -> "UnitIdent | None":
+        if len(b) < IDENT_LEN or b[0] != IDENT_VERSION:
+            raise ValueError("not an identity record of version 1")
+        if b[1] not in IDENT_SOURCES or not any(b[2:10]):
+            return None                # the radio read no identity: unknown, never a made-up one
+        return cls(IDENT_SOURCES[b[1]], b[2:10].hex(), b[10:13].hex())
 
 
 def event_tail(lsf: bytes, pkt_crc: int, event_id: int) -> bytes:

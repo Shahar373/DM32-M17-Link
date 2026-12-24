@@ -140,6 +140,12 @@ enum {
     M17L_OP_QR_GET = 0x08,      /* quick replies (M17L_CAP_QUICK_REPLIES): -> version, flags, set_seq, set_status, record */
     M17L_OP_QR_SET = 0x09,      /* args: a m17link.quick_replies v1 record -> status, set_seq (KISS_INTERFACE.md 2.3) */
     M17L_OP_GET_DEVICE = 0x0A,  /* -> the device status record v1 (M17L_CAP_DEVICE_STATUS; GATEWAY_SESSION_V1.md): role, authorization, session, channel, last heard, counters. Read only */
+    /* FP3.1 (docs/fp31/s3/ENABLING.md). An image answers each of them only with its capability bit, else UNKNOWN_OPCODE */
+    M17L_OP_ROLE_GET = 0x0B,    /* -> the role record v1 (M17L_CAP_ROLE_AUTO). Read only */
+    M17L_OP_HOST_ATTACH = 0x0C, /* args: the 16 B attach request -> result, role record (M17L_CAP_ROLE_AUTO). Never a TX permission */
+    M17L_OP_HOST_DETACH = 0x0D, /* args: nonce u32 -> role record (M17L_CAP_ROLE_AUTO) */
+    M17L_OP_IDENT = 0x0E,       /* -> the unit identity record v1 (M17L_CAP_IDENT). Read only */
+    M17L_OP_LINK_REPORT = 0x0F, /* reserved, no format yet (M17L_CAP_LINK_REPORT is never set) */
     M17L_OP_RX_META = 0x40,     /* radio -> host, unsolicited (M17L_CAP_GATEWAY_META): metadata of a forwarded reception */
     M17L_OP_ERROR = 0x7F,       /* response only: args = original opcode, error code */
 };
@@ -199,7 +205,37 @@ enum {
 #define M17L_CAP_HDRAW_TX    (1u << 17) /* port 3 also takes bursts to send (docs/fp3/HOST_CONTRACT.md) */
 #define M17L_CAP_HDVOICE_RX  (1u << 18) /* HD LIVE as IMBE frames on port 3 (docs/fp3/HD_VOICE_SERIAL.md) */
 #define M17L_CAP_HDVOICE_TX  (1u << 19)
+#define M17L_CAP_IDENT       (1u << 20) /* IDENT answers with an identity (docs/fp31/s3/ENABLING.md 3); clear when none was read */
+#define M17L_CAP_ROLE_AUTO   (1u << 21) /* ROLE_GET, HOST_ATTACH, HOST_DETACH: the automatic role (docs/fp31/s3/ENABLING.md 2) */
+#define M17L_CAP_LINK_REPORT (1u << 22) /* reserved */
 #define M17L_PORT_HDRAW      3u
+
+/* --- FP3.1 automatic role and unit identity (docs/fp31/s3/ENABLING.md) ------ */
+#define M17L_ROLEREC_VERSION 1u
+#define M17L_ROLEREC_LEN     20u
+#define M17L_ATTACH_VERSION  1u
+#define M17L_ATTACH_LEN      16u    /* version, host role, callsign 6 B, host capabilities u32, nonce u32 */
+#define M17L_IDENT_VERSION   1u
+#define M17L_IDENT_LEN       13u    /* version, source, id 8 B, data flash JEDEC id 3 B */
+enum { M17L_IDENT_NONE = 0, M17L_IDENT_DATA_FLASH_UID = 1 };
+/* what a host promises when it attaches. The first three are required for the automatic Gateway role */
+#define M17L_HOSTCAP_RECEIPTS  (1u << 0) /* it answers the receipts of addressed messages itself */
+#define M17L_HOSTCAP_STOP      (1u << 1) /* a radio stop or a local PTT ends its transmission and its queue */
+#define M17L_HOSTCAP_NO_REPLAY (1u << 2) /* nothing interrupted or uncertain is sent again without a person asking */
+#define M17L_HOSTCAP_HDRAW     (1u << 3) /* information only */
+#define M17L_HOSTCAP_REQUIRED  7u
+/* role policy: the operator's choice. TERMINAL is the PC / Terminal role of FP3 */
+enum { M17L_POLICY_AUTO = 0, M17L_POLICY_STANDALONE = 1, M17L_POLICY_GATEWAY = 2, M17L_POLICY_TERMINAL = 3, M17L_POLICY_COUNT };
+enum { M17L_ROLESRC_DEFAULT = 0, M17L_ROLESRC_RADIO_KEY = 1, M17L_ROLESRC_STORED = 2, M17L_ROLESRC_AUTO = 3 };
+/* evidence: what the radio sees now */
+enum { M17L_REV_SESSION = 1, M17L_REV_DECLARED = 2, M17L_REV_ATTACHED = 4, M17L_REV_CALLSIGN = 8, M17L_REV_CAPS = 16, M17L_REV_FRESH = 32,
+       M17L_REV_ALL = 63 };
+/* why the automatic role is not Gateway: the first thing missing */
+enum { M17L_ROLEWHY_NONE = 0, M17L_ROLEWHY_MANUAL = 1, M17L_ROLEWHY_NO_SESSION = 2, M17L_ROLEWHY_NOT_DECLARED = 3, M17L_ROLEWHY_NOT_ATTACHED = 4,
+       M17L_ROLEWHY_CALLSIGN = 5, M17L_ROLEWHY_CAPS = 6, M17L_ROLEWHY_STALE = 7, M17L_ROLEWHY_LOCAL_PTT = 8, M17L_ROLEWHY_BUSY = 9 };
+enum { M17L_RRF_ATTACHED = 1, M17L_RRF_PTT_HOLD = 2, M17L_RRF_DEFERRED = 4 };   /* role record flags */
+enum { M17L_ATTACH_OK = 0, M17L_ATTACH_BAD_VERSION = 1, M17L_ATTACH_BAD_ROLE = 2, M17L_ATTACH_NO_STATION = 3, M17L_ATTACH_CALLSIGN = 4,
+       M17L_ATTACH_CAPS = 5, M17L_ATTACH_STALE = 6, M17L_ATTACH_NOT_DECLARED = 7, M17L_ATTACH_LOCAL_PTT = 8, M17L_ATTACH_NEVER = 0xFF };
 
 typedef struct {
     uint8_t version;
