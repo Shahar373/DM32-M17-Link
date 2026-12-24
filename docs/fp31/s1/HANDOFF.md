@@ -1,22 +1,18 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hand-off: Session 1 (FP3.1 firmware updater and recovery)
 
-- Branch and code commit: `feature/fp31-quick-updater` @ `ee2b40f16de46175750f9d39ab4db3eb4ca7a316`, from
-  `d3c3c1765c9409cd538b83d01c34d2c4c1d8a334`. No PR (not asked for).
-- Done (HOST / SIMULATION): engine, tool adapter, local packages, approvals, journal and recovery, serial lease client,
-  post-restart check, Windows window, Pi agent, web API and page, Pi service files, `build REF`, fault injection,
-  timing estimates, these documents.
-- Not done / blocked: nothing on hardware. Web path unusable end to end until requests 001–003. Data-flash restore does
-  not exist. First install stays with the FP3 kit. GitHub Release publication disabled. Pi installer, service unit,
-  Windows `.bat` and `build REF` with a real toolchain were not run on their targets.
-- Tests (2026-12-24, cloud container):
-  `M17LINK_RF_TOOL=… python -m pytest -q tests/fp31_updater` → 94 passed (also green in workflow `fp31-s1-updater`);
-  `python -m pytest -q tests/fp31` → 30 passed; `M17LINK_FW_TREE=… python -m pytest -q tests/fp3_kit` → 156 passed;
-  `gateway/tests/unit` → 567 passed, 1 failed, the same as at the baseline commit in this environment
-  (`test_the_library_that_is_imported_is_this_checkouts`: an installed `m17link`);
-  `npm run typecheck` in `gateway/frontend` → clean; `check_ownership.py --session S1` → 0 outside S1.
-- Contracts: implements C7 and the client side of C3. One deviation in state order (request 004).
-- Integration requests: `requests/001`–`004`.
+- Branch: `feature/fp31-quick-updater`; merged coordination revision `60333a17` (merge `8d856c0`). No PR (not asked for).
+- Revision 2 commits: `9fe58cd` lease, `d2f28f4` facts and outcomes, `d074b78` router and page, `ff08645` tests,
+  `c2df7ce` documents. Per finding: [REVIEW_RESPONSE.md](REVIEW_RESPONSE.md).
+- Done (HOST / SIMULATION): engine, adapter, packages, version library, approvals, journal, facts and outcomes, check and
+  recovery, lease client (contracts 2), Windows window, Pi agent, web API and page, service files, fault injection.
+- **Blocked:** no gateway-managed update can run until S4 delivers S4-1 (request 005). Standalone Windows updates do not
+  depend on it. Nothing was verified on hardware.
+- Tests (2026-12-24, cloud container): `tests/fp31_updater` 201 passed, 1 skipped (Windows window, no PySide6 in that
+  environment; run separately: passed) on this branch and over S4 `f124ec9`; `tests/fp31` 39 passed; S4's
+  `gateway/tests/integration/test_fp31_*` over `f124ec9` with these files 37 passed, 3 skipped; `npm run typecheck`
+  clean; ownership: 0 outside S1.
+- Not run: a real Pi, a real Windows PC, `install.sh` and the service unit on their target, S7's I-1..I-14.
 - Hot files touched: none.
-- Hardware checks needed: [ACCEPTANCE.md](ACCEPTANCE.md).
-- Next step: S4 lease API and router mounting; then acceptance stage U-1 on radio B with the owner.
+- Hardware checks needed: [ACCEPTANCE.md](ACCEPTANCE.md); interruption of a real write is deferred.
+- Next step: S4-1, then S7's integration acceptance, then read-only acceptance on radio B with the owner.

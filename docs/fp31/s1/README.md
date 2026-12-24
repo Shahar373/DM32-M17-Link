@@ -14,6 +14,7 @@ used. Nothing was flashed.
 | [WIRELESS_FEASIBILITY.md](WIRELESS_FEASIBILITY.md) | wireless update: study only, nothing implemented |
 | [HANDOFF.md](HANDOFF.md) | session hand-off |
 | [REVIEW_RESPONSE.md](REVIEW_RESPONSE.md) | the ten findings of UPDATER_REVIEW, one by one |
+| [screenshots/](screenshots/) | Hebrew web page and Windows window, simulated radio, standalone mode (no gateway line) |
 | `requests/` | changes needed in files other sessions own |
 
 ## Code
