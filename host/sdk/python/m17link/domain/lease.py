@@ -1,33 +1,58 @@
 # SPDX-License-Identifier: MIT
-"""Contract C3 (`fp31.lease` v1) from the CPS and Studio side, matching Session 4's gateway (enabling commit 8dfc806).
+"""Contract C3 (`fp31.lease` v1), revision 2 of fp31-contracts, from the CPS and Studio side.
 
-`SerialLease` takes a port that no gateway manages: the `devlock` first, then the sidecar. The lock directory, key,
-lock owner text and sidecar fields are the ones of Session 4's `m17link.lease.hold_port`.
+`SerialLease` is direct mode: a computer without a gateway. It takes the port in every lock directory that applies
+on this computer, or in none, with Session 4's lock and sidecar code (`m17link.devlock`, `m17link.lease`).
 
-`gateway_port` takes the cable from a running gateway on this computer:
+`gateway_port` is gateway-managed mode. It never turns into direct mode:
 
-    release(owner, purpose) -> generation, port, lock_dir
-    lock in exactly that directory, check that the lease is still ours, use the port
+    require contracts.fp31 >= 2
+    release(owner, purpose) -> generation, port, key, lock_dir, extra_lock_dirs
+    lock in exactly those directories, then confirm `held`, our generation, `held_by` this process
+    use the port; confirm again before a first write (`begin_write`)
     unlock, resume(generation), check that the gateway has the port again
 
-There is no fallback. If anything about the ownership is uncertain, the port is not opened, and the error says what
-state the gateway was left in. The gateway never resumes by itself once somebody held the lock; after a crash,
-`pending_lease` and `resume_pending` let a person finish the job."""
+Anything uncertain ends the job before a port is opened. After `begin_write` without `write_verified` the gateway is
+not resumed. After a crash, `pending_lease` and `resume_pending` let a person finish the job."""
 from __future__ import annotations
 
 import contextlib
 import datetime
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 
-from .. import devlock
+from .. import devlock, lease as sdk
+from ..ports import normalize
 
 OWNERS = ("updater", "cps", "studio", "diagnostics", "manual")
 PREFIX = "/api/v1/radio/lease"
+CONTRACT_NEEDED = 2
+CONFIRM_S = 10.0
+# Lock directories other M17Link programs use on the same computer. `devlock.default_run_dir()` of a user who cannot
+# write /run is a temporary folder, while the gateway service locks in /run/m17link and Phase 10 in its own.
+KNOWN_LOCK_DIRS = ("/run/m17link", "/var/lib/m17link-gateway/run")
+
+
+def canonical_port(port: str) -> str:
+    """One spelling per port, so one lock: `\\\\.\\com5` and `COM5` are the same cable."""
+    p = str(port).strip()
+    if p.startswith("\\\\.\\"):
+        p = p[4:]
+    return normalize(p)
+
+
+def lock_dirs(run_dir: str | None = None, extra_dirs: tuple = ()) -> list[str]:
+    """The directories to lock in. Without `run_dir`: the default one and every known one that exists."""
+    found = [run_dir] if run_dir else [devlock.default_run_dir(), *(d for d in KNOWN_LOCK_DIRS if os.path.isdir(d))]
+    out: dict[str, str] = {}
+    for d in [*found, *extra_dirs]:
+        out.setdefault(os.path.realpath(d), d)            # two locks on one file would block ourselves
+    return list(out.values())
 
 
 class LeaseError(RuntimeError):
@@ -43,8 +68,10 @@ class SerialLease:
                  owner: str = "cps", generation: int = 0, wait_s: float = 0.0):
         if owner not in OWNERS:
             raise ValueError(f"unknown lease owner {owner!r}")
-        self.key = devlock.key_for(port)
-        self.dirs = list(dict.fromkeys([run_dir or devlock.default_run_dir(), *extra_dirs]))
+        self.port = canonical_port(port)
+        self.key = devlock.key_for(self.port)
+        self.dirs = lock_dirs(run_dir, extra_dirs)
+        self.writing = False
         self.purpose, self.owner, self.generation, self.wait_s = str(purpose)[:100], owner, int(generation), wait_s
         self._locks: list[devlock.DeviceLock] = []
 
@@ -52,29 +79,20 @@ class SerialLease:
     def held(self) -> bool:
         return bool(self._locks)
 
-    def _sidecar(self, d: str) -> str:
-        return os.path.join(d, f"m17link-{self.key}.lease.json")
-
     def acquire(self) -> "SerialLease":
         try:
             for d in self.dirs:
                 self._locks.append(devlock.DeviceLock(d, self.key, f"m17link-{self.owner}").acquire(wait_s=self.wait_s))
-        except (devlock.DeviceBusy, OSError) as e:
+        except (devlock.DeviceBusy, OSError) as e:        # a directory we cannot lock in counts as held
             self.release()
             raise LeaseError("lease_busy", str(e)) from e
-        info = {"schema": "fp31.lease", "version": 1, "key": self.key, "owner": self.owner, "pid": os.getpid(),
-                "since": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "purpose": self.purpose, "yieldable": False, "generation": self.generation}
         for d in self.dirs:
-            with contextlib.suppress(OSError):     # the lock is what counts; the sidecar is information
-                _write_json(self._sidecar(d), info)
+            sdk.write_sidecar(d, self.key, self.owner, self.purpose, generation=self.generation)
         return self
 
     def release(self) -> None:
-        if self._locks:
-            for d in self.dirs[:len(self._locks)]:
-                with contextlib.suppress(OSError):
-                    os.remove(self._sidecar(d))
+        for d in self.dirs[:len(self._locks)]:
+            sdk.remove_sidecar(d, self.key)
         while self._locks:
             self._locks.pop().release()
 
@@ -127,9 +145,20 @@ class GatewayHandover:
     def __init__(self, request):
         self.request = request
 
-    def _call(self, method: str, path: str, body: dict | None = None):
+    def require_revision(self) -> None:
+        """Rule 2 of C3: a gateway below contract 2 never gives the cable. Nothing has been asked of it yet."""
+        status, data = self._call("GET", "/api/v1/features", prefix="")
+        if status != 200:
+            raise self._refusal(status, data)
+        contracts = data.get("contracts")
+        level = contracts.get("fp31") if isinstance(contracts, dict) else None
+        if not isinstance(level, int) or level < CONTRACT_NEEDED:
+            raise LeaseError("gateway_too_old", f"the gateway has contracts.fp31 = {level}, {CONTRACT_NEEDED} is needed",
+                             restored=True, state="gateway")
+
+    def _call(self, method: str, path: str, body: dict | None = None, *, prefix: str = PREFIX):
         try:
-            status, data = self.request(method, PREFIX + path, body)
+            status, data = self.request(method, prefix + path, body)
         except (OSError, ValueError) as e:
             raise LeaseError("gateway_unreachable", str(e)) from e
         return status, data if isinstance(data, dict) else {}
@@ -148,6 +177,7 @@ class GatewayHandover:
         """The snapshot of a lease that is ours and released, or LeaseError."""
         if owner not in OWNERS:
             raise ValueError(f"unknown lease owner {owner!r}")
+        self.require_revision()
         mark = f"{str(purpose)[:80]} #{uuid.uuid4().hex[:10]}"     # tells our lease from anybody else's
         body = {"owner": owner, "purpose": mark, "claim_within_s": claim_within_s, "resume_if_unclaimed": False}
         try:
@@ -162,7 +192,9 @@ class GatewayHandover:
             raise err
         gen = data.get("generation")
         if not (isinstance(gen, int) and data.get("state") == "released" and data.get("owner") == owner
-                and data.get("purpose") == mark and data.get("port") and data.get("lock_dir") and data.get("key")):
+                and data.get("purpose") == mark and data.get("port") and data.get("lock_dir") and data.get("key")
+                and isinstance(data.get("extra_lock_dirs"), list)
+                and all(isinstance(d, str) and d for d in data["extra_lock_dirs"])):
             raise self._after_lost_answer(mark, LeaseError("lease_refused", "the answer is not a released lease of ours"))
         return data
 
@@ -203,6 +235,40 @@ class GatewayHandover:
         raise err
 
 
+class ManagedLease(SerialLease):
+    """The lease under a gateway. `port` is the port to open, and no other."""
+
+    def __init__(self, handover: GatewayHandover, snapshot: dict, owner: str, purpose: str, *, wait_s: float,
+                 confirm_s: float = CONFIRM_S):
+        super().__init__(snapshot["port"], purpose, run_dir=snapshot["lock_dir"], owner=owner,
+                         extra_dirs=tuple(snapshot["extra_lock_dirs"]), generation=snapshot["generation"], wait_s=wait_s)
+        self.port, self.handover, self.confirm_s = snapshot["port"], handover, confirm_s
+
+    def confirm(self) -> None:
+        """The gateway must say: held, our generation, by this process."""
+        end = time.monotonic() + self.confirm_s
+        while True:
+            s = self.handover.state()
+            by = s.get("held_by") or {}
+            if s.get("generation") != self.generation:
+                raise LeaseError("lease_unknown", "another lease has replaced ours", state=s.get("state"))
+            if s.get("state") == "held" and by.get("pid") == os.getpid() and by.get("owner") == f"m17link-{self.owner}":
+                return
+            if s.get("state") not in ("released", "held") or time.monotonic() >= end:
+                raise LeaseError("lease_unknown", f"the gateway does not see our lock ({s.get('state')})",
+                                 state=s.get("state"))
+            time.sleep(0.1)
+
+    def begin_write(self) -> None:
+        """Call before the first byte that changes the radio. From here a lost gateway does not stop the job."""
+        self.confirm()
+        self.writing = True
+
+    def write_verified(self) -> None:
+        """Call only after the written data was read back and matched."""
+        self.writing = False
+
+
 def _pending_path(state_dir: str) -> str:
     return os.path.join(state_dir, "pending-lease.json")
 
@@ -237,13 +303,14 @@ def resume_pending(handover: GatewayHandover, state_dir: str) -> None:
 
 @contextlib.contextmanager
 def gateway_port(handover: GatewayHandover, owner: str, purpose: str, *, state_dir: str,
-                 expected_port: str | None = None, claim_within_s: float = 120.0, wait_s: float = 2.0):
-    """Yield the held SerialLease (`.port` is the port to open, and no other). Open and close the port inside."""
+                 expected_port: str | None = None, claim_within_s: float = 120.0, wait_s: float = 2.0,
+                 confirm_s: float = CONFIRM_S):
+    """Yield the held ManagedLease. Open and close the port inside."""
     if pending_lease(state_dir):
         raise LeaseError("lease_pending", "finish the earlier hand-over first")
     s = handover.release(owner, purpose, claim_within_s=claim_within_s)
     gen, port, lock_dir = s["generation"], s["port"], s["lock_dir"]
-    lease = SerialLease(port, purpose, run_dir=lock_dir, owner=owner, generation=gen, wait_s=wait_s)
+    lease = ManagedLease(handover, s, owner, purpose, wait_s=wait_s, confirm_s=confirm_s)
 
     def give_up(code: str, detail: str):
         """We hold nothing and never did: cancel, which the gateway allows only if nobody used the port."""
@@ -254,11 +321,11 @@ def gateway_port(handover: GatewayHandover, owner: str, purpose: str, *, state_d
             return LeaseError(code, detail)
         return LeaseError(code, detail, restored=state == "gateway", state=state)
 
-    if expected_port and devlock.key_for(expected_port) != s["key"]:
+    if expected_port and devlock.key_for(canonical_port(expected_port)) != s["key"]:
         raise give_up("port_mismatch", f"the gateway's port is {port}")
-    if lease.key != s["key"] or not (os.path.isdir(lock_dir) and os.access(lock_dir, os.W_OK)):
+    if lease.key != s["key"] or not all(os.path.isdir(d) and os.access(d, os.W_OK) for d in lease.dirs):
         # the gateway made that directory; if we cannot use it, we are not on its computer or not allowed to lock there
-        raise give_up("lease_not_local", f"the gateway's lock directory {lock_dir} is not usable from here")
+        raise give_up("lease_not_local", f"a lock directory of the gateway is not usable from here ({', '.join(lease.dirs)})")
     now = handover.state()
     if now.get("generation") != gen or now.get("state") != "released":
         if now.get("generation") == gen and now.get("state") == "expired":
@@ -273,17 +340,19 @@ def gateway_port(handover: GatewayHandover, owner: str, purpose: str, *, state_d
         # somebody else took the released cable: their use is unknown to us, so neither cancel nor resume
         raise LeaseError("lease_busy", e.detail, restored=False, state="held") from e
     try:
-        now = handover.state()
-        if now.get("generation") != gen or now.get("state") not in ("released", "held"):
-            raise LeaseError("lease_unknown", f"the lease is now {now.get('state')}", state=now.get("state"))
-        lease.port = port
+        lease.confirm()
         yield lease
     except BaseException:
+        writing = lease.writing
         lease.release()
-        with contextlib.suppress(LeaseError):      # the first error is the one to report
-            handover.resume(gen)
-            _forget(state_dir)
+        if not writing:                                   # after a doubtful write the gateway stays off the radio
+            with contextlib.suppress(LeaseError):         # the first error is the one to report
+                handover.resume(gen)
+                _forget(state_dir)
         raise
+    writing = lease.writing
     lease.release()
-    handover.resume(gen)                            # a failure here is raised: the pending record stays
+    if writing:
+        raise LeaseError("recovery_required", "the write was not verified", restored=False)
+    handover.resume(gen)                                  # a failure here is raised: the pending record stays
     _forget(state_dir)

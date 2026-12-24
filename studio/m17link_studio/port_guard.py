@@ -10,16 +10,9 @@ from __future__ import annotations
 import os
 import threading
 
-from m17link.domain.lease import LeaseError, SerialLease
+from m17link.domain.lease import LeaseError, SerialLease, canonical_port
 from m17link.ports import REGISTRY as _TABS
-from m17link.ports import PortBusy, needs_claim, normalize
-
-PHASE10_LOCK_DIR = "/var/lib/m17link-gateway/run"      # the old gateway locks its port there, not in the shared one
-
-
-def _extra_dirs() -> tuple:
-    return (PHASE10_LOCK_DIR,) if os.path.isdir(PHASE10_LOCK_DIR) and os.access(PHASE10_LOCK_DIR, os.W_OK) else ()
-
+from m17link.ports import PortBusy, needs_claim
 
 class GuardedRegistry:
     """The interface of `PortRegistry` (claim, release, release_all, owner, owners, snapshot)."""
@@ -32,11 +25,11 @@ class GuardedRegistry:
     def claim(self, port: str, owner: str, shared: bool = False) -> None:
         with self._mutex:
             self.tabs.claim(port, owner, shared=shared)
-            key = normalize(port)
+            key = canonical_port(port)
             if not needs_claim(port) or key.startswith("tcp:") or key in self._held:
                 return
             try:
-                self._held[key] = SerialLease(key, f"Studio: {owner}", run_dir=self.run_dir, extra_dirs=_extra_dirs(),
+                self._held[key] = SerialLease(key, f"Studio: {owner}", run_dir=self.run_dir,
                                               owner="studio").acquire()
             except LeaseError as e:
                 self.tabs.release(port, owner)

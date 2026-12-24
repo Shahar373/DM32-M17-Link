@@ -18,14 +18,32 @@ from vgw_fakes import wait_for  # noqa: E402
 
 from m17link import lease as sdk  # noqa: E402
 from m17link.devlock import DeviceBusy, DeviceLock, key_for  # noqa: E402
-from m17link.domain.lease import (GatewayHandover, LeaseError, SerialLease, gateway_port, pending_lease,  # noqa: E402
-                                  resume_pending)
+from m17link.domain.lease import (GatewayHandover, LeaseError, SerialLease, gateway_port, http_transport,  # noqa: E402
+                                  pending_lease, resume_pending)
 from m17link_vgw.api import create_app  # noqa: E402
 from m17link_vgw.core.gateway import Gateway  # noqa: E402
 from m17link_vgw.radio.dm32.simulated import Dm32SimBackend  # noqa: E402
 
 pytestmark = pytest.mark.integration
 FIELD, PORT = "4X1ABC", "/dev/ttyFAKE0"
+
+
+@pytest.fixture(autouse=True)
+def revision2(request, monkeypatch):
+    """SIMULATED stand-in for Session 4's S4-1 (not in the merged gateway): `contracts.fp31 = 2` and
+    `extra_lock_dirs` in the snapshot. Tests named `*_as_merged` run the gateway exactly as it is."""
+    if request.node.name.endswith("_as_merged"):
+        return
+    from m17link_vgw import capabilities
+    from m17link_vgw.core.radio_lease import RadioLease
+    real = RadioLease.snapshot
+
+    def snapshot(self):
+        d = real(self)
+        d.setdefault("extra_lock_dirs", [x for x in self.cfg.radio.extra_lock_dirs if x and os.path.isdir(x)])
+        return d
+    monkeypatch.setattr(capabilities, "CONTRACTS", {"fp31": 2})
+    monkeypatch.setattr(RadioLease, "snapshot", snapshot)
 
 
 class Rig:
@@ -162,7 +180,7 @@ def test_unreachable_gateway_never_leads_to_direct_access(tmp_path):
     with pytest.raises(LeaseError) as e:
         with gateway_port(GatewayHandover(down), "cps", "x", state_dir=str(tmp_path / "s")):
             raise AssertionError("must not get the port")
-    assert e.value.code == "lease_unknown" and e.value.restored is None
+    assert e.value.code == "gateway_unreachable" and e.value.restored is None
     assert not list(tmp_path.rglob("*.lock"))
 
 
@@ -293,3 +311,148 @@ def test_authentication_and_csrf(make_cfg, tmp_path):
         r.client.cookies.clear()
         with gateway_port(r.handover({"Authorization": f"Bearer {admin}"}), "cps", "x", state_dir=r.state):
             pass
+
+
+def test_the_gateway_is_refused_as_merged(make_cfg, tmp_path):
+    with Rig(make_cfg, tmp_path) as r:
+        with pytest.raises(LeaseError) as e:
+            with gateway_port(r.handover(), "cps", "x", state_dir=r.state):
+                raise AssertionError("must not get the port")
+        assert (e.value.code, e.value.restored) == ("gateway_too_old", True)
+        assert (r.gw.lease.state, r.gw.lease.generation) == ("gateway", 0)      # nothing was asked of it
+
+
+def test_an_unverified_write_does_not_give_the_radio_back_by_itself(make_cfg, tmp_path):
+    for n, fail in enumerate((True, False)):
+        with Rig(make_cfg, tmp_path / str(n)) as r:
+            with pytest.raises(KeyError if fail else LeaseError):
+                with gateway_port(r.handover(), "cps", "x", state_dir=r.state) as held:
+                    held.begin_write()
+                    if fail:
+                        raise KeyError("cable pulled")
+            r.wait_state("returned")
+            assert r.gw.backend.state == "stopped" and pending_lease(r.state)
+            resume_pending(r.handover(), r.state)                               # a person decides
+            assert r.gw.lease.state == "gateway"
+
+
+def test_a_verified_write_gives_it_back(make_cfg, tmp_path):
+    with Rig(make_cfg, tmp_path) as r:
+        with gateway_port(r.handover(), "cps", "x", state_dir=r.state) as held:
+            held.begin_write()
+            held.write_verified()
+        assert r.gw.lease.state == "gateway"
+
+
+def test_a_gateway_that_does_not_see_our_lock_means_no_port(make_cfg, tmp_path):
+    with Rig(make_cfg, tmp_path) as r:
+        send = r.request()
+
+        def blind(method, path, body=None):
+            status, data = send(method, path, body)
+            if method == "GET" and data.get("state") == "held":
+                data["state"] = "released"
+            return status, data
+        with pytest.raises(LeaseError) as e:
+            with gateway_port(GatewayHandover(blind), "cps", "x", state_dir=r.state, confirm_s=1):
+                raise AssertionError("must not get the port")
+        assert e.value.code == "lease_unknown" and r.gw.lease.state == "gateway"
+
+
+CHILD = ("import sys,time\nfrom m17link.devlock import DeviceLock,DeviceBusy\n"
+         "try:\n DeviceLock(sys.argv[1],sys.argv[2],'m17link-vgw-phase10').acquire()\n"
+         "except DeviceBusy:\n print('busy',flush=True); sys.exit()\nprint('held',flush=True); time.sleep(120)\n")
+
+
+def _child(directory):
+    p = subprocess.Popen([sys.executable, "-c", CHILD, directory, key_for(PORT)], stdout=subprocess.PIPE, text=True,
+                         env=dict(os.environ))
+    return p, p.stdout.readline().strip()
+
+
+def test_extra_lock_directories_are_held_too(make_cfg, tmp_path):
+    extra = tmp_path / "phase10"
+    extra.mkdir()
+    with Rig(make_cfg, tmp_path) as r:
+        r.cfg.radio.extra_lock_dirs = [str(extra)]
+        with gateway_port(r.handover(), "cps", "x", state_dir=r.state) as held:
+            assert held.dirs == [r.dir, str(extra)]
+            child, said = _child(str(extra))
+            child.wait(10)
+            assert said == "busy"
+        assert r.gw.lease.state == "gateway"
+
+
+def test_another_process_in_an_extra_directory_means_no_port(make_cfg, tmp_path):
+    extra = tmp_path / "phase10"
+    extra.mkdir()
+    with Rig(make_cfg, tmp_path) as r:
+        r.cfg.radio.extra_lock_dirs = [str(extra)]
+        send, children = r.request(), []
+
+        def intruder(method, path, body=None):                  # takes the directory right after the hand-over
+            status, data = send(method, path, body)
+            if path.endswith("/release"):
+                children.append(_child(str(extra)))
+            return status, data
+        try:
+            with pytest.raises(LeaseError) as e:
+                with gateway_port(GatewayHandover(intruder), "cps", "x", state_dir=r.state, wait_s=0.2):
+                    raise AssertionError("must not get the port")
+            assert children[0][1] == "held" and (e.value.code, e.value.restored) == ("lease_busy", False)
+            r.wait_state("held")
+        finally:
+            for child, _ in children:
+                child.kill()
+                child.wait(10)
+
+
+CLIENT = """
+import sys, time
+from m17link.domain.lease import GatewayHandover, gateway_port, http_transport
+with gateway_port(GatewayHandover(http_transport(sys.argv[1], "unused")), "cps", "x", state_dir=sys.argv[2]):
+    print("held", flush=True)
+    time.sleep(120)
+"""
+
+
+def test_a_client_process_over_loopback_http_is_killed(make_cfg, tmp_path):
+    import socket
+    import threading
+    import time
+
+    import uvicorn
+
+    state = str(tmp_path / "s")
+    cfg = Rig(make_cfg, tmp_path).cfg
+    gw = Gateway(cfg, backend=Dm32SimBackend(cfg, stations=(FIELD,)))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_app(gw), host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+
+    def until(what):
+        end = time.monotonic() + 15
+        while not what():
+            assert time.monotonic() < end
+            time.sleep(0.05)
+    client = None
+    try:
+        until(lambda: server.started and gw.backend.state == "connected")
+        client = subprocess.Popen([sys.executable, "-c", CLIENT, f"http://127.0.0.1:{port}", state],
+                                  stdout=subprocess.PIPE, text=True, env=dict(os.environ))
+        assert client.stdout.readline().strip() == "held"
+        client.kill()
+        client.wait(10)
+        until(lambda: gw.lease.state == "returned")
+        time.sleep(1.5)
+        assert gw.lease.state == "returned" and gw.backend.state == "stopped"
+        resume_pending(GatewayHandover(http_transport(f"http://127.0.0.1:{port}", "unused")), state)
+        assert gw.lease.state == "gateway"
+    finally:
+        if client and client.poll() is None:
+            client.kill()
+        server.should_exit = True
+        thread.join(15)

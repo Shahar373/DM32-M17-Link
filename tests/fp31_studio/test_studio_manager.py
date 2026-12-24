@@ -57,3 +57,15 @@ def test_studio_screens_contain_no_english_sentence():
     for f in (base / "he.ts", base / "studio/he.ts"):
         for value in re.findall(r":\s*'((?:[^'\\]|\\.)*)'", f.read_text(encoding="utf-8")):
             assert re.search("[\u0590-\u05ff]", value) or re.fullmatch(r"[A-Z0-9 ()]+", value), (f.name, value)
+
+
+def test_start_up_and_the_system_page_open_no_serial_port(tmp_path, monkeypatch):
+    serial = pytest.importorskip("serial")
+
+    def no(*a, **kw):
+        raise AssertionError("a serial port was opened")
+    monkeypatch.setattr(serial, "Serial", no)
+    monkeypatch.setattr(serial, "serial_for_url", no)
+    with TestClient(server.create_app(str(tmp_path), token="t"), base_url="http://127.0.0.1") as c:
+        for path in ("/api/v1/studio/system", "/api/v1/studio/features", "/api/v1/cps/targets"):
+            assert c.get(path, headers={"X-M17-Token": "t"}).status_code == 200
