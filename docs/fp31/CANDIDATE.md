@@ -67,7 +67,7 @@ HOST, SIMULATION, SYNTHETIC. On the candidate, in one container (Python 3.13); C
 
 No mandatory case is left unrun:
 
-- (a) Eleven need a firmware tree or the updater next to the gateway, and passed when run with them: 36 of 36 and 5 of 5. The last covers an older receiver that this commit no longer has.
+- (a) Eleven need a firmware tree and passed when run with one (both files: 36 of 36). The last covers an older receiver that this commit no longer has.
 - (b) The IMBE codec library is private and is not here (`fp3`, `hddata`): **voice through the real codec was not run**. The others are for Windows, or a Codec 2 build that CI makes.
 - (c) The test for a gateway without contracts 2; this one has them. The scenario "old gateway is refused" runs in `fp31_integration`.
 
@@ -83,6 +83,7 @@ Running at the time of this commit; see [VALIDATION](VALIDATION.md). No result i
 - **Codeplug:** reading only. Before a revision is written to a radio: F1 (`ext_digest` is not checked), F4 (limit of DMR IDs), ST-02, and the approval on the radio ([CPS_ARCHITECTURE](CPS_ARCHITECTURE.md)).
 - **Compatibility:** qdmr and RadioFoundry's own programs write without asking. With the gate they will need a person's approval on the radio; in this candidate nothing changes for them.
 - **Radio page:** it can keep showing "Busy" after the channel is free, because no event tells the page (found by S4). The programming interface gives the right state, and that decides about sending.
+- **HD LIVE from a recording:** if the computer stops for longer than about 0.3 s, the radio fills in silence. The call still ends as sent; the count exists and is not shown (S4-10).
 - **RF lab:** S6-5, 7, 8, 9, 11 are open: event counts, clock comparison, narrow intervals for few calls, bad import files, bad map files. No field use before they are closed.
 - **Range, voice quality, battery, heat:** no statement.
 
