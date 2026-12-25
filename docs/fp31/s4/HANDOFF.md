@@ -5,7 +5,7 @@
 - **Commits:** `8dfc806` enabling (merged by S7) · `d27a8f9` web · `255801e` Telegram · `95d15a6` consent · `16a5c55` alerts ·
   `c050989` S1 · `e5a8f40` S6 · `c9f316e` packaging · `59b25b3` S2 · `f124ec9` matrix · `aa29b92` S4-1 · `f0a9cb1` S4-2 ·
   `62e9061` S4-3 · `fb95023` S4-4 · `0c8fda0`, `2580422` and later: contention tests and feature registration.
-- **Locking package (2026-12-25):** tip `6286e12e8aa312f54c2029c8776daa5a073f9be3` on integration `1c8de324`, reachable from this
+- **Locking package (2026-12-25):** tip `6286e12e8aa312f54c2029c8776daa5a073f9be3` plus S4-6, `73f1b38c65aca3ede2d2137a3b6c11535e23d5fa` on integration `1c8de324`, reachable from this
   branch; see [LOCK_PACKAGE.md](LOCK_PACKAGE.md). S4-5 is `9a082514fed126977891ff90ce61361eead12c2e`. The test figures below
   predate both.
 - **Findings, registration, dependencies:** [INTEGRATION.md](INTEGRATION.md). Operator features: [OPERATIONS.md](OPERATIONS.md).
