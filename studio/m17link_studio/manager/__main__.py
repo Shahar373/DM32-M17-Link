@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
         base = f"http://127.0.0.1:{port}"
         url = f"{base}/#t={token}"
         if a.check:
-            return check(base, token)
+            return check(base, token, demo=a.demo)
         running_marker()
         fd = os.open(instance, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # holds the token
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -184,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
         lock.release()
 
 
-def check(base: str, token: str) -> int:
+def check(base: str, token: str, *, demo: bool = False) -> int:
     import urllib.request
     with urllib.request.urlopen(base + "/", timeout=10) as r:
         page = r.read().decode("utf-8")
@@ -192,6 +192,19 @@ def check(base: str, token: str) -> int:
     with urllib.request.urlopen(req, timeout=10) as r:
         targets = json.load(r)
     ok = 'dir="rtl"' in page and [t["id"] for t in targets] == ["a", "b"]
+    if ok and demo:                               # a whole read of synthetic memory, saved and verified
+        url = base + "/api/v1/cps/targets/a/codeplug"
+        post = urllib.request.Request(url + "/read", data=b"", method="POST", headers={"X-M17-Token": token,
+                                                                                     "Content-Length": "0"})
+        urllib.request.urlopen(post, timeout=10).close()
+        deadline = time.monotonic() + 30
+        state = "running"
+        while state == "running" and time.monotonic() < deadline:
+            time.sleep(0.2)
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"X-M17-Token": token}), timeout=10) as r:
+                status = json.load(r)
+            state = status["job"]["state"]
+        ok = state == "done" and bool(status["snapshots"]) and status["snapshots"][0]["ok"]
     print("OK" if ok else "FAILED", flush=True)
     return 0 if ok else 1
 

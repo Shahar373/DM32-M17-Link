@@ -12,7 +12,7 @@ on:
       - "tests/fp31_studio/**"
       - "gateway/tests/**/test_fp31_s2_*"
       - "tools/windows/studio/**"
-      - "tools/apps/studio_demo.mjs"
+      - "tools/apps/**"
       - "windows/studio/**"
       - ".github/workflows/fp31-s2-studio.yml"
   workflow_dispatch:

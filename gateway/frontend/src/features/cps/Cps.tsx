@@ -6,6 +6,7 @@ import { CpsError, type CpsClient, type Draft, type Issue, type Target } from '.
 import { Channels } from './Channels';
 import { Contacts, Groups, Profiles } from './Lists';
 import { Backups, Compare, Device, Transfer, type Msg } from './Tools';
+import { StoredConfig } from './StoredConfig';
 import { Card, Field, Ltr } from './parts';
 
 export const TABS = { channels: he.channels, zones: he.zones, contacts: he.contacts, scan: he.scanLists, profiles: he.profiles, compare: he.compare, transfer: he.transfer, backups: he.backups, device: he.device };
@@ -84,7 +85,7 @@ export function Cps({ client, advanced = true, initialTab = 'channels', onChange
         {shown === 'compare' && <Compare client={client} draft={draft} fail={fail} />}
         {shown === 'transfer' && <Transfer client={client} draft={draft} call={call} msg={msg} fail={fail} sourceSelection={[...picked[t === 'a' ? 'b' : 'a']]} />}
         {shown === 'backups' && <Backups client={client} draft={draft} call={call} fail={fail} />}
-        {shown === 'device' && target && <Device draft={draft} target={target} call={call} msg={msg} canEdit={canEdit} />}
+        {shown === 'device' && target && <div className="space-y-3"><StoredConfig client={client} draft={draft} call={call} msg={msg} fail={fail} /><Device draft={draft} target={target} call={call} msg={msg} canEdit={canEdit} /></div>}
         <Issues issues={draft.issues} msg={msg} />
         <p className="text-xs text-faint">{he.limitsNote}</p>
       </>}

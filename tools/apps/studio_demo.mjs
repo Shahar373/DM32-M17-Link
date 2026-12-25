@@ -94,6 +94,23 @@ try {
   await see('תצוגה מקדימה: כלום עוד לא השתנה');
   await shot('08-csv-import-preview');
 
+  // the stored configuration: a read-only read of synthetic memory, its report, and a preview before the editor
+  await nav('radios');
+  await tab('device');
+  await page.click('[data-action="codeplug-read"]');
+  await see('הקריאה הושלמה והגיבוי אומת');
+  await page.locator('[data-section="codeplug-report"]').waitFor();
+  await page.locator('[data-section="codeplug-report"]').scrollIntoViewIfNeeded();
+  await shot('10-stored-configuration');
+  await page.click('[data-action="codeplug-preview"]');
+  await page.locator('[data-action="codeplug-apply"]').waitFor();
+  await page.locator('[data-action="codeplug-apply"]').scrollIntoViewIfNeeded();
+  await shot('11-load-preview');
+  await page.click('[data-action="codeplug-apply"]');
+  await page.locator('[data-action="codeplug-apply"]').waitFor({ state: 'detached' });
+  await tab('channels');
+  await page.locator('[data-channel="M17 Home"]').waitFor();
+
   await nav('gateway');
   await page.getByLabel('כתובת השער').fill('http://127.0.0.1:1');
   await button('שמירה ובדיקה').click();
@@ -107,6 +124,11 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 0, `the phone layout scrolls sideways by ${overflow}px`);
   await shot('09-phone-channels');
+  await nav('radios');
+  await page.click('[data-radio="b"]');
+  await tab('device');
+  await page.locator('[data-section="codeplug-report"]').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 0, 'the read report scrolls sideways');
   assert.deepEqual(problems, []);
   console.log('demo OK, screenshots in', out);
 } finally {

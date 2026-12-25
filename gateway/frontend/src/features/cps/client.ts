@@ -15,7 +15,7 @@ export type Channel = { name: string; rx_hz: number; tx_hz: number | null; mode:
   ctcss_tx: number | null; ctcss_rx: number | null; color_code: number | null; timeslot: number | null; contact: string | null; can: number | null };
 export type Named = { name: string; [k: string]: unknown };
 export type Group = { name: string; channels: string[]; priority?: string | null };
-export type Ext = { link_mode?: string; profile?: string; note?: string; alias?: string; power_level?: string };
+export type Ext = { link_mode?: string; profile?: string; note?: string; alias?: string; power_level?: string; dcs_tx?: string; dcs_rx?: string };
 export type Issue = { level: 'error' | 'warning'; code: string; message: string; params: Record<string, unknown> };
 export type Draft = {
   target: string; version: number; dirty: boolean; head_revision_id: string | null; active_channel: string | null; can_undo: boolean; can_redo: boolean; issues: Issue[];

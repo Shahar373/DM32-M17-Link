@@ -13,7 +13,10 @@ import threading
 
 from .. import cps
 from . import adapters as A
+from . import codeplug_jobs as J
 from . import csvio, he, limits as L
+from .codeplug_import import HOST_KEYS, convert, report
+from .codeplug_snapshot import compare
 from .copyab import copy_config
 from .diff import diff
 from .edit import EditSession, OpError
@@ -51,7 +54,7 @@ def local_only(doc: Document) -> dict:
 
 class CpsService:
     def __init__(self, root: str, *, simulated: bool = False, adapters: dict | None = None,
-                 limits: L.DeviceLimits = L.DM32):
+                 limits: L.DeviceLimits = L.DM32, codeplug_devices: dict | None = None):
         self.root, self.simulated, self.limits = root, simulated, limits
         self.store = RevisionStore(root)
         self._mutex = threading.RLock()
@@ -59,6 +62,11 @@ class CpsService:
             adapters = {t: (A.SimulatedRadio(os.path.join(root, "simulated", f"{t}.json"), callsign=v["callsign"])
                             if simulated else A.DM32Adapter()) for t, v in TARGETS.items()}
         self.adapters = adapters
+        # the read-only codeplug reader (codeplug_wire): synthetic devices in demo mode, none for a real radio yet
+        if codeplug_devices is None:
+            codeplug_devices = J.demo_devices(TARGETS) if simulated else {}
+        self.codeplug = J.CodeplugReads(os.path.join(root, "native"), codeplug_devices,
+                                        lambda t: self._lease(t))
         self._drafts: dict[str, dict] = {}
 
     # ---- draft ---------------------------------------------------------------------------------------------------
@@ -357,6 +365,51 @@ class CpsService:
         except LeaseError as e:
             result = {"outcome": "not_started", "code": e.code, "backup_id": None}
         return result
+
+    # ---- the stored configuration, read only -----------------------------------------------------------------------
+    def codeplug_status(self, t: str) -> dict:
+        return self.codeplug.status(self._target(t))
+
+    def codeplug_read(self, t: str) -> dict:
+        return self.codeplug.start(self._target(t))
+
+    def codeplug_cancel(self, t: str) -> dict:
+        return self.codeplug.cancel(self._target(t))
+
+    def codeplug_snapshot(self, t: str, snapshot_id: str) -> dict:
+        snap = self.codeplug.load(self._target(t), snapshot_id)
+        return {"id": snapshot_id, "report": report(snap), "radio_config": snap.config}
+
+    def codeplug_export(self, t: str, snapshot_id: str) -> tuple[str, str]:
+        snap = self.codeplug.load(self._target(t), snapshot_id)      # verified before it leaves
+        return snap.to_json(), f"m17link-radio-{t}-{snapshot_id}"
+
+    def codeplug_compare(self, t: str, old: str, new: str) -> dict:
+        self._target(t)
+        return compare(self.codeplug.load(t, old), self.codeplug.load(t, new))
+
+    @locked
+    def codeplug_load(self, t: str, version: int, snapshot_id: str, *, apply: bool = False) -> dict:
+        """A snapshot into the editor. Names and notes kept on this computer stay with channels of the same name."""
+        d = self._check(t, version)
+        new, notes = convert(self.codeplug.load(t, snapshot_id))
+        old = d["session"].doc
+        new.profiles = old.copy().profiles
+        # the radio stores no scan lists: the computer's stay, with the channels that exist
+        names = set(new.names())
+        for row in old.copy().codeplug.scan_lists:
+            row["channels"] = [n for n in row.get("channels", []) if n in names]
+            if row.get("priority") not in row["channels"]:
+                row["priority"] = None
+            new.codeplug.scan_lists.append(row)
+        for name in new.names():
+            mine = {k: v for k, v in old.channel_ext.get(name, {}).items() if k in HOST_KEYS}
+            if mine:
+                new.channel_ext[name] = {**new.channel_ext.get(name, {}), **mine}
+        if not apply:
+            return self._preview(t, new, notes=notes)
+        d["session"].active = None          # the stored configuration does not say which channel is in use
+        return {"applied": True, "notes": notes, "draft": self._replace(t, new, "read_from_radio")}
 
     def catalog(self) -> dict:
         return {"he": he.MESSAGES}

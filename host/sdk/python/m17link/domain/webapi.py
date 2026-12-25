@@ -11,13 +11,14 @@ from pydantic import BaseModel, Field
 
 from . import he
 from .adapters import AdapterError
+from .codeplug_wire import ReadError
 from .edit import OpError
 from .lease import LeaseError
 from .model import DocumentError
 from .revision import Conflict
 from .service import CpsService
 
-_STATUS = {"not_found": 404, "too_large": 413, "conflict": 409, "lease_busy": 409, "lease_refused": 409}
+_STATUS = {"not_found": 404, "too_large": 413, "conflict": 409, "lease_busy": 409, "lease_refused": 409, "read_running": 409}
 
 
 class Versioned(BaseModel):
@@ -57,6 +58,11 @@ class WriteBody(Versioned):
     token: str
 
 
+class LoadBody(Versioned):
+    snapshot: str = Field(max_length=80)
+    apply: bool = False
+
+
 class NoteBody(BaseModel):
     note: str = Field("", max_length=200)
 
@@ -72,7 +78,7 @@ def build_router(service: CpsService, *, viewer, admin, audit=None) -> APIRouter
     def call(fn, *a, **kw):
         try:
             return fn(*a, **kw)
-        except (OpError, DocumentError, AdapterError, LeaseError, Conflict) as e:
+        except (OpError, DocumentError, AdapterError, LeaseError, ReadError, Conflict) as e:
             code = e.code
             body = {"error": code, "detail": str(e)[:500], "message_he": he.message(code),
                     "params": getattr(e, "params", {})}
@@ -172,5 +178,42 @@ def build_router(service: CpsService, *, viewer, admin, audit=None) -> APIRouter
                  token=body.token, operator=u.get("name", "?"))
         note(u, "write", f"{t} {r.get('outcome') if isinstance(r, dict) else 'error'}")
         return r
+
+    # ---- the stored configuration, read only: there is no route that writes it -------------------------------------
+    @router.get("/targets/{t}/codeplug")
+    def codeplug(t: str, _=Depends(viewer)):
+        return call(service.codeplug_status, t)
+
+    @router.post("/targets/{t}/codeplug/read")
+    def codeplug_read(t: str, u=Depends(admin)):
+        note(u, "codeplug_read", t)
+        return call(service.codeplug_read, t)
+
+    @router.post("/targets/{t}/codeplug/cancel")
+    def codeplug_cancel(t: str, _=Depends(admin)):
+        return call(service.codeplug_cancel, t)
+
+    @router.get("/targets/{t}/codeplug/compare")
+    def codeplug_compare(t: str, old: str, new: str, _=Depends(viewer)):
+        return call(service.codeplug_compare, t, old, new)
+
+    @router.get("/targets/{t}/codeplug/snapshots/{snapshot}")
+    def codeplug_snapshot(t: str, snapshot: str, _=Depends(viewer)):
+        return call(service.codeplug_snapshot, t, snapshot)
+
+    @router.get("/targets/{t}/codeplug/snapshots/{snapshot}/export")
+    def codeplug_export(t: str, snapshot: str, _=Depends(admin)):
+        r = call(service.codeplug_export, t, snapshot)
+        if isinstance(r, Response):
+            return r
+        text, name = r
+        note(_, "codeplug_export", t)
+        return Response(text, media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @router.post("/targets/{t}/codeplug/load")
+    def codeplug_load(t: str, body: LoadBody, u=Depends(admin)):
+        note(u, "codeplug_load", f"{t} apply={body.apply}")
+        return call(service.codeplug_load, t, body.version, body.snapshot, apply=body.apply)
 
     return router

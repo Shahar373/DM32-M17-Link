@@ -49,3 +49,25 @@ def test_cps_routes_use_the_gateway_roles_and_csrf(make_cfg):
         assert v.get("/api/v1/cps/targets/a/draft").status_code == 200
         assert v.post("/api/v1/cps/targets/a/undo", json={"version": 2},
                       headers={"X-CSRF-Token": csrf}).status_code == 403
+
+
+def test_stored_configuration_routes_are_read_only_and_guarded(make_cfg):
+    cfg = make_cfg(security={"auth_required": True, "api_rate_per_min": 100000})
+    gw, app = mounted(cfg)
+    ts = tokens_for(gw)
+    admin_token, viewer_token = ts.create("alice", "admin"), ts.create("victor", "viewer")
+    base = "/api/v1/cps/targets/a/codeplug"
+    with TestClient(app) as c:
+        assert c.get(base).status_code == 401
+        assert c.post(f"{base}/read").status_code in (401, 403)
+        csrf = c.post("/api/v1/auth/login", json={"token": admin_token}).json()["csrf"]
+        status = c.get(base).json()
+        # this gateway has a real-radio configuration: nothing can be read, and no port is touched
+        assert (status["available"], status["reason"]) == (False, "read_not_validated")
+        assert c.post(f"{base}/read").json()["error"] == "csrf"
+        assert c.post(f"{base}/read", headers={"X-CSRF-Token": csrf}).json()["error"] == "read_not_validated"
+    with TestClient(app) as v:
+        csrf = v.post("/api/v1/auth/login", json={"token": viewer_token}).json()["csrf"]
+        assert v.get(base).status_code == 200
+        assert v.post(f"{base}/read", headers={"X-CSRF-Token": csrf}).status_code == 403
+        assert v.get(f"{base}/snapshots/20260101T000000Z-000000.m17cp.json/export").status_code == 403

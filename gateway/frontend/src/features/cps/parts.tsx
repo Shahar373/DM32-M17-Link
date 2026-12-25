@@ -31,7 +31,7 @@ const KIND: Record<string, string> = { channels: he.channels, zones: he.zones, c
 const CHIP = 'me-1 mb-1 inline-block whitespace-nowrap rounded bg-raised px-1.5';
 const FIELD: Record<string, string> = { name: he.name, rx_hz: he.rx, tx_hz: he.tx, mode: he.mode, power: he.power, bandwidth_khz: he.bandwidth, can: he.can, contact: he.destination,
   link_mode: he.linkMode, profile: he.profile, note: he.note, alias: he.alias, power_level: he.powerLevel, ctcss_tx: he.ctcssTx, ctcss_rx: he.ctcssRx, color_code: he.colorCode, timeslot: he.timeslot, channels: he.members, priority: he.priority,
-  kind: he.kind, address: he.address, id: he.id, destination: he.destination, callsign: he.station, dmr_id: he.dmrId };
+  kind: he.kind, address: he.address, id: he.id, destination: he.destination, callsign: he.station, dmr_id: he.dmrId, slot: he.slot };
 const Change = ({ f }: { f: { field: string; old: unknown; new: unknown } }) => <>{FIELD[f.field] ?? <Ltr>{f.field}</Ltr>}: <Ltr>{show(f.old)} → {show(f.new)}</Ltr></>;
 const show = (v: unknown) => (v === null || v === undefined ? '—' : Array.isArray(v) ? v.join(', ') : String(v));
 

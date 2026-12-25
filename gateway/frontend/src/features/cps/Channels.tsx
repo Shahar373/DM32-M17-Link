@@ -16,7 +16,7 @@ function blank(names: Set<string>): Channel {
 }
 
 export function Editor({ draft, channel, isNew, canEdit, run, onClose }: { draft: Draft; channel: Channel; isNew: boolean; canEdit: boolean; run: Run; onClose: () => void }) {
-  const ext0 = isNew ? {} : draft.ext.channels[channel.name] ?? {};
+  const ext0: Ext = isNew ? {} : draft.ext.channels[channel.name] ?? {};
   const [c, setC] = useState<Channel>(channel);
   const [ext, setExt] = useState<Ext>(ext0);
   const [rx, setRx] = useState(toMHz(channel.rx_hz));
@@ -49,6 +49,7 @@ export function Editor({ draft, channel, isNew, canEdit, run, onClose }: { draft
         <Field label={he.powerLevel}><Select value={ext.power_level ?? ''} onChange={(v) => setExt({ ...ext, power_level: v })}
           options={[['', he.notSet], ...levels.map((w, i): [string, string] => [String(i + 1), `${he.level} ${i + 1}: ${w}`]),
             ...(ext.power_level && !levels[Number(ext.power_level) - 1] ? [[ext.power_level, ext.power_level] as [string, string]] : [])]} /></Field>
+        {(ext0?.dcs_tx || ext0?.dcs_rx) && <p className="col-span-2 text-xs text-warn">{he.dcs}: <Ltr>{[ext0.dcs_tx && `TX ${ext0.dcs_tx}`, ext0.dcs_rx && `RX ${ext0.dcs_rx}`].filter(Boolean).join(' · ')}</Ltr></p>}
         <Field label={he.bandwidth}><Select value={String(c.bandwidth_khz)} onChange={(v) => set('bandwidth_khz', Number(v))} options={[...new Set(['12.5', '25', '200', String(c.bandwidth_khz)])]} /></Field>
         {c.mode === 'M17' && <Field label={he.can}><input className="input num" dir="ltr" type="number" min={0} max={15} value={c.can ?? ''} onChange={(e) => set('can', num(e.target.value))} /></Field>}
         {(c.mode === 'M17' || c.mode === 'DMR') && (
