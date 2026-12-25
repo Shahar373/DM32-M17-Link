@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../api/client';
 import { t } from './he';
 
@@ -21,12 +21,24 @@ export const fmtAge = (s: number) => (s < 90 ? `${Math.round(s)}s` : s < 5400 ? 
 export function useGet<T>(path: string | null, tick = 0): { data: T | null; error: string } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
+  // one request at a time: a tick that arrives while one is running asks for one more after it, never beside it
+  const state = useRef<{ path: string | null; busy: string | null; again: boolean }>({ path: null, busy: null, again: false });
   useEffect(() => {
+    const s = state.current;
+    s.path = path;
     if (!path) { setData(null); return; }
-    let live = true;
-    api.get<T>(path).then((d) => { if (live) { setData(d); setError(''); } })
-      .catch((e: Error) => { if (live) { setData(null); setError(e.message); } });
-    return () => { live = false; };
+    if (s.busy === path) { s.again = true; return; }
+    const run = () => {
+      s.busy = path;
+      s.again = false;
+      api.get<T>(path).then((d) => { if (s.path === path) { setData(d); setError(''); } })
+        .catch((e: Error) => { if (s.path === path) { setData(null); setError(e.message); } })
+        .finally(() => {
+          if (s.busy !== path) return;
+          if (s.again && s.path === path) run(); else s.busy = null;
+        });
+    };
+    run();
   }, [path, tick]);
   return { data, error };
 }

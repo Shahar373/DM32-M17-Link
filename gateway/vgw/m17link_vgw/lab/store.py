@@ -50,9 +50,13 @@ class LabStore:
             "CREATE INDEX IF NOT EXISTS records_time ON records (experiment_id, utc);"
             "CREATE INDEX IF NOT EXISTS records_type ON records (experiment_id, type, utc);")
         self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+        # views read on a connection of their own (WAL): a long read never holds up the recorder's writes
+        self._read_lock = threading.RLock()
+        self.rdb = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
 
     def close(self) -> None:
-        with self._lock:
+        with self._lock, self._read_lock:
+            self.rdb.close()
             self.db.close()
 
     # ---- experiments ----------------------------------------------------------------------------------------------
@@ -67,15 +71,15 @@ class LabStore:
                 raise LabError("exists", "an experiment with this id already exists", 409) from None
 
     def get(self, exp_id: str) -> dict:
-        with self._lock:
-            r = self.db.execute("SELECT id, created, ended, meta FROM experiments WHERE id=?", (exp_id,)).fetchone()
+        with self._read_lock:
+            r = self.rdb.execute("SELECT id, created, ended, meta FROM experiments WHERE id=?", (exp_id,)).fetchone()
         if r is None:
             raise LabError("not_found", "no such experiment", 404)
         return {"id": r[0], "created": r[1], "ended": r[2], "meta": json.loads(r[3])}
 
     def list(self) -> list[dict]:
-        with self._lock:
-            rows = self.db.execute(
+        with self._read_lock:
+            rows = self.rdb.execute(
                 "SELECT e.id, e.created, e.ended, e.meta, COUNT(r.event_id), MIN(r.utc), MAX(r.utc)"
                 " FROM experiments e LEFT JOIN records r ON r.experiment_id = e.id"
                 " GROUP BY e.id ORDER BY e.created DESC").fetchall()
@@ -86,6 +90,11 @@ class LabStore:
         self.get(exp_id)
         with self._lock:
             self.db.execute("UPDATE experiments SET ended=? WHERE id=? AND ended IS NULL", (at, exp_id))
+
+    def reopen(self, exp_id: str) -> None:
+        self.get(exp_id)
+        with self._lock:
+            self.db.execute("UPDATE experiments SET ended=NULL WHERE id=?", (exp_id,))
 
     def delete(self, exp_id: str) -> None:
         self.get(exp_id)
@@ -109,8 +118,8 @@ class LabStore:
                 "min_free_bytes": self.min_free_bytes, "max_records_per_experiment": self.max_records, "full": full}
 
     def count(self, exp_id: str) -> int:
-        with self._lock:
-            return self.db.execute("SELECT COUNT(*) FROM records WHERE experiment_id=?", (exp_id,)).fetchone()[0]
+        with self._read_lock:
+            return self.rdb.execute("SELECT COUNT(*) FROM records WHERE experiment_id=?", (exp_id,)).fetchone()[0]
 
     def purge(self, older_than: float, *, apply: bool = False) -> dict:
         """Ended experiments that ended before ``older_than``. A dry run unless ``apply``."""
@@ -180,8 +189,8 @@ class LabStore:
         if limit is not None:
             sql += " LIMIT ?"
             args.append(limit)
-        with self._lock:
-            rows = self.db.execute(sql, args).fetchall()
+        with self._read_lock:
+            rows = self.rdb.execute(sql, args).fetchall()
         if newest:
             rows.reverse()
         return (M.from_dict(json.loads(r[0])) for r in rows)

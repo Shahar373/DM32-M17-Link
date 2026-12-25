@@ -4,7 +4,7 @@
 2026-12-25. Against **`fp31-contracts 3`** as on `integration/field-preview-3.1` at `1c8de324`.
 
 - **Branch:** `feature/fp31-mapping-analytics`, from `d3c3c1765c9409cd538b83d01c34d2c4c1d8a334`. No pull request opened.
-- **Last code commit:** `d24c1e065b43fa1e9254e719e6eaac177bb23904`. The branch head may be later by documents only.
+- **Code:** the review fixes are the last code commit; the branch head is the SHA to merge.
 - **Evidence:** HOST, SIMULATION and SYNTHETIC only. No radio, SDR, RF, Raspberry Pi or field result. Phase 2 was
   accepted as host-tested; nothing here is production or hardware acceptance.
 
@@ -16,6 +16,37 @@
 - **Privacy defect found and fixed:** `GET …/replay` showed coordinates of a station that refused sharing. It is in
   `cf20563` and earlier; the web page does not call that route. A test now asks every read route with sharing refused.
 - [PILOT_PROTOCOL.md](PILOT_PROTOCOL.md): a 46-transmission first pilot, not approved and not run.
+
+## S7's review of `cf20563e`
+
+| Finding | State |
+|---|---|
+| S6-1 range claim from missing data | fixed: every declared checkpoint is a point, legs add up, nothing beyond an unmet or undecided one is established |
+| S6-2 recorder could stall the gateway | fixed: bounded queue and writer thread, read connection, views encoded off the loop, no overlapping polls, counted drop. A deterministic test fails on the old code (1 s wait). With 50,000 records in-process: loop lag p95 22 ms, `on_event` max 0.8 ms (x86). S7's polling reproduction was not rerun; no Pi |
+| S6-3 replay showed hidden coordinates | fixed (`d24c1e06`) |
+| S6-4 unknown transmissions left the denominator | fixed: no rate while unknown, bounds instead; text ranges count unknown and pending as lost before "met" |
+| S6-6 simulated event stored as HARDWARE | fixed |
+| S6-10 restarted experiment could be purged | fixed |
+| S6-12 stale 120 s vs 60 s | README corrected to the code (60 s) |
+
+### Open findings
+
+Not fixed. S7 asks for them before the field protocol is used; the pilot lists them as a precondition.
+
+| Finding (S7's words, shortened) | Effect |
+|---|---|
+| S6-5 cumulative CRC counter makes an event of every record | SDR event list overstates failures |
+| S6-7 one late message gives "offset 30 s, uncertainty 0.0"; no SDR match gives offset 0.0 | reconciliation can credit the wrong slot |
+| S6-8 voice interval too narrow with 2–5 transmissions | voice "met" on 5 is weaker than it says |
+| S6-9 import accepts NaN, text `fix_time`, huge `utc` | a bad file breaks views of that experiment |
+| S6-11 bad MBTiles bounds or tiles raise; repeated scans by a viewer | package check, load on the host |
+
+## Branch runs after the review fixes
+
+`gateway/tests` not endurance: 1092 passed, 14 skipped (before the last added test, which passes in the S6 run).
+`station_map` 177, `sdr` 173 (2 skipped), `sdk` 549 (4 skipped), `fp31` 30, `system` 50,
+`sdr/tests/offline_integration` 73, front-end typecheck and build: passed. The trial merge table below was run on the
+tree **before** these fixes; after them only the S4 and S6 tests were rerun on a new merge.
 
 ## Trial merge with `1c8de324` (temporary worktree, never pushed)
 

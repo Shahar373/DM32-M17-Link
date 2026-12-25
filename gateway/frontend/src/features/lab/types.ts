@@ -37,7 +37,7 @@ export interface Offline { packages: MapPackage[]; any_available: boolean }
 export interface PackageCheck { problems: string[]; tiles: number; expected: number | null; missing: number | null; full_zoom: number | null; bad_tiles: number }
 export interface Report { id: string; from: number | null; to: number | null; categories: string[]; codecs: string[]; warnings: string[];
   counts: Record<string, Record<string, { sent: number; received: number; not_received: number; unknown: number; acknowledged: number;
-    duplicate_observations: number; rate: Ci | null }>>;
+    duplicate_observations: number; rate: Ci | null; bounds: { lo: number; hi: number; n: number } | null }>>;
   location: Record<string, number>; limits: Record<string, string>;
   voice: Record<string, { availability_proxy: Ci | null; words: Ci | null; frames: Ci | null }> }
 export interface Research { available: boolean; provenance: string; commit?: string | null;

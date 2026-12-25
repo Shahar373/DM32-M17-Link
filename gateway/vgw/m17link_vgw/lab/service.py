@@ -276,21 +276,30 @@ class LabService:
 
     def ranges(self, exp_id: str) -> dict:
         """Ranges by checkpoint: the records after a "checkpoint N km" marker belong to it until the next one. The
-        marker may declare what was sent there: "checkpoint 5 km voice=10 position=5"."""
+        marker may declare what was sent there: "checkpoint 5 km voice=10 position=5". A declared checkpoint is a
+        point even when nothing was received there, and two legs to one checkpoint add up."""
+        self.store.get(exp_id)
         groups: dict = {}
-        sent: dict = {}
+        legs: dict = {}
         km = None
-        for r in self._all(exp_id):
+        for r in self.store.records(exp_id):                # all of them: a cut would drop early checkpoints
             if r.type == "marker" and r.note and r.note.startswith("checkpoint "):
                 try:
                     km = float(r.note.split()[1])
                 except (IndexError, ValueError):
                     km = None
                 if km is not None:
-                    sent[km] = {k: int(v) for k, v in re.findall(r"\b(voice|position)=(\d{1,4})\b", r.note)}
+                    groups.setdefault(km, [])
+                    legs.setdefault(km, []).append(
+                        {k: int(v) for k, v in re.findall(r"\b(voice|position)=(\d{1,4})\b", r.note)})
                 continue
             if km is not None:
-                groups.setdefault(km, []).append(r)
+                groups[km].append(r)
+        sent = {}
+        for k, each in legs.items():
+            names = {n for leg in each for n in leg}
+            sent[k] = {n: sum(leg.get(n, 0) for leg in each) for n in names}
+            sent[k]["partial"] = sorted(n for n in names if any(n not in leg for leg in each))
         return labstats.ranges(groups, sent=sent)
 
     def replay(self, exp_id: str, *, after: Optional[float] = None, limit: int = 200) -> dict:

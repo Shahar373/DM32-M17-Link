@@ -97,6 +97,10 @@ and must be reported as reduced.
 | Position | lower bound of valid positions received / sent ≥ 80 %, at least 20 |
 | Recovery | 95th percentile ≤ 30 s, at least 5 cycles |
 
+A checkpoint declared in a marker is a result even when nothing was received there (0 of n). Two legs to one checkpoint
+add up. A range stops at the first checkpoint that is not met, including one with too few samples. While any declared
+transmission is unknown the report gives no delivery rate, only the bounds.
+
 With 20 samples 20/20 gives a lower bound of 84 %; 19/20 gives 76 % and is shown as **too few**, not as a failure.
 
 A limit is reported per direction-pooled checkpoint, with counts, intervals, antennas, terrain and date. If no

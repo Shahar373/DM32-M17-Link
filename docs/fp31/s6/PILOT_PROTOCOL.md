@@ -9,6 +9,8 @@ radios reach. It replaces neither the [full protocol](FIELD_PROTOCOL.md) nor the
 
 Every line needs a yes. A missing one stops the pilot.
 
+- The open findings of Session 7's review that the [hand-off](HANDOFF.md#open-findings) lists are closed or the owner
+  accepts them.
 - The owner approves this pilot, with date, in writing.
 - The hardware acceptance stages required for the installed firmware are done.
 - Licence, frequency, power setting and identification are settled; both operators know how to stop.

@@ -35,7 +35,7 @@ Rules enforced by the code (a record that breaks one is refused):
 - `outbound` values come only from a peer report.
 - `attempt` says something was sent; it proves nothing about reception. `words_correct`/`words_total` come only from a
   human listener. Optional `tx_id`, `tx_seq`, `tx_boot` identify one transmission across logs.
-- A position is `valid`, `stale` (120 s or older), `unknown_age`, `invalid` or `missing`. Invalid and missing carry
+- A position is `valid`, `stale` (60 s or older), `unknown_age`, `invalid` or `missing`. Invalid and missing carry
   no coordinates.
 - Message delivery uses the C12 states. Only `ACKNOWLEDGED` is delivery. `DELIVERY_UNKNOWN` is shown apart.
 - Records are identified by event id: a repeat is a duplicate, the same id with other content is a conflict (the
@@ -103,6 +103,12 @@ UTC and estimates the clock offset. `record_iq()` writes SigMF with a size limit
 Without SDR software or a device, the provider reports `ProviderUnavailable` and everything else works.
 
 Resources and limits: [PI5_RESOURCES.md](PI5_RESOURCES.md).
+
+## Live recording
+
+The bus listener only queues (at most 2000 records); a thread writes, views read on their own database connection and
+are encoded off the event loop, and the page never runs two identical requests at once. A record that finds the queue
+full is dropped and counted (`dropped`).
 
 ## Log reconciliation
 

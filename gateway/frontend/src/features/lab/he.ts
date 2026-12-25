@@ -110,6 +110,7 @@ export const HE = {
   to: 'עד',
   allTime: 'כל הזמן',
   replay: 'שחזור',
+  rateBounds: 'אין שיעור (יש לא ידועים); בין',
   play: 'ניגון',
   pause: 'עצירה',
   replayOff: 'יציאה מהשחזור',

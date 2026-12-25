@@ -296,7 +296,7 @@ def reconcile(records: Iterable[M.Record], settings: Optional[Settings] = None) 
             "declared_received": 0, "declared_not_received": 0})
         c["sent_declared" if x.declared else "undeclared"] += 1
         c[x.outcome] += 1
-        if x.declared and x.outcome != UNKNOWN:           # the only honest denominator: what is known to have been sent
+        if x.declared and x.outcome != UNKNOWN:           # unknown ones are counted apart: a report gives no rate while any remain
             c["declared_" + x.outcome] += 1
         c["acknowledged"] += x.acked
         c["duplicate_observations"] += x.duplicates

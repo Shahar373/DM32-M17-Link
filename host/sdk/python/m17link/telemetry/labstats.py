@@ -259,35 +259,51 @@ DEFAULT_CRITERIA = {"voice": {"min_lo": 0.80, "min_n": 5},        # transmission
 
 def ranges(by_checkpoint: dict, criteria: Optional[dict] = None, sent: Optional[dict] = None) -> dict:
     """``by_checkpoint``: {nominal_km: [records]}. For each of voice, text, position and recovery separately: the
-    farthest checkpoint, reached without a failing one before it, where the criterion holds (lower bound of the 95 %
+    farthest checkpoint, reached with every one before it also met, where the criterion holds (lower bound of the 95 %
     interval). ``not_established`` where the samples are too few. These are results AT THE CHECKPOINTS MEASURED, never
     a range claim beyond them; records of a simulated or synthetic category make the whole result non-field.
 
     A receiver does not know about a transmission or position report it missed entirely. ``sent`` declares how many
     were sent, ``{nominal_km: {"voice": n, "position": n}}``: the missing ones count as lost. Without it, records that
-    are not synthetic or simulated can show voice or position as failing, never as met."""
+    are not synthetic or simulated can show voice or position as failing, never as met. ``"partial": [name]`` in a
+    declaration says that a leg to that checkpoint declared nothing for that metric: it cannot be met there."""
     crit = {k: {**DEFAULT_CRITERIA[k], **(criteria or {}).get(k, {})} for k in RANGE_METRICS}
     kms = sorted(by_checkpoint)
     out: dict = {"checkpoints_km": kms, "criteria": crit, "metrics": {}}
-    cats = {r.category for rs in by_checkpoint.values() for r in rs}
+    cats = {r.category for rs in by_checkpoint.values() for r in rs if r.type != "marker"}
     out["field_evidence"] = bool(cats) and cats <= {"HARDWARE"}
     for name in RANGE_METRICS:
         c = crit[name]
         points, best, broken = [], None, False
         for km in kms:
             rs = by_checkpoint[km]
-            declared = (sent or {}).get(km, {}).get(name)
-            complete = declared is not None or {r.category for r in rs} <= {"SYNTHETIC", "SIMULATION"}
+            decl = (sent or {}).get(km, {})
+            declared = decl.get(name)
+            complete = (declared is not None and name not in decl.get("partial", ())) or (
+                declared is None and bool(rs) and {r.category for r in rs} <= {"SYNTHETIC", "SIMULATION"})
+            worst = None                                    # the same, with everything of unknown outcome as lost
             if name == "voice":
-                stat = frame_delivery(rs)
-                if stat and declared and declared > stat["transmissions"]:
-                    pairs = [(int(min(r.value("frames_received"), r.value("frames_expected"))),
-                              int(r.value("frames_expected"))) for r in rs if r.type == "voice"
-                             and r.value("frames_received") is not None and (r.value("frames_expected") or 0) > 0]
-                    size = sorted(n for _, n in pairs)[len(pairs) // 2]   # a missed one is taken as a typical one
-                    stat = clustered(pairs + [(0, size)] * (declared - len(pairs)))
+                calls = [r for r in rs if r.type == "voice" and r.observer != "SDR"]
+                stat = frame_delivery(calls)
+                pairs = [(int(min(r.value("frames_received"), r.value("frames_expected"))),
+                          int(r.value("frames_expected"))) for r in calls
+                         if r.value("frames_received") is not None and (r.value("frames_expected") or 0) > 0]
+                uncounted = len(calls) - len(pairs)         # arrived, but nobody counted the frames
+                if declared:
+                    # a missed one is taken as a typical one; two logs of one call must not hide a missed one
+                    size = sorted(n for _, n in pairs)[len(pairs) // 2] if pairs else 1
+                    missing = max(0, declared - max(len(pairs), uncounted))
+                    if pairs or not uncounted:
+                        stat = clustered(pairs + [(0, size)] * missing) if missing or pairs else None
+                    extra = max(0, min(uncounted, declared) - len(pairs))
+                    if extra:
+                        worst = clustered(pairs + [(0, size)] * (missing + extra))
             elif name == "text":
-                stat = delivery_summary(rs)["delivered"]
+                summary = delivery_summary(rs)
+                stat = summary["delivered"]
+                open_ = summary["unknown"] + summary["pending"]
+                if stat and open_:
+                    worst = wilson(stat["k"] if "k" in stat else round(stat["p"] * stat["n"]), stat["n"] + open_)
             elif name == "position":
                 stat = position_delivery(rs, sent=declared)
             else:
@@ -301,13 +317,14 @@ def ranges(by_checkpoint: dict, criteria: Optional[dict] = None, sent: Optional[
                 # a good result with too few independent samples decides nothing; it is not a failure
                 state = ("met" if stat["lo"] >= c["min_lo"] else
                          "not_met" if stat["p"] < c["min_lo"] else "insufficient")
-            if state == "met" and name in ("voice", "position") and not complete:
-                state = "insufficient"                      # how many were sent is unknown
+            if state == "met" and ((name in ("voice", "position") and not complete)
+                                   or (worst is not None and worst["lo"] < c["min_lo"])):
+                state = "insufficient"                      # how many were sent, or what became of them, is unknown
             points.append({"km": km, "state": state, "stat": stat})
-            if state == "met" and not broken:
+            if state != "met":
+                broken = True                               # nothing beyond an unmet or undecided one is established
+            elif not broken:
                 best = km
-            elif state == "not_met":
-                broken = True
         out["metrics"][name] = {"farthest_met_km": best, "established": best is not None, "points": points}
     return out
 

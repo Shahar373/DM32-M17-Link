@@ -32,11 +32,15 @@ def build(experiment: dict, records: list, *, ranges: dict, location: dict) -> d
     rates = {}
     for link, by_traffic in rec["counts"].items():
         for traffic, c in by_traffic.items():
-            # a transmission nobody declared is known only because it arrived, so it cannot enter a rate
-            known = c["declared_" + RECEIVED] + c["declared_" + NOT_RECEIVED]
+            # a transmission nobody declared is known only because it arrived, so it cannot enter a rate. While some
+            # declared ones are unknown there is no rate either, only the bounds they leave.
+            got, lost = c["declared_" + RECEIVED], c["declared_" + NOT_RECEIVED]
+            unknown = c["sent_declared"] - got - lost
             rates.setdefault(link, {})[traffic] = {
                 **c, "sent": c["sent_declared"] + c["undeclared"],
-                "rate": labstats.wilson(c["declared_" + RECEIVED], known) if known else None}
+                "rate": labstats.wilson(got, got + lost) if got + lost and not unknown else None,
+                "bounds": {"lo": got / c["sent_declared"], "hi": (got + unknown) / c["sent_declared"],
+                           "n": c["sent_declared"]} if unknown else None}
     voice = {}
     for link in (M.A_TO_B, M.B_TO_A):
         mine = [r for r in records if r.link == link]
@@ -49,7 +53,12 @@ def build(experiment: dict, records: list, *, ranges: dict, location: dict) -> d
         if heard:
             total = int(sum(r.value("words_total") for r in heard))
             words = labstats.wilson(int(sum(r.value("words_correct") or 0 for r in heard)), total)
-        voice[link] = {"frames": frames, "availability_proxy": labstats.wilson(good, len(withloss)) if withloss else None,
+        counted = rec["counts"].get(link, {}).get("voice") or {}
+        sent_n = counted.get("sent_declared", 0)
+        unknown = sent_n - counted.get("declared_" + RECEIVED, 0) - counted.get("declared_" + NOT_RECEIVED, 0)
+        of = max(len(withloss), sent_n)                     # a declared call that was missed is not available
+        voice[link] = {"frames": frames,
+                       "availability_proxy": labstats.wilson(good, of) if withloss and not unknown else None,
                        "words": words}
     missing = [he for key, he in (("antennas", "אנטנות"), ("installation", "התקנה"), ("mode", "מצב הפעלה"))
                if not meta.get(key)]
@@ -110,6 +119,10 @@ def _ci(c: Optional[dict]) -> str:
     return _ltr(f"{c['p']:.0%} [{c['lo']:.0%}–{c['hi']:.0%}] n={c['n']}")
 
 
+def _bounds(b: dict) -> str:
+    return "אין שיעור; בין " + _ltr(f"{b['lo']:.0%}") + " ל־" + _ltr(f"{b['hi']:.0%}") + f" מתוך {b['n']}"
+
+
 def _table(head: list, rows: list) -> str:
     h = "".join(f"<th>{x}</th>" for x in head)
     b = "".join("<tr>" + "".join(f"<td>{x}</td>" for x in r) + "</tr>" for r in rows)
@@ -139,10 +152,10 @@ def to_html(rep: dict) -> str:
     out.append("<h2>ספירות לפי כיוון</h2>" + _table(
         ["כיוון", "סוג", "נשלחו", "התקבלו", "לא התקבלו", "לא ידוע", "אושרו", "כפילויות", "שיעור קבלה [95%]"],
         [[LINK_HE[link], TRAFFIC_HE[t], c["sent"], c[RECEIVED], c[NOT_RECEIVED], c[UNKNOWN], c["acknowledged"],
-          c["duplicate_observations"], _ci(c["rate"])]
+          c["duplicate_observations"], _ci(c["rate"]) if not c.get("bounds") else _bounds(c["bounds"])]
          for link, by in sorted(rep["counts"].items()) for t, c in sorted(by.items())]))
     out.append("<h2>קול</h2>" + _table(
-        ["כיוון", "מסגרות", "שידורים עם ≤10% אובדן (מדד עקיף)", "מילים שהובנו (מאזין)"],
+        ["כיוון", "מסגרות (בשידורים שנקלטו)", "שידורים עם ≤10% אובדן (מדד עקיף)", "מילים שהובנו (מאזין)"],
         [[LINK_HE[k], _ci(v["frames"]), _ci(v["availability_proxy"]), _ci(v["words"]) if v["words"] else "לא נמדד"]
          for k, v in rep["voice"].items()]))
     out.append("<h2>ודאות המיקום של מדידות הקול והאות</h2>" + _table(

@@ -74,6 +74,11 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
         except LabError as e:
             return JSONResponse({"error": e.code, "detail": e.detail}, e.status)
 
+    def view(fn, *a, **kw):
+        """A read: encoded here, in the worker thread, so a large answer is not serialized on the gateway's event loop."""
+        out = call(fn, *a, **kw)
+        return JSONResponse(out) if isinstance(out, dict) else out
+
     @r.get("/experiments")
     def experiments(_=Depends(viewer)):
         return {"experiments": service.store.list(),
@@ -129,19 +134,19 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
 
     @r.get("/experiments/{exp}/summary")
     def summary(exp: str, since: Optional[float] = None, until: Optional[float] = None, _=Depends(viewer)):
-        return call(service.summary, exp, since, until)
+        return view(service.summary, exp, since, until)
 
     @r.get("/experiments/{exp}/series")
     def series(exp: str, metric: str, link: Literal["a_to_b", "b_to_a", "unknown"] = "a_to_b",
                direction: Literal["inbound", "outbound"] = "inbound", since: Optional[float] = None,
                until: Optional[float] = None, buckets: int = Query(300, ge=10, le=1000), _=Depends(viewer)):
-        return call(service.series, exp, metric, link=link, direction=direction, since=since, until=until,
+        return view(service.series, exp, metric, link=link, direction=direction, since=since, until=until,
                     buckets=buckets)
 
     @r.get("/experiments/{exp}/events")
     def events(exp: str, since: Optional[float] = None, until: Optional[float] = None,
                limit: int = Query(500, ge=1, le=5000), _=Depends(viewer)):
-        return call(service.events, exp, since=since, until=until, limit=limit)
+        return view(service.events, exp, since=since, until=until, limit=limit)
 
     @r.get("/experiments/{exp}/map")
     def map_(exp: str, metric: str = "frame_loss", link: Literal["a_to_b", "b_to_a"] = "a_to_b",
@@ -149,12 +154,12 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
              profile: Optional[Literal["stationary", "walking", "urban", "highway", "unknown"]] = None,
              max_uncertainty_m: Optional[float] = Query(None, ge=1, le=20_000),
              confidence: Optional[list[str]] = Query(None), _=Depends(viewer)):
-        return call(service.map, exp, metric=metric, link=link, since=since, until=until, profile=profile,
+        return view(service.map, exp, metric=metric, link=link, since=since, until=until, profile=profile,
                     max_uncertainty_m=max_uncertainty_m, confidence=confidence)
 
     @r.get("/experiments/{exp}/reconcile")
     def reconcile(exp: str, limit: int = Query(500, ge=1, le=5000), _=Depends(viewer)):
-        return call(service.reconcile, exp, limit=limit)
+        return view(service.reconcile, exp, limit=limit)
 
     @r.post("/experiments/{exp}/sheet")
     def sheet(exp: str, body: Sheet, u=Depends(admin)):
@@ -164,7 +169,7 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
 
     @r.get("/experiments/{exp}/report")
     def report_(exp: str, _=Depends(viewer)):
-        return call(service.report, exp)
+        return view(service.report, exp)
 
     @r.get("/experiments/{exp}/report.html")
     def report_html(exp: str, _=Depends(viewer)):
@@ -177,7 +182,7 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
 
     @r.get("/research")
     def research(_=Depends(viewer)):
-        return call(service.research)
+        return view(service.research)
 
     @r.get("/storage")
     def storage(_=Depends(viewer)):
@@ -192,11 +197,11 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
 
     @r.get("/experiments/{exp}/ranges")
     def ranges(exp: str, _=Depends(viewer)):
-        return call(service.ranges, exp)
+        return view(service.ranges, exp)
 
     @r.get("/experiments/{exp}/replay")
     def replay(exp: str, after: Optional[float] = None, limit: int = Query(200, ge=1, le=2000), _=Depends(viewer)):
-        return call(service.replay, exp, after=after, limit=limit)
+        return view(service.replay, exp, after=after, limit=limit)
 
     @r.get("/compare")
     def compare(exp: list[str] = Query(...), min_n: int = Query(30, ge=1), _=Depends(viewer)):
@@ -257,7 +262,7 @@ def build(ctx) -> APIRouter:
     store = LabStore(data / "lab.sqlite3")
     service = LabService(store, allow_location=allow_location, clock=time.time, research_dir=data / "research" / "s5")
     recorder = Recorder(store, local="B", callsigns={"B": cfg.gateway.callsign}, gateway_position=own_position,
-                        category="HARDWARE" if gw.backend.physical else "SIMULATION", boot_id=uuid.uuid4().hex[:8])
+                        category="HARDWARE" if gw.backend.physical and not cfg.simulated else "SIMULATION", boot_id=uuid.uuid4().hex[:8])
     _live[id(ctx)] = (service, recorder)
     return create_router(service, viewer=ctx.viewer, admin=ctx.admin, recorder=recorder,
                          audit=lambda u, action, detail: ctx.audit(u, action, {"detail": detail}))
@@ -272,5 +277,5 @@ async def startup(ctx) -> None:
 async def shutdown(ctx) -> None:
     pair = _live.pop(id(ctx), None)
     if pair:
-        pair[1].stop()
+        pair[1].close()
         pair[0].store.close()

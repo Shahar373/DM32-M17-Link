@@ -61,7 +61,7 @@ export function ReportTab({ exp, tick, onChange }: { exp: string; tick: number; 
             <tr key={link + traffic} className="border-t border-line">
               <td className="py-1">{t(`link.${link}`)}</td><td>{t(`traffic.${traffic}`)}</td>
               {[c.sent, c.received, c.not_received, c.unknown, c.acknowledged, c.duplicate_observations].map((v, i) => <td key={i}><Ltr>{v}</Ltr></td>)}
-              <td><CiCell ci={c.rate} /></td>
+              <td>{c.bounds ? <span>{t('rateBounds')} <Ltr>{`${fmtPct(c.bounds.lo)}–${fmtPct(c.bounds.hi)} n=${c.bounds.n}`}</Ltr></span> : <CiCell ci={c.rate} />}</td>
             </tr>
           )))}</tbody>
         </table>

@@ -50,11 +50,13 @@ def test_recorder_stops_on_a_full_store_and_on_repeated_errors(tmp_path):
     rec.start("x")
     for i in range(3):
         rec.on_event(event("radio.rx", {"src": "N0AAA", "signal": {}, "at": 100.0 + i}, i))
+    rec.flush()
     assert rec.experiment is None and rec.stopped_reason == "storage_full" and st.count("x") == 1
     rec.start("x")
     st.close()                                       # the database goes away under it
     for i in range(10):
         rec.on_event(event("radio.rx", {"src": "N0AAA", "signal": {}, "at": 1.0}, i))
+    rec.flush()
     assert rec.experiment is None and rec.stopped_reason == "errors" and rec.counters["errors"] == 5
 
 
@@ -69,6 +71,7 @@ def test_received_imbe_call_is_recorded_with_the_receivers_own_counts(tmp_path):
     rec.on_event(event("voice.new", call, 1))
     rec.on_event(event("voice.new", call | {"direction": "out"}, 2))
     rec.on_event(event("voice.new", call | {"evidence": {"engine": {"stats": stats | {"rx_valid": False}}}}, 3))
+    rec.flush()
     good, refused = st.records("x")
     assert (good.codec, good.mode_effective, good.value("frame_loss")) == ("imbe_4400", "hd_live", 0.1)
     assert good.value("frames_expected") == 100 and good.link == M.A_TO_B
@@ -134,6 +137,7 @@ def test_build_as_the_loader_calls_it(tmp_path):
         exp = c.post(f"{A}/experiments", json={"name": "b"}).json()["id"]
         assert c.post(f"{A}/experiments/{exp}/record").status_code == 200
         gw.bus.publish("radio.rx", {"src": "4X1ABC", "signal": {}, "at": 100.0})
+        assert lab_routes._live[id(ctx)][1].flush()
         assert c.get(f"{A}/experiments/{exp}/summary").json()["categories"] == ["SIMULATION"]
         assert c.get("/api/v1/maps/offline").json()["any_available"] is True
         assert c.get("/api/v1/maps/offline/demo-natural-earth/check").json()["tiles"] > 0

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Record a live session from what the gateway already publishes on its event bus. It only listens: nothing is asked
 of the radio, so recording adds no traffic on the serial line. A full or failing store stops the recording (with a
-reason); it never affects the gateway.
+reason); it never affects the gateway: the bus listener only puts the record in a bounded queue, a thread of its own
+writes it, and a record that finds the queue full is dropped and counted.
 
 The gateway's own radio is one end (``local``, default "B"); the field radio the other. Only values the events carry
 are recorded; what an event does not carry is ``unavailable``, never guessed. ``radio.rx`` gives the link sample,
@@ -9,7 +10,11 @@ are recorded; what an event does not carry is ``unavailable``, never guessed. ``
 position, ``message.state`` the delivery status of outgoing messages."""
 from __future__ import annotations
 
+import dataclasses
 import logging
+import queue
+import threading
+import time
 from typing import Optional
 
 from m17link.telemetry import measure as M
@@ -18,6 +23,8 @@ from .store import LabStore
 
 SOURCE = "vgw-events"
 MAX_CONSECUTIVE_ERRORS = 5
+QUEUE_MAX = 2000
+FLUSH_TIMEOUT_S = 5.0
 CODEC_MODE = {"imbe_4400": "hd_live", "codec2_3200": "m17_3200", "codec2_1600": "m17_1600"}
 log = logging.getLogger(__name__)
 
@@ -25,7 +32,7 @@ log = logging.getLogger(__name__)
 class Recorder:
     def __init__(self, store: LabStore, *, local: str = "B", callsigns: Optional[dict] = None,
                  category: str = "HOST", gateway_position=None, mode_requested: Optional[str] = None,
-                 boot_id: str = "process"):
+                 boot_id: str = "process", queue_max: int = QUEUE_MAX):
         if local not in ("A", "B"):
             raise ValueError("local is A or B")
         self.store = store
@@ -34,7 +41,9 @@ class Recorder:
         self.category, self.gateway_position, self.boot_id = category, gateway_position, boot_id
         self.mode_requested = mode_requested
         self.experiment: Optional[str] = None
-        self.counters = {"recorded": 0, "ignored": 0, "errors": 0}
+        self.counters = {"recorded": 0, "ignored": 0, "errors": 0, "dropped": 0}
+        self._queue: queue.Queue = queue.Queue(maxsize=queue_max)
+        self._writer: Optional[threading.Thread] = None
         self._sent: dict = {}
         self._failing = 0
         self.stopped_reason: Optional[str] = None
@@ -48,20 +57,43 @@ class Recorder:
         return M.B_TO_A if self.local == "B" else M.A_TO_B
 
     def start(self, experiment_id: str) -> None:
-        self.store.get(experiment_id)
+        self.store.reopen(experiment_id)            # a restarted experiment is not "ended": retention must leave it
+        self.flush()
         self.experiment = experiment_id
         self.stopped_reason, self._failing = None, 0
         self._sent.clear()
+        if self._writer is None or not self._writer.is_alive():
+            self._writer = threading.Thread(target=self._write, name="lab-recorder", daemon=True)
+            self._writer.start()
 
     def stop(self) -> None:
         self.experiment = None
+        self.flush()
+
+    def flush(self, timeout: float = FLUSH_TIMEOUT_S) -> bool:
+        """Wait until what is queued has been written. False if that took longer than ``timeout``."""
+        end = time.monotonic() + timeout
+        while self._queue.unfinished_tasks:
+            if time.monotonic() > end or self._writer is None or not self._writer.is_alive():
+                return False
+            time.sleep(0.005)
+        return True
+
+    def close(self) -> None:
+        self.stop()
+        if self._writer is not None and self._writer.is_alive():
+            try:
+                self._queue.put(None, timeout=FLUSH_TIMEOUT_S)
+                self._writer.join(FLUSH_TIMEOUT_S)
+            except queue.Full:
+                log.warning("lab recorder: the writer did not finish in time")
 
     def _peer(self, call: str) -> bool:
         want = self.callsigns.get(self.remote)
         return not want or (call or "").upper() == want
 
     def on_event(self, ev) -> None:
-        """``EventBus.listen`` callback: quick, and never raises into the publisher."""
+        """``EventBus.listen`` callback: never touches the database, and never raises into the publisher."""
         if self.experiment is None:
             return
         try:
@@ -69,23 +101,46 @@ class Recorder:
             if rec is None:
                 self.counters["ignored"] += 1
                 return
-            out = self.store.add([rec])
-            self.counters["recorded"] += out["added"]
-            self._failing = 0
-            if out["refused_full"]:
-                self.stopped_reason, self.experiment = "storage_full", None
-                log.warning("lab recorder stopped: storage is full")
+            self._queue.put_nowait(rec)
+        except queue.Full:
+            self.counters["dropped"] += 1
         except Exception as e:  # noqa: BLE001
-            self.counters["errors"] += 1
-            self._failing += 1
-            log.warning("lab recorder: %s event refused: %s", getattr(ev, "type", "?"), e)
-            if self._failing >= MAX_CONSECUTIVE_ERRORS:
-                self.stopped_reason, self.experiment = "errors", None
+            self._failed(f"{getattr(ev, 'type', '?')} event", e)
+
+    def _write(self) -> None:
+        while True:
+            rec = self._queue.get()
+            try:
+                if rec is None:
+                    return
+                if self.stopped_reason:                     # stopped by a failure: what was queued is not written
+                    self.counters["dropped"] += 1
+                    continue
+                out = self.store.add([rec])
+                self.counters["recorded"] += out["added"]
+                self._failing = 0
+                if out["refused_full"]:
+                    self.stopped_reason, self.experiment = "storage_full", None
+                    log.warning("lab recorder stopped: storage is full")
+            except Exception as e:  # noqa: BLE001
+                self._failed("record", e)
+            finally:
+                self._queue.task_done()
+
+    def _failed(self, what: str, e: Exception) -> None:
+        self.counters["errors"] += 1
+        self._failing += 1
+        log.warning("lab recorder: %s refused: %s", what, e)
+        if self._failing >= MAX_CONSECUTIVE_ERRORS:
+            self.stopped_reason, self.experiment = "errors", None
 
     def _record(self, ev, type_, observer, link, utc, **kw) -> M.Record:
         kw.setdefault("mode_requested", self.mode_requested)
-        return M.Record(event_id=f"vgw:{self.boot_id}:{ev.seq}", experiment_id=self.experiment, type=type_,
+        rec = M.Record(event_id=f"vgw:{self.boot_id}:{ev.seq}", experiment_id=self.experiment, type=type_,
                         utc=float(utc), observer=observer, link=link, source=SOURCE, category=self.category, **kw)
+        # what the gateway itself marked as simulated is never stored as measured on hardware
+        marked = any((part or {}).get("simulated") for part in (ev.data, ev.data.get("message"), ev.data.get("position")))
+        return dataclasses.replace(rec, category="SIMULATION") if marked and rec.category == "HARDWARE" else rec
 
     def _voice(self, ev) -> Optional[M.Record]:
         """A received call. Frame counts are the receiver's own, used only when the gateway accepted them."""
