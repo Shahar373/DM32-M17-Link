@@ -200,8 +200,11 @@ int main(void)
 
 @needs_tree
 def test_the_menu_has_the_three_choices(sim):
-    t = shown(sim, "roles")
-    assert [x for x in t if x in ("אוטומטי", "עצמאי", "שער")] == ["אוטומטי", "עצמאי", "שער"] and "נבחר" in t
+    names = ["אוטומטי", "עצמאי עד להפעלה מחדש", "שער"]      # Standalone says that it is for now only (S3-6)
+    for script in ("roles", "role:alone roles", "role:gateway roles"):
+        t = shown(sim, script)                               # nothing cut off, also beside "selected"
+        want = [n if n != names[1] or "alone" not in script else "עצמאי זמני" for n in names]
+        assert [x for x in t if x in want] == want and "נבחר" in t
 
 
 @needs_tree
@@ -222,7 +225,7 @@ def test_the_status_says_the_role_and_why(sim, script, role, why):
 
 
 @needs_tree
-@pytest.mark.parametrize("script,value", [("host:up host:attach", "אוטו: שער"), ("", "אוטו: עצמאי"), ("role:gateway", "שער"), ("role:alone", "עצמאי")])
+@pytest.mark.parametrize("script,value", [("host:up host:attach", "אוטו: שער"), ("", "אוטו: עצמאי"), ("role:gateway", "שער"), ("role:alone", "עצמאי זמני")])
 def test_settings_and_now_show_the_choice_and_what_it_comes_to(sim, script, value):
     assert value in shown(sim, script + " ok 4")
     # the role is the last of the fourteen rows

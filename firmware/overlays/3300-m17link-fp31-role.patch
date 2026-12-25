@@ -63,7 +63,7 @@
  			last_source = INPUT_SRC_KEYS; INPUT_TX_GUARD_SEEN(false, now);
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
-@@ -11825,3 +11825,83 @@ msgstr "שיוך לאזורים"
+@@ -11825,3 +11825,88 @@ msgstr "שיוך לאזורים"
  msgctxt "M17N_HINT_IN_ZONES"
  msgid "OK in/out  Back"
  msgstr "OK הוספה/הסרה  חזרה"
@@ -84,9 +84,14 @@
 +msgstr "עצמאי"
 +
 +#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_ALONE_TEMP"
++msgid "Standalone for now"
++msgstr "עצמאי זמני"
++
++#: core/m17link/m17link_role_ui.c
 +msgctxt "M17N_ROLE_BODY"
-+msgid "Automatic: Gateway only while a gateway program is attached. A role never allows transmission. Standalone lasts until the radio is turned off."
-+msgstr "אוטומטי: שער רק כשתוכנת שער מצורפת. תפקיד אינו מתיר שידור. מצב עצמאי נשמר עד כיבוי המכשיר."
++msgid "Automatic: Gateway only while a gateway program is attached. A role never allows transmission. Standalone lasts until a restart."
++msgstr "אוטומטי: שער רק כשתוכנת שער מצורפת. תפקיד אינו מתיר שידור. מצב עצמאי נשמר עד להפעלה מחדש."
 +
 +#: core/m17link/m17link_role_ui.c
 +msgctxt "M17N_WHY_NONE"
@@ -144,9 +149,9 @@
 +msgstr "תפקיד: אוטומטי"
 +
 +#: core/m17link/m17link_role_ui.c
-+msgctxt "M17N_TOAST_ALONE"
-+msgid "Role: Standalone"
-+msgstr "תפקיד: עצמאי"
++msgctxt "M17N_ALONE_UNTIL"
++msgid "Standalone until restart"
++msgstr "עצמאי עד להפעלה מחדש"
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -3571,7 +3571,7 @@ run-m17l-fp2: uiSimRC23GW uiSimRC23GWHe

@@ -75,6 +75,10 @@ void m17r_role_value(ui_item_t *it)
 		sb_str(&b, role_word(s.role));
 		return;
 	}
+	if (a.policy == M17L_POLICY_STANDALONE) {	// not kept: Automatic again after a restart
+		str_copy(it->value, sizeof it->value, TR(M17N_ALONE_TEMP, "Standalone for now"));
+		return;
+	}
 #endif
 	str_copy(it->value, sizeof it->value, role_word(s.role));
 }
@@ -96,7 +100,9 @@ static void rr_item(uint16_t i, ui_item_t *it)
 	m17r_auto_t a;
 	m17r_svc_auto(&a);
 	str_copy(it->label, sizeof it->label, i == RR_AUTO ? TR(M17N_ROLE_AUTO, "Automatic") :
-						i == RR_ALONE ? role_word(M17L_DEVROLE_HANDHELD) : role_word(M17L_DEVROLE_GATEWAY));
+						i != RR_ALONE ? role_word(M17L_DEVROLE_GATEWAY) :
+						a.policy == i ? TR(M17N_ALONE_TEMP, "Standalone for now") :	// "Selected" takes room
+								TR(M17N_ALONE_UNTIL, "Standalone until restart"));
 	have = have && a.policy == i;
 	s.role = (uint8_t)i;
 #else
@@ -121,7 +127,7 @@ static void rr_select(uint16_t i, bool hold)
 	if (a.policy == i)
 		return;
 	if (m17r_svc_set_role((uint8_t)i))
-		ui_toast(i == RR_AUTO ? TR(M17N_TOAST_AUTO, "Role: Automatic") : i == RR_ALONE ? TR(M17N_TOAST_ALONE, "Role: Standalone") :
+		ui_toast(i == RR_AUTO ? TR(M17N_TOAST_AUTO, "Role: Automatic") : i == RR_ALONE ? TR(M17N_ALONE_UNTIL, "Standalone until restart") :
 			 TR(M17R_TOAST_GATEWAY, "Role: Gateway"));
 	else
 		ui_toast(TR(M17R_TOAST_REFUSED, "Role not changed"));
@@ -143,7 +149,7 @@ static const char *rr_body(void)
 {
 #if CONFIG_M17LINK_ROLE_AUTO
 	return TR(M17N_ROLE_BODY, "Automatic: Gateway only while a gateway program is attached. A role never allows transmission. "
-		  "Standalone lasts until the radio is turned off.");
+		  "Standalone lasts until a restart.");
 #elif CONFIG_M17LINK_FP21
 	return TR(M17R_ROLE_BODY_KEPT, "Experimental. A role never allows transmission. Host TX still needs your answer, "
 		  "and changing the role drops it. The role is kept after a restart.");

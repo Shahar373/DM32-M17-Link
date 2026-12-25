@@ -39,6 +39,18 @@ These images contain no codec, as before.
 Cost (BUILD): Dedicated 688,536 / 170,696 to **688,756 / 170,712** and Engineering 713,576 / 172,192 to **713,796 / 172,200** bytes of flash / RAM, +220 / +16 and
 +220 / +8. Stack margins: input 392 to 396, no other changed. The other 39 images have the bytes of `910c6d51`; FP3 Full at the fixed time is `51ced300…8d80`.
 
+## Receipts after a local PTT, and Standalone (S3-3, S3-6)
+
+The coordinator's approval for both came through S7. Details, the condition table and who answers when: [ROLE](ROLE.md).
+
+- After the operator's PTT the radio answers standard messages itself; the computer is refused until a new attach. A computer that takes over ends the
+  radio's own waiting receipt. A receipt is sent within 18 s of the message or not at all, and no longer inside a later voice call.
+- Standalone says "עצמאי עד להפעלה מחדש", or "עצמאי זמני" beside a value. It is not written to the settings.
+- Cost (BUILD): Dedicated 688,940 / 170,736 (+184 / +24), Engineering 713,976 / 172,224 (+180 / +24). No stack margin changed. The other 39 images keep
+  their bytes.
+- **Open decision:** between a new attach and the operator's yes nobody answers. The computer owns the receipts and may not send. Letting the radio
+  answer until the computer is allowed to send would close it. That changes FP3's rule for the program, so it waits for S7 and S2.
+
 ## Done
 
 | What | Evidence | Document |
@@ -55,7 +67,7 @@ Cost (BUILD): Dedicated 688,536 / 170,696 to **688,756 / 170,712** and Engineeri
 - **Link-time optimization:** rejected. Its image fails the HI/LO safety check.
 - **PTT does not stop a computer's transmission at once.** The key garbles the data on the shared pin and the call
   ends about 0.7 s later for lack of it (simulation). While nothing is being sent, local PTT comes first.
-- **"Standalone" is not kept over a restart.** The radio returns to Automatic. Gateway is kept.
+- **"Standalone" is not kept over a restart.** The radio returns to Automatic, and the screen says so. Gateway is kept.
 - After the cable is pulled, a packet already permitted can still go out if the channel was busy, within 5 s.
 - The input task's stack margin is 4 bytes lower than FP3's (392; floor 364).
 - No CPS proposal is in the firmware. It waits for S2 and S7.
