@@ -3,6 +3,7 @@
 name: fp31-s2-studio
 on:
   push:
+    branches: ["**", "!validation/**"]
     paths:
       - "host/sdk/python/m17link/cps.py"
       - "host/sdk/python/m17link/domain/**"
@@ -79,6 +80,7 @@ jobs:
           (cd gateway/frontend && npm ci)
       - name: Lease and CPS against the real gateway application
         run: |
+          set -o pipefail
           python -m pytest -q -rs gateway/tests/integration/test_fp31_s2_lease.py \
             gateway/tests/integration/test_fp31_s2_cps_api.py gateway/tests/integration/test_fp31_s4_lease.py \
             gateway/tests/integration/test_fp31_s4_extensions.py \
