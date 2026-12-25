@@ -61,6 +61,13 @@ bool m17link_inhibit_clear_allowed(uint32_t now_ms);
 void m17link_tx_guard_stats(m17l_tx_guard_stats_t *out, uint32_t now_ms);
 // The radio's own keys gave the last input and no injected key is down (local confirmations, e.g. the M17 host TX ask)
 bool m17link_local_input(void);
+#if CONFIG_M17LINK_ROLE_AUTO
+// The same, and nothing was injected since the question was shown at asked_ms, nor in the M17LINK_QUIET_MS before it: a program that moved the
+// highlight, or whose keys still waited for a busy UI when the question came up, does not get the operator's OK
+#define M17LINK_QUIET_MS	10000u
+bool m17link_local_answer(uint32_t asked_ms);
+void m17link_injected_seen(uint32_t now_ms);	// input task: an injected key or step in this scan, also beside a real key
+#endif
 // The input task reports each key or injected input (input/input.h INPUT_TX_GUARD_SEEN)
 void m17link_input_seen(bool host, uint32_t now_ms);
 #else

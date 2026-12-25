@@ -127,6 +127,8 @@ class Reader:
         got, total = b"", None
         while total is None or len(got) < total:
             b = self.ask(READ, struct.pack("<IH", addr, len(got)))
+            if len(b) < 13:
+                raise ReadError("a short READ answer")
             a, fmt, length, crc, off = struct.unpack("<IBHIH", b[:13])
             if a != addr or off != len(got) or crc != want or total not in (None, length) or (length and len(b) <= 14):
                 raise ReadError("the block changed, or the radio's buffer is not intact")

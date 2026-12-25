@@ -21,7 +21,7 @@ permissions:
   contents: read
 concurrency:
   group: fp31-s3-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # a push does not stop a build that runs (S7)
 jobs:
   host:
     runs-on: ubuntu-24.04
@@ -56,4 +56,6 @@ jobs:
           python-version: "3.12"
       - run: firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
       - name: Build (nothing is flashed or uploaded)
-        run: set -o pipefail; firmware/scripts/build_profiles.sh ${{ matrix.profiles }}
+        run: set -o pipefail; M17LINK_FW_TIME=$(tools/fwmatrix/frozen_images.sh --time) firmware/scripts/build_profiles.sh ${{ matrix.profiles }}
+      - name: The images that FP3.1 must not change have the same bytes
+        run: tools/fwmatrix/frozen_images.sh firmware/_work/pr ${{ matrix.profiles }}

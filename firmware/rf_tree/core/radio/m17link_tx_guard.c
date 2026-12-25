@@ -13,6 +13,15 @@ static volatile bool allowed;
 static volatile uint32_t last_use_ms;
 static volatile uint32_t keys_ms, host_ms;	// when the radio's own keys, and the host, last gave input
 static m17l_tx_guard_stats_t st;
+#if CONFIG_M17LINK_ROLE_AUTO
+static volatile uint32_t inj_ms;	// the last injected input, also one beside a real key
+static volatile bool inj_any;
+void m17link_injected_seen(uint32_t now_ms)
+{
+	inj_ms = now_ms;
+	inj_any = true;
+}
+#endif
 
 static bool lapse(uint32_t now_ms)
 {
@@ -45,6 +54,9 @@ void m17link_input_seen(bool host, uint32_t now_ms)
 {
 	if (host) {
 		host_ms = now_ms;
+#if CONFIG_M17LINK_ROLE_AUTO
+		m17link_injected_seen(now_ms);	// an action given to the UI directly is in no scan
+#endif
 	} else {
 		keys_ms = now_ms;
 	}
@@ -60,6 +72,15 @@ bool m17link_local_input(void)
 {
 	return local_input();
 }
+
+#if CONFIG_M17LINK_ROLE_AUTO
+bool m17link_local_answer(uint32_t asked_ms)
+{
+	uint32_t at = inj_ms, now = hal_millis();
+
+	return local_input() && (!inj_any || now - at > now - asked_ms + M17LINK_QUIET_MS);
+}
+#endif
 
 bool m17link_remote_tx_grant(uint32_t now_ms)
 {

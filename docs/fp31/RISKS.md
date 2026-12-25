@@ -33,8 +33,8 @@
 | X-26 | SDK commands open the radio's port without the lock and can write into a firmware write | – | **closed**: OW-1, `37bbd3e2`. A user who may not lock in a gateway's folder can no longer open a port there; the group and folder rights on a Pi are **not tested** | S4 |
 | X-27 | The gateway works on a developer's Python 3.13 and does not start on the Pi's 3.11 | M | S4-5; syntax check with 3.11 in CI | S4, S7 |
 | X-28 | A profile that nobody builds locally stops building (S3-1) | M | **handled**: S3-1 fixed at its cause; S3's workflow builds all profiles, and a host test makes the language tables of each | S3, S7 |
-| X-29 | A codeplug backup carries passwords or the serial number to other people | M | the radio's passwords and keys are erased before a snapshot exists (S2-12); the serial number stays in and must be named at the export | S2 |
-| X-30 | A change meant for a prototype moves bytes in the frozen `full` image | M | found in review of the write gate; hashes of the frozen profiles are compared before every firmware merge | S3, S7 |
+| X-29 | A codeplug backup carries passwords or the serial number to other people | M | the radio's passwords and keys are erased before a snapshot exists (S2-12); the serial number stays in; the read and the export say so | S2 |
+| X-30 | A change meant for a prototype moves bytes in the frozen `full` image | M | found in review of the write gate, which is not merged. **handled**: `tools/fwmatrix/frozen_images.sh` compares 39 images byte for byte in S3's workflow | S3, S7 |
 
 ## Contradictions and infeasible assumptions
 

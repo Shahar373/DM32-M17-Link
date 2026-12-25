@@ -91,6 +91,16 @@ SIMULATION, GitHub runners; not Raspberry Pi numbers. The candidate has none of 
 | storage | pass | all campaigns, also with the address sanitizer |
 | SDR | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
 
+**The candidate `4f96ed84003a51c745efa3fafa8491527d93a10c`**, 30 minutes, 2026-12-25, a new and clean run in S7's container (4 cores, all suites at once). SIMULATION; not Raspberry Pi numbers.
+
+| Suite | Result | Measured |
+|---|---|---|
+| gateway | pass | 1,803 s; killed and healthy after 0.83 s; nothing sent by itself afterwards; at most 108 transmissions in an hour (limit 120); no gap in the events; 7.1 MB/h. 27 of 28 expectations; the heartbeat needs two hours and is **not checked** here |
+| apps | pass | gateway 0.2, map 4.2, home 0.7 MB/h; at most 3 more open files and 1 more thread; no failed probe |
+| lease | pass | 3 rounds, none skipped. The first start was stopped after a round: the harness did not know `updater/` and one test was skipped. It was run again with the harness corrected |
+| storage | pass | all campaigns, also with the address sanitizer |
+| SDR | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
+
 ## Firmware builds
 
 BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equal images. Nothing was flashed and no image left the runner.
