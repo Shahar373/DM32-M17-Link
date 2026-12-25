@@ -22,6 +22,29 @@ permissions:
   contents: read
 
 jobs:
+  firmware:
+    # the reader and the limits against a codeplug written by the pinned firmware's own code (host process, no radio)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Pinned RadioFoundry tree and overlays (firmware/upstream.lock; nothing built or flashed)
+        run: |
+          pip install pytest
+          firmware/scripts/fetch_radiofoundry.sh
+          firmware/scripts/build_profiles.sh --prepare
+      - name: Tests (a skip is a failure here)
+        env:
+          M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
+          PYTHONPATH: ${{ github.workspace }}/host/sdk/python
+        run: |
+          set -o pipefail
+          python -m pytest -q -rs -p no:cacheprovider tests/fp31_studio/test_codeplug_real_firmware.py | tee fw.txt
+          if grep -q "skipped" fw.txt; then echo "::error::the firmware tree is here, yet a test was skipped"; exit 1; fi
+
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

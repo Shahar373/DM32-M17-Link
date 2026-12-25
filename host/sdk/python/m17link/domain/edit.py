@@ -297,6 +297,11 @@ class EditSession:
         if name != old_name:
             _new_name(name, {r["name"] for r in d.codeplug.contacts} | {r["name"] for r in d.codeplug.talkgroups})
         row = {**(cur or {}), **{k: item[k] for k in LIST_KEYS[kind] if k in item}}
+        # the all-call mark belongs to the all-call address: it does not follow an edit to anything else
+        if row.get("kind") != "DMR" or str(row.get("address")) != str(cps.DMR_ALL_CALL):
+            row.pop("all_call", None)
+            if cur is not None:
+                cur.pop("all_call", None)
         if cur is None:
             rows.append(row)
         else:
