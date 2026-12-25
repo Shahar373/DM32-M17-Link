@@ -3,13 +3,14 @@
 real, and the other program is another process."""
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 import sys
 
 import pytest
 from fastapi.testclient import TestClient
-from test_fp31_s4_lease import PORT, Rig
+from test_fp31_s4_lease import FIELD, PORT, Rig
 from vgw_fakes import wait_for
 
 from m17link import kiss as K
@@ -227,3 +228,14 @@ async def test_a_stale_generation_changes_nothing(make_cfg, tmp_path):
                 await call(1, by="a")
             assert e.value.code == "stale_lease"
         assert r.gw.lease.state == "released" and r.gw.lease.generation == 2 and r.be.state == "stopped"
+
+
+async def test_what_was_queued_during_a_lease_is_held(make_cfg, tmp_path):
+    async with Rig(make_cfg, tmp_path, "queued") as r:
+        await r.gw.lease.release("updater", "u", by="a")
+        mid = r.gw.messages.create(FIELD, "written while the cable was away", origin="web")["id"]
+        await r.gw.lease.resume(1, by="a")
+        assert r.gw.messages.get(mid)["held"] is True and not r.gw.gate.armed
+        r.gw.arm_tx("t")
+        await asyncio.sleep(1.0)
+        assert r.gw.messages.get(mid)["state"] == "QUEUED"
