@@ -77,18 +77,44 @@ def test_the_station_id_stops_at_the_radios_limit_and_is_never_cut(tmp_path, val
     assert (s.write_preview("a", "operator")["token"] is not None) is ok
 
 
-@pytest.mark.parametrize("value,ok", [(LIMIT, True), (LIMIT + 1, False), (ALL_CALL - 1, False), (ALL_CALL, True),
-                                      (ALL_CALL + 1, False), (LIMIT + 0.5, False)])
-def test_talkgroups_and_private_contacts_have_the_same_limit_except_all_call(value, ok):
-    doc = Document.from_codeplug_dict({"schema": "m17link-cps", "version": 2, "callsign": "N0CALL",
-                                       "talkgroups": [{"name": "TG", "id": value}],
-                                       "contacts": [{"name": "P", "kind": "DMR", "address": str(value)}]})
-    bad = {c for c, _ in _codes(doc)}
-    assert ("talkgroup_id" not in bad) is ok
-    assert ("contact_dmr_address" not in bad) is (ok and value == int(value))
+GROUP_MAX = ALL_CALL - 1
+
+
+def _bad(**kw):
+    return {c for c, _ in _codes(Document.from_codeplug_dict({"schema": "m17link-cps", "version": 2,
+                                                              "callsign": "N0CALL", **kw}))}
+
+
+@pytest.mark.parametrize("value,ok", [(0, False), (1, True), (LIMIT + 1, True), (GROUP_MAX, True),
+                                      (ALL_CALL, False), (1.5, False)])
+def test_a_talkgroup_may_use_everything_below_all_call(value, ok):
+    assert ("talkgroup_id" not in _bad(talkgroups=[{"name": "TG", "id": value}])) is ok
+
+
+@pytest.mark.parametrize("value,ok", [(0, False), (1, True), (LIMIT, True), (LIMIT + 1, False),
+                                      (GROUP_MAX, False), (ALL_CALL, False)])
+def test_a_private_contact_stops_where_the_station_id_does(value, ok):
+    bad = _bad(contacts=[{"name": "P", "kind": "DMR", "address": str(value)}])
+    assert ("contact_dmr_address" not in bad) is ok
+
+
+@pytest.mark.parametrize("value,ok", [(ALL_CALL, True), (GROUP_MAX, False), (1, False), (ALL_CALL + 1, False)])
+def test_all_call_is_its_own_type_with_its_own_address(value, ok):
+    bad = _bad(contacts=[{"name": "All", "kind": "DMR", "address": str(value), "all_call": True}])
+    assert ("contact_dmr_address" not in bad) is ok
+
+
+def test_the_all_call_mark_does_not_follow_an_edit(tmp_path):
+    s = CpsService(str(tmp_path), simulated=True)
+    s.store.commit("a", Document.from_codeplug_dict({"schema": "m17link-cps", "version": 2, "contacts": [
+        {"name": "All", "kind": "DMR", "address": str(ALL_CALL), "all_call": True}]}), parent_id=None, origin="imported")
+    d = _op(s, "put_contact", item={"name": "Everyone"}, old_name="All")
+    assert d["codeplug"]["contacts"][0]["all_call"] is True
+    d = _op(s, "put_contact", item={"address": "1234"}, old_name="Everyone")
+    assert "all_call" not in d["codeplug"]["contacts"][0]
 
 
 def test_the_hebrew_message_names_the_limit():
     from m17link.domain import he
-    for code in ("dmr_id_range", "talkgroup_id", "contact_dmr_address"):
-        assert "16776415" in he.MESSAGES[code]
+    assert "16776415" in he.MESSAGES["dmr_id_range"] and "16776415" in he.MESSAGES["contact_dmr_address"]
+    assert str(GROUP_MAX) in he.MESSAGES["talkgroup_id"]

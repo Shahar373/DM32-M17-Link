@@ -81,6 +81,6 @@ reference reader on the firmware's own code; **this** reader has not run against
 - One fingerprint: `digest` of `m17link.radio_config` 1. The SHA-256 in a backup file only checks the file.
 - F1: a saved revision is verified whole (`revision.verify`: both digests, no unknown settings) on every read of it,
   and the write preview and write refuse while the saved one does not verify.
-- F4: the station, talkgroup and private IDs stop at 16,776,415 (`CODEPLUG_DMR_ID_MAX`); 16,777,215 stays valid as the
-  all call. **Assumption for S3:** the firmware applies that limit to all three.
+- F4 and S2-18: the station and private contacts are 1..16,776,415, talkgroups 1..16,777,214, and 16,777,215 is the
+  all call only, on a contact of that type (`test_codeplug_real_firmware.py` reads such a codeplug).
 - Still open: a real read needs the lease with TX disarmed and a serial transport.
