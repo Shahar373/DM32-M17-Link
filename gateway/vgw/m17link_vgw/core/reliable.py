@@ -35,6 +35,7 @@ from .delivery import VD_ACK, Plan, Policy, plan as make_plan
 
 WIRE_ID_QUIET_S = 600.0            # contract: an id does not repeat within 10 minutes
 ACK_QUEUE = 4                      # contract M17L_REL_ACKQ: more acknowledgements waiting are dropped (the sender repeats)
+ACK_FINAL = ("local_ptt", "role_withdrawn")   # the radio or the operator took the answer: never tried again
 ACK_TRIES = 3                      # contract M17L_REL_ACK_TRIES
 ACK_WAIT_S = 12.0                  # G-5b: how long a pending acknowledgement waits for the line / channel before it is dropped
 ACK_POLL_S = 0.25                  # how often the wait looks again (a gate check is cheap; it also asks for a fresh channel report)
@@ -288,7 +289,11 @@ class AckResponder:
                         if res.ambiguous:       # it may be on air: the sender's own repeat asks again, we do not
                             self._record(key, tl, "unknown", sent_tries)
                             return
-                    except (TxRefused, TxRejected):
+                    except TxRefused as e:
+                        if e.decision.reason in ACK_FINAL:
+                            self._record(key, tl, e.decision.reason, sent_tries)
+                            return
+                    except TxRejected:
                         pass
                     if sent_tries >= ACK_TRIES:
                         break

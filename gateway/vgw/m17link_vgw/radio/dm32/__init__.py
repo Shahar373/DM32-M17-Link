@@ -1184,7 +1184,8 @@ class Dm32SerialBackend(RadioBackend):
                             simulated=self.device_simulated, withheld=why)
         if (frame.vd_id is not None or frame.kind == "ack") and not self._gateway_role():
             # never put a reliable frame on the air while the radio may still acknowledge by itself (or nobody may)
-            return TxResult(False, t0, time.time(), 0.0, "the DM32 gateway role is not active: no reliable frame is sent")
+            return TxResult(False, t0, time.time(), 0.0, "the DM32 gateway role is not active: no reliable frame is sent",
+                            withheld="role_withdrawn" if frame.kind == "ack" else "")
         try:
             with self._lock:
                 if frame.stopped:
@@ -1234,6 +1235,8 @@ class Dm32SerialBackend(RadioBackend):
             else:
                 self._withdraw(local, msg)          # it must not leave later, behind the Gateway's back
                 err = f"not transmitted: {err or st}"
+        if not ok and not ambiguous and frame.kind == "ack" and self.adapter is not None and self.adapter.m.radio.get("packet_refusal_code") == 13:
+            return TxResult(False, t0, time.time(), 0.0, err, simulated=self.device_simulated, withheld="local_ptt")
         if ok and evidence == "handed_over":
             err = "the radio took it over on a clear channel; its firmware does not report the end of a packet"
         return TxResult(ok, t0, time.time(), frame.airtime_s if ok else 0.0, err or st,
