@@ -27,6 +27,9 @@ READABLE_VERSIONS = (1, 2)
 BACKUP_SCHEMA = "m17link-cps-backup"
 MODES = ("FM", "DMR", "M17", "AM-RX", "WFM-RX")
 RX_ONLY_MODES = ("AM-RX", "WFM-RX")
+# the firmware's CODEPLUG_DMR_ID_MAX (core/codeplug/codeplug.h; S3 cps_limits); above it only the all-call ID means anything
+DMR_ID_MAX = 16_776_415
+DMR_ALL_CALL = 0xFFFFFF
 AIRBAND = (108_000_000, 136_000_000)
 BCAST = (65_000_000, 108_000_000)
 # DM-32UV transmit ranges (radio limits; the licence may be narrower). VHF 136-174, UHF 400-480 MHz.
@@ -183,6 +186,15 @@ class Issue:
     params: dict = field(default_factory=dict)
 
 
+def _dmr_target(value) -> bool:
+    """A talkgroup or private ID as stored: whole, and never rounded or cut to fit."""
+    if isinstance(value, float):
+        value = int(value) if value.is_integer() else None
+    elif isinstance(value, str):
+        value = int(value) if value.isascii() and value.isdigit() else None
+    return isinstance(value, int) and (1 <= value <= DMR_ID_MAX or value == DMR_ALL_CALL)
+
+
 def _issue(level: str, where: str, code: str, message: str, kind: str = "", name: str | None = None, **params) -> Issue:
     if kind:
         params.update(object=kind, name=name or "")
@@ -203,6 +215,8 @@ def validate(cp: Codeplug) -> list[Issue]:
         out.append(_issue("error", "callsign", "callsign_invalid", "callsign must be 1-9 characters of A-Z 0-9 - / .", "callsign", cp.callsign))
     names = set()
     m17_names = {x.get("name") for x in cp.contacts if x.get("kind") == "M17"}
+    if cp.dmr_id is not None and not 1 <= cp.dmr_id <= DMR_ID_MAX:
+        out.append(_issue("error", "station", "dmr_id_range", f"the station's DMR ID must be 1-{DMR_ID_MAX}"))
     for i, c in enumerate(cp.channels):
         w = f"channel {i + 1} '{c.name}'"
         if not c.name or len(c.name) > 16:
@@ -254,12 +268,8 @@ def validate(cp: Codeplug) -> list[Issue]:
     tg_names = set()
     for t in cp.talkgroups:
         w = f"talkgroup '{t.get('name')}'"
-        try:
-            tid = int(t.get("id", 0))
-        except (TypeError, ValueError):
-            tid = 0
-        if not 1 <= tid <= 16_777_215:
-            out.append(_issue("error", w, "talkgroup_id", "talkgroup id must be 1-16777215", "talkgroup", t.get("name")))
+        if not _dmr_target(t.get("id")):
+            out.append(_issue("error", w, "talkgroup_id", f"talkgroup id must be 1-{DMR_ID_MAX}, or {DMR_ALL_CALL} (all call)", "talkgroup", t.get("name")))
         if t.get("timeslot") not in (None, 1, 2):
             out.append(_issue("error", w, "talkgroup_timeslot", "talkgroup timeslot must be 1 or 2", "talkgroup", t.get("name")))
         if t.get("name") in tg_names:
@@ -278,8 +288,8 @@ def validate(cp: Codeplug) -> list[Issue]:
             if not (addr.upper() == "@ALL" or valid_callsign(addr) or (addr.startswith("#") and valid_callsign(addr[1:]))):
                 out.append(_issue("error", w, "contact_m17_address", "M17 destination must be a callsign, @ALL or #NAME", "contact", c.get("name")))
         elif kind == "DMR":
-            if not addr.isdigit() or not 1 <= int(addr) <= 16_777_215:
-                out.append(_issue("error", w, "contact_dmr_address", "DMR contact address must be a DMR ID 1-16777215", "contact", c.get("name")))
+            if not _dmr_target(addr):
+                out.append(_issue("error", w, "contact_dmr_address", f"DMR contact address must be a DMR ID 1-{DMR_ID_MAX}, or {DMR_ALL_CALL} (all call)", "contact", c.get("name")))
         else:
             out.append(_issue("error", w, "contact_kind", "contact kind must be M17 or DMR", "contact", c.get("name")))
     for c in cp.channels:
