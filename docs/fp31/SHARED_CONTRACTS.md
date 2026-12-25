@@ -115,9 +115,9 @@ session after 30 s. `vgw` shows `role` and `role_source` (`mgmt.py`).
 
 | Field | Values |
 |---|---|
-| `requested` | `auto` \| `handheld` \| `gateway` \| `terminal` |
+| `requested` | `auto` \| `handheld` \| `gateway` \| `terminal` \| `unknown` (revision 5: the radio has no role record, or did not answer) |
 | `effective` | `handheld` \| `gateway` \| `terminal` \| `unknown` |
-| `source` | `radio_key` \| `manual_setting` \| `auto` \| `default` |
+| `source` | `radio_key` \| `manual_setting` \| `auto` \| `default` \| `unknown` (revision 5) |
 | `evidence` | list: `host_session`, `host_role_declared`, `callsign_match`, `host_heartbeat_age_s` |
 
 - `auto` may select `gateway` only with **all of**: a live session from a host that declared the gateway role, a callsign match,
