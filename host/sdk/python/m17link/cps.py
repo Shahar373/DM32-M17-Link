@@ -291,7 +291,7 @@ def validate(cp: Codeplug) -> list[Issue]:
         elif kind == "DMR":
             all_call = c.get("all_call") is True
             if not (addr == str(DMR_ALL_CALL) if all_call else _dmr_target(addr, DMR_ID_MAX)):
-                out.append(_issue("error", w, "contact_dmr_address", f"a private DMR contact must be 1-{DMR_ID_MAX}; {DMR_ALL_CALL} is the all call only", "contact", c.get("name")))
+                out.append(_issue("error", w, "contact_dmr_address", f"a private DMR contact's DMR ID must be 1-{DMR_ID_MAX}; {DMR_ALL_CALL} is the all call only", "contact", c.get("name")))
         else:
             out.append(_issue("error", w, "contact_kind", "contact kind must be M17 or DMR", "contact", c.get("name")))
     for c in cp.channels:
