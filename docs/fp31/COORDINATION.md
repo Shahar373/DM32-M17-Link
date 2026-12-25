@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: MIT -->
 # State of the six sessions
 
-2026-12-25, 19:30 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The current candidate is `f3a4cf64`: [CANDIDATE_2](CANDIDATE_2.md).
+2026-12-25, 22:50 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
+The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
 | Branch | `feature/fp31-quick-updater` | `feature/fp31-studio-cps` | `feature/fp31-firmware-experience` | `feature/fp31-gateway-operations` | `research/fp31-adaptive-link` | `feature/fp31-mapping-analytics` |
-| Merged | `c4346a12e11516f3843ec0cba192bcb84466b2ef` | `9872eea1446e89c8b55c823860da281aa13af023` | `6615e7d4d0b9063198555ca13d5d79aeab143d20` | `151c2aff6b5bd460a7aea1d1663a8d5b208d36b4` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
-| Merge commit | `ca06be08` | `f3a4cf64` | `96ac0f48` | `df859f2b` | – | `00cd4182` |
+| Merged | `c4346a12e11516f3843ec0cba192bcb84466b2ef` | `9872eea1446e89c8b55c823860da281aa13af023` | `6615e7d4d0b9063198555ca13d5d79aeab143d20` | `13bdbdc17ec423d68ab049fc3158f28e2fd2041c` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
+| Merge commit | `ca06be08` | `f3a4cf64` | `96ac0f48` | `08b38923` | – | `00cd4182` |
 | Latest seen | the same | the same | the same | the same | `da3c59d9` | the same |
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
@@ -36,14 +36,14 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `tests/integration`, `df859f2b` and S2 `ebc65d65` ([51821964954](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51821964954)) | a reworded message that a tool's test reads | test regression; fixed `808f3f34` |
 | `system-integration`, `df859f2b` ([51831319376](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51831319376)) | S7-3: the late receipt scenario restarted the gateway before it knew that its own transmission had ended (a gap of 6 to 16 ms); "unknown" is right there. It now starts from "sent" | intermittent test, existing; fixed after the candidate |
 | the same scenario, six processes started at once, local | S7-4: they compiled one library into one file and one loaded it half written. Now built aside and moved | harness, existing; fixed after the candidate, 36 of 36 |
-| `fp31-validation` 2 h, `gateway`, `df859f2b` ([51832001067](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51832001067)) and `f3a4cf64` ([51836079532](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836079532)) | S4-20: the heartbeat check counted a restart notice and passed for it; since the texts are Hebrew it counts none. In two hours none is due | harness, existing; earlier passes of this one check were false |
+| `fp31-validation` 2 h, `gateway`, `df859f2b` ([51832001067](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51832001067)) and `f3a4cf64` ([51836079532](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836079532)) | S4-20: the heartbeat check counted a restart notice and passed for it; since the texts are Hebrew it counts none. In two hours none is due | harness, existing; earlier passes of this one check were false; fixed `13bdbdc1` |
 
 Nothing was reverted.
 
 ## Order from here
 
 1. S6: S6-7, 8, 11, G-16 and the help note.
-2. Session 8 reviews `f3a4cf64` with the [REVIEW_PACKAGE](REVIEW_PACKAGE.md). Its findings go to the owners through S7.
+2. Session 8 reviews `08b38923` with the [REVIEW_PACKAGE](REVIEW_PACKAGE.md). Its findings go to the owners through S7.
 3. The coordinator's decision D-1 ([CANDIDATE_2](CANDIDATE_2.md#decisions-asked-for)); then S3 and S4 together.
 4. No write to a radio's data flash before ST-02, the write gate in a production image and the open gaps of [STAGING](s3/STAGING.md).
 

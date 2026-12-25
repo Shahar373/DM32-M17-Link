@@ -8,14 +8,14 @@ Everything here is HOST, SIMULATION, SYNTHETIC or BUILD. **A successful host int
 
 | | |
 |---|---|
-| Source | `f3a4cf64381a84a25b05e9013f70cfab3e51fae9`, branch `integration/field-preview-3.1` |
+| Source | `08b389239e9d8e097c8372f0bfbeaf17540edb17`, branch `integration/field-preview-3.1` |
 | Report | [CANDIDATE_2](CANDIDATE_2.md) |
 | Compared with | the first candidate `4f96ed84003a51c745efa3fafa8491527d93a10c` ([CANDIDATE](CANDIDATE.md)), kept as it was |
 | Installed on both radios (owner's report) | `m17link-fp3-full`, source `5ea1b0df090e7ae4c049b717ee045ec7cbd926d8`, SHA-256 `b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be` |
 | Pins | RadioFoundry `56417e3e` and its toolchain ([upstream.lock](../../firmware/upstream.lock)); flashing program `a8941a69` |
 
 ```bash
-git fetch origin integration/field-preview-3.1 && git checkout --detach f3a4cf64381a84a25b05e9013f70cfab3e51fae9
+git fetch origin integration/field-preview-3.1 && git checkout --detach 08b389239e9d8e097c8372f0bfbeaf17540edb17
 ```
 
 ## 2. Build it
@@ -109,7 +109,8 @@ Assumptions that the code makes and that no simulation can show:
 4. **Ownership of the port:** a program or an order of crashes by which two programs have the port open.
 5. **Updater:** a path to "done" without a full read-back and a positive answer after the restart.
 6. **Write gate** (prototype): a way to write the codeplug without the operator's own key. S7 found one that S3 had missed; look for the next.
-7. **Tests:** which of them would still pass if the product were wrong? Remove a check and see.
+7. **Tests:** which of them would still pass if the product were wrong? Remove a check and see. S7 found one late: the two-hour heartbeat check
+   had passed on the text of a restart notice (S4-20 in [VALIDATION](VALIDATION.md#two-hours-after-the-first-candidate)).
 8. **PTT_TIMING:** is the model of the line fair, and is the conclusion on the held key right?
 
 Findings go to S7 with a file, a line, an order of events and a severity. Do not push to the integration branch.

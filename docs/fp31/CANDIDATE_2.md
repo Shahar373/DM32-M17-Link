@@ -1,10 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1: second integrated host candidate
 
-2026-12-25. Owner: S7. **Source: `f3a4cf64381a84a25b05e9013f70cfab3e51fae9`** on `integration/field-preview-3.1`. Commits after it change documents, one system scenario and the
-system suite's harness (S7-3, S7-4 in [COORDINATION](COORDINATION.md)); no product file.
-Two earlier tries, `aa5aa223` and `df859f2b`, were rejected by their own checks ([below](#rejected-tries)).
-The first one, `4f96ed84003a51c745efa3fafa8491527d93a10c`, stays as it was, with its own [report](CANDIDATE.md) and endurance runs. Neither replaces the other's evidence.
+2026-12-25. Owner: S7. **Source: `08b389239e9d8e097c8372f0bfbeaf17540edb17`** on `integration/field-preview-3.1`. Commits after it change only documents.
+Three earlier tries were rejected by their own checks ([below](#rejected-tries)).
 
 **This is a candidate for tests on a computer. It is not a release, not approved for a radio, and nothing in it has run on a radio or a Raspberry Pi.**
 
@@ -47,16 +45,19 @@ Left out: the adaptive link (S5, research) and remote privileged configuration (
 | `f9d26ebf` S4 `ec6c902e` | S4-16, tests only |
 | `8ad3d2e9` S4 `90b34bf6` | S4-17: a service stop is recorded as one, not as a disarm |
 | `df859f2b` S4 `151c2aff` | S4-18: events are numbered in the order of delivery; S4-19: the endurance kill with a full queue. Second try |
-| `f3a4cf64` S2 `9872eea1` | the wording that a tool's test expects; S2-19, tests only. **The candidate** |
+| `f3a4cf64` S2 `9872eea1` | the wording that a tool's test expects; S2-19, tests only. Third try |
+| `5fc4bb21` S7 | S7-3, S7-4: a system scenario and the system suite's harness |
+| `08b38923` S4 `13bdbdc1` | S4-20: the two-hour run sends and counts real heartbeats; `sim` has an option for their interval. The service's 60 minutes and its text are unchanged. **The candidate** |
 
-Against `4f96ed84`: `git diff 4f96ed84 f3a4cf64`, 180 files; in the products (firmware, gateway, SDK, Studio, SDR, maps) 71 files, +2,444 and -252 lines, tests in those folders included.
+Against `4f96ed84`: `git diff 4f96ed84 08b38923`, 185 files; in the products (firmware, gateway, SDK, Studio, SDR, maps) 72 files, +2452 and -252 lines, tests in those folders included.
 
 ### Rejected tries
 
 | Source | Rejected because | Now |
 |---|---|---|
 | `aa5aa223` | 30 minutes in CI ([51820912715](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51820912715)): `gateway` **failed**, the other four suites passed. While the service stopped, the watcher of the autonomous session saw the transmitter already disarmed and recorded "disarmed" instead of "service stopped". Nothing was sent; the record and the Telegram text were wrong. The first candidate has it too | S4-17 |
-| `df859f2b` | `tests/integration` failed: S2-18 had changed a message that a test of the command line tool reads. And `tests/fp31_studio` could not start beside a prepared firmware tree. S7 had not run these two on that merge before it was pushed | fixed in `f3a4cf64`; now every suite runs **before** the source is named |
+| `df859f2b` | `tests/integration` failed: S2-18 had changed a message that a test of the command line tool reads. And `tests/fp31_studio` could not start beside a prepared firmware tree. S7 had not run these two on that merge before it was pushed | fixed in `f3a4cf64`; since then every suite runs **before** the source is pushed |
+| `f3a4cf64` | two hours in CI ([51836079532](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836079532)): `gateway` **failed** on the heartbeat check, a fault of the harness ([VALIDATION](VALIDATION.md#two-hours-after-the-first-candidate)). Everything else was green | S4-20 |
 
 Their runs say nothing about this source and are not counted for it.
 
@@ -64,14 +65,14 @@ Contracts: `fp31-contracts 5` ([SHARED_CONTRACTS](SHARED_CONTRACTS.md)), additiv
 
 ## Firmware
 
-BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes. CI made the same bytes: two computers, two fresh trees on each ([51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462)). Nothing was flashed or uploaded, and no image contains a codec.
+BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes. The comparison with CI for this commit time runs in [51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487); for `f3a4cf64`, the same firmware sources, CI made the same bytes as S7 ([51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462)). Nothing was flashed or uploaded, and no image contains a codec.
 
 | Profile | SHA-256 | Flash, of 901,120 | RAM, of 211,456 | Free stack: ui, input, host | Since the first candidate |
 |---|---|---|---|---|---|
-| `m17link-fp3-full` | `6268fa69d61cbcdafacd64abc7a93e30ae38faff2ef825c7de3dd02556b147c7` | 764,152 (84.80 %) | 177,280 (83.84 %) | 636, 396, 1,252 | **same program** |
-| `m17link-dedicated` | `cded3bcf59dfbb03d7dc231ec9a0c9c55482d9c2a69c26f3a5f97fa2d2d8a984` | 688,940 (76.45 %) | 170,736 (80.74 %) | 1,148, 396, 1,256 | +184 / +24 bytes, stack the same |
-| `m17link-engineering` | `b3b5e6cd4fa85e3cee71a73bde69a99c90aeee59d37416ddf9f391644891bfe4` | 713,976 (79.23 %) | 172,224 (81.45 %) | 1,148, 396, 1,256 | +180 / +24 bytes, stack the same |
-| `m17link-fp3-base` | `0c9c1fc37583cc71ee4e1681b201ab122a228aa6ce87d6a447f061cd25bd364b` | 710,828 (78.88 %) | 173,320 (81.97 %) | 640, 396, 1,252 | **same program** |
+| `m17link-fp3-full` | `2fd1f116dd0fb9130ee0465a056937162d4ddfeb21905e4eff33dfdbb45b2bce` | 764,152 (84.80 %) | 177,280 (83.84 %) | 636, 396, 1,252 | **same program** |
+| `m17link-dedicated` | `455085ed453713be2c25518b231dfce5a17a30d5ccdc12f84ba404999ea5a2d5` | 688,940 (76.45 %) | 170,736 (80.74 %) | 1,148, 396, 1,256 | +184 / +24 bytes, stack the same |
+| `m17link-engineering` | `1e2df7acd818107e48b5e8a32ebdccabcc025a38bd754b2580193af257b1e8de` | 713,976 (79.23 %) | 172,224 (81.45 %) | 1,148, 396, 1,256 | +180 / +24 bytes, stack the same |
+| `m17link-fp3-base` | `0601f3c01b9f9fed998b8983dc4fc2da52a55185d4c0369cba114687c44c10b4` | 710,828 (78.88 %) | 173,320 (81.97 %) | 640, 396, 1,252 | **same program** |
 
 - The stack gate passes for the four. The numbers are static estimates.
 - "Same program": built with one fixed time stamp (1798155877), `full` (`51ced300…8d80`), `base` (`2d501647…d84e`) and `m17link-preview-reliable` (`48959bf0…7282`) have the bytes of the first
@@ -94,7 +95,7 @@ HOST, SIMULATION, SYNTHETIC. One container, Python 3.13; CI uses 3.11 and 3.12.
 
 | Suite | Passed | Skipped |
 |---|---|---|
-| `gateway/tests` | 1,295 | 1 (a) |
+| `gateway/tests` | 1,296 | 1 (a) |
 | `tests/sdk` · `tools` · `integration` | 558 · 175 · 168 | 0 · 0 · 3 (b) |
 | `tests/station_map` · `home_station` · `system` · `gateway` | 177 · 145 · 50 · 105 | 0 |
 | `tests/sdr` · `device_diagnostics` · `firmware_validation` | 175 · 83 · 34 | 1 (b) · 0 · 0 |
@@ -117,12 +118,14 @@ HOST, SIMULATION, SYNTHETIC. One container, Python 3.13; CI uses 3.11 and 3.12.
 - S4-16, found on the way: an HD test failed on a loaded computer, at the first candidate too. The HD receiver behind the SDR drops samples on purpose when the computer is too slow, and counts them
   (497 blocks at the failure); the test's source ran faster than real time and now waits. For the Pi it means: **HD through the SDR can miss calls on a loaded computer; the page shows the count.**
 
-**CI on `f3a4cf64`:** all green: [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069256) with every job, `system-integration` too, [`gateway-ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069192), [`sdr-modem`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069195), [`fp31-s1-updater`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069198), [`fp31-s2-studio`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069114).
-The later head `5fc4bb21`, documents and test harness: [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51839810126) and [`system-integration`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51839810006), green.
+**CI on `08b38923`:** <!--CI-->started 2026-12-25 22:48 UTC, **not finished when this was written**: [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745569), [`gateway-ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745514), [`fp31-s1-updater`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745542).<!--/CI-->
 
 ## Endurance
 
-@@END@@
+<!--END-->**Not finished when this was written, so nothing is claimed for `08b38923`:** 30 minutes, five suites and four firmware profiles ([51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487)); two hours, `gateway` and `apps`
+([51859747816](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859747816)).<!--/END-->
+
+A two-hour `gateway` run has not passed on any source before this one. Earlier runs, each with its cause: [VALIDATION](VALIDATION.md#two-hours-after-the-first-candidate).
 
 ## Known limits
 
