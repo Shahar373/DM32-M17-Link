@@ -46,9 +46,27 @@ def canonical_port(port: str) -> str:
     return normalize(p)
 
 
+def _may_exist(path: str) -> bool:
+    """False only when the folder certainly does not exist. Anything else that stops us from looking means a program
+    with more rights may be holding the port there: that is "busy, cannot check", never "not installed"."""
+    try:
+        os.stat(path)
+        return True                                        # not a folder: locking in it fails, which is also busy
+    except FileNotFoundError:
+        parent = os.path.dirname(path)
+        while parent != os.path.dirname(parent) and not os.path.lexists(parent):
+            parent = os.path.dirname(parent)
+        if os.access(parent, os.R_OK | os.X_OK):
+            return False
+        raise LeaseError("lease_busy", f"cannot check the lock folder {path}") from None
+    except OSError as e:
+        raise LeaseError("lease_busy", f"cannot check the lock folder {path}: {e.strerror or e}") from e
+
+
 def lock_dirs(run_dir: str | None = None, extra_dirs: tuple = ()) -> list[str]:
-    """The directories to lock in. Without `run_dir`: the default one and every known one that exists."""
-    found = [run_dir] if run_dir else [devlock.default_run_dir(), *(d for d in KNOWN_LOCK_DIRS if os.path.isdir(d))]
+    """The directories to lock in. Without `run_dir`: the default one and every known one that may exist.
+    `extra_dirs` (the ones a gateway names) are always required."""
+    found = [run_dir] if run_dir else [devlock.default_run_dir(), *(d for d in KNOWN_LOCK_DIRS if _may_exist(d))]
     out: dict[str, str] = {}
     for d in [*found, *extra_dirs]:
         out.setdefault(os.path.realpath(d), d)            # two locks on one file would block ourselves
