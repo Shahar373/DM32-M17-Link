@@ -26,6 +26,19 @@
 The rebuilt FP3 Full is the installed image, byte for byte. Its profile gives the same bytes from this branch's sources when the time stamp is equal.
 These images contain no codec, as before.
 
+## After S7's review of `910c6d51`
+
+| Finding | Change |
+|---|---|
+| S3-2 | "PTT held" could stay on after a key injected over the cable. The PTT key is now read from the radio's own scan, so an injected PTT can neither hide a real press nor keep it held ([ROLE](ROLE.md)) |
+| found with it | The operator's OK to a computer's request to transmit no longer counts if something was injected since the question, or in the 10 s before |
+| S3-4 | The reference reader reports a short READ answer as `ReadError` |
+| S3-5 | This file's sentence on `radio_m17.c` |
+| check | `tools/fwmatrix/frozen_images.sh`: the 39 images outside FP3.1's two are compared byte for byte, in the firmware workflow too |
+
+Cost (BUILD): Dedicated 688,536 / 170,696 to **688,756 / 170,712** and Engineering 713,576 / 172,192 to **713,796 / 172,200** bytes of flash / RAM, +220 / +16 and
++220 / +8. Stack margins: input 392 to 396, no other changed. The other 39 images have the bytes of `910c6d51`; FP3 Full at the fixed time is `51ced300…8d80`.
+
 ## Done
 
 | What | Evidence | Document |
@@ -66,7 +79,8 @@ These images contain no codec, as before.
 | `tests/fp3_kit`, `tests/firmware_validation`, `tests/device_diagnostics`, `tests/fp31` | 156, 34, 83, 30 passed |
 | Ownership checker | 0 files outside S3 |
 
-**IMBE:** no codec or audio file was changed, and FP3 Full builds to the same bytes. The role work does change PTT handling in `radio_m17.c`. The codec itself was not run here, so voice quality on
+**IMBE:** no codec or audio file was changed, and FP3 Full builds to the same bytes. The role work reads the PTT key in the input task; in
+`radio_m17.c` only a compile-time size check changed. The codec itself was not run here, so voice quality on
 the new images is not verified.
 
 Known failures: **13**, all lists owned by S7 that name the allowed profiles. [Request 001](requests/001-profile-allowlists.md) has the patch;
