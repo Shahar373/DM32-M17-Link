@@ -33,6 +33,7 @@ export function Cps({ client, advanced = true, initialTab = 'channels', onChange
   const [msg, setMsg] = useState<Msg>({});
   const [error, setError] = useState('');
   const [damaged, setDamaged] = useState(false);
+  const [busy, setBusy] = useState(0);      // changes sent and not yet shown: nothing else may be sent meanwhile
   const [picked, setPicked] = useState<Record<string, Set<string>>>({ a: new Set(), b: new Set() });
   const catalog = useRef<Msg>({});
 
@@ -53,7 +54,8 @@ export function Cps({ client, advanced = true, initialTab = 'channels', onChange
   /** POST, then reload: the answer on success, null after showing the reason. */
   const call = useCallback(async <T,>(path: string, body: Record<string, unknown> = {}): Promise<T | null> => {
     setError('');
-    try { return await client.post<T>(path, body); } catch (e) { fail(e); return null; } finally { await load(t); onChange?.(); }
+    setBusy((n) => n + 1);
+    try { return await client.post<T>(path, body); } catch (e) { fail(e); return null; } finally { await load(t); setBusy((n) => n - 1); onChange?.(); }
   }, [client, fail, load, t, onChange]);
   const run = useCallback(async (op: string, args: Record<string, unknown>) => (await call(`/cps/targets/${t}/ops`, { version: draft?.version, op, args })) !== null, [call, t, draft?.version]);
   const step = (what: string, extra: Record<string, unknown> = {}) => void call(`/cps/targets/${t}/${what}`, { version: draft?.version, ...extra });
@@ -63,7 +65,7 @@ export function Cps({ client, advanced = true, initialTab = 'channels', onChange
   const tabs = (Object.keys(TABS) as Tab[]).filter((k) => advanced || BASIC.includes(k));
   const shown = tabs.includes(tab) ? tab : 'channels';
   return (
-    <div className="space-y-3">
+    <fieldset className="m-0 min-w-0 space-y-3 border-0 p-0" disabled={busy > 0} data-cps data-busy={busy > 0} data-version={draft?.version ?? ''} data-dirty={draft?.dirty ?? ''}>
       <div className="flex flex-wrap items-center gap-2">
         {(['a', 'b'] as const).map((x) => <button key={x} data-radio={x} className={`btn ${t === x ? 'btn-primary' : ''}`} onClick={() => setT(x)}>{x === 'a' ? he.radioA : he.radioB} <Ltr>{targets.find((r) => r.id === x)?.callsign}</Ltr></button>)}
         {draft && <span className={`text-xs ${draft.dirty ? 'text-warn' : 'text-ok'}`}>{draft.dirty ? he.unsaved : he.saved}</span>}
@@ -92,7 +94,7 @@ export function Cps({ client, advanced = true, initialTab = 'channels', onChange
         <Issues issues={draft.issues} msg={msg} />
         <p className="text-xs text-faint">{he.limitsNote}</p>
       </>}
-    </div>
+    </fieldset>
   );
 }
 

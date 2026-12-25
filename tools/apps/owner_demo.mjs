@@ -40,20 +40,32 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true });
   const channel = (name) => page.locator(`[data-channel="${name}"]`);
 
+  // wait for the finished change itself (a new draft version, nothing in flight), never for a word on the page
+  const changed = async (action) => {
+    await page.locator('[data-cps][data-busy="false"]:not([data-version=""])').waitFor();
+    const version = await page.locator('[data-cps]').getAttribute('data-version');
+    await action();
+    await page.locator(`[data-cps][data-busy="false"]:not([data-version="${version}"]):not([data-version=""])`).waitFor();
+  };
+  // DEMO_DELAY_MS slows every answer to a change: a step that does not wait for it then fails
+  const delay = Number(process.env.DEMO_DELAY_MS ?? 0);
+  if (delay) await page.route('**/api/**', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((ok) => setTimeout(ok, delay));
+    await route.continue();
+  });
+
   await page.goto(url);
   await see('מכשיר A (נייד)');
   await page.getByLabel('מצב מתקדם').check();
   await nav('radios');
-  await button('קריאה מהמכשיר').click();
-  await see('שמור');
+  await changed(() => button('קריאה מהמכשיר').click());
   await tab('transfer');
   await page.locator('input[type=file]').setInputFiles({ name: 'owner-demo.m17bak.json', mimeType: 'application/json', buffer: config });
   await see('תצוגה מקדימה: כלום עוד לא השתנה');
   await button('החלת הייבוא').click();
   await tab('channels');
   await channel('M17 Field').waitFor();
-  await button('שמירת גרסה').click();
-  await see('שמור');
+  await changed(() => button('שמירת גרסה').click());
   await channel('M17 Field').locator('button').click();
   await page.getByTestId('name-preview').waitFor();
   await shot('01-radio-a-channels');
