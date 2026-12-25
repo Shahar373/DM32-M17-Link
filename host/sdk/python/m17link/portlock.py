@@ -21,14 +21,26 @@ class LockUnavailable(DeviceBusy):
 
 
 def present(directory: str) -> bool:
-    """False only when the directory certainly does not exist. "May not look" is not "not there"."""
+    """False only when the directory certainly does not exist. "May not look" is not "not there", and neither is a
+    broken link on the way to it: somebody meant a directory there, and where it points may be only not mounted."""
     try:
         os.stat(directory)
     except FileNotFoundError:
-        return False
+        return _broken_link_on_the_way(directory)
     except OSError:
         return True
     return True
+
+
+def _broken_link_on_the_way(directory: str) -> bool:
+    p = os.path.abspath(directory)
+    while True:
+        if os.path.lexists(p):              # the deepest part that is there: a link here leads nowhere, or stat() had passed
+            return os.path.islink(p)
+        up = os.path.dirname(p)
+        if up == p:
+            return False
+        p = up
 
 
 def lock(directory: str, key: str, owner: str, wait_s: float = 0.0) -> DeviceLock:
