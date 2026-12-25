@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 
@@ -215,7 +216,7 @@ def test_i9_no_confirmed_start(b, silent):
                                          ("a capability bit is missing", {"capabilities": 0})])
 def test_i10_the_wrong_or_an_unnamed_radio_answers(b, case, change):
     b.ctl.engine.post_check = lambda port: dict(b.w.answer(port), **change)
-    man, app = s1.sim.artifact(b.w.v2, 3)
+    man, app = s1.sim.artifact(s1.sim.fixture_app(b.w.radio.st, seed=8, base=b.w.v1, changed_sectors=2), 3)     # the store keeps one manifest for each image
     man["capabilities"] = [0, 9]
     sha = b.w.store.add(man, app)
     b.w.store.authorize(sha, b.dev, sha[-8:])
@@ -287,5 +288,16 @@ def test_i14_the_router(b, tmp_path, monkeypatch):
         assert (r.status_code, r.json()["error"]) == (403, "csrf")
     said, real = [], b.g.gw.log
     monkeypatch.setattr(b.g.gw, "log", lambda level, source, text, *a, **k: (said.append((source, text)), real(level, source, text, *a, **k))[1])
-    assert b.http("POST", "/api/v1/update/jobs", json=body).status_code in (200, 201, 202)
+    end = threading.Event()                                      # the updater's service, as it runs beside the gateway
+
+    def serve():
+        while not end.wait(0.05):
+            server.step()
+    t = threading.Thread(target=serve, daemon=True)
+    t.start()
+    try:
+        assert b.http("POST", "/api/v1/update/jobs", json=body, timeout=30).status_code in (200, 201, 202)
+    finally:
+        end.set()
+        t.join(10)
     assert any(source == "audit" and "update: asked for identify" in text for source, text in said), said
