@@ -79,25 +79,22 @@ def test_after_a_hand_over_only_one_program_gets_the_cable(make_cfg, tmp_path, f
 
 
 # ---- the programs' own hand-over clients ----------------------------------------------------------------------------
-@pytest.mark.xfail(reason="outstanding (S1): its release sends no owner, so the gateway refuses it", strict=False)
+@pytest.mark.skipif(not hasattr(updater, "GatewayClient"), reason="this updater predates the gateway's lease wire form")
 def test_the_updaters_own_client_gets_the_cable_and_returns_it(make_cfg, tmp_path):
     r = Rig(make_cfg, tmp_path, "s1client")
     with client(r) as c:
         connected(r)
 
-        class Api:
-            def release(self, purpose):
-                import urllib.error
-                res = c.post("/api/v1/radio/lease/release", json={"purpose": purpose})
+        class Api(updater.GatewayClient):
+            def _ask(self, method, path, body=None, timeout=0):     # the real client, over the in-process app
+                res = c.request(method, "/api/v1" + path, json=body)
                 if res.status_code != 200:
-                    raise urllib.error.HTTPError("x", res.status_code, "refused", {}, None)
+                    raise updater.GatewayError("refused", res.text, True, res.status_code)
                 return res.json()
 
-            def resume(self, generation):
-                assert c.post("/api/v1/radio/lease/resume", json={"generation": generation}).status_code == 200
-
-        done = updater.GatewayLease(Api(), updater.LocalLease(r.dir)).acquire(PORT, "update")
-        done(resume=True)
+        held = updater.GatewayLease(Api("http://127.0.0.1", "t"), str(tmp_path / "state")).acquire(PORT, "update")
+        assert c.get("/api/v1/radio/lease").json()["owner"] == "updater"
+        held.release(resume=True)
         assert c.get("/api/v1/radio/lease").json()["state"] == "gateway"
 
 

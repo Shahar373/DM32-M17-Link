@@ -19,11 +19,12 @@ Process termination and gateway restart are also covered by S7's `test_fp31_s7_l
 
 | Feature | How it is found | Head tested |
 |---|---|---|
-| S1 updater | router by `api/adapters.py` until it has `build(ctx)` (S1-8); page by `features/update-shell` | `68babbf` |
-| S2 CPS | its own `build(ctx)` and `features/cps/index.tsx` | `4825ca4` |
-| S6 laboratory, offline maps | `api/adapters.py`, `features/lab-shell`; own `lab.sqlite3`, no gateway migration; no new event type | `b127bc8` |
+| S1 updater | its own `build(ctx)`; page by `features/update-shell` | `8093859` |
+| S2 CPS | its own `build(ctx)` and `features/cps/index.tsx` | `0afd59d` |
+| S6 laboratory, offline maps | its own `build(ctx)` and `features/lab/index.tsx`; own `lab.sqlite3`, no gateway migration | `cf20563` |
 
-The pages are in the advanced view only.
+The pages are in the advanced view only. S6's module imports its page directly, so it is in the main bundle (580 kB,
+181 kB gzip, with all three).
 
 ## Matrix (`docs/fp31/s4/matrix.sh S1 S2 S6`)
 
@@ -32,19 +33,19 @@ Results of the last full run are in [HANDOFF](HANDOFF.md).
 
 ## Outstanding
 
-**S1** (at `68babbf`): its lease client sends no `owner` and ignores `lock_dir` (S1-1 to S1-7): a managed update is refused by
-this gateway, and nothing is opened. One test here is marked `xfail` for it. Its installer puts `m17link_updater` in its own
-virtual environment, so the gateway's web page will say "not installed" until the package is also installed for the gateway.
+**S1** (at `8093859`): its client now takes the cable from this gateway and returns it (simulated radio). Its installer
+puts `m17link_updater` in its own virtual environment, so the gateway's web page will say "not installed" until the
+package is also installed for the gateway. S4 `0c8fda0` or later must reach integration first.
 
-**S2** (at `4825ca4`): its test `test_the_gateway_is_refused_as_merged` now fails, as its request 005 expects; S2 changes it
-to expect success. Its other 19 lease tests pass with its stand-in switched off.
+**S2** (at `0afd59d`): its test `test_the_gateway_is_refused_as_merged` fails, as its request 005 expects; S2 changes it
+to expect success.
 
 **S2 requests 002, 004, 005.** 005 items 1–3 are done. Open: item 4 (`default_run_dir` should prefer an existing
 `/run/m17link`) and item 5 (one key for `\\.\COM5`, `com5`, `COM5`). Request 002: the gateway's body limit stays 2,500,000
 bytes, so a larger CPS import gets 413. Lock files are mode 0640 of the gateway's user: on the Pi an updater or CPS must run
 as `m17gw` (S1's unit does). Not tested on a Pi.
 
-**S6:** `mode_requested` is recorded as unknown; `lab.sqlite3` is not in the gateway's backup.
+**S6** (requests added after `b127bc8` were not reviewed): `mode_requested` is recorded as unknown; `lab.sqlite3` is not in the gateway's backup.
 
 **S7:** the updater needs an administrator token (no narrower role exists). `test_oldsdr_tool.py::test_install_switch_and_roll_back`
 fails in this container, as at the baseline.
