@@ -81,7 +81,8 @@ def hold_port(port: str, owner: str, purpose: str, *, run_dir: str | None = None
     # no run_dir: nobody manages this hand-over, so every gateway's directory on this computer is locked too
     named = list(extra_lock_dirs) if run_dir else [*(d for d in known_dirs() if d != directory), *extra_lock_dirs]
     # a directory that a gateway named is that gateway's: one that is not there is not created and locked in as if it were
-    missing = [d for d in ([directory] if generation else []) + list(extra_lock_dirs) if not present(d)]
+    others = [d for d in extra_lock_dirs if os.path.realpath(d) != os.path.realpath(directory)]
+    missing = [d for d in ([directory] if generation else []) + others if not present(d)]
     if missing:
         raise LockUnavailable(f"a required lock directory does not exist: {', '.join(missing)}")
     key = key_for(port)
