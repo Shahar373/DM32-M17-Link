@@ -12,6 +12,9 @@ airtime and voice limits hold traffic without dropping it; heartbeat; persisted 
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import asyncio
 import json
 
@@ -398,6 +401,32 @@ async def test_heartbeat_reaches_the_admins(make_cfg):
         assert not any(HEARTBEAT_PREFIX in t for t in ("הסשן האוטונומי התחיל", "סשן אוטונומי פעיל [סימולציה]: נותרו 1.0 שעות"))
     finally:
         await gw.stop()
+
+
+def test_the_endurance_run_counts_only_real_heartbeats():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("run_vehicle12h", Path(__file__).parents[1] / "endurance" / "run_vehicle12h.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(Path(spec.origin).parent))
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.pop(0)
+    sessions = [{"id": "long", "started_at": 100.0, "ended_at": 400.0}, {"id": "short", "started_at": 500.0, "ended_at": 530.0}]
+    row = lambda chat, text, at: {"chat_id": chat, "body": f"🛰 {text}", "created_at": at}
+    others = [row(1, "השער הופעל מחדש בזמן סשן אוטונומי: הסשן הסתיים והשידור לא דרוך.", 200.0),
+              row(1, "Gateway restarted during an autonomous session: session ended, TX disarmed.", 200.0),
+              row(1, "הסשן האוטונומי התחיל", 100.0)]
+    beat = f"{HEARTBEAT_PREFIX} 1.0 שעות"
+    judge = lambda rows: mod.judge_heartbeats(rows, sessions, [1, 2], 60.0)
+    none = judge(others)
+    assert none["ok"] is False and none["heartbeats"] == 0 and len(none["missing"]) == 2
+    one_chat = judge(others + [row(1, beat, 161.0)])
+    assert one_chat["ok"] is False and one_chat["missing"] == ["session long chat 2"]
+    good = [row(1, beat, 161.0), row(2, beat, 161.0)]
+    assert judge(others + good)["ok"] is True and judge(others + good)["heartbeats"] == 2
+    assert judge(good + [row(1, beat, 450.0)])["ok"] is False                       # outside every session
+    assert mod.judge_heartbeats(others, sessions[1:], [1, 2], 60.0)["ok"] is None   # nothing lived long enough
 
 
 async def test_telegram_two_step_start_and_inhibit_for_any_user(make_cfg):

@@ -86,6 +86,23 @@ def main() -> int:
         R.gw.kill9()
 
 
+def judge_heartbeats(rows: list[dict], sessions: list[dict], chats: list[int], interval_s: float,
+                     margin_s: float = 5.0) -> dict:
+    """``rows``: the Telegram outbox (chat_id, body, created_at). Only real heartbeats count. Each chat must have at
+    least one in every session that lived longer than the interval, and none outside a session. ``margin_s`` covers
+    the check's own tick and the time a killed gateway was down (its session is closed only at the restart)."""
+    from m17link_vgw.core.autonomy import HEARTBEAT_PREFIX     # what is really sent, not a copy of its wording
+    beats = [r for r in rows if r["body"].startswith(f"🛰 {HEARTBEAT_PREFIX}")]
+    spans = [(s["id"][:8], s["started_at"], s["ended_at"] or 1e12) for s in sessions]
+    long_ones = [s for s in spans if s[2] - s[1] > interval_s + margin_s]
+    missing = [f"session {sid} chat {c}" for sid, a, b in long_ones for c in chats
+               if not any(r["chat_id"] == c and a <= r["created_at"] <= b + 1.0 for r in beats)]
+    outside = sum(1 for r in beats if not any(a <= r["created_at"] <= b + 1.0 for _, a, b in spans))
+    return {"interval_s": interval_s, "heartbeats": len(beats), "long_sessions": len(long_ones),
+            "missing": missing, "outside_a_session": outside,
+            "ok": False if missing or outside else (True if long_ones else None)}
+
+
 class Run:
     def __init__(self, hours: float, out: str, progress: str):
         self.hours, self.out, self.progress = hours, out, progress
@@ -94,7 +111,9 @@ class Run:
         self.work = tempfile.mkdtemp(prefix="vgw-vehicle12h-")
         self.data = os.path.join(self.work, "data")
         self.port = free_port()
-        self.gw = Gateway(self.data, self.port, 1.0, os.path.join(self.work, "gateway.log"), extra=("--autonomy",))
+        self.report_every_min = max(1.0, hours)        # the service's 60 min would outlive every session of the timeline
+        self.gw = Gateway(self.data, self.port, 1.0, os.path.join(self.work, "gateway.log"),
+                          extra=("--autonomy", "--autonomy-report-min", str(self.report_every_min)))
         self.checks: list[dict] = []
         self.phases: list[dict] = []
         self.errors: list[str] = []
@@ -473,8 +492,7 @@ class Run:
         voice_states = {r[0]: r[1] for r in con.execute("SELECT state, COUNT(*) FROM voice WHERE direction='out' "
                                                         "GROUP BY state")}
         tg_states = {r[0]: r[1] for r in con.execute("SELECT state, COUNT(*) FROM tg_outbox GROUP BY state")}
-        from m17link_vgw.core.autonomy import HEARTBEAT_PREFIX     # what is really sent, not a copy of its wording
-        heartbeats = con.execute("SELECT COUNT(*) FROM tg_outbox WHERE body LIKE ?", (f"%{HEARTBEAT_PREFIX}%",)).fetchone()[0]
+        outbox = [dict(r) for r in con.execute("SELECT chat_id, body, created_at FROM tg_outbox")]
         received = con.execute("SELECT COUNT(*) FROM messages WHERE direction='in'").fetchone()[0]
         positions = con.execute("SELECT COUNT(*) FROM positions").fetchone()[0]
         con.close()
@@ -504,8 +522,13 @@ class Run:
         self.check("every session ended for the expected reason", not wrong, wrong, {})
         self.check("every planned session started", len(self.expected_end) == self.planned_sessions,
                    len(self.expected_end), self.planned_sessions)
-        self.check("heartbeats reached the Telegram admins (mock)", heartbeats > 0 if self.hours >= 2 else None,
-                   heartbeats, "> 0 (runs of 2 h or more)")
+        from m17link_vgw.cli import demo_config_path
+        from m17link_vgw.config import load
+        t = load(demo_config_path()).telegram                  # the simulator's own chats: admins and routed
+        chats = list(dict.fromkeys([*t.admin_users, *(r.chat_id for r in t.routes)]))
+        hb = judge_heartbeats(outbox, sessions, chats, self.report_every_min * 60.0)
+        self.check("heartbeats reached the Telegram admins (mock)", hb.pop("ok"), hb,
+                   "one per chat in each session longer than the interval; none outside a session")
 
         rss = [s["rss_mb"] for s in self.samples]
         depths = [q["depth"] for q in self.queue_samples if q.get("depth") is not None]
