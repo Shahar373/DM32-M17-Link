@@ -93,13 +93,17 @@ def test_independent_builds_need_two_equal_records(tmp_path):
     assert not V.judge(V.compare(tmp_path))["pass"]
 
 
-def test_only_validation_branches_start_it_and_nothing_else_runs_there():
+TEMPORARY = {"fp31-validation.yml": "validation/fp31-*", "fp31-composite.yml": "validation/composite-*"}
+
+
+def test_a_temporary_branch_starts_its_own_workflow_and_nothing_else():
     wf = ROOT / ".github/workflows"
-    on = (wf / "fp31-validation.yml").read_text().split("\non:")[1].split("\npermissions:")[0]
-    assert re.findall(r"^\s+(\w+):", on, re.M) == ["push", "branches"] and '["validation/fp31-*"]' in on
+    for name, pattern in TEMPORARY.items():
+        on = (wf / name).read_text().split("\non:")[1].split("\npermissions:")[0]
+        assert re.findall(r"^\s+(\w+):", on, re.M) == ["push", "branches"] and f'["{pattern}"]' in on
     for f in wf.glob("*.yml"):
         on = f.read_text().split("\non:")[1].split("\njobs:")[0]
-        if f.name != "fp31-validation.yml" and "\n  push:" in on:
+        if f.name not in TEMPORARY and "\n  push:" in on:
             assert "!validation/**" in on or re.search(r"push:\n\s+branches: \[(feature|research)/", on), f.name
 
 

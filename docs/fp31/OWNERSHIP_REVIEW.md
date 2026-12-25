@@ -12,16 +12,16 @@ Tests: [`tests/fp31_integration`](../../tests/fp31_integration/test_ownership.py
 | Phase 10 gateway | yes | **its own only** | none | yes | integration |
 | Diagnostics `m17kiss.py`, `tnc_status.py` | yes, **new in this phase** | all known ones | none | yes | integration |
 | `m17link.lease.hold_port` | yes | one; the named ones too at S4 `0c8fda0c` | carries it | yes | both |
-| S2 CPS, direct and managed | yes | all known ones; managed: those the gateway names | carries and confirms it | yes | S2 `5a444a66` |
-| Studio, S2's version | yes | all known ones | none | yes | S2 `5a444a66` |
-| S1 updater, direct | yes | the ones it is given; by default **one** | none | yes | S1 `68babbfc` |
-| S1 updater, managed | **fails**: the gateway answers 422 (S1-1) | ignores the named ones (S1-2) | not carried | not reached | S1 `68babbfc` |
+| S2 CPS, direct and managed | yes | all known ones; managed: those the gateway names | carries and confirms it | yes | S2 `0afd59d5` |
+| Studio, S2's version | yes | all known ones | none | yes | S2 `0afd59d5` |
+| S1 updater, direct | yes | the ones it is given; by default **one** | none | yes | S1 `80938598` |
+| S1 updater, managed | yes; it failed at `68babbfc` | the named ones, but **leaves out one it cannot see** (S1-11) | carries and confirms it | yes | S1 `80938598` |
 | Legacy Studio, integration branch | **no** | none | none | does not apply | by reading |
 | SDK `data_only`, `webstatus`, `DataOnlySession`, `FileTransferSession` | **no**: they write into a port that another program holds | none | none | does not apply | all trees |
 | `st02.py` | **no** (X-23) | none | none | does not apply | by reading |
 
-"S1 … S4 heads together" is a local merge of `4c255c83`, S4 `0c8fda0c`, S3 `e700aa73`, S2 `5a444a66`, S1 `68babbfc`. It merges without a conflict and is not pushed.
-There, 25 tests pass and 2 fail. Both failures are expected: S1's managed hand-over, and the gate that wants the 14 scenarios.
+The branches of S1, S2 and S4 were tested together in a merge of `92c007d9`, S4 `ed4997a2`, S2 `0afd59d5` and S1 `80938598`. It merges without a conflict and was thrown away ([run 51691675447](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51691675447)).
+There, all ownership tests pass, with the managed hand-overs of S1 and S2 as real processes.
 
 ## Compatibility
 
@@ -38,7 +38,7 @@ There, 25 tests pass and 2 fail. Both failures are expected: S1's managed hand-o
 | OW-1 | S4 | the SDK's own commands and sessions open without a lock | take it in `SerialTransport` or in each command; then their entry leaves `OPEN` in the test | S1 merge |
 | OW-2 | S2 | Studio on the integration branch opens without a lock; S2's branch has the fix | S2's next package | S1 merge |
 | OW-3 | S4 | [S4-1](UPDATER_REVIEW.md#s4): folders not named on the integration branch. The test shows it as it is | S4's fix at `aa29b92e` | S1 merge |
-| OW-4 | S1 | S1-1 to S1-3, still so at `68babbfc` | [UPDATER_REVIEW](UPDATER_REVIEW.md#s1) | S1 merge |
+| OW-4 | S1 | S1-11, at `80938598` | [UPDATER_REVIEW](UPDATER_REVIEW.md#s1) | S1 merge |
 | OW-5 | S7 | `st02.py` | a lock before its next use; its kit pins stay valid until then | ST-02 on a computer with a gateway |
 | OW-6 | S7 | Phase 10 sets DTR and RTS inactive **after** opening, the SDK before. Whether this can key PTT for a moment is **not tested** | look at it before Phase 10 is used again | no |
 

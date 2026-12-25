@@ -30,7 +30,8 @@ is part of the image, so only the exact commit reproduces the hash (HEAD of this
 
 `commit`, `branch_requested`, `profile`, make variables, `upstream.lock` pins, toolchain version, application SHA-256 and size,
 flash/RAM/stack figures, `capabilities` expected, `compatible` (hardware, data-flash JEDEC, data formats), `built_by`,
-`reproduced` (second build equal: yes/no), `evidence`. The **application** artifact and the **device-specific merged image**
+`reproduced` (second build equal: yes/no), `evidence`. Optional: `expected_info` (GET_INFO fields that must match) and
+`get_info: false` (this firmware has no host interface, so an operator's word is the only evidence of its start). The **application** artifact and the **device-specific merged image**
 (with the codec taken from the user's own stock firmware) are different objects. Only the first may ever leave the machine.
 Merged images, codec material, backups and calibration stay local and out of git. `.gitignore` has no rule for `*.bin` or dumps;
 S1 keeps its working directory outside the repository.

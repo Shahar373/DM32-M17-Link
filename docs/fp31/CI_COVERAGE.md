@@ -56,15 +56,30 @@ therefore not carried through the firmware chain in CI.
 
 ## Runs of the integration branch
 
-Read on 2026-12-24, 23:34 UTC, job by job. Waiting, running and cancelled are **not** passed.
+Read on 2026-12-25, 00:26 UTC, job by job. Waiting, running and cancelled are **not** passed.
 
 | Commit | Workflow | Result |
 |---|---|---|
-| `60333a17` | `ci` [51680703940](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51680703940) | **not finished**: 6 of 17 jobs passed (`gateway`, `windows-apps`, `memory-and-docs`, `apps-arm64`, `storage`, `windows-msvc`), none failed. Skipped there: 5 in `windows-apps`, 11 in `memory-and-docs` |
-| `ff26f3b4` | `gateway-ci` 51680474869 | waiting |
+| `60333a17` | `ci` [51680703940](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51680703940) | **all 19 jobs passed**; skips below |
+| `92c007d9` | `system-integration` 51687298572, `fp3-kit` 51687298556 (10 parts), `hddata` 51687298593 | passed |
+| `92c007d9` | `sdr-modem` 51687298401 | passed, **and its job `gateway-integration` really did**: 71 run, none skipped, now against this commit's gateway |
+| `92c007d9` | `ci` 51687298509, `gateway-ci` 51687298384, `datavoice` 51687298495 | `datavoice` passed; `ci` running, 2 of 17 jobs passed, none failed; `gateway-ci` waiting |
+| `ff26f3b4` | `gateway-ci` 51680474869 | all 7 jobs passed; `gateway/tests` 1017 passed, 12 skipped, on x86-64 and arm64 |
 | `ff26f3b4`, `29f77959`, `02a594bc` | `ci` | cancelled, replaced by a newer push |
 | `29f77959` | `gateway-ci` 51680460728 | all 7 jobs passed; `gateway/tests` 1014 passed, 12 skipped, on x86-64 and arm64 |
 | `29f77959` | `sdr-modem` 51680460721 | shows success, but job `gateway-integration` **failed** (1 of 71): intermittent, a test race older than the merge ([evidence](s7/requests/001-s6-ack-race.md)). Nothing was reverted |
+
+Skipped in `ci` of `60333a17`:
+
+| Job | Skipped | Why |
+|---|---|---|
+| `windows-apps` | 5 | reason not printed |
+| `memory-and-docs` | 9 + 1 + 1 | the last: Playwright for Node is not installed; the others: reason not printed |
+| `system-integration` | 2, and 1 expected failure | G-10; the numbers are fixed by `guard.py` |
+| `messenger-ui` | 2 | the IMBE codec library is not built |
+| `windows-labs` | 26 + 1 | one needs a POSIX launcher; the others: reason not printed |
+| `linux` | 8 | FastAPI is not installed there (6; the `apps` jobs run them), Windows only (1), no RadioFoundry (1) |
+| `windows-validation` | 4 | reason not printed |
 
 Classes used for a red job: product regression, test regression, existing baseline failure, infrastructure, missing dependency, intermittent, superseded.
 

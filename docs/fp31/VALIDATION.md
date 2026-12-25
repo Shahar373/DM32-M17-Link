@@ -32,6 +32,12 @@ python tools/fp31/validate.py run lease --out results
 
 **The candidate is checked twice:** it must be on an FP3.1 branch, and in every job the checked-out commit must be the named one with a clean tree.
 
+## Unmerged commits together
+
+`tools/fp31/composite.py request BASE SHA [SHA…]` prints the push command for a branch `validation/composite-*`. There, [`fp31-composite.yml`](../../.github/workflows/fp31-composite.yml)
+merges the named commits in the runner and runs the 14 S1/S4 scenarios, S1's own suite and the port ownership tests. The merge is thrown away. Locally: `composite.py make`, with
+`M17LINK_RF_TOOL` set to the pinned flasher.
+
 ## Suites
 
 | Suite | What | Fails on |
@@ -60,6 +66,19 @@ The gateway ends with -15 after SIGTERM: uvicorn shuts down and then raises the 
 | lease, 3 rounds | pass | 16 tests, none skipped |
 | SDR, 30 minutes of signal | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
 
+The same three suites in CI, `60333a17`, 30 minutes, run [51683802685](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51683802685), GitHub runners:
+
+| Suite | Result | Measured |
+|---|---|---|
+| gateway | the job is **red**; judged again with today's harness: pass | see below the table; 1,803 s, killed and healthy after 0.72 s, nothing sent by itself, no gap in the events, 5.3 MB/h |
+| apps | pass | gateway 332, map 4,484, home 855 KB/h; no failed request |
+| lease | pass | 42 rounds, none skipped |
+| storage | pass | all campaigns, also with the address sanitizer |
+| SDR | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
+
+The red job failed one check alone, "clean end", because that branch had the older harness, which took -15 for an error (above). Its raw results were judged again with the current
+`validate.py`; it was not run again.
+
 ## Firmware builds
 
 BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equal images. Nothing was flashed and no image left the runner.
@@ -69,7 +88,7 @@ BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equa
 | `5ea1b0df`, installed | `m17link-fp3-full` | 764,152 | `b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be`, **equal to the recorded installed image** | [51682509151](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682509151) |
 | S3 `e700aa73` | `m17link-fp3-full` | 764,152 | `625cb36bf18f70cc8143ccabd5c66f25b0764f489a9440a290e87e8497050bee` | [51682516740](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682516740) |
 | S3 `e700aa73` | `m17link-dedicated` | 688,536 | `909e1558d873f626d4809261a760dd5439aa01c23ac05c0630dcece09d26ee78` | same |
-| S3 `e700aa73` | `m17link-engineering` | 713,576 | `a6a6896a800c93ba4f6c501a9216a35abcb8fd47dd4d8c29a114c7a3f45c41fb` | same; **second runner still waiting** at the time of writing, so only two images, from one runner |
+| S3 `e700aa73` | `m17link-engineering` | 713,576 | `a6a6896a800c93ba4f6c501a9216a35abcb8fd47dd4d8c29a114c7a3f45c41fb` | same |
 
 S3's profiles are candidates that S7 has not reviewed. That a build is reproducible says nothing about how it behaves on a radio.
 
