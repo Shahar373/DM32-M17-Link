@@ -5,6 +5,7 @@
     python tools/apps/m17link_apps.py install           isolated virtual environment, no administrator rights
     python tools/apps/m17link_apps.py studio            M17Link Studio (the start page manages the services)
     python tools/apps/m17link_apps.py radio-manager     the Hebrew radio manager and CPS (FP3.1; --demo = simulated)
+    python tools/apps/m17link_apps.py update            the firmware updater window (optional: the updater/ folder)
     python tools/apps/m17link_apps.py simulation        Studio with the integrated offline simulation started
     python tools/apps/m17link_apps.py simulation --headless --check     start, check, stop (no window; CI)
     python tools/apps/m17link_apps.py map               the Station Map (real receivers only) in the browser
@@ -31,7 +32,7 @@ import sys
 import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-APP_PATHS = ["gateway", "home_station", "sdr", "station_map", os.path.join("host", "sdk", "python"), "studio"]
+APP_PATHS = ["gateway", "home_station", "sdr", "station_map", os.path.join("host", "sdk", "python"), "studio", "updater"]
 for _p in reversed(APP_PATHS):
     _full = os.path.join(ROOT, _p)
     if _full not in sys.path:
@@ -40,8 +41,10 @@ for _p in reversed(APP_PATHS):
 REQUIREMENTS = ["gateway/requirements.txt", "station_map/requirements.txt", "home_station/requirements.txt",
                 "sdr/requirements.txt"]
 STUDIO_PACKAGES = ["PySide6"]
+UPDATER_PACKAGES = ["pyserial>=3.5"]                  # beside PySide6; the updater itself runs from the folder
+UPDATER_TOOL_COMMIT = "a8941a69a2bf0f6846bae4a0739b6e55ff9772f4"      # RadioFoundry, updater/m17link_updater/tool_pin.json
 RUNTIME_MODULES = ["fastapi", "uvicorn", "websockets"]
-NEEDS_VENV = {"studio", "radio-manager", "simulation", "map", "home", "diagnostics", "test", "support-report"}
+NEEDS_VENV = {"studio", "update", "radio-manager", "simulation", "map", "home", "diagnostics", "test", "support-report"}
 OK, WARN, FAIL = "OK", "WARN", "FAIL"
 
 
@@ -213,6 +216,8 @@ def cmd_install(a) -> int:
     steps.append(pip + src + reqs)
     if not a.no_studio:
         steps.append(pip + src + STUDIO_PACKAGES)
+    if has_updater():
+        steps.append(pip + src + UPDATER_PACKAGES)
     for s in steps:
         print("+ " + " ".join(f'"{x}"' if " " in x else x for x in s))
         if a.dry_run:
@@ -255,6 +260,27 @@ def cmd_radio_manager(a) -> int:
     args = [sys.executable, "-m", "m17link_studio.manager", "--window", a.window]
     args += (["--demo"] if a.demo else []) + (["--check"] if a.check else []) + (["--data", a.data] if a.data else [])
     return subprocess.run(args, env=child_env()).returncode
+
+
+def has_updater() -> bool:
+    return os.path.isfile(os.path.join(ROOT, "updater", "m17link_updater", "__main__.py"))
+
+
+def cmd_update(a) -> int:
+    """The firmware updater (optional part). This only opens its window: it identifies the radio, asks for approval
+    and checks the flashing tool itself. Nothing is downloaded here."""
+    if not has_updater():
+        print("The firmware updater is not part of this copy (no updater folder).")
+        return 2
+    missing = [m for m in ("PySide6", "serial") if not importable(m)]
+    if missing:
+        print(f"not installed: {', '.join(missing)} (run INSTALL)")
+        return 2
+    env = child_env()
+    if not env.get("M17LINK_RF_TOOL"):
+        print(f"M17LINK_RF_TOOL is not set: the updater needs a RadioFoundry checkout at commit {UPDATER_TOOL_COMMIT[:8]}"
+              " and will say so.")
+    return subprocess.run([sys.executable, "-m", "m17link_updater", "gui"], env=env).returncode
 
 
 def _manager(mode: str, language: str = "en"):
@@ -428,6 +454,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "simulation":
             p.add_argument("--headless", action="store_true", help="no Studio window")
         p.set_defaults(fn=fn)
+    sub.add_parser("update").set_defaults(fn=cmd_update)
     p = sub.add_parser("radio-manager")
     p.add_argument("--demo", action="store_true", help="simulated radios, separate data folder")
     p.add_argument("--check", action="store_true", help="start, check health, stop")
