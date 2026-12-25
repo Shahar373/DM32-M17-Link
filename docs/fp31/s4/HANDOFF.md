@@ -1,28 +1,26 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hand-off: Session 4 (Gateway operations)
 
-- **Branch and last code commit:** `feature/fp31-gateway-operations` @ `95d15a6c4c8c`; no PR (not asked for).
-- **Commits:** `8dfc806329752432421f5717d51344976c3c50b7` (Phase A, enabling; merge alone), `d27a8f9` (web), `255801e` (Telegram), `95d15a6` (consent and recovery).
-- **Done (HOST / SIMULATION):** extension points and lease ([EXTENSION_POINTS.md](EXTENSION_POINTS.md)); Hebrew, views,
-  operator status, Hebrew Telegram, consent before sending ([OPERATIONS.md](OPERATIONS.md)).
-- **Not done:**
-  - presence-triggered delayed delivery (FP3.3 by C14);
-  - automatic role on the radio and any other PTT priority behaviour (S3, hardware);
-  - `ptt_priority` as a stored setting (only the default `local` is reported);
-  - the SDK command-line tools that open a serial port still do not take `DeviceLock` (C3);
-  - Telegram does not re-check `allowed_users` for what is already queued.
-- **Tests** (cloud container, Python 3.13; CI uses 3.11/3.12):
-  - `cd gateway && python -m pytest -q tests -n 4 -m "not endurance"`: 1026 passed, **1 failed**, 12 skipped.
-    The failure is `test_oldsdr_tool.py::test_install_switch_and_roll_back`; it failed the same way at the baseline
-    `d3c3c17`. Cause not confirmed (the tool uses `systemctl --user`, which the container does not provide as on the Pi).
-  - `gateway/tests/browser/run.sh`: 52 passed.
-  - After Phase B: `tests/sdk` with `tests/gateway` 657 passed, 4 skipped; `tests/system` 50; `tests/datavoice` 161, 2 skipped;
-    `tests/fp31` 30.
-  - **Skipped:** the 12 need the pinned RadioFoundry tree or a built profile. Endurance, firmware builds and hardware: not run.
-- **Contracts:** `fp31-contracts` revision 1, additive only. `fp31.lease`, `fp31.role`, `fp31.linkmode`.
-- **Cross-session:** S1, S2, S6 use the router, web-feature and lease extension points; a new menu entry is engineering-only
-  unless it sets `normal: true`. S3 owns automatic role and PTT behaviour. S7:
-  [requests/001](requests/001-intermittent-lost-final-report.md); `STATUS.md` is S7's and was not edited.
-- **Hot files touched:** `core/gateway.py`, `core/messages.py`, `api/__init__.py`, `telegram/service.py`, `i18n/{he,en}.ts`.
-- **Hardware checks needed:** the checklist in [OPERATIONS.md](OPERATIONS.md).
-- **Next step:** S1/S2/S6 rebase on Phase A; merge order per INTEGRATION_PLAN (S4 first).
+- **Branch:** `feature/fp31-gateway-operations`, integration `60333a17` (contracts revision 2) merged. Last code commit `2580422`. No PR.
+- **Commits:** `8dfc806` enabling (merged by S7) · `d27a8f9` web · `255801e` Telegram · `95d15a6` consent · `16a5c55` alerts ·
+  `c050989` S1 · `e5a8f40` S6 · `c9f316e` packaging · `59b25b3` S2 · `f124ec9` matrix · `aa29b92` S4-1 · `f0a9cb1` S4-2 ·
+  `62e9061` S4-3 · `fb95023` S4-4 · `0c8fda0`, `2580422` contention tests and feature registration.
+- **Findings, registration, dependencies:** [INTEGRATION.md](INTEGRATION.md). Operator features: [OPERATIONS.md](OPERATIONS.md).
+- **Tests** (cloud container, Python 3.13; CI uses 3.11/3.12; HOST / SIMULATION):
+  - This branch, `gateway/tests` without endurance: 1046 passed, **1 failed**, 16 skipped. The failure is
+    `test_oldsdr_tool.py::test_install_switch_and_roll_back`, also failing at the baseline; cause not confirmed.
+  - `tests/fp31`, `tests/gateway`, `tests/sdk/test_lease_sidecar.py`: 148 passed.
+  - Browser: `tests.mjs` 52 passed; `hddata.mjs` passed; `live_audio.mjs` **failed once** in that run ("channel is busy"),
+    then passed 3 of 3 alone. Intermittent; not investigated further.
+  - Matrix, last full run (heads `68babbf`, `4825ca4`, `b127bc8`): none 47 passed 4 skipped; S1, S2, S6 alone 48 passed
+    3 skipped; web build passed in all five. All three: `tests/sdk` 553 (4 skipped), `tests/fp31_studio` 77 (4 skipped),
+    `tests/station_map` 176, `tests/sdr` 174 (1 skipped), `tests/fp31` 39; gateway suite 1121 passed, 3 failed
+    (`oldsdr`, S2's `..._refused_as_merged`, one S4 contention test).
+  - After fixing that S4 test and the web entries: the S4 tests with all three, 54 passed, 1 xfailed (S1's client); the
+    whole gateway suite with all three was **not** rerun.
+  - **Skipped:** tests that need the pinned RadioFoundry tree or a built profile. Endurance, firmware, hardware: not run.
+- **Contracts:** `fp31-contracts` revision 2; the gateway reports `contracts.fp31 = 2`.
+- **Hot files touched:** `core/gateway.py`, `core/messages.py`, `core/radio_lease.py`, `radio/dm32/__init__.py`,
+  `api/__init__.py`, `telegram/service.py`, `i18n/{he,en}.ts`, `host/sdk/python/pyproject.toml`.
+- **Hardware checks needed:** [OPERATIONS.md](OPERATIONS.md); also that a real CH340 close is seen by `/proc/self/fd`.
+- **Next step:** S7 reviews S4-1 to S4-4; S1 updates its client; S2 updates its expectation; then the S1/S4 host integration test.

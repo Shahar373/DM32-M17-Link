@@ -5,14 +5,14 @@
 #   docs/fp31/s4/matrix.sh S1_SHA S2_SHA S6_SHA
 set -uo pipefail
 S1=$1; S2=$2; S6=$3
-REPO=$(git rev-parse --show-toplevel); BASE=d3c3c1765c9409cd538b83d01c34d2c4c1d8a334
+REPO=$(git rev-parse --show-toplevel)
 TMP=$(mktemp -d); trap 'for d in "$TMP"/*; do git -C "$REPO" worktree remove --force "$d" 2>/dev/null; done; rm -rf "$TMP"' EXIT
 rc=0
 for combo in none S1 S2 S6 all; do
   d=$TMP/$combo
   git -C "$REPO" worktree add -q --detach "$d" HEAD || exit 1
   case $combo in none) set=;; all) set="$S1 $S2 $S6";; *) set=${!combo};; esac
-  for sha in $set; do git -C "$REPO" diff --binary $BASE "$sha" | git -C "$d" apply --whitespace=nowarn || exit 1; done
+  for sha in $set; do git -C "$REPO" diff --binary "$(git -C "$REPO" merge-base HEAD "$sha")" "$sha" | git -C "$d" apply --3way --whitespace=nowarn || exit 1; done
   cp -r "$REPO/gateway/frontend/node_modules" "$d/gateway/frontend/"
   [ -d "$REPO/build" ] && cp -r "$REPO/build" "$d/"
   export PYTHONPATH=$d/host/sdk/python:$d/updater:$d/gateway/vgw:$d/station_map:$d/sdr
@@ -25,7 +25,7 @@ for combo in none S1 S2 S6 all; do
     echo "== all: whole gateway suite"
     (cd "$d/gateway" && python -m pytest -q -p no:cacheprovider tests -n 4 -m "not endurance" 2>&1 | grep -E "^FAILED|passed" | tail -8)
     echo "== all: tests/sdk tests/fp31_studio tests/station_map tests/sdr"
-    for t in sdk fp31_studio station_map sdr; do (cd "$d" && echo "$t: $(python -m pytest -q -p no:cacheprovider tests/$t 2>&1 | tail -1)"); done
+    for t in sdk fp31_studio station_map sdr fp31; do (cd "$d" && echo "$t: $(python -m pytest -q -p no:cacheprovider tests/$t 2>&1 | tail -1)"); done
   fi
 done
 exit $rc
