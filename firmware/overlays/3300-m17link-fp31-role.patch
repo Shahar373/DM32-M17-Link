@@ -33,32 +33,33 @@
  #endif
 --- a/core/input/input_forward.h
 +++ b/core/input/input_forward.h
-@@ -9,4 +9,14 @@
+@@ -9,4 +9,15 @@
  // Forward raw edges to the radio; blocking PTT also blocks burst DOWN, but never either UP.
  void input_forward(const input_event_t *ev, bool ptt_blocked);
  
-+// DM32-M17-Link (overlay 3300): the operator's own PTT key comes before a computer on the cable. One line in input_task.c, so that its line
-+// numbers, which its assertions hold, and with them every image without the switch, stay as they were
++// DM32-M17-Link (overlay 3300): the radio's own keys, as scanned, before the injected ones are added: its PTT key comes before a computer on
++// the cable. One line in input_task.c, so that its line numbers, which its assertions hold, and with them every image without the switch, stay
++// as they were
 +#if CONFIG_M17LINK_ROLE_AUTO
-+void m17link_local_ptt(bool down);	// core/m17link/m17link_rf.c
-+#define INPUT_LOCAL_PTT(ev, source)	((ev)->action == ACT_PTT && (source) != INPUT_SRC_HOST && \
-+	((ev)->gesture == GESTURE_DOWN || (ev)->gesture == GESTURE_UP) ? m17link_local_ptt((ev)->gesture == GESTURE_DOWN) : (void)0)
++void m17link_local_keys(const keymap_entry_t *map, uint32_t keys);	// core/m17link/m17link_rf.c
++void m17link_injected_seen(uint32_t now_ms);				// core/radio/m17link_tx_guard.c
++#define INPUT_LOCAL_KEYS(map, keys, injected, now)	(m17link_local_keys((map), (keys)), (injected) ? m17link_injected_seen(now) : (void)0)
 +#else
-+#define INPUT_LOCAL_PTT(ev, source)	((void)0)
++#define INPUT_LOCAL_KEYS(map, keys, injected, now)	((void)0)
 +#endif
 +
  #endif
 --- a/core/input/input_task.c
 +++ b/core/input/input_task.c
-@@ -54,7 +54,7 @@ static volatile int32_t switch_hold = -1;	// input_switch_hold's zone, taken by
- 
- static void emit(const input_event_t *ev, void *ctx)
- {
--	(void)ctx;
-+	(void)ctx, INPUT_LOCAL_PTT(ev, last_source);
- 	if (ev->action == ACT_PTT && ev->gesture == GESTURE_DOWN) {
- 		// Every press is logged with where it came from: a transmission nobody asked for shows its cause
- 		ptt_downs++;
+@@ -146,7 +146,7 @@ static void input_task(void *arg)
+ 		if (board.input->position != NULL) {
+ 			switch_poll(now);
+ 		}
+-		raw_keys = keys;
++		raw_keys = keys; INPUT_LOCAL_KEYS(keymap_live, keys, inj_keys != 0 || ienc != 0, now);
+ 		enc_total += enc;
+ 		if ((keys != 0) || (enc != 0)) {
+ 			last_source = INPUT_SRC_KEYS; INPUT_TX_GUARD_SEEN(false, now);
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
 @@ -11825,3 +11825,83 @@ msgstr "שיוך לאזורים"

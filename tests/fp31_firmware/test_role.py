@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -93,18 +94,65 @@ def shown(sim, script):
 @needs_tree
 @needs_cc
 def test_only_the_radios_own_ptt_key_counts(tmp_path):
-    """HOST: the one line in the input task (overlay 3300): the radio's key, down and up; not a key injected over the link, no other key"""
+    """HOST: the real function, given the scan of the radio's own keys (overlay 3300): two samples agree, no other key, and an injected key
+    changes nothing: a release cannot be lost to one (S7's finding S3-2) and a real press beside a held injected PTT is seen"""
+    task = (TREE / "core/input/input_task.c").read_text()
+    a, b = task.index("INPUT_LOCAL_KEYS(keymap_live, keys, inj_keys != 0 || ienc != 0, now)"), task.index("keys | inj_keys")
+    assert "keys = board.input->scan()" in task[:a] and a < b and not re.search(r"\bkeys \|?= ", task[a:b])      # the scan alone, no injected bit
+    rf = (TREE / "core/m17link/m17link_rf.c").read_text()
+    fn = re.search(r"^void m17link_local_keys\(.*?^}\n", rf, re.S | re.M).group(0)
     c = tmp_path / "ptt.c"
-    c.write_text('#include <stdio.h>\n#include "input/input.h"\n#include "input/input_forward.h"\n'
-                 'void m17link_local_ptt(bool down) { printf(down ? "down " : "up "); }\n'
-                 'int main(void) { input_event_t e = { .action = ACT_PTT, .gesture = GESTURE_DOWN };\n'
-                 'INPUT_LOCAL_PTT(&e, INPUT_SRC_HOST); INPUT_LOCAL_PTT(&e, INPUT_SRC_KEYS); e.gesture = GESTURE_UP; INPUT_LOCAL_PTT(&e, INPUT_SRC_KEYS);\n'
-                 'e.action = ACT_MONITOR; INPUT_LOCAL_PTT(&e, INPUT_SRC_KEYS); return 0; }\n')
+    c.write_text('#include <stdio.h>\n#include "input/input.h"\n#include "input/input_forward.h"\n#include "input/input_engine.h"\n'
+                 'static bool ptt_down;\nstatic void m17link_local_ptt(bool d) { ptt_down = d; printf(d ? "down " : "up "); }\n' + fn +
+                 'int main(void) { static const keymap_entry_t map[INPUT_KEYS_MAX] = { { .bit = 3, .short_action = ACT_MONITOR },\n'
+                 '{ .bit = 5, .short_action = ACT_PTT, .raw_edges = true } };\n'
+                 'const uint32_t scan[] = { 0, 1u << 3, 1u << 3, 0, 0, 1u << 5, 0, 1u << 5, 1u << 5, 1u << 5, 0, 1u << 5, 0, 0, 0 };\n'
+                 'for (unsigned i = 0; i < sizeof scan / sizeof *scan; i++) { printf("%u:", i); m17link_local_keys(map, scan[i]); } return 0; }\n')
     out = tmp_path / "ptt"
     r = subprocess.run([CC, "-std=gnu11", "-DCONFIG_M17LINK_ROLE_AUTO=1", "-I", str(TREE / "core"), "-I", str(TREE / "hal"), "-o", str(out), str(c)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-2000:]
-    assert subprocess.run([str(out)], capture_output=True, text=True).stdout == "down up "
+    said = subprocess.run([str(out)], capture_output=True, text=True).stdout
+    assert said == "0:1:2:3:4:5:6:7:8:down 9:10:11:12:13:up 14:"
+
+
+@needs_tree
+@needs_cc
+def test_a_question_to_transmit_is_answered_by_the_operator_alone(tmp_path):
+    """HOST: the real TX guard: the OK counts only if nothing was injected since the question, nor shortly before it (keys that still waited)"""
+    c = tmp_path / "ask.c"
+    c.write_text('''#include <stdio.h>
+#include "radio/m17link_tx_guard.h"
+#include "input/input.h"
+static uint32_t now, held; static input_source_t src = INPUT_SRC_KEYS;
+uint32_t hal_millis(void) { return now; }
+input_source_t input_last_source(void) { return src; }
+uint32_t input_injected_keys(void) { return held; }
+static void own(void) { src = INPUT_SRC_KEYS; m17link_input_seen(false, now); }
+static void inj(void) { src = INPUT_SRC_HOST; m17link_input_seen(true, now); }
+#define SAY(asked) printf("%d", m17link_local_answer(asked))
+int main(void)
+{
+	now = 50; own(); SAY(0);					// 1: nothing was ever injected
+	now = 100000; inj(); SAY(100000);				// 0: the injected OK itself
+	now = 100500; own(); SAY(100000);				// 0: moved the highlight, then the operator's OK
+	now = 105000; own(); SAY(104000);				// 0: injected 4 s before the question
+	now = 111000; own(); SAY(110001);				// 1: more than 10 s before it
+	now = 111500; m17link_injected_seen(now); own(); SAY(110001);	// 0: a step in the same scan as the operator's key
+	now = 200000; held = 1; own(); SAY(199000);			// 0: an injected key is still down
+	held = 0; SAY(199000);						// 1
+	now = 0xFFFFFF00u; inj(); now = 0x100; own(); SAY(0x80);	// 0: the clock wraps in between
+	now = 0x4000; own(); SAY(0x3000);				// 1
+	return 0;
+}
+''')
+    out = tmp_path / "ask"
+    r = subprocess.run([CC, "-std=gnu11", "-DRFOUNDRY_CONFIG_H", "-DCONFIG_M17LINK_ROLE_AUTO=1", "-DCONFIG_M17LINK_TX_GUARD=1", "-I", str(TREE / "core"), "-I", str(TREE / "hal"),
+                        "-o", str(out), str(c), str(TREE / "core/radio/m17link_tx_guard.c")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert subprocess.run([str(out)], capture_output=True, text=True).stdout == "1000100101"
+    rf = (TREE / "core/m17link/m17link_rf.c").read_text()
+    assert "m17link_host_confirm(allow && m17link_local_answer(arm_ask_ms))" in rf
 
 
 @needs_tree

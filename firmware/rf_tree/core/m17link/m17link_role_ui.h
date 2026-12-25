@@ -30,7 +30,7 @@ typedef struct {
 	uint8_t policy, why;	// M17L_POLICY_*, M17L_ROLEWHY_*
 } m17r_auto_t;
 void m17r_svc_auto(m17r_auto_t *out);
-void m17link_local_ptt(bool down);	// input task, INPUT_LOCAL_PTT (input/input_forward.h): the radio's own PTT key
+void m17link_local_ptt(bool down);	// the radio's own PTT key, from m17link_local_keys (input/input_forward.h)
 
 // The settings record holds a role (0 Handheld, 1 Gateway, 2 PC), as FP3 reads it. Only a choice made by hand is kept: a Gateway that
 // came by itself is Automatic, and Automatic is what 0 means at the next start. So Standalone lasts until the radio is turned off
