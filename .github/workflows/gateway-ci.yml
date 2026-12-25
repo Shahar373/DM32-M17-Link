@@ -100,9 +100,16 @@ jobs:
           python -m m17link_vgw check-config --config gateway/vgw/m17link_vgw/config/demo.toml > /dev/null
       - name: Phase 10 gateway suite still passes (the vehicle gateway reuses its DM32 adapter)
         run: python -m pytest -q tests/gateway
-      - name: "FP3.1: one program at a time on the radio's port (real processes, a pseudo-terminal as the cable); a skip is a failure"
+      - name: The pinned flasher for the updater scenarios (it only drives its own simulated radio)
+        run: |
+          rev=$(python -c 'import json;print(json.load(open("updater/m17link_updater/tool_pin.json"))["commit"])')
+          git init -q "$RUNNER_TEMP/rf"
+          git -C "$RUNNER_TEMP/rf" fetch -q --depth 1 https://github.com/RadioFoundry/RadioFoundry "$rev"
+          git -C "$RUNNER_TEMP/rf" checkout -q FETCH_HEAD
+          echo "M17LINK_RF_TOOL=$RUNNER_TEMP/rf" >> "$GITHUB_ENV"
+      - name: "FP3.1: the 17 updater scenarios, and one program at a time on the radio's port (real processes, a pseudo-terminal as the cable); a skip is a failure"
         env:
-          FP31_EXPECT: lease,phase10,diagnostics,cps,studio
+          FP31_EXPECT: lease,phase10,diagnostics,cps,studio,updater
         run: |
           set -o pipefail
           pip install -q pyserial

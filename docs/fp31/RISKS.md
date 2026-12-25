@@ -24,12 +24,12 @@
 | X-17 | "Under 180 s" not reachable at 115200 except for application-only updates | M | measure; do not drop read-back | S1 |
 | X-18 | A simulation result read as an RF or range claim | M | evidence labels ([TEST_MATRIX](TEST_MATRIX.md)) | all |
 | X-19 | Review tests live only on a side branch (ST-02 is integrated since Phase 1) | L | take them when their area is touched | S7 |
-| X-20 | Codec material, dumps or merged images committed by mistake; `.gitignore` has no `*.bin` rule | H | work outside the repository; S7 adds ignore rules in integration | all, S7 |
+| X-20 | Codec material, dumps or merged images committed by mistake; `.gitignore` refuses `*.bin` since the updater's merge | H | work outside the repository | all, S7 |
 | X-21 | Automatic role switching from a cable or a stale session | H | C5 evidence rules; lose evidence → handheld, permission dropped | S4, S3 |
 | X-22 | Endurance and reproducibility workflows cannot start from this branch | — | **closed** for FP3.1 by [VALIDATION](VALIDATION.md) | S7 |
 | X-23 | `st02.py` opens the serial port without the `DeviceLock` (C3): on Linux a gateway could hold the same line | M | run it only on the Windows PC as documented, cable not on the Pi; a lock is added if the program is ever changed | S7 |
-| X-24 | Two programs on the radio's port during a firmware write: the updater locks elsewhere, or a Phase 10 gateway wakes up | **H** | C3 rules 3 and 4; findings [S1-11, S4-1](UPDATER_REVIEW.md); tests I-4 to I-7, I-13 | S1, S4 |
-| X-25 | An update shown as successful although nobody saw the radio start | **H** | facts of C7; S1-4; test I-9 | S1 |
+| X-24 | Two programs on the radio's port during a firmware write: the updater locks elsewhere, or a Phase 10 gateway wakes up | **H** | **handled in software**: C3 rules 3 and 4, gates I-4 to I-7, I-13, I-15; folder rights on a real Pi are not tested | S1, S4 |
+| X-25 | An update shown as successful although nobody saw the radio start | **H** | **handled in software**: facts of C7, gates I-9, I-16, I-17; not seen on a radio | S1 |
 | X-26 | SDK commands open the radio's port without the lock and can write into a firmware write | – | **closed**: OW-1, `37bbd3e2`. A user who may not lock in a gateway's folder can no longer open a port there; the group and folder rights on a Pi are **not tested** | S4 |
 | X-27 | The gateway works on a developer's Python 3.13 and does not start on the Pi's 3.11 | M | S4-5; syntax check with 3.11 in CI | S4, S7 |
 | X-28 | A profile that nobody builds locally stops building (S3-1) | M | **handled**: S3-1 fixed at its cause; S3's workflow builds all profiles, and a host test makes the language tables of each | S3, S7 |
