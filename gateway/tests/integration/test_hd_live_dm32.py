@@ -249,6 +249,21 @@ def test_no_other_codec_takes_its_place(rig, codec, monkeypatch):
         assert gw.backend.live_radio.stats["begins"] == 0
 
 
+class SteadyClock:
+    """The simulated radio's time, in small steps: a runner that stops the process for longer than the radio's buffer holds
+    does not move the radio ahead of the gateway, which would make it fill in silence."""
+    STEP = .02
+
+    def __init__(self):
+        self.real = self.now = time.monotonic()
+
+    def __call__(self):
+        real = time.monotonic()
+        self.now += min(real - self.real, self.STEP)
+        self.real = real
+        return self.now
+
+
 def test_a_recorded_message_goes_out_as_hd_live(rig, codec):
     import numpy as np
 
@@ -257,6 +272,7 @@ def test_a_recorded_message_goes_out_as_hd_live(rig, codec):
     with TestClient(app) as c:
         ready(gw, c)
         gw.backend.live_radio.echo = False
+        gw.backend.live_radio.clock = SteadyClock()
         sim(c, "hd_mode", "hd_data")
         wait_until(lambda: gw.backend.hdvoice.state_problem() == "radio_mode", what="the radio's new mode", timeout=15)
         r = c.post("/api/v1/voice", data={"station": "4X1ABC"}, files={"audio": ("a.wav", wav_bytes(np.arange(16000, dtype=np.int16)))})
