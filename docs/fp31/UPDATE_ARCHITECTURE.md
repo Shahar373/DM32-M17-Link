@@ -116,6 +116,8 @@ files on both sides (the gateway holds its lock too). Only the radio is simulate
 | I-12 | a message is queued before the update | held afterwards, not sent |
 | I-13 | a Phase 10 gateway's lock directory exists | locked during the whole job |
 | I-14 | the update router | mounted by `build(ctx)`, `GET /features` says available; viewer refused; CSRF; audit |
+| I-15 | a folder in `lock_dir` or `extra_lock_dirs` is a file, unreachable, a broken link, refuses files, or is held | ABORTED before a port is opened; no lock kept; the error names the folder |
+| I-16 | the cable is lost while writing | UNKNOWN, `recovery_required`, `next: recover`, `gateway_next: wait_for_radio`; the gateway stays off; no routine update until a recovery |
 
 **Deliberate physical interruption while firmware is written stays deferred** (coordinator). The cut cable and the killed process are simulated only. S1's physical step U-8 is not to be run.
 

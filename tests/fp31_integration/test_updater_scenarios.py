@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The 14 mandatory scenarios of S1 and S4 together (docs/fp31/UPDATE_ARCHITECTURE.md): S1's updater, S4's gateway, real HTTP, real locks.
+"""The mandatory scenarios of S1 and S4 together (docs/fp31/UPDATE_ARCHITECTURE.md): S1's updater, S4's gateway, real HTTP, real locks.
 
 SIMULATION. The updater's radio is the pinned flasher's simulated one, the gateway's radio is its own simulated one, and GET_INFO is answered by a function:
 no simulator is both. The bench is S1's (tests/fp31_updater); the expectations are S7's. Collected only where the updater is (conftest.py).
@@ -40,8 +40,10 @@ def b(tmp_path, monkeypatch):
 
 
 def is_case(job, name):
-    """All facts, the state and the next step as in update_outcomes.json"""
+    """All facts, the state, the next step and the two answers of revision 3 as in update_outcomes.json"""
     c = CASES[name]
+    told = job.data()
+    assert (told.get("firmware_installed"), told.get("gateway_next")) == (c["firmware_installed"], c["gateway_next"]), "contracts revision 3 (S1-12)"
     assert {k: job.facts[k] for k in c["facts"]} == c["facts"] and (job.state, job.next) == (c["state"], c["next"]), job.data()
 
 
@@ -263,14 +265,56 @@ def test_i13_the_phase_10_folder_is_locked_all_the_time(b):
     assert len(seen) > 10 and set(seen) == {"m17link-updater"}
 
 
-def test_a_named_folder_that_cannot_be_locked_ends_the_job(b, tmp_path):
-    """C3, rule 3: a folder that cannot be locked counts as held. Not being able to see it is no proof that nobody is there (S1-11)."""
-    (tmp_path / "file").write_text("")
-    answers(b, lambda path, a: json.dumps(dict(a, extra_lock_dirs=a["extra_lock_dirs"] + [str(tmp_path / "file" / "run")])).encode()
-            if a and path.endswith("/release") else None)
+def bad_folder(tmp_path, kind):
+    """A folder that the gateway names and that this process cannot lock. The container and CI may run as root, so no mode bits."""
+    if kind == "is a file":
+        (tmp_path / "file").write_text("")
+        return str(tmp_path / "file")
+    if kind == "cannot be reached":
+        (tmp_path / "file").write_text("")
+        return str(tmp_path / "file" / "run")
+    if kind == "is a broken link":
+        (tmp_path / "link").symlink_to(tmp_path / "file" / "nowhere")
+        (tmp_path / "file").write_text("")
+        return str(tmp_path / "link")
+    if kind == "exists but refuses files":
+        return "/sys/kernel"                                    # a real folder in which nobody can make a file, root included
+    return str(tmp_path / "held")
+
+
+@pytest.mark.parametrize("which", ["lock_dir", "extra_lock_dirs"])
+@pytest.mark.parametrize("kind", ["is a file", "cannot be reached", "is a broken link", "exists but refuses files", "is held"])
+def test_i15_a_required_folder_that_cannot_be_locked(b, tmp_path, which, kind):
+    """C3, rule 3: every folder that the gateway names is required. One that cannot be locked counts as held: the updater refuses
+    before it opens or writes, keeps no lock, and says which folder. Not being able to look is no proof that nobody is there (S1-11)."""
+    folder, other = bad_folder(tmp_path, kind), None
+    if kind == "is held":
+        other = DeviceLock(folder, key_for(PORT), "phase-10-gateway").acquire()
+    named = (lambda a: {"lock_dir": folder}) if which == "lock_dir" else (lambda a: {"extra_lock_dirs": a["extra_lock_dirs"] + [folder]})
+    answers(b, lambda path, a: json.dumps(dict(a, **named(a))).encode() if a and path.startswith("/radio/lease") else None)
     before = dict(b.w.radio.images)
     b.start()
-    untouched(b, b.finish(), before)
+    job = b.finish()
+    untouched(b, job, before)
+    assert folder in job.error["detail"], job.error             # an operator can find it
+    if other:
+        assert s1.locked(folder)["owner"] == "phase-10-gateway"
+        other.release()
+
+
+def test_i16_recovery_required_is_said_and_ends_with_a_recovery(b):
+    b.w.radio.fault = (WRITE, 2, "unplugged")
+    b.start()
+    is_case(b.finish(), "the cable was lost while writing (simulated)")
+    b.stays_off()                                               # the gateway does not take a half-written radio back
+    b.w.radio.fault = None
+    b.start()
+    job = b.finish()
+    assert (job.state, job.error["code"]) == ("ABORTED", "unresolved_job")       # no routine update over it
+    b.start("recover")
+    job = b.finish()
+    assert (job.state, job.facts["recovery_required"], job.facts["flash"]) == ("DONE", False, "verified"), job.data()
+    b.gateway_back()
 
 
 def test_i14_the_router(b, tmp_path, monkeypatch):
