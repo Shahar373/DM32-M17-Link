@@ -100,7 +100,7 @@ async def test_b_forward_hebrew_text_telegram_service_to_handheld(tmp_path, need
         assert await until(lambda: any(m["state"] == "ACKNOWLEDGED" for m in r.gw.messages.list(direction="out")), 30, 0.1)
         assert [t for t, _ in r.field.inbox()] == [HE_OUT]
         sent = [s.get("text", "") for s in r.tg.sent if s["chat_id"] == CHAT]
-        assert any("acknowledged" in x for x in sent)                              # the Telegram user is told it was acknowledged
+        assert any("אושרה על ידי התחנה" in x for x in sent)                          # the Telegram user is told it was acknowledged
         assert len([1 for _, t, d in r.air_out if t == 0 and d[:1] == b"\xd1"]) >= 1
         assert op.confirms >= 1                                                    # the operator's keypad confirmation was needed
         matrix("B", "Telegram -> handheld", "Hebrew text", "PASS (SIMULATION)", B_TEXT)
