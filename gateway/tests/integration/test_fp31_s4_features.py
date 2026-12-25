@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import importlib.util
 import os
+import time
 import subprocess
 import sys
 
@@ -131,8 +132,12 @@ def test_lab_in_the_gateway_records_what_the_gateway_hears(sim_app):
         exp = c.post(f"{a}/experiments", json={"name": "drive"}, headers=h).json()["id"]
         assert c.post(f"{a}/experiments/{exp}/record", headers=h).status_code == 200
         c.portal.call(gw.bus.publish, "radio.rx", {"src": "4X1ABC", "signal": {"rssi_dbm": -90, "snr_db": 12.0}})
-        rows = {e["id"]: e for e in c.get(f"{a}/experiments").json()["experiments"]}
-        assert rows[exp]["records"] == 1
+        def stored():                                              # the laboratory writes on a thread of its own
+            return {e["id"]: e for e in c.get(f"{a}/experiments").json()["experiments"]}[exp]["records"]
+        end = time.monotonic() + 10
+        while stored() == 0 and time.monotonic() < end:
+            time.sleep(0.02)
+        assert stored() == 1
         assert c.get(f"{a}/experiments/{exp}/summary").json()["categories"] == ["SIMULATION"]
         assert c.post(f"{a}/experiments/{exp}/record?on=false", headers=h).status_code == 200
         assert any(e["kind"] == "audit" for e in c.get("/api/v1/diagnostics").json()["events"])
