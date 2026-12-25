@@ -57,8 +57,8 @@ METRICS: dict[str, tuple[str, tuple, Optional[float], Optional[float]]] = {
     "fer": ("ratio", (MEASURED, ESTIMATED, DERIVED), 0.0, 1.0),
     "ber": ("ratio", (MEASURED,), 0.0, 1.0),          # only with a known test pattern (source "bert")
     "fec_corrected": ("bits", (MEASURED, DERIVED), 0.0, None),     # not BER
-    "crc_fail": ("count", (MEASURED,), 0.0, None),
-    "sync_loss": ("count", (MEASURED,), 0.0, None),
+    "crc_fail": ("count", (MEASURED, DERIVED), 0.0, None),
+    "sync_loss": ("count", (MEASURED, DERIVED), 0.0, None),
     "frames_expected": ("frames", (MEASURED, DERIVED), 0.0, None),
     "frames_received": ("frames", (MEASURED,), 0.0, None),
     "frame_loss": ("ratio", (MEASURED, DERIVED), 0.0, 1.0),

@@ -10,7 +10,7 @@ import uuid
 from pathlib import Path
 from typing import Callable, Optional
 
-from m17link.telemetry import fieldplan, labexport, labstats, labsynth, posassoc, reconcile, report, s5import
+from m17link.telemetry import counterdelta, fieldplan, labexport, labstats, labsynth, posassoc, reconcile, report, s5import
 from m17link.telemetry import measure as M
 from m17link.telemetry.geo import bearing_deg, cardinal, distance_m
 
@@ -153,7 +153,7 @@ class LabService:
         if metric not in M.METRICS:
             raise LabError("bad_metric", "unknown metric")
         pts, kinds, unavailable = [], set(), 0
-        for r in self._all(exp_id, since=since, until=until, link=link):
+        for r in self._deltas(exp_id, since, until, link):
             m = r.get(metric, direction)
             if m is None:
                 continue
@@ -165,9 +165,15 @@ class LabService:
                 "kinds": sorted(kinds), "unavailable": unavailable, "samples": len(pts),
                 "points": labstats.bucket_series(pts, max(10, min(int(buckets), 1000)))}
 
+    def _deltas(self, exp_id: str, since=None, until=None, link=None) -> list:
+        """Running totals as deltas. Computed before the time window is applied, so a window keeps its baseline."""
+        rs = counterdelta.as_deltas(self._all(exp_id, link=link))
+        return [r for r in rs if (since is None or r.utc >= since) and (until is None or r.utc <= until)]
+
     def events(self, exp_id: str, *, types=("mode", "sync_loss", "crc_fail", "marker", "message"), since=None,
                until=None, limit: int = 500) -> dict:
-        rs = self._all(exp_id, since=since, until=until)
+        rs = self._deltas(exp_id, since, until)
+        replay_skipped = counterdelta.replayed_copies(rs)
         out, mode = [], {}
         for r in rs:
             if r.mode_effective and r.link != M.UNKNOWN_LINK:
@@ -180,15 +186,15 @@ class LabService:
                             "latency_s": r.delivery.latency_s, "key": r.delivery.message_key})
             elif r.type == "marker":
                 out.append({"utc": r.utc, "type": "marker", "link": r.link, "note": r.note})
-            for name in ("sync_loss", "crc_fail"):
+            for name in () if replay_skipped and r.source == "replay" else ("sync_loss", "crc_fail"):
                 v = r.value(name)
                 if v:
-                    out.append({"utc": r.utc, "type": name, "link": r.link, "count": v})
+                    out.append({"utc": r.utc, "type": name, "link": r.link, "count": v, "source": r.source})
         for e in labstats.recovery_events(rs):
             out.append({"utc": e["recovered_at"], "type": "recovery", "link": e["link"],
                         "duration_s": e["duration_s"], "basis": e["basis"]})
         out = sorted((e for e in out if e["type"] in types or e["type"] == "recovery"), key=lambda e: e["utc"])
-        return {"total": len(out), "events": out[-max(1, min(limit, 5000)):]}
+        return {"total": len(out), "events": out[-max(1, min(limit, 5000)):], "replay_not_counted": replay_skipped}
 
     def map(self, exp_id: str, *, metric: str = "frame_loss", link: str = M.A_TO_B, since=None, until=None,
             mobile: str = "A", profile: Optional[str] = None, max_uncertainty_m: Optional[float] = None,
@@ -203,7 +209,7 @@ class LabService:
             raise LabError("bad_confidence", "confidence: observed, interpolated, estimated")
         exp = self.store.get(exp_id)
         policy = self._policy(exp, profile, max_uncertainty_m)
-        rs = self._all(exp_id, since=since, until=until)
+        rs = self._deltas(exp_id, since, until)
         now = self.clock()
         locate = self._locator(rs, policy, mobile)
         routes: dict = {"A": [], "B": []}
@@ -379,7 +385,7 @@ class LabService:
                                  allow_location=self.allow_location)
 
     def export(self, exp_id: str, fmt: str, include_positions: bool, since=None, until=None) -> tuple[str, str]:
-        rs = self._all(exp_id, since=since, until=until)
+        rs = self._all(exp_id, since=since, until=until)          # the raw totals are the evidence
         kw = {"include_positions": include_positions, "allow_location": self.allow_location}
         if fmt == "csv":
             return labexport.to_csv(rs, **kw), "text/csv; charset=utf-8"
