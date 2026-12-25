@@ -44,6 +44,26 @@ def installed_dirs():
     return [PHASE10_LOCK_DIR] if os.name == "posix" else []
 
 
+def _present(directory):
+    """False only when the directory certainly does not exist: a broken link on the way to it is not "not there"."""
+    try:
+        os.stat(directory)
+    except FileNotFoundError:
+        p = os.path.abspath(directory)
+        while not os.path.lexists(p) and os.path.dirname(p) != p:
+            p = os.path.dirname(p)
+        return os.path.islink(p)
+    except OSError:
+        pass
+    return True
+
+
+try:
+    from m17link.portlock import present as _present       # the shared rule, where the SDK has it (S4)
+except ImportError:
+    pass
+
+
 def _folders(required, optional=()):
     """The directories that must be locked, once each (C3 rule 3: one that cannot be locked counts as held, so none is
     ever left out because it cannot be looked into). ``required``: named by the gateway, must be there. ``optional``: known
@@ -55,7 +75,7 @@ def _folders(required, optional=()):
         try:
             mode = os.stat(d).st_mode
         except FileNotFoundError:
-            if may_be_absent:
+            if may_be_absent and not _present(d):
                 continue
             raise UpdateError("lock_folder_unusable", f"{d}: it does not exist on this computer", retryable=True)
         except OSError as e:
@@ -93,7 +113,9 @@ class _Held:
                 ctx.__enter__()
             except devlock.DeviceBusy as e:
                 self.drop()
-                raise UpdateError("port_busy", str(e), retryable=True)
+                # S4's hold_port says "busy" for a folder it cannot lock too; only a holder is another program
+                holder = type(e) is devlock.DeviceBusy or isinstance(e.__context__, devlock.DeviceBusy)
+                raise UpdateError("port_busy" if holder else "lock_folder_unusable", str(e), retryable=True)
             except OSError as e:
                 self.drop()
                 raise UpdateError("lock_folder_unusable", f"{d}: {type(e).__name__}: {e.strerror or e}", retryable=True)

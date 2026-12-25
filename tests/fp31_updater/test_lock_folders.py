@@ -79,6 +79,19 @@ def test_the_phase_10_folder_is_locked_without_being_named(tmp_path, monkeypatch
         assert owner(phase10) is None
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX symbolic links")
+@pytest.mark.parametrize("below", [False, True])
+def test_a_broken_link_is_not_a_folder_that_is_not_there(tmp_path, below):
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path / "not-mounted")
+    folder = str(link / "run" if below else link)
+    m = Model(tmp_path / "locks")
+    for managed in (lease.LocalLease(str(tmp_path / "mine"), [folder]),
+                    lease.GatewayLease(m, str(tmp_path / "data"), [folder])):
+        assert folder in refused(managed).detail
+    assert owner(tmp_path / "mine") is None and owner(m.dir) is None and not (tmp_path / "not-mounted").exists()
+
+
 LEGACY = """
 import sys
 from m17link import devlock
@@ -176,7 +189,7 @@ def test_permission_failures(what):
                 return [e.code, e.detail, m.state_, owner(first), owner(m.dir)]
             return ["taken"]
         out = unprivileged(attempt)
-        assert out[0] == "lock_folder_unusable" and folder in out[1] and "PermissionError" in out[1], out
+        assert out[0] == "lock_folder_unusable" and folder in out[1] and "Permission denied" in out[1], out
         assert out[2:] == ["gateway", None, None]          # given back, and the locks already taken are free
     finally:
         os.chmod(parent, 0o777)

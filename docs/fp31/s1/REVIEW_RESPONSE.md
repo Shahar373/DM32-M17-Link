@@ -1,6 +1,18 @@
 <!-- SPDX-License-Identifier: MIT -->
 # S1's answer to UPDATER_REVIEW
 
+## S1-13 and S1-14, found by S7 on S4's locking package (2026-12-25)
+
+| Finding | Status | What, and the evidence |
+|---|---|---|
+| S1-13 a folder that cannot be locked was reported as "another program has the port" | FIXED AND TESTED | only a real holder is `port_busy`; `test_permission_failures`, `test_a_competing_phase_10_gateway` |
+| S1-14 a broken link was taken for a folder that is not there | FIXED AND TESTED | `m17link.portlock.present` where the SDK has it, the same rule here until it does; `test_a_broken_link_is_not_a_folder_that_is_not_there` |
+
+On integration `37bbd3e2` with S1's folders laid over it (throwaway checkout, not merged into this branch):
+`tests/fp31_integration` 80 passed; `tests/fp31` 66 passed; `tests/fp31_updater` 232 passed, 2 skipped (Qt window: no
+PySide6 there; "today's gateway is refused": needs a gateway that reports 1). On this branch: 233 passed, 1 skipped (Qt
+window); `test_controller.py` with PySide6: 18 passed.
+
 ## Contracts revision 3: S1-11 and S1-12 (2026-12-25)
 
 HOST / SIMULATION only. `1c8de324` is merged (`a249044`).
