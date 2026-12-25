@@ -7,15 +7,20 @@
 //   cps:cut        it goes silent   cps:poll   the radio notices a window that has closed under it
 #if CONFIG_M17LINK_CPS_GATE
 #include "m17link/m17link_gate_ui.h"
+#include "radio/m17link_tx_guard.h"
 
-static uint32_t gate_host_n;
-bool m17link_local_input(void) { return ui_svc_m17link_local(); }
-uint32_t m17link_host_input_count(void) { return gate_host_n; }
+static uint32_t gate_key_ms;
+static bool gate_key;
+bool m17link_local_answer(uint32_t asked_ms)	// as in radio/m17link_tx_guard.c
+{
+	uint32_t now = hal_millis();
+	return ui_svc_m17link_local() && (!gate_key || now - gate_key_ms > now - asked_ms + M17LINK_QUIET_MS);
+}
 
 static bool gate_token(const char *t, const char *arg)
 {
 	if (strcmp(t, "gate") == 0) { m17w_open(); return true; }
-	if (strcmp(t, "hostkey") == 0) { gate_host_n++; return true; }
+	if (strcmp(t, "hostkey") == 0) { gate_key = true; gate_key_ms = hal_millis(); return true; }
 	if (strcmp(t, "cps") != 0 || arg == NULL)
 		return false;
 	if (strcmp(arg, "begin") == 0) {

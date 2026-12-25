@@ -6,6 +6,7 @@
 #include "m17link/m17link_prefs.h"
 #if CONFIG_M17LINK_FP21
 #include <string.h>
+#include "cps/cps_gate.h"	// CPS_GATE_OWN
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
 #include "storage/storage.h"
@@ -73,7 +74,7 @@ bool m17l_prefs_port_write(const uint8_t *buf, size_t len)
 	memcpy(kv.buf, buf, len);
 	kv.n = (uint8_t)len;
 	kv.pending = true;
-	if (!storage_job_post(write_job, NULL)) {
+	if (!storage_job_post(write_job, CPS_GATE_OWN)) {
 		kv.pending = false;
 		return false;
 	}

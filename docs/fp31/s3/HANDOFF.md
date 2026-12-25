@@ -36,10 +36,11 @@ its commit's time:
 | Dedicated | `e7317bb1cbf2ddd12cbd80a2213196db395b6ea556fc9316ff9543bb6777987a` | 688,536 | 170,696 | 1,148 |
 | **Prototype** `m17link-dedicated-gate`, never for a radio | `f192d1ea827a67bc483d8635c17aa3d08708f56c19600e812556903b390ac803` | 691,000 | 170,736 | 1,148 |
 
-After these builds, S7's finding S3-2 was fixed: "PTT held" could stay on when a key injected over the cable was released last. It changes Engineering,
-Dedicated and the prototype, not FP3 Full. Flash and RAM are the same; the input task has 4 bytes more stack (396).
+These builds are older than the section on S7's review below, which has the current sizes.
 
 The rebuilt FP3 Full is the installed image, byte for byte. Its profile gives the same bytes from this branch's sources when the time stamp is equal.
+**Not so from `c1992160` to `2c86e3cd`:** there the write gate's overlay moved 146 bytes in it, with the gate off. S7 found it (B1); the sizes did not show it. The FP3 Full
+hash in the second table is such an image: do not use it.
 These images contain no codec, as before.
 
 ## After S7's review of `910c6d51`
@@ -54,6 +55,19 @@ These images contain no codec, as before.
 
 Cost (BUILD): Dedicated 688,536 / 170,696 to **688,756 / 170,712** and Engineering 713,576 / 172,192 to **713,796 / 172,200** bytes of flash / RAM, +220 / +16 and
 +220 / +8. Stack margins: input 392 to 396, no other changed. The other 39 images have the bytes of `910c6d51`; FP3 Full at the fixed time is `51ced300…8d80`.
+
+The write gate's own findings, in the commit after the merge of these ([WRITE_GATE](WRITE_GATE.md)):
+
+| Finding | Change |
+|---|---|
+| B1 | every line of overlay 3400 is behind its switch. All 41 other images have the same bytes with and without it |
+| F1 | a program that drives the menus with injected keys needs the window too. One place, `storage_job_post`, asks for every menu store |
+| F2 | a block that the flash refused makes the session "cut off", never "completed" or "nothing written" |
+| F3 | a session's result counts only its own writes; a stock session closed with a sector pending is "cut off". Any number of single settings may go in through one window: kept, and now written down |
+| F4 | nothing may have been injected in the 10 s before the page came up either |
+| F5 | the host goes silent after every request before COMMIT: tested |
+
+Prototype: 691,344 / 170,744, +2,588 / +32 against Dedicated, all stack margins the same.
 
 ## Done
 
@@ -86,7 +100,7 @@ Cost (BUILD): Dedicated 688,536 / 170,696 to **688,756 / 170,712** and Engineeri
 | Suite | Result |
 |---|---|
 | C core (`ctest`) | 38 passed |
-| `tests/fp31_firmware` (role, all profiles, Hebrew, CPS, gate, staging) | 212 passed, 1 skipped (S2's reader is not in this tree; with it, passed) |
+| `tests/fp31_firmware` (role, all profiles, Hebrew, CPS, gate, staging) | 225 passed, 1 skipped (S2's reader is not in this tree; with it, passed) |
 | Role rules under memory checkers, 200,000 random steps, power cuts | 1,159 checks, 0 failures |
 | `tests/fp3` on FP3 Full, two simulated radios | 230 passed, 2 skipped (role tests; codec library not built) |
 | `tests/fp3` on the dedicated and on the prototype's code | 251 passed, 1 skipped, each |

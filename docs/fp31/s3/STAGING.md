@@ -22,7 +22,8 @@ while applying, a change made on the radio in between, or a change of firmware. 
 | Staged block damaged before applying | first, second, middle and last byte of each block | nothing applied |
 | Block damaged or incomplete on the wire | CRC, a missing piece, ended early | refused, nothing applied |
 | Worn staging area | write failure in a block or in the record | refused, nothing applied |
-| Host silent, window closes, restart before COMMIT | every step | nothing applied |
+| Host silent before COMMIT, then a restart | after every request | nothing applied, the area and the window are free |
+| Window closes, restart before COMMIT | after a spread of requests | nothing applied |
 | Window closes after COMMIT | cancel and clock | applied whole |
 | The last answer is lost | cut on both sides of the record | the host reads again; the fingerprint is the old or the new one |
 | M17 channel: base record and tag | in different blocks of every test write | always together |

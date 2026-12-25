@@ -63,6 +63,18 @@ input_source_t input_last_source(void) { return source; }
 uint32_t input_injected_keys(void) { return held; }
 void c_key(int host, int hold) { source = host ? INPUT_SRC_HOST : INPUT_SRC_KEYS; held = (uint32_t)hold; m17link_input_seen(host != 0, clock_ms); }
 void c_ask(void) { cps_gate_ask(); }
+static int job_ch, job_done;
+static void a_job(void *ctx) { (void)ctx; job_done = codeplug_delete_channel((uint16_t)job_ch); }
+// The menus delete a channel: posted by the UI task, run by the housekeeping task. -1: not taken
+int c_menu_delete(int n, int own)
+{
+	job_ch = n;
+	if (!storage_job_post(a_job, own ? CPS_GATE_OWN : NULL)) {
+		return -1;
+	}
+	storage_job_poll();
+	return job_done;
+}
 int c_open(void) { return cps_gate_open(); }
 void c_close(void) { cps_gate_close(); }
 void c_gate(uint32_t v[5]) { cps_gate_view_t g; cps_gate_view(&g); v[0] = g.left_s; v[1] = g.wrote; v[2] = g.busy; v[3] = g.last; v[4] = g.refused; }

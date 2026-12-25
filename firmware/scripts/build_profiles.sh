@@ -514,7 +514,7 @@ for p in "$@"; do
 		echo "$p: FP3.1 dedicated set checked (removed parts absent, protections and recovery linked, under 85 % of flash and RAM): OK" ;;
 	esac
 	case "$v" in *CONFIG_M17LINK_CPS_GATE=y*)
-		for s in cps_gate_ok cps_gate_open cps_gate_end m17w_gate_screen m17link_host_input_count; do
+		for s in cps_gate_ok cps_gate_open cps_gate_end m17w_gate_screen cps_gate_menu_ok m17link_local_answer; do
 			has "$s" || { echo "$p: $s not linked: the codeplug can be written without the operator" >&2; exit 1; }
 		done
 		if has 'tftp_.*|cp_put.*|net_services.*'; then echo "$p: a network file service can write the codeplug past the gate" >&2; exit 1; fi

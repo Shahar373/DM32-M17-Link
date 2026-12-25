@@ -18,8 +18,16 @@ if not (TREE / "core/cps/cps_gate.c").exists():
     pytest.skip("this tree has no write gate", allow_module_level=True)
 
 FLAGS = ["GATE=1", *(f"CONFIG_{x}=1" for x in (
-    "M17LINK_APPS M17LINK_CPS_GATE M17LINK_KISS M17LINK_MENU M17LINK_NAV4 M17LINK_POSREP M17LINK_RC21 M17LINK_RC23 M17LINK_ROLE M17LINK_TX_GUARD ").split())]
+    "M17LINK_APPS M17LINK_CPS_GATE M17LINK_KISS M17LINK_MENU M17LINK_NAV4 M17LINK_POSREP M17LINK_RC21 M17LINK_RC23 M17LINK_ROLE M17LINK_ROLE_AUTO M17LINK_TX_GUARD ").split())]
 FIVE = 300_000
+# The menus' stores that are not a job themselves, each called by one; and the stores outside the menus
+MENU_HELPERS = {"air_conv_save"}
+OTHER_STORES = {
+    "core/aprs/aprs_ax25.c": {"write_codeplug"}, "core/ui/ui_svc_aprs.c": {"codeplug_job"},                 # one calls the other; posted
+    "core/m17/m17_codeplug.c": {"m17_callsign_store", "m17_chan_store"},                                    # called by the menus' jobs
+    "core/nxdn/nxdn_codeplug.c": {"nxdn_conv_save"}, "core/p25/p25_codeplug.c": {"p25_conv_save"},          # the same; not in FP3.1's images
+    "core/m17link/m17link_prefs_kv.c": {"m17link_prefs_forget", "write_job"},                               # the radio's own preferences
+}
 NONE, DONE, NOTHING, CUT, RESTART = range(5)
 BEGIN, BLOCK, DATA, END, COMMIT, STATUS, ABORT = range(3, 10)
 IDLE, OPEN, INBLOCK, COMMITTING, FINISHED, FAILED = range(6)
@@ -151,10 +159,82 @@ def test_injected_keys_do_not_open_it(radio):                   # W-2
     assert not radio.so.c_open() and radio.gate().left == 0
     radio.key()                             # the program moved the highlight, the operator's OK follows: still no
     assert not radio.so.c_open()
+    radio.so.c_ask()                        # opened again at once: the program's keys may still have waited for a busy screen (S7's F4)
+    assert not radio.so.c_open()
+    radio.wait(10_001)
+    radio.key()
     radio.so.c_ask()                        # the page opened again by hand
     radio.key(hold=1)                       # ... while a program holds a key down
     assert not radio.so.c_open()
     assert radio.allow() and radio.gate().left == 300
+
+
+def test_keys_that_waited_for_a_busy_screen(radio):             # S7's F4
+    """Injected before the page came up and handled after it: the operator's own key came last in the scan, the program's OK in the queue."""
+    radio.wait(60_000)
+    radio.key(host=1)
+    radio.key()
+    radio.wait(9_000)
+    radio.so.c_ask()
+    assert not radio.so.c_open() and radio.gate().left == 0
+
+
+def test_a_program_that_drives_the_menus_is_refused_too(radio):  # S7's F1
+    """The debug link's KEY reaches every menu. The real storage_job_post: a program's edit is a single setting that needs the window."""
+    for n in range(1, 8):
+        assert radio.ch(n)
+    radio.wait(500_000)      # the input guard's clock is the library's, not this radio's
+    radio.key()
+    assert radio.so.c_menu_delete(1, 0) == 1 and radio.gate().refused == 0             # the operator's own edit needs nothing
+    before = radio.flash()
+    radio.key(host=1)
+    assert radio.so.c_menu_delete(2, 0) == -1 and radio.gate().refused == 1
+    radio.key()                                                                         # the operator's key right after it: still the program's page
+    assert radio.so.c_menu_delete(2, 0) == -1 and radio.flash() == before
+    radio.key(hold=1)
+    assert radio.so.c_menu_delete(2, 0) == -1 and radio.flash() == before
+    assert radio.so.c_menu_delete(2, 1) == 1                                            # the radio's own preferences are no edit (CPS_GATE_OWN)
+    radio.wait(10_001)
+    radio.key()
+    assert radio.so.c_menu_delete(3, 0) == 1
+    assert radio.allow()
+    radio.key(host=1)
+    assert radio.so.c_menu_delete(4, 0) == 1 and radio.gate().wrote == 1                # the window lets a program in, and it is counted
+    assert radio.cmd(bytes([BEGIN, 0]))[0] == 0 and radio.so.c_menu_delete(5, 0) == -1  # but not beside a session
+    radio.so.c_close()
+    radio.so.c_tick(radio.now)
+    assert radio.so.c_menu_delete(5, 0) == -1
+
+
+def test_every_menu_store_goes_through_the_one_place():         # S7's F1
+    """SOURCE: whatever the menus store into the codeplug runs as a storage job, and a refused edit leaves the two queues that try again."""
+    store = re.compile(r"\b(?:codeplug_(?:set|delete|clear|copy|start_new|kv_write|kv_set|kv_remove|keys_store|keys_write|tag_write|tag_rewrite|tag_copy|base_copy)\w*|m17_chan_store|m17_callsign_store|zone_edit_apply|aprs_to_codeplug)\(")
+    where = {}
+    for f in sorted((TREE / "core").rglob("*.c")) + sorted((TREE / "m17link_apps").rglob("*.c")):
+        rel = f.relative_to(TREE).as_posix()
+        if rel.startswith(("core/codeplug/", "core/debuglink/", "core/cps/", "core/storage/")):
+            continue            # the codeplug itself; the cable's own ways (the test above)
+        fn = None
+        for line in f.read_text().splitlines():
+            m = re.match(r"^(?:static |bool |void |int )[^;=]*?\b(\w+)\([^;]*$", line)
+            if m:
+                fn = m.group(1)
+            elif store.search(line):
+                where.setdefault(rel, set()).add(fn)
+    ui = where.pop("core/ui/ui_svc_storage.c")
+    text = (TREE / "core/ui/ui_svc_storage.c").read_text()
+    helpers = {n for n in ui if not n.endswith("_job")}
+    assert helpers == MENU_HELPERS, helpers
+    for n in ui - helpers:      # a job is only ever named to be posted
+        uses = [x for x in (y.split("//")[0] for y in text.splitlines()) if re.search(rf"\b{n}\b", x) and not x.startswith("static void")]
+        assert uses and all("_post(" in x or re.fullmatch(r"\s*(\w+, ?)*\w+,?", x) for x in uses), (n, uses)
+    assert where == OTHER_STORES, where
+    post = re.search(r"^bool storage_job_post\(.*?^}", (TREE / "core/storage/storage.c").read_text(), re.S | re.M).group(0)
+    assert post.index("cps_gate_menu_ok()") < post.index("job_fn = fn")
+    own = subprocess.run(["grep", "-rl", "--include=*.c", "CPS_GATE_OWN", TREE / "core", TREE / "m17link_apps"], capture_output=True, text=True).stdout.split()
+    assert sorted(o.rsplit("/", 1)[1] for o in own) == ["m17link_prefs_kv.c", "storage.c"]
+    refused = text[text.index("static bool cp_post("):text.index("const uint8_t n", text.index("static bool cp_post("))]
+    assert "cp_drop()" in refused and "key_dirty = false" in text[text.index("static void key_reload(void)\n{"):][:200]
 
 
 def test_the_cable_and_the_role_do_not_open_it():
@@ -315,6 +395,47 @@ def test_a_commit_that_has_begun_runs_to_its_end(staged, how):
     for _ in range(6):
         staged.so.c_tick(staged.now)
     assert staged.state() == FINISHED and is_new(staged, ch) == (True,) * 3 and staged.gate().last == DONE and not staged.gate().busy
+
+
+# ---- a write that fails, and sessions that did nothing ----
+
+@pytest.mark.parametrize("which", [0, 1, 2])
+@pytest.mark.parametrize("proto", ["fast", "stock"])
+def test_a_block_that_cannot_be_written_is_not_completed(radio, proto, which):          # S7's F2
+    """The flash fails under one block of three: whatever the program says afterwards, the radio says "cut off"."""
+    ch = changed(radio)
+    assert radio.allow()
+    if proto == "fast":
+        assert radio.cmd(bytes([BEGIN, 0]))[0] == 0
+    answers = []
+    for i, (a, d) in enumerate(new(ch)):
+        if i == which:
+            radio.so.c_bad(EE + a, 4096, 0)
+        answers.append([radio.cmd(q)[0] for q in steps(a, d)][-1] == 0 if proto == "fast" else b"-" not in [radio.stock(q) for q in stock_steps(a, d)])
+        radio.so.c_bad(0, 0, 0)
+    assert answers == [i != which for i in range(3)]
+    radio.cmd(bytes([COMMIT])) if proto == "fast" else radio.stock_end()
+    assert radio.gate().last == CUT and not radio.gate().busy
+    assert radio.allow() and fast(radio, new(ch)) and radio.gate().last == DONE and is_new(radio, ch) == (True,) * 3
+
+
+def test_an_empty_session_after_a_single_setting_is_nothing(radio):                     # S7's F3
+    assert radio.ch(1) and radio.allow()
+    for i in range(50):             # single settings do not end the window, however many
+        assert radio.cpkv(struct.pack("<BHH", 2, 0x0101, 0) + bytes([i])) == b"\0"
+    assert radio.gate().wrote == 50 and radio.gate().left and radio.gate().last == NONE
+    assert radio.cmd(bytes([BEGIN, 0]))[0] == 0 and radio.cmd(bytes([ABORT]))[0] == 0
+    assert radio.gate().last == NOTHING and radio.gate().left == 0
+
+
+def test_a_stock_session_closed_with_a_sector_pending_is_cut_off(radio):                # S7's F3
+    ch = changed(radio)
+    assert radio.allow() and b"-" not in stock(radio, new(ch)[:1]) + [radio.stock(q) for q in stock_steps(*new(ch)[1])[:4]]
+    radio.stock_end()
+    assert radio.gate().last == CUT and is_new(radio, ch) == (True, False, False)
+    assert radio.allow() and b"-" not in stock(radio, new(ch))
+    radio.stock_end()
+    assert radio.gate().last == DONE
 
 
 # ---- the program goes away ----

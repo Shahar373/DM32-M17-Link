@@ -9,9 +9,9 @@
 #include "radio/m17link_tx_guard.h"
 
 static struct {
-	uint32_t open_ms, asked;
-	uint16_t wrote;
-	bool on;
+	uint32_t open_ms, asked_ms;
+	uint16_t wrote, before;		// before: what was written in this window when the session took it
+	bool on, broke;
 	uint8_t holder, last, refused;
 } volatile g;
 
@@ -28,11 +28,11 @@ static uint32_t left_ms(void)
 	return CPS_GATE_MS - gone;
 }
 
-void cps_gate_ask(void) { g.asked = m17link_host_input_count(); }
+void cps_gate_ask(void) { g.asked_ms = hal_millis(); }
 
 bool cps_gate_open(void)
 {
-	if (!m17link_local_input() || m17link_host_input_count() != g.asked || g.holder != CPS_GATE_ONE) {
+	if (!m17link_local_answer(g.asked_ms) || g.holder != CPS_GATE_ONE) {
 		return false;
 	}
 	if (left_ms() == 0) {
@@ -62,9 +62,30 @@ bool cps_gate_ok(uint8_t who)
 
 bool cps_gate_lapsed(uint8_t who) { return g.holder == who && left_ms() == 0; }
 
-void cps_gate_take(uint8_t who) { g.holder = who; }
+bool cps_gate_menu_ok(void)
+{
+	if (m17link_local_answer(hal_millis())) {
+		return true;
+	}
+	if (!cps_gate_ok(CPS_GATE_ONE)) {
+		return false;
+	}
+	cps_gate_wrote();
+	return true;
+}
+
+void cps_gate_take(uint8_t who)
+{
+	if (g.holder != who) {
+		g.before = g.wrote;
+		g.broke = false;
+		g.holder = who;
+	}
+}
 
 void cps_gate_wrote(void) { g.wrote = (uint16_t)(g.wrote + 1u); }
+
+void cps_gate_broke(void) { g.broke = true; }
 
 void cps_gate_end(uint8_t who, bool clean)
 {
@@ -72,8 +93,8 @@ void cps_gate_end(uint8_t who, bool clean)
 		return;
 	}
 	g.on = false;
-	if (g.wrote != 0) {
-		g.last = clean ? CPS_GATE_DONE : CPS_GATE_CUT;
+	if (g.wrote != g.before || g.broke) {
+		g.last = clean && !g.broke ? CPS_GATE_DONE : CPS_GATE_CUT;
 	} else if (g.last != CPS_GATE_CUT && g.last != CPS_GATE_RESTART) {
 		g.last = CPS_GATE_NOTHING;	// a session that wrote nothing does not mend one that was cut off
 	}

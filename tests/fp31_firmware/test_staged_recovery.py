@@ -127,6 +127,23 @@ def test_a_second_and_a_third_cut_while_it_recovers(r):
     print(n, "double cuts")
 
 
+def test_a_host_that_goes_silent_at_any_request_changes_nothing(r):
+    """After every request before COMMIT: the session ends by itself, all blocks are old, also after a restart; the area and the window are free."""
+    seq = [bytes([BEGIN, 1]), *(q for b in new(r.ch3) for q in steps(*b))]
+    for n in range(1, len(seq) + 1) if ALL else sorted({1, 2, 3, len(seq) - 1, len(seq), *(i + d for i, q in enumerate(seq) if q == bytes([END]) for d in (0, 1, 2)), *range(4, len(seq), 23)}):
+        back(r, r.start)
+        assert r.allow()
+        for q in seq[:n]:
+            assert r.cmd(q)[0] == 0
+        r.wait(10_001)
+        assert r.state() == IDLE and not r.gate().busy and r.gate().left == 0 and r.gate().last == g.NOTHING, n
+        assert is_new(r, r.ch3) == OLD and r.so.c_buffer(1)
+        r.so.c_buffer(0)
+        r.so.c_boot(0)
+        assert is_new(r, r.ch3) == OLD, n
+    assert r.allow() and {x[0] for x in fast(r, new(r.ch3), 1)} == {0}
+
+
 def test_the_host_can_tell_which_after_a_restart(r):
     """The last answer was lost: a new read decides, not a guess."""
     want = {}

@@ -16,15 +16,8 @@ static m17l_tx_guard_stats_t st;
 #if CONFIG_M17LINK_ROLE_AUTO
 static volatile uint32_t inj_ms;	// the last injected input, also one beside a real key
 static volatile bool inj_any;
-#if CONFIG_M17LINK_CPS_GATE
-static volatile uint32_t host_n;
-uint32_t m17link_host_input_count(void) { return host_n; }
-#endif
 void m17link_injected_seen(uint32_t now_ms)
 {
-#if CONFIG_M17LINK_CPS_GATE
-	host_n++;
-#endif
 	inj_ms = now_ms;
 	inj_any = true;
 }
