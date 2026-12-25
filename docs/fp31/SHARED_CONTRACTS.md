@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1 shared interface contracts
 
-**Revision `fp31-contracts 2`**, 2026-12-24. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
+**Revision `fp31-contracts 3`**, 2026-12-24. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
 [`tests/fp31`](../../tests/fp31/test_contracts.py).
 
 Implemented so far: C3 on the gateway side. Each contract says what **exists** (with its path) and what FP3.1 **adds**.
@@ -37,9 +37,11 @@ by flash JEDEC IDs, calibration page and SHA-256 (`tools/fp3-kit/kit/fp3_kit.py 
   `unknown`. **Writing firmware or configuration requires `verified`.**
 - Known records: A = `SHAHAR-1`, data flash `852018` (Puya), calibration `0x0B3000`; B = `SHAHARG1`, `ef4018` (Winbond),
   calibration `0x0A7000`. Source: owner's reports in [the kit hand-off](../fp3-kit/HANDOFF.md). Calibration hashes are private and are not committed.
-- Capability bits **reserved** for FP3.1 firmware (only S3 assigns): 20 `IDENT` (a stable unit ID over KISS), 21 `ROLE_AUTO`,
-  22 `LINK_REPORT`, 23 reserved. Bit 7 stays unused. Reserved control operations: `0x0B`–`0x0F`. Bits and operations are not
-  set until implemented.
+- Capability bits **assigned** by S3 ([ENABLING](s3/ENABLING.md), formats and rules there): 20 `IDENT`, 21 `ROLE_AUTO`, 22 `LINK_REPORT` (never set yet).
+  Bits 7 and 23 stay unused. Operations `0x0B` ROLE_GET, `0x0C` HOST_ATTACH, `0x0D` HOST_DETACH, `0x0E` IDENT, `0x0F` reserved. Refusal 13: local PTT.
+  Only firmware that does it sets a bit; FP3 sets none and answers "unknown operation".
+- `IDENT` names the data flash chip, and whether radio B's value is stable is **not verified**. It may confirm a binding that was read through the boot
+  loader. It never permits a write by itself.
 
 ## C2. Physical radio and logical callsign
 
@@ -190,6 +192,19 @@ exit code, from elapsed time or from a job state. While a job runs they are prov
 | identity `verified` | DONE | none | yes |
 | identity `not_applicable` | DONE | none | no: such a radio has nothing to say to a gateway |
 
+**Revision 3: two answers, never one.** What to do about the **radio** (`next`) and about the **gateway** (`gateway_next`) are separate fields of
+the job and of `update.gateway`. Both are additive: a reader without them behaves as in revision 2, and a managed update still needs `contracts.fp31 >= 2` only.
+
+| `firmware_installed` | True only for DONE: flash `verified`, boot `confirmed`, identity `verified` or `not_applicable`. The gateway fact does not enter into it |
+|---|---|
+| `gateway_next` `none` | gateway `restored` or `not_applicable` |
+| `resume` | firmware installed, gateway `not_restored`: check cable and power, then `resume` with this job's generation. **No new write** |
+| `check_gateway` | gateway `unknown`: look at the gateway service. **No new write** |
+| `wait_for_radio` | firmware not installed: settle `next` first |
+
+- After `firmware_installed: true`, no UI, message or log recommends to write, recover or restore because of the gateway. It says that the firmware is installed and
+  checked, and separately that the gateway is not back. `next: recover` appears only with `recovery_required: true`.
+- A UI shows five lines, each with its own state: installation, read-back, start, identity, gateway.
 - **DONE never comes from a timeout.** `check` is a job that only reads (restart prompt, TX_DISARM, GET_INFO) and can settle an `unconfirmed` or `unknown`. Until
   then another update is refused; `recover` is allowed.
 - The gateway is taken back after the final state, so its fact comes in a later `update.gateway` event of the same `job_id`. It never changes the

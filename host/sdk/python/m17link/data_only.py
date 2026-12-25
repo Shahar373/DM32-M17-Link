@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import bearer as B, kiss as K
 from .client import KissClient
-from .transport import SerialTransport, SimTransport
+from .transport import SerialTransport, SimTransport, TransportError
 
 
 class DataOnly(B.M17StreamBearer):
@@ -96,7 +96,10 @@ def main(argv=None):
         sim = SimulatedTNC(SimConfig(host_queue_frames=B.STREAM_MAX_FRAMES))
     if sim and a.action == "receive":
         p.error("use simulated send for an offline round trip")
-    c = KissClient(SimTransport(sim) if sim else SerialTransport(a.port)).start()
+    try:
+        c = KissClient(SimTransport(sim) if sim else SerialTransport(a.port)).start()
+    except TransportError as e:
+        p.error(str(e))
     try:
         # The simulated peer echoes our frames addressed to the destination.
         with DataOnly(c, a.own, a.can) as link:

@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: MIT
+# FP3.1 endurance and reproducibility (docs/fp31/VALIDATION.md; closes G-3 and G-5 without the default branch). It starts only on a temporary
+# branch validation/fp31-*, made by tools/fp31/request_validation.sh: the harness plus one commit with the request
+# (.fp31-validation.json), which names the candidate by full SHA. No other push runs it, and the ordinary workflows ignore those branches.
+# Software only: simulated radios, synthetic signals, no Telegram. No firmware image is uploaded: SHA-256 and size only.
+name: fp31-validation
+on:
+  push:
+    branches: ["validation/fp31-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fp31-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      candidate: ${{ steps.plan.outputs.candidate }}
+      minutes: ${{ steps.plan.outputs.minutes }}
+      suites: ${{ steps.plan.outputs.suites }}
+      firmware: ${{ steps.plan.outputs.firmware }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The request, and a candidate that is a commit of an FP3.1 branch
+        run: |
+          sha=$(python3 -c 'import json; print(json.load(open(".fp31-validation.json"))["candidate"])')
+          python3 tools/fp31/validate.py plan .fp31-validation.json
+          git branch -r --contains "$sha" | grep -E '^ *origin/(integration/field-preview-3\.1|feature/fp31-|research/fp31-)' \
+            || { echo "::error::$sha is on no FP3.1 branch"; exit 1; }
+          git worktree add --detach "$RUNNER_TEMP/candidate" "$sha"
+          python3 tools/fp31/validate.py verify --candidate "$RUNNER_TEMP/candidate" --sha "$sha" | tee -a "$GITHUB_STEP_SUMMARY"
+      - id: plan
+        run: python3 tools/fp31/validate.py plan .fp31-validation.json --candidate "$RUNNER_TEMP/candidate" | tee -a "$GITHUB_OUTPUT"
+
+  suite:
+    needs: plan
+    if: needs.plan.outputs.suites != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.plan.outputs.suites) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.candidate }}
+          path: candidate
+      - name: The checkout is the candidate
+        run: python3 harness/tools/fp31/validate.py verify --candidate candidate --sha "${{ needs.plan.outputs.candidate }}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Core library, Codec 2 and packages (the candidate's own)
+        if: matrix.suite != 'storage'
+        working-directory: candidate
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+          pip install -q -r gateway/vgw/requirements.txt -r gateway/requirements.txt -r station_map/requirements.txt -r home_station/requirements.txt \
+            -r sdr/requirements.txt scipy pytest pytest-asyncio httpx websockets pyserial
+      - name: Run
+        run: >
+          python harness/tools/fp31/validate.py run ${{ matrix.suite }} --candidate candidate --out out
+          --minutes ${{ needs.plan.outputs.minutes }} --seed ${{ github.run_number }}
+      - name: Nothing binary leaves
+        id: text_only
+        if: always()
+        run: python harness/tools/repo/check_no_binaries.py out
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.text_only.outcome == 'success'
+        with:
+          name: fp31-${{ matrix.suite }}
+          path: out
+          retention-days: 30
+
+  firmware:
+    needs: plan
+    if: needs.plan.outputs.firmware != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.plan.outputs.firmware) }}
+        build: [a, b]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.candidate }}
+          path: candidate
+          fetch-depth: 0
+      - name: The checkout is the candidate
+        run: python3 harness/tools/fp31/validate.py verify --candidate candidate --sha "${{ needs.plan.outputs.candidate }}"
+      - name: Pinned RadioFoundry and toolchain (never updated here)
+        working-directory: candidate
+        run: firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
+      - name: Two fresh trees, exact comparison, preflight, stack gate
+        run: >
+          python3 harness/tools/fp31/validate.py run firmware --candidate candidate --out out --profile ${{ matrix.image.profile }}
+          --build ${{ matrix.build }} --expect "${{ matrix.image.expect }}"
+      - name: Nothing binary leaves
+        id: text_only
+        if: always()
+        run: python3 harness/tools/repo/check_no_binaries.py out
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.text_only.outcome == 'success'
+        with:
+          name: fp31-firmware-${{ matrix.image.profile }}-${{ matrix.build }}
+          path: out
+          retention-days: 30
+
+  independent-builds:
+    needs: firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fp31-firmware-*
+          path: records
+      - run: python3 tools/fp31/validate.py compare records

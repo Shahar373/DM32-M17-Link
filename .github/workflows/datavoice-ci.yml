@@ -5,6 +5,9 @@
 name: datavoice
 on:
   push:
+    # validation/fp31-* branches run fp31-validation.yml alone; everything else as before, tags too
+    branches: ["**", "!validation/**"]
+    tags: ["**"]
     paths:
       - "datavoice/**"
       - "tests/datavoice/**"

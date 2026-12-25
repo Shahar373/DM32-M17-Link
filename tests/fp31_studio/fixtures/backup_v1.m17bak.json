@@ -1,0 +1,199 @@
+{
+  "schema": "m17link-cps-backup",
+  "version": 1,
+  "created": "2026-12-24T10:00:00Z",
+  "note": "SYNTHETIC",
+  "sha256": "00f83a8294f528cd7cc3c28fd1e15bed5f7e74c4238fb1a813810e314e862b87",
+  "codeplug": {
+    "schema": "m17link-cps",
+    "version": 2,
+    "radio": "DM-32UV",
+    "callsign": "N0CALL",
+    "dmr_id": 1234567,
+    "channels": [
+      {
+        "name": "Local FM",
+        "rx_hz": 145500000,
+        "tx_hz": 145500000,
+        "mode": "FM",
+        "power": "Low",
+        "bandwidth_khz": 12.5,
+        "ctcss_tx": 88.5,
+        "ctcss_rx": null,
+        "color_code": null,
+        "timeslot": null,
+        "contact": null,
+        "can": null
+      },
+      {
+        "name": "VHF RPT",
+        "rx_hz": 145625000,
+        "tx_hz": 145025000,
+        "mode": "FM",
+        "power": "Low",
+        "bandwidth_khz": 12.5,
+        "ctcss_tx": 88.5,
+        "ctcss_rx": null,
+        "color_code": null,
+        "timeslot": null,
+        "contact": null,
+        "can": null
+      },
+      {
+        "name": "DMR Local",
+        "rx_hz": 438612500,
+        "tx_hz": 431012500,
+        "mode": "DMR",
+        "power": "Low",
+        "bandwidth_khz": 12.5,
+        "ctcss_tx": null,
+        "ctcss_rx": null,
+        "color_code": 1,
+        "timeslot": 2,
+        "contact": "Local",
+        "can": null
+      },
+      {
+        "name": "M17 Lab",
+        "rx_hz": 433475000,
+        "tx_hz": 433475000,
+        "mode": "M17",
+        "power": "Low",
+        "bandwidth_khz": 12.5,
+        "ctcss_tx": null,
+        "ctcss_rx": null,
+        "color_code": null,
+        "timeslot": null,
+        "contact": "@ALL",
+        "can": 0
+      },
+      {
+        "name": "Tower 118.1",
+        "rx_hz": 118100000,
+        "tx_hz": null,
+        "mode": "AM-RX",
+        "power": "Low",
+        "bandwidth_khz": 25,
+        "ctcss_tx": null,
+        "ctcss_rx": null,
+        "color_code": null,
+        "timeslot": null,
+        "contact": null,
+        "can": null
+      },
+      {
+        "name": "FM 100.0",
+        "rx_hz": 100000000,
+        "tx_hz": null,
+        "mode": "WFM-RX",
+        "power": "Low",
+        "bandwidth_khz": 200,
+        "ctcss_tx": null,
+        "ctcss_rx": null,
+        "color_code": null,
+        "timeslot": null,
+        "contact": null,
+        "can": null
+      },
+      {
+        "name": "ערוץ בית",
+        "rx_hz": 433500000,
+        "tx_hz": 433500000,
+        "mode": "M17",
+        "power": "Low",
+        "bandwidth_khz": 12.5,
+        "ctcss_tx": null,
+        "ctcss_rx": null,
+        "color_code": null,
+        "timeslot": null,
+        "contact": "@ALL",
+        "can": 1
+      }
+    ],
+    "zones": [
+      {
+        "name": "Lab",
+        "channels": [
+          "Local FM",
+          "M17 Lab",
+          "DMR Local"
+        ]
+      },
+      {
+        "name": "Listen",
+        "channels": [
+          "Tower 118.1",
+          "FM 100.0"
+        ]
+      },
+      {
+        "name": "רכב",
+        "channels": [
+          "ערוץ בית",
+          "M17 Lab"
+        ]
+      }
+    ],
+    "contacts": [
+      {
+        "name": "W1AW",
+        "kind": "M17",
+        "address": "W1AW"
+      },
+      {
+        "name": "@ALL",
+        "kind": "M17",
+        "address": "@ALL"
+      }
+    ],
+    "talkgroups": [
+      {
+        "name": "Local",
+        "id": 2420,
+        "timeslot": 2
+      },
+      {
+        "name": "Worldwide",
+        "id": 91,
+        "timeslot": 1
+      }
+    ],
+    "scan_lists": [
+      {
+        "name": "Lab scan",
+        "channels": [
+          "Local FM",
+          "VHF RPT",
+          "M17 Lab"
+        ],
+        "priority": "M17 Lab"
+      },
+      {
+        "name": "Listen scan",
+        "channels": [
+          "Tower 118.1",
+          "FM 100.0"
+        ],
+        "priority": null
+      }
+    ]
+  },
+  "ext": {
+    "channels": {
+      "ערוץ בית": {
+        "link_mode": "m17_3200",
+        "profile": "רגיל"
+      }
+    },
+    "profiles": [
+      {
+        "name": "רגיל",
+        "link_mode": "m17_3200",
+        "can": 1,
+        "destination": "@ALL",
+        "power": "Low"
+      }
+    ]
+  },
+  "ext_sha256": "6b056a14e382eff8c4105008ab18a694e14d51a25c3410e3cb6cbb30234fc054"
+}

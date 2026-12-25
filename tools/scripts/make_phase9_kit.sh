@@ -27,7 +27,7 @@ mkdir -p "$OUT/windows" "$OUT/tools/diagnostics" "$OUT/tools/preflight" "$OUT/to
 	"$OUT/studio" "$OUT/docs" "$OUT/results"
 
 cp "$ROOT"/tools/windows/phase9/*.bat "$ROOT"/tools/windows/phase9/kit_check.py "$OUT/windows/"
-for f in fw_identify.py hw_collect.py tnc_status.py c1a_report.py m17kiss.py known_images.json; do
+for f in fw_identify.py hw_collect.py tnc_status.py c1a_report.py m17kiss.py port_lock.py known_images.json; do
 	cp "$ROOT/tools/diagnostics/$f" "$OUT/tools/diagnostics/"
 done
 cp "$ROOT"/tools/preflight/*.py "$ROOT"/tools/preflight/*.bat "$OUT/tools/preflight/"

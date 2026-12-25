@@ -30,7 +30,8 @@ is part of the image, so only the exact commit reproduces the hash (HEAD of this
 
 `commit`, `branch_requested`, `profile`, make variables, `upstream.lock` pins, toolchain version, application SHA-256 and size,
 flash/RAM/stack figures, `capabilities` expected, `compatible` (hardware, data-flash JEDEC, data formats), `built_by`,
-`reproduced` (second build equal: yes/no), `evidence`. The **application** artifact and the **device-specific merged image**
+`reproduced` (second build equal: yes/no), `evidence`. Optional: `expected_info` (GET_INFO fields that must match) and
+`get_info: false` (this firmware has no host interface, so an operator's word is the only evidence of its start). The **application** artifact and the **device-specific merged image**
 (with the codec taken from the user's own stock firmware) are different objects. Only the first may ever leave the machine.
 Merged images, codec material, backups and calibration stay local and out of git. `.gitignore` has no rule for `*.bin` or dumps;
 S1 keeps its working directory outside the repository.
@@ -111,7 +112,7 @@ files on both sides (the gateway holds its lock too). Only the radio is simulate
 | I-8 | the updater is killed before, during and after the write | lease `returned`; no automatic resume; after a restart the job is ABORTED, UNKNOWN, UNKNOWN |
 | I-9 | nobody confirms the restart; GET_INFO is not answered | UNKNOWN, `boot_unconfirmed`, no resume; `check` settles it |
 | I-10 | missing capability; other callsign; no callsign | as in `update_outcomes.json` |
-| I-11 | `resume` accepted, the radio stays away | firmware DONE, gateway `not_restored`, no "success" |
+| I-11 | `resume` accepted, the radio stays away | `firmware_installed`, gateway `not_restored`, `gateway_next: resume`, `next: none`; no "success", and no text that recommends another write |
 | I-12 | a message is queued before the update | held afterwards, not sent |
 | I-13 | a Phase 10 gateway's lock directory exists | locked during the whole job |
 | I-14 | the update router | mounted by `build(ctx)`, `GET /features` says available; viewer refused; CSRF; audit |

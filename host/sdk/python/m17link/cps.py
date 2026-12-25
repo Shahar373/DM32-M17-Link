@@ -101,7 +101,7 @@ class Codeplug:
         errs, chans = [], []
         conv = {"rx_hz": int, "tx_hz": int, "bandwidth_khz": float, "ctcss_tx": float, "ctcss_rx": float,
                 "color_code": int, "timeslot": int, "can": int}
-        for i, row in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+        for i, row in enumerate(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))), start=2):
             try:
                 kw = {}
                 for k in self.CSV_FIELDS:
@@ -133,7 +133,7 @@ class Codeplug:
     def list_from_csv(self, kind: str, text: str) -> list[str]:
         """Replace contacts or talkgroups from CSV; returns per-row errors (bad rows skipped)."""
         errs, rows = [], []
-        for i, row in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+        for i, row in enumerate(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))), start=2):
             r = {k: (row.get(k) or "").strip() for k in self.LIST_FIELDS[kind]}
             if not r["name"]:
                 errs.append(f"line {i}: name is required")
@@ -179,6 +179,14 @@ class Issue:
     level: str      # "error" blocks writing; "warning" does not
     where: str
     message: str
+    code: str = ""  # FP3.1: stable identifier; a UI picks its own language from it (m17link.domain.he)
+    params: dict = field(default_factory=dict)
+
+
+def _issue(level: str, where: str, code: str, message: str, kind: str = "", name: str | None = None, **params) -> Issue:
+    if kind:
+        params.update(object=kind, name=name or "")
+    return Issue(level, where, message, code, params)
 
 
 def _in(hz, ranges):
@@ -192,56 +200,57 @@ def valid_callsign(cs: str) -> bool:
 def validate(cp: Codeplug) -> list[Issue]:
     out: list[Issue] = []
     if cp.callsign and not valid_callsign(cp.callsign):
-        out.append(Issue("error", "callsign", "callsign must be 1-9 characters of A-Z 0-9 - / ."))
+        out.append(_issue("error", "callsign", "callsign_invalid", "callsign must be 1-9 characters of A-Z 0-9 - / .", "callsign", cp.callsign))
     names = set()
+    m17_names = {x.get("name") for x in cp.contacts if x.get("kind") == "M17"}
     for i, c in enumerate(cp.channels):
         w = f"channel {i + 1} '{c.name}'"
         if not c.name or len(c.name) > 16:
-            out.append(Issue("error", w, "name must be 1-16 characters"))
+            out.append(_issue("error", w, "name_length", "name must be 1-16 characters", "channel", c.name))
         if c.name in names:
-            out.append(Issue("error", w, "duplicate channel name"))
+            out.append(_issue("error", w, "name_duplicate", "duplicate channel name", "channel", c.name))
         names.add(c.name)
         if c.mode not in MODES:
-            out.append(Issue("error", w, f"mode must be one of {', '.join(MODES)}"))
+            out.append(_issue("error", w, "mode_invalid", f"mode must be one of {', '.join(MODES)}", "channel", c.name))
             continue
         if not _in(c.rx_hz, RX_RANGES):
-            out.append(Issue("error", w, "receive frequency outside the DM-32UV's ranges"))
+            out.append(_issue("error", w, "rx_out_of_range", "receive frequency outside the DM-32UV's ranges", "channel", c.name))
         in_air = AIRBAND[0] <= c.rx_hz < AIRBAND[1] or (c.tx_hz is not None and AIRBAND[0] <= c.tx_hz < AIRBAND[1])
         in_bc = BCAST[0] <= c.rx_hz < BCAST[1] or (c.tx_hz is not None and BCAST[0] <= c.tx_hz < BCAST[1])
         if c.mode in RX_ONLY_MODES or in_air or in_bc:
             if c.tx_hz is not None:
-                out.append(Issue("error", w, "airband and broadcast channels are receive-only: TX frequency must be empty"))
+                out.append(_issue("error", w, "rx_only_has_tx", "airband and broadcast channels are receive-only: TX frequency must be empty", "channel", c.name))
             if in_air and c.mode != "AM-RX":
-                out.append(Issue("error", w, "108-136 MHz channels must use mode AM-RX"))
+                out.append(_issue("error", w, "airband_mode", "108-136 MHz channels must use mode AM-RX", "channel", c.name))
             if in_bc and c.mode != "WFM-RX":
-                out.append(Issue("error", w, "65-108 MHz channels must use mode WFM-RX"))
+                out.append(_issue("error", w, "broadcast_mode", "65-108 MHz channels must use mode WFM-RX", "channel", c.name))
             continue
         if c.tx_hz is not None and not _in(c.tx_hz, TX_RANGES):
-            out.append(Issue("error", w, "transmit frequency outside the DM-32UV's transmit ranges"))
+            out.append(_issue("error", w, "tx_out_of_range", "transmit frequency outside the DM-32UV's transmit ranges", "channel", c.name))
         if c.mode == "DMR":
             if c.color_code is None or not 0 <= c.color_code <= 15:
-                out.append(Issue("error", w, "DMR color code must be 0-15"))
+                out.append(_issue("error", w, "dmr_color_code", "DMR color code must be 0-15", "channel", c.name))
             if c.timeslot not in (1, 2):
-                out.append(Issue("error", w, "DMR timeslot must be 1 or 2"))
+                out.append(_issue("error", w, "dmr_timeslot", "DMR timeslot must be 1 or 2", "channel", c.name))
             if not cp.dmr_id:
-                out.append(Issue("warning", w, "no DMR ID set: the radio will refuse DMR TX"))
+                out.append(_issue("warning", w, "dmr_id_missing", "no DMR ID set: the radio will refuse DMR TX", "channel", c.name))
         if c.mode == "M17":
             if c.can is None or not 0 <= c.can <= 15:
-                out.append(Issue("error", w, "M17 CAN must be 0-15"))
+                out.append(_issue("error", w, "m17_can", "M17 CAN must be 0-15", "channel", c.name))
             if not cp.callsign:
-                out.append(Issue("error", w, "M17 needs the station callsign (firmware refuses TX without one)"))
-            if c.contact and c.contact.upper() != "@ALL" and not valid_callsign(c.contact):
-                out.append(Issue("error", w, "M17 destination is not a valid callsign"))
+                out.append(_issue("error", w, "m17_callsign_missing", "M17 needs the station callsign (firmware refuses TX without one)", "channel", c.name))
+            if c.contact and c.contact.upper() != "@ALL" and not valid_callsign(c.contact) and c.contact not in m17_names:
+                out.append(_issue("error", w, "m17_destination_invalid", "M17 destination is not a valid callsign", "channel", c.name))
         if c.mode == "FM":
             for t in (c.ctcss_tx, c.ctcss_rx):
                 if t is not None and not 67.0 <= t <= 254.1:
-                    out.append(Issue("error", w, "CTCSS tone must be 67.0-254.1 Hz"))
+                    out.append(_issue("error", w, "ctcss_range", "CTCSS tone must be 67.0-254.1 Hz", "channel", c.name))
         if c.power not in ("Low", "Mid", "High"):
-            out.append(Issue("error", w, "power must be Low, Mid or High"))
+            out.append(_issue("error", w, "power_invalid", "power must be Low, Mid or High", "channel", c.name))
     for z in cp.zones:
         for n in z.get("channels", []):
             if n not in names:
-                out.append(Issue("error", f"zone '{z.get('name')}'", f"unknown channel '{n}'"))
+                out.append(_issue("error", f"zone '{z.get('name')}'", "unknown_channel", f"unknown channel '{n}'", "zone", z.get("name"), channel=n))
     tg_names = set()
     for t in cp.talkgroups:
         w = f"talkgroup '{t.get('name')}'"
@@ -250,53 +259,53 @@ def validate(cp: Codeplug) -> list[Issue]:
         except (TypeError, ValueError):
             tid = 0
         if not 1 <= tid <= 16_777_215:
-            out.append(Issue("error", w, "talkgroup id must be 1-16777215"))
+            out.append(_issue("error", w, "talkgroup_id", "talkgroup id must be 1-16777215", "talkgroup", t.get("name")))
         if t.get("timeslot") not in (None, 1, 2):
-            out.append(Issue("error", w, "talkgroup timeslot must be 1 or 2"))
+            out.append(_issue("error", w, "talkgroup_timeslot", "talkgroup timeslot must be 1 or 2", "talkgroup", t.get("name")))
         if t.get("name") in tg_names:
-            out.append(Issue("error", w, "duplicate talkgroup name"))
+            out.append(_issue("error", w, "name_duplicate", "duplicate talkgroup name", "talkgroup", t.get("name")))
         tg_names.add(t.get("name"))
     ct_names = set()
     for c in cp.contacts:
         w = f"contact '{c.get('name')}'"
         kind, addr = c.get("kind"), str(c.get("address", ""))
         if not c.get("name"):
-            out.append(Issue("error", w, "contact needs a name"))
+            out.append(_issue("error", w, "name_missing", "contact needs a name", "contact", c.get("name")))
         if c.get("name") in ct_names:
-            out.append(Issue("error", w, "duplicate contact name"))
+            out.append(_issue("error", w, "name_duplicate", "duplicate contact name", "contact", c.get("name")))
         ct_names.add(c.get("name"))
         if kind == "M17":
             if not (addr.upper() == "@ALL" or valid_callsign(addr) or (addr.startswith("#") and valid_callsign(addr[1:]))):
-                out.append(Issue("error", w, "M17 destination must be a callsign, @ALL or #NAME"))
+                out.append(_issue("error", w, "contact_m17_address", "M17 destination must be a callsign, @ALL or #NAME", "contact", c.get("name")))
         elif kind == "DMR":
             if not addr.isdigit() or not 1 <= int(addr) <= 16_777_215:
-                out.append(Issue("error", w, "DMR contact address must be a DMR ID 1-16777215"))
+                out.append(_issue("error", w, "contact_dmr_address", "DMR contact address must be a DMR ID 1-16777215", "contact", c.get("name")))
         else:
-            out.append(Issue("error", w, "contact kind must be M17 or DMR"))
+            out.append(_issue("error", w, "contact_kind", "contact kind must be M17 or DMR", "contact", c.get("name")))
     for c in cp.channels:
         if c.mode == "DMR" and c.contact and c.contact not in tg_names and c.contact not in ct_names:
-            out.append(Issue("warning", f"channel '{c.name}'", f"DMR contact '{c.contact}' is not a talkgroup or contact"))
+            out.append(_issue("warning", f"channel '{c.name}'", "dmr_contact_unknown", f"DMR contact '{c.contact}' is not a talkgroup or contact", "channel", c.name, contact=c.contact))
     sl_names = set()
     for sl in cp.scan_lists:
         w = f"scan list '{sl.get('name')}'"
         chans = sl.get("channels", [])
         if not sl.get("name") or len(sl.get("name", "")) > 16:
-            out.append(Issue("error", w, "name must be 1-16 characters"))
+            out.append(_issue("error", w, "name_length", "name must be 1-16 characters", "scan_list", sl.get("name")))
         if sl.get("name") in sl_names:
-            out.append(Issue("error", w, "duplicate scan list name"))
+            out.append(_issue("error", w, "name_duplicate", "duplicate scan list name", "scan_list", sl.get("name")))
         sl_names.add(sl.get("name"))
         if not chans:
-            out.append(Issue("warning", w, "scan list is empty"))
+            out.append(_issue("warning", w, "scan_list_empty", "scan list is empty", "scan_list", sl.get("name")))
         if len(chans) > 64:
-            out.append(Issue("error", w, "at most 64 channels per scan list"))
+            out.append(_issue("error", w, "scan_list_too_long", "at most 64 channels per scan list", "scan_list", sl.get("name")))
         if len(set(chans)) != len(chans):
-            out.append(Issue("error", w, "channel listed twice"))
+            out.append(_issue("error", w, "scan_list_duplicate_member", "channel listed twice", "scan_list", sl.get("name")))
         for n in chans:
             if n not in names:
-                out.append(Issue("error", w, f"unknown channel '{n}'"))
+                out.append(_issue("error", w, "unknown_channel", f"unknown channel '{n}'", "scan_list", sl.get("name"), channel=n))
         pr = sl.get("priority")
         if pr is not None and pr not in chans:
-            out.append(Issue("error", w, "priority channel must be a member of the list"))
+            out.append(_issue("error", w, "scan_list_priority", "priority channel must be a member of the list", "scan_list", sl.get("name")))
     return out
 
 

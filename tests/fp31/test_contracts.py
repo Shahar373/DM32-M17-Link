@@ -4,11 +4,13 @@ import ast
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "host/sdk/python"))
 DOCS = ROOT / "docs" / "fp31"
 EXAMPLES = sorted((DOCS / "examples").glob("*.json"))
 CONTRACTS = (DOCS / "SHARED_CONTRACTS.md").read_text(encoding="utf-8")
@@ -32,12 +34,20 @@ def test_message_states_are_the_gateways():
     assert all(f"`{s}`" in section for s in names), names
 
 
-def test_reserved_capability_bits_are_free():
-    """bits 7 and 20-23 are not set by this baseline. When S3 assigns one, it updates the contract and this test"""
-    src = (ROOT / "host/sdk/python/m17link/kiss.py").read_text(encoding="utf-8")
-    used = {int(m) for m in re.findall(r"^CAP_\w+\s*=\s*1\s*<<\s*(\d+)", src, re.M)}
-    assert used, "no capability bit found"
-    assert not used & {7, 20, 21, 22, 23}, used
+def sdk_kiss():
+    from m17link import kiss
+    return kiss
+
+
+def test_capability_bits_and_operations_are_the_assigned_ones():
+    """S3 assigned bits 20-22 and operations 0x0B-0x0F (docs/fp31/s3/ENABLING.md). Bits 7 and 23 stay free; no two names share a number."""
+    k = sdk_kiss()
+    caps = {n: v for n, v in vars(k).items() if n.startswith("CAP_") and isinstance(v, int)}
+    assert all(v and not v & (v - 1) for v in caps.values()) and len(set(caps.values())) == len(caps)
+    bits = {n: v.bit_length() - 1 for n, v in caps.items()}
+    assert (bits["CAP_IDENT"], bits["CAP_ROLE_AUTO"], bits["CAP_LINK_REPORT"]) == (20, 21, 22)
+    assert not set(bits.values()) & {7, 23} and max(bits.values()) == 22
+    assert [k.OP_ROLE_GET, k.OP_HOST_ATTACH, k.OP_HOST_DETACH, k.OP_IDENT, k.OP_LINK_REPORT] == list(range(0x0B, 0x10))
 
 
 def test_cps_example_matches_the_schema_the_sdk_writes():
@@ -80,6 +90,21 @@ def test_update_outcomes_follow_the_contract():
         assert all(f"`{f[k]}`" in section for k in ("flash", "boot", "identity", "gateway")), c["case"]
     for key, values in {"flash": 4, "boot": 4, "identity": 4, "gateway": 4}.items():
         assert len({c["facts"][key] for c in cases}) == values, key          # every value has a case
+
+
+def test_a_missing_gateway_never_asks_for_the_firmware_again():
+    """C7, revision 3: what to do about the radio and what to do about the gateway are two answers"""
+    cases = json.loads((DOCS / "examples/update_outcomes.json").read_text(encoding="utf-8"))["cases"]
+    installed = [c for c in cases if c["firmware_installed"]]
+    assert {c["facts"]["gateway"] for c in installed} == {"restored", "not_restored", "unknown", "not_applicable"}
+    for c in cases:
+        f = c["facts"]
+        assert c["firmware_installed"] == (c["state"] == "DONE"), c["case"]
+        want = ("none" if f["gateway"] in ("restored", "not_applicable") else "check_gateway" if f["gateway"] == "unknown"
+                else "resume" if c["firmware_installed"] else "wait_for_radio")
+        assert c["gateway_next"] == want, c["case"]
+        if c["firmware_installed"]:
+            assert c["next"] == "none" and not f["recovery_required"], c["case"]
 
 
 def test_every_tracked_file_has_one_owner():

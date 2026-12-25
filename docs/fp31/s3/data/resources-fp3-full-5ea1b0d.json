@@ -1,0 +1,973 @@
+{
+ "evidence": "BUILD (static)",
+ "image_sha256": "b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be",
+ "used": {
+  "flash": 764152,
+  "ram": 177280,
+  "modem_sram": 11200
+ },
+ "limits_85_percent": {
+  "flash": 765952,
+  "ram": 179737
+ },
+ "sections": {
+  ".text": 566148,
+  ".rodata": 187140,
+  ".ramfunc": 10292,
+  ".data": 572,
+  ".vectors": 512,
+  ".ram_lo": 9596,
+  ".bss": 122604,
+  ".rtos_heap": 33696,
+  ".modem_bss": 11200
+ },
+ "tasks": {
+  "start": {
+   "stack": 2560,
+   "deepest": 1692,
+   "free": 672,
+   "entry": "startup_task, core/app/app.c:188",
+   "path": "startup_task > radio_core_start > radio_sm_init > enter_vfo > tune > air_begin > m17_configure_loaded > radio_m17_poll > m17VoicePoll > diag_stop > stream_stop > stop > spk_aux_reset > scan_usable > channel_read > codeplug_channel > codeplug_tag_apply > codeplug_tag_read > codeplug_kv_get > codeplug_kv_next > check_flash > rd > give > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "host": {
+   "stack": 3008,
+   "deepest": 1560,
+   "free": 1252,
+   "entry": "hostlink_task, core/hostlink/hostlink.c:840",
+   "path": "hostlink_task > side_feed > dl_parser_feed > handle > debuglink_radio_feature_op > debuglink_radio_m17_op > radio_req_m17_msg_send > m17_msg_submit > send > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "input": {
+   "stack": 1024,
+   "deepest": 432,
+   "free": 396,
+   "entry": "input_task, core/input/input_task.c:186",
+   "path": "input_task > input_engine_step > send > emit > input_forward > radio_req_ptt > post > send > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "radio": {
+   "stack": 3104,
+   "deepest": 2196,
+   "free": 712,
+   "entry": "radio_task, core/radio/radio_task.c:511",
+   "path": "radio_task > radio_sm_request > scan_start > scan_step > scan_stop > dual_tune > enter_vfo > tune > air_begin > m17_configure_loaded > radio_m17_poll > m17VoicePoll > diag_stop > stream_stop > stop > spk_aux_reset > scan_usable > channel_read > codeplug_channel > codeplug_tag_apply > codeplug_tag_read > codeplug_kv_get > codeplug_kv_next > check_flash > rd > give > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "ui": {
+   "stack": 2288,
+   "deepest": 1456,
+   "free": 636,
+   "entry": "ui_task, core/ui/ui.c:267",
+   "path": "ui_task > ui_app_tick > ui_m17link_tick > ui_m17a_tick > m17l_rf_apps_poll > m17l_apps_poll > rc23_tick > m17l_rtx_step > rc23_send > g_send > radio_req_m17_packet_send > m17_msg_submit > send > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "audio": {
+   "stack": 6144,
+   "deepest": 4328,
+   "free": 1620,
+   "entry": "audio_task, platform/hrc7000/audio_pcm.c:436",
+   "path": "audio_task > block > ambeVoiceAudioBlock > conceal > decode > decode > @hrc_codec"
+  },
+  "dmr": {
+   "stack": 2048,
+   "deepest": 1156,
+   "free": 696,
+   "entry": "dmr_task, platform/hrc7000/dmr_glue.c:322",
+   "path": "dmr_task > hrc7000_air_poll > air_softmodem_rx > filtered > fit_sync > commit > flush > sm_out > air_event > on_event > air_framer_rx > rx_sym > lock > progress > deliver > rx_frame > rx_frame > m17_stream_decode > conv_decode > fec_conv_decode"
+  },
+  "dmrrf": {
+   "stack": 1344,
+   "deepest": 712,
+   "free": 436,
+   "entry": "rf_task_fn, platform/hrc7000/dmr_rfburst.c:238",
+   "path": "rf_task_fn > scan_usable > channel_read > codeplug_channel > codeplug_tag_apply > codeplug_tag_read > codeplug_kv_get > codeplug_kv_next > check_flash > rd > give > xQueueGenericSend > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "gps": {
+   "stack": 1536,
+   "deepest": 352,
+   "free": 988,
+   "entry": "gps_task, platform/hrc7000/gps_hrc.c:116",
+   "path": "gps_task > gps_rx_poll > sentence > position_nmea > nmea_parse > coord > fixed"
+  },
+  "prvTimerTask": {
+   "stack": 1024,
+   "deepest": 296,
+   "free": 532,
+   "entry": "prvTimerTask, third_party/FreeRTOS-Kernel/timers.c:310",
+   "path": "prvTimerTask > xQueueReceive > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "prvIdleTask": {
+   "stack": 576,
+   "deepest": 260,
+   "free": 120,
+   "entry": "prvIdleTask, table",
+   "path": "prvIdleTask > prvCheckTasksWaitingTermination > vPortFree > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "start-up": {
+   "stack": 2048,
+   "deepest": 308,
+   "free": 1544,
+   "entry": "main, before the scheduler",
+   "path": "main > vTaskStartScheduler > xTimerCreateTimerTask > xTaskCreate > pvPortMalloc > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  },
+  "irq": {
+   "stack": 2048,
+   "deepest": 424,
+   "free": 1496,
+   "entry": "vPortTickHandler, platform/hrc7000/time.c:114; 16 handlers, one at a time",
+   "path": "vPortTickHandler > watchdog_tick > hal_crash_hang > fault_trace > crash_trace_line > put_reg > put > hrc_host_uart_put_polled > put > vTaskDelay > xTaskResumeAll > xTaskIncrementTick > vApplicationTickHook > hrc_irq_stack_check > vApplicationStackOverflowHook > crash_rtos > soft_capture > crash_commit > put_tasks > hal_crash_task_where > crash_stack_return"
+  }
+ },
+ "modules": {
+  "flash": {
+   "core/ui": 260242,
+   "core/m17link": 73264,
+   "core/radio": 58487,
+   "m17link_apps": 53055,
+   "(merged string literals)": 42682,
+   "core/dmr": 35231,
+   "core/debuglink": 25534,
+   "third_party/c2fx": 25303,
+   "core/m17hd": 20802,
+   "platform/hrc7000": 19500,
+   "core/m17": 18772,
+   "core/codeplug": 17389,
+   "core/mbe": 17159,
+   "drivers/modem": 12633,
+   "core/air": 10686,
+   "boards/dm32": 8801,
+   "third_party/FreeRTOS-Kernel": 8426,
+   "core/cps": 7247,
+   "m17link_codec": 6786,
+   "core/input": 4347,
+   "core/storage": 4245,
+   "core/position": 3992,
+   "libgcc": 3950,
+   "drivers/rf": 3640,
+   "core/crash": 2448,
+   "core/hostlink": 2384,
+   "core/settings": 2244,
+   "core/support": 2113,
+   "drivers/cal": 1838,
+   "libc": 1784,
+   "drivers/bcast": 1530,
+   "core/app": 1280,
+   "core/fec": 1224,
+   "drivers/input": 806,
+   "drivers/gps": 694,
+   "drivers/flash": 677,
+   "drivers/display": 658,
+   "drivers/bus": 528
+  },
+  "ram": {
+   "platform/hrc7000": 52715,
+   "core/ui": 50376,
+   "m17link_apps": 17993,
+   "core/radio": 15241,
+   "core/m17link": 10838,
+   "core/dmr": 9408,
+   "drivers/modem": 7486,
+   "core/m17hd": 1632,
+   "core/settings": 1542,
+   "core/debuglink": 1352,
+   "core/input": 892,
+   "core/m17": 834,
+   "core/hostlink": 684,
+   "drivers/display": 640,
+   "core/codeplug": 555,
+   "core/crash": 538,
+   "third_party/FreeRTOS-Kernel": 388,
+   "drivers/cal": 378,
+   "boards/dm32": 283,
+   "core/cps": 281,
+   "core/position": 240,
+   "core/support": 160,
+   "core/app": 120,
+   "core/storage": 55,
+   "core/mbe": 41,
+   "drivers/bcast": 37,
+   "core/air": 4
+  },
+  "modem_sram": {
+   "core/storage": 4352,
+   "core/cps": 2048,
+   "core/debuglink": 2048,
+   "core/m17link": 936,
+   "core/ui": 792,
+   "core/codeplug": 768,
+   "core/settings": 256
+  }
+ },
+ "largest": {
+  "flash": [
+   {
+    "bytes": 34961,
+    "section": ".rodata",
+    "symbol": "lang_en_text",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 29942,
+    "section": ".rodata",
+    "symbol": "lang_he_text",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 29480,
+    "section": ".rodata",
+    "symbol": "app_start.str1.1",
+    "module": "(merged string literals)"
+   },
+   {
+    "bytes": 15034,
+    "section": ".rodata",
+    "symbol": "jbmono_16x32_bits",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 8319,
+    "section": ".rodata",
+    "symbol": "jbmono_12x24_bits",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 6804,
+    "section": ".rodata",
+    "symbol": "jbmono_9x18_bits",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 4596,
+    "section": ".text",
+    "symbol": "radio_sm_request",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 4168,
+    "section": ".text",
+    "symbol": "radio_sm_poll",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 4120,
+    "section": ".text",
+    "symbol": "debuglink_view_section",
+    "module": "core/debuglink"
+   },
+   {
+    "bytes": 4032,
+    "section": ".rodata",
+    "symbol": "jbmono_8x16_bits",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 3792,
+    "section": ".text",
+    "symbol": "c2fx_lpc_analyze",
+    "module": "third_party/c2fx"
+   },
+   {
+    "bytes": 3702,
+    "section": ".text",
+    "symbol": "dmr_call_poll",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 3660,
+    "section": ".text",
+    "symbol": "ui_app_tick",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 3376,
+    "section": ".text",
+    "symbol": "handle",
+    "module": "core/debuglink"
+   },
+   {
+    "bytes": 3192,
+    "section": ".rodata",
+    "symbol": "jbmono_6x12_bits",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 3104,
+    "section": ".text",
+    "symbol": ".flashfunc",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 3008,
+    "section": ".text",
+    "symbol": "gps_draw",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 2612,
+    "section": ".text",
+    "symbol": "sin_quadrant_q30",
+    "module": "third_party/c2fx"
+   },
+   {
+    "bytes": 2518,
+    "section": ".rodata",
+    "symbol": "m17h_16x32_bits",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 2508,
+    "section": ".text",
+    "symbol": "hot.mbe_synth_conceal",
+    "module": "core/mbe"
+   },
+   {
+    "bytes": 2488,
+    "section": ".text",
+    "symbol": "dual_pane",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 2420,
+    "section": ".text",
+    "symbol": "c2fx_levinson_q52",
+    "module": "third_party/c2fx"
+   },
+   {
+    "bytes": 2292,
+    "section": ".text",
+    "symbol": "ui_dual_tick",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 2292,
+    "section": ".text",
+    "symbol": "ambeVoiceAudioBlock",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 2215,
+    "section": ".rodata",
+    "symbol": "debuglink_view_section.str1.1",
+    "module": "(merged string literals)"
+   },
+   {
+    "bytes": 2200,
+    "section": ".text",
+    "symbol": "m17VoiceAudioBlock",
+    "module": "core/m17"
+   },
+   {
+    "bytes": 2168,
+    "section": ".text",
+    "symbol": "m17_tnc_host_bytes",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 2128,
+    "section": ".text",
+    "symbol": "ui_app_key",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 2122,
+    "section": ".text",
+    "symbol": "c2fx_envelope",
+    "module": "third_party/c2fx"
+   },
+   {
+    "bytes": 2120,
+    "section": ".text",
+    "symbol": "mi_draw",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 2108,
+    "section": ".text",
+    "symbol": "ui_draw_top",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 2050,
+    "section": ".text",
+    "symbol": "ui_draw_home",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 2048,
+    "section": ".rodata",
+    "symbol": "mbe_cos_tab",
+    "module": "core/mbe"
+   },
+   {
+    "bytes": 2048,
+    "section": ".rodata",
+    "symbol": "cos512",
+    "module": "m17link_codec"
+   },
+   {
+    "bytes": 1942,
+    "section": ".text",
+    "symbol": "debuglink_radio_feature_op",
+    "module": "core/debuglink"
+   },
+   {
+    "bytes": 1916,
+    "section": ".text",
+    "symbol": "c2fx_pitch_coarse",
+    "module": "third_party/c2fx"
+   },
+   {
+    "bytes": 1888,
+    "section": ".text",
+    "symbol": "in_draw",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 1828,
+    "section": ".text",
+    "symbol": "cps_fast_cmd",
+    "module": "core/cps"
+   },
+   {
+    "bytes": 1804,
+    "section": ".text",
+    "symbol": "chats_draw",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 1780,
+    "section": ".text",
+    "symbol": "ui_svc_setting_set",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 1732,
+    "section": ".text",
+    "symbol": "text",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 1717,
+    "section": ".rodata",
+    "symbol": "str1.1",
+    "module": "(merged string literals)"
+   },
+   {
+    "bytes": 1663,
+    "section": ".rodata",
+    "symbol": "debuglink_view_dmr_data.str1.1",
+    "module": "(merged string literals)"
+   },
+   {
+    "bytes": 1636,
+    "section": ".text",
+    "symbol": "m17hd_raw_feed",
+    "module": "core/m17hd"
+   },
+   {
+    "bytes": 1622,
+    "section": ".text",
+    "symbol": "m17l_apps_poll",
+    "module": "m17link_apps"
+   },
+   {
+    "bytes": 1564,
+    "section": ".text",
+    "symbol": "c2fx_pitch_hz",
+    "module": "third_party/c2fx"
+   },
+   {
+    "bytes": 1480,
+    "section": ".text",
+    "symbol": "debuglink_view_dmr",
+    "module": "core/debuglink"
+   },
+   {
+    "bytes": 1472,
+    "section": ".text",
+    "symbol": "m17hd_self_step",
+    "module": "core/m17hd"
+   },
+   {
+    "bytes": 1466,
+    "section": ".text",
+    "symbol": "radio_sm_tick",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 1448,
+    "section": ".ramfunc",
+    "symbol": ".ramfunc",
+    "module": "drivers/modem"
+   },
+   {
+    "bytes": 1436,
+    "section": ".text",
+    "symbol": "c2x1600_envelope",
+    "module": "m17link_codec"
+   },
+   {
+    "bytes": 1422,
+    "section": ".ramfunc",
+    "symbol": "hrc7000_dmr_isr_sys",
+    "module": "drivers/modem"
+   },
+   {
+    "bytes": 1420,
+    "section": ".text",
+    "symbol": "aplm_rx_packet",
+    "module": "m17link_apps"
+   },
+   {
+    "bytes": 1404,
+    "section": ".text",
+    "symbol": "radio_sm_init",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 1376,
+    "section": ".text",
+    "symbol": "draw_dmr_call",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 1356,
+    "section": ".text",
+    "symbol": "dmrDataServiceTick",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 1352,
+    "section": ".rodata",
+    "symbol": "m17h_12x24_bits",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 1348,
+    "section": ".text",
+    "symbol": "ui_draw_home_dual",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 1336,
+    "section": ".text",
+    "symbol": "m17hd_rx_unit",
+    "module": "core/m17hd"
+   },
+   {
+    "bytes": 1324,
+    "section": ".text",
+    "symbol": "run_draw",
+    "module": "core/m17link"
+   }
+  ],
+  "ram": [
+   {
+    "bytes": 34100,
+    "section": ".bss",
+    "symbol": "fb_words",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 33696,
+    "section": ".rtos_heap",
+    "symbol": ".rtos_heap",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 8192,
+    "section": ".bss",
+    "symbol": "pool",
+    "module": "m17link_apps"
+   },
+   {
+    "bytes": 8100,
+    "section": ".bss",
+    "symbol": "app",
+    "module": "m17link_apps"
+   },
+   {
+    "bytes": 7896,
+    "section": ".bss",
+    "symbol": "codec_mem",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 7168,
+    "section": ".bss",
+    "symbol": "state",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 5376,
+    "section": ".bss",
+    "symbol": "port",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 2804,
+    "section": ".ram_lo",
+    "symbol": ".ram_lo",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 2720,
+    "section": ".ram_lo",
+    "symbol": ".ram_lo",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 2352,
+    "section": ".bss",
+    "symbol": "eng",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 1872,
+    "section": ".ram_lo",
+    "symbol": ".ram_lo",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 1280,
+    "section": ".bss",
+    "symbol": "spk_q",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 1280,
+    "section": ".bss",
+    "symbol": "row_hash",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 1052,
+    "section": ".bss",
+    "symbol": "s",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 1032,
+    "section": ".bss",
+    "symbol": "reply",
+    "module": "core/debuglink"
+   },
+   {
+    "bytes": 1024,
+    "section": ".bss",
+    "symbol": "rx_buf",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 1024,
+    "section": ".bss",
+    "symbol": "fault_stack",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 884,
+    "section": ".bss",
+    "symbol": "m17_msg_tx",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 832,
+    "section": ".bss",
+    "symbol": "ui_st",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 764,
+    "section": ".bss",
+    "symbol": "t.19",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 672,
+    "section": ".bss",
+    "symbol": "inbox",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 640,
+    "section": ".bss",
+    "symbol": "mic_blk",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 640,
+    "section": ".bss",
+    "symbol": "line",
+    "module": "drivers/display"
+   },
+   {
+    "bytes": 604,
+    "section": ".bss",
+    "symbol": "view",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 604,
+    "section": ".bss",
+    "symbol": "ui_svc_view",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 604,
+    "section": ".bss",
+    "symbol": "shared_view",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 604,
+    "section": ".bss",
+    "symbol": "mixed.5",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 604,
+    "section": ".bss",
+    "symbol": "hostlink_view",
+    "module": "core/hostlink"
+   },
+   {
+    "bytes": 512,
+    "section": ".bss",
+    "symbol": "lq",
+    "module": "m17link_apps"
+   },
+   {
+    "bytes": 508,
+    "section": ".bss",
+    "symbol": "at",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 480,
+    "section": ".bss",
+    "symbol": "recent",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 480,
+    "section": ".bss",
+    "symbol": "evq",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 480,
+    "section": ".bss",
+    "symbol": "body_u",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 434,
+    "section": ".bss",
+    "symbol": "w",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 420,
+    "section": ".bss",
+    "symbol": "engine",
+    "module": "core/input"
+   },
+   {
+    "bytes": 412,
+    "section": ".bss",
+    "symbol": "st_copy",
+    "module": "core/radio"
+   },
+   {
+    "bytes": 412,
+    "section": ".bss",
+    "symbol": "saved",
+    "module": "core/settings"
+   },
+   {
+    "bytes": 412,
+    "section": ".bss",
+    "symbol": "live",
+    "module": "core/settings"
+   },
+   {
+    "bytes": 412,
+    "section": ".bss",
+    "symbol": "before",
+    "module": "core/settings"
+   },
+   {
+    "bytes": 408,
+    "section": ".bss",
+    "symbol": "rxq",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 384,
+    "section": ".bss",
+    "symbol": "zq",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 384,
+    "section": ".bss",
+    "symbol": "rx",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 373,
+    "section": ".bss",
+    "symbol": "image",
+    "module": "drivers/cal"
+   },
+   {
+    "bytes": 360,
+    "section": ".bss",
+    "symbol": "t.47",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 356,
+    "section": ".bss",
+    "symbol": "mail",
+    "module": "core/m17hd"
+   },
+   {
+    "bytes": 344,
+    "section": ".data",
+    "symbol": "settings",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 320,
+    "section": ".bss",
+    "symbol": "ts.1",
+    "module": "m17link_apps"
+   },
+   {
+    "bytes": 320,
+    "section": ".bss",
+    "symbol": "scaled.1",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 320,
+    "section": ".bss",
+    "symbol": "pcmbuf",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 320,
+    "section": ".bss",
+    "symbol": "mic.0",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 320,
+    "section": ".bss",
+    "symbol": "cb_diag_pcm",
+    "module": "core/m17"
+   },
+   {
+    "bytes": 300,
+    "section": ".bss",
+    "symbol": "t",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 288,
+    "section": ".bss",
+    "symbol": "stats",
+    "module": "core/dmr"
+   },
+   {
+    "bytes": 288,
+    "section": ".bss",
+    "symbol": "events",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 280,
+    "section": ".bss",
+    "symbol": "snap",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 256,
+    "section": ".bss",
+    "symbol": "soft_rec",
+    "module": "core/crash"
+   },
+   {
+    "bytes": 256,
+    "section": ".bss",
+    "symbol": "r.1",
+    "module": "core/settings"
+   },
+   {
+    "bytes": 256,
+    "section": ".bss",
+    "symbol": "r.0",
+    "module": "platform/hrc7000"
+   },
+   {
+    "bytes": 256,
+    "section": ".bss",
+    "symbol": "last",
+    "module": "core/crash"
+   },
+   {
+    "bytes": 256,
+    "section": ".bss",
+    "symbol": "hrc_irq_table",
+    "module": "platform/hrc7000"
+   }
+  ],
+  "modem_sram": [
+   {
+    "bytes": 4352,
+    "section": ".modem_bss",
+    "symbol": ".modem_bss",
+    "module": "core/storage"
+   },
+   {
+    "bytes": 2048,
+    "section": ".modem_bss",
+    "symbol": ".modem_bss",
+    "module": "core/debuglink"
+   },
+   {
+    "bytes": 2048,
+    "section": ".modem_bss",
+    "symbol": ".modem_bss",
+    "module": "core/cps"
+   },
+   {
+    "bytes": 792,
+    "section": ".modem_bss",
+    "symbol": ".modem_bss",
+    "module": "core/ui"
+   },
+   {
+    "bytes": 768,
+    "section": ".modem_bss",
+    "symbol": ".modem_bss",
+    "module": "core/codeplug"
+   },
+   {
+    "bytes": 628,
+    "section": ".modem_bss",
+    "symbol": ".modem_bss",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 308,
+    "section": ".modem_bss",
+    "symbol": ".modem_bss",
+    "module": "core/m17link"
+   },
+   {
+    "bytes": 256,
+    "section": ".modem_bss",
+    "symbol": ".modem_bss",
+    "module": "core/settings"
+   }
+  ]
+ }
+}

@@ -25,6 +25,7 @@ spec = importlib.util.spec_from_file_location("devdiag", ROOT / "tools/device-di
 dd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dd)
 JUNK = ["", "-", "x" * 300, "\x1b[2J", "99999999999999999999", "-5", "0x7fffffff", "nan", "דוגמה", "1,2", ";rm -rf /"]
+KEYS = ["zz", "lat", "call", "x\x07"]
 
 
 def damage(rng: random.Random, text: str) -> str:
@@ -39,7 +40,7 @@ def damage(rng: random.Random, text: str) -> str:
             break
         out.append(ln)
         if rng.random() < 0.01:
-            out.append(f"{rng.choice(['dd.', 'atest.', 'evil.', 'stk.'])}{rng.choice(['zz', 'lat', 'call', 'x\x07'])}=1")
+            out.append(f"{rng.choice(['dd.', 'atest.', 'evil.', 'stk.'])}{rng.choice(KEYS)}=1")
     return "\n".join(out) + "\n"
 
 

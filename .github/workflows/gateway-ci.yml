@@ -5,6 +5,9 @@
 name: gateway-ci
 on:
   push:
+    # validation/fp31-* branches run fp31-validation.yml alone; everything else as before, tags too
+    branches: ["**", "!validation/**"]
+    tags: ["**"]
     paths:
       - "gateway/vgw/**"
       - "gateway/frontend/**"
@@ -19,6 +22,12 @@ on:
       - "datavoice/m17link_dv/**"
       - "sdr/m17link_sdr/**"
       - "station_map/m17link_station_map/**"
+      # every program that opens the radio's port (tests/fp31_integration)
+      - "gateway/m17link_gateway/**"
+      - "tests/fp31_integration/**"
+      - "tools/diagnostics/**"
+      - "studio/m17link_studio/port_guard.py"
+      - "updater/**"
       - ".github/workflows/gateway-ci.yml"
   pull_request:
     paths:
@@ -35,6 +44,12 @@ on:
       - "datavoice/m17link_dv/**"
       - "sdr/m17link_sdr/**"
       - "station_map/m17link_station_map/**"
+      # every program that opens the radio's port (tests/fp31_integration)
+      - "gateway/m17link_gateway/**"
+      - "tests/fp31_integration/**"
+      - "tools/diagnostics/**"
+      - "studio/m17link_studio/port_guard.py"
+      - "updater/**"
       - ".github/workflows/gateway-ci.yml"
   workflow_dispatch:
 
@@ -85,6 +100,14 @@ jobs:
           python -m m17link_vgw check-config --config gateway/vgw/m17link_vgw/config/demo.toml > /dev/null
       - name: Phase 10 gateway suite still passes (the vehicle gateway reuses its DM32 adapter)
         run: python -m pytest -q tests/gateway
+      - name: "FP3.1: one program at a time on the radio's port (real processes, a pseudo-terminal as the cable); a skip is a failure"
+        env:
+          FP31_EXPECT: lease,phase10,diagnostics
+        run: |
+          set -o pipefail
+          pip install -q pyserial
+          python -m pytest -q -rs -p no:cacheprovider tests/fp31_integration | tee ownership.txt
+          if grep -q "skipped" ownership.txt; then echo "::error::an ownership test was skipped"; exit 1; fi
 
   sdr-modem:
     # The gateway against the integrated SDR receiver (ModemReceiver, AFC, ActivityDetector, VoiceAssembler, modem_tx.shape)

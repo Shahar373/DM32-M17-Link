@@ -61,8 +61,9 @@ Suites: `tests/{sdk,integration,system}`, `gateway/tests`, `tests/fp31_studio`. 
 | # | Session | SHA | Result |
 |---|---|---|---|
 | 1 | S4 | `8dfc8063` | **merged** alone as `29f77959`; [review](#review-of-s4-8dfc8063) |
-| 2 | S3 | not supplied | may be sent |
-| 3 | S2 | not supplied. `87011072` seen on the branch: ownership check only, **not reviewed** | waiting for 2 |
+| 2 | S3 | `6ddb12e0` | **merged** alone as `a3e9b352`; S7's part `f675b8de`; [review](#review-of-s3-6ddb12e0) |
+| 2a | S4 | `c9f316e5` | **taken** alone as `c86ad617`: only `pyproject.toml`, so that an installed SDK contains `m17link.domain` |
+| 3 | S2 | `87011072` | **merged** alone as `4c255c83`; [review](#review-of-s2-87011072) |
 
 ### Review of S4 `8dfc8063`
 
@@ -81,3 +82,35 @@ One commit on `d3c3c17`; 25 files, all S4's. The six later commits on its branch
 | Suites on the merged tree, local | `gateway/tests` 1014 passed, 12 skipped; `sdk` 556; `datavoice` 161, 2 skipped; `gateway` 105; `fp31` 36; front end typechecks and builds. The rest in CI |
 
 Four [open findings for S4](UPDATER_REVIEW.md#s4). They fail safe and block the updater, not this merge.
+
+### Review of S3 `6ddb12e0`
+
+One commit; 9 files, all S3's. HOST / SIMULATION. No firmware file, patch, profile or pin is touched, so no image changes and no build comparison is needed.
+
+| Gate | Result |
+|---|---|
+| Bits and operations | 20, 21, 22 and `0x0B`–`0x0F`; 7 and 23 stay free; no number is used twice. The old test of S7 saw only bits written one by one and **would have passed wrongly**: rewritten |
+| Old host with new radio, new host with an FP3 radio | both pass: the bits do not disturb GET_INFO, and an FP3 radio answers "unknown operation" to all five |
+| Limits with their source | the test reads the pinned tree. It skipped without one, so it now runs in `messenger-ui`, where a skip fails. **First result there: with the next CI run** |
+| Identity | names the data flash chip. Stable on radio B's Winbond: **not verified**. It never permits a write by itself (C1) |
+
+### Review of S2 `87011072`
+
+One commit on S4's enabling commit; nothing of S2's later work. HOST.
+
+| Gate | Result |
+|---|---|
+| Old v1 and v2 files | read and written without loss (fixtures) |
+| Digest on Linux and Windows | same fixtures; the Windows run is new in `windows-apps`. **First result with the next CI run** |
+| Limits from S3's table | read only from S2's later work on (F2) |
+| Codes and Hebrew text | every code has one |
+| No path writes to a radio | true: no serial port is opened, `write_to_radio` still raises |
+| Installed SDK | the wheel contains `m17link/domain` (after 2a); a test keeps it so |
+
+Findings F1 to F5 are in [request 002](s7/requests/002-phase-2.md). None can reach a radio, so none blocks this merge.
+
+### Suites on the merged tree
+
+Local, on `4c255c83` with S7's additions: `gateway/tests` 1017 passed, 12 skipped; `sdk` 556; `integration` 171; `tools` 173, 1 skipped; `gateway` 105; `system` 50;
+`firmware_validation` 33, 1 skipped; `device_diagnostics` 83; `fp3_kit` 75, **93 skipped**; `fp31` 64; `fp31_firmware` 19, 1 skipped; `fp31_studio` 29; `fp31_integration` 21; C tests 38 of 38.
+**Not run locally:** `tests/fp3` (all 3 modules skip) and the skipped kit tests need RadioFoundry; only CI has it. Their result for this tree comes with the next CI run.

@@ -22,6 +22,7 @@ import time
 from typing import Callable
 
 from m17link import lease as sidecar
+from m17link.portlock import present
 from m17link.devlock import DeviceBusy, DeviceLock, default_run_dir, holder, key_for, lock_path
 
 from ..aio import stop_task
@@ -310,11 +311,12 @@ class RadioLease:
         return self.cfg.radio.dm32.lock_dir or shared_dir(self.cfg) or default_run_dir()
 
     def _extra_dirs(self) -> list[str]:
-        """``radio.extra_lock_dirs`` that exist (the Phase 10 gateway's), without the main one. A requester locks these too."""
+        """``radio.extra_lock_dirs`` (the Phase 10 gateway's), without the main one. A requester locks these too. Only one
+        that certainly does not exist is left out."""
         seen = {os.path.realpath(self.info.get("lock_dir") or self._lock_dir())}
         out = []
         for x in self.cfg.radio.extra_lock_dirs:
-            if x and os.path.isdir(x) and os.path.realpath(x) not in seen:
+            if x and present(x) and os.path.realpath(x) not in seen:
                 seen.add(os.path.realpath(x))
                 out.append(x)
         return out

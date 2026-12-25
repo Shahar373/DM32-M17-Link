@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # M17Link Field Preview 3.1: coordination package
 
-Phase 0 and Phase 1 (baseline hardening), 2026-12-24. Integration branch `integration/field-preview-3.1`, from `159827692c18191d291757773aa9d858cb6113c6`.
+Phases 0 to 2, 2026-12-24. Integration branch `integration/field-preview-3.1`, from `159827692c18191d291757773aa9d858cb6113c6`.
 Installed firmware: source `5ea1b0d`, application `b880de69…`. **No radio, Pi or installed service was changed.**
-Contracts: **`fp31-contracts 2`**. S4's enabling commit is merged; S1 is not.
+Contracts: **`fp31-contracts 3`**. The enabling commits of S4, S3 and S2 are merged; S1 is not. State of every session: [COORDINATION](COORDINATION.md).
 
 | Document | What |
 |---|---|
@@ -14,6 +14,9 @@ Contracts: **`fp31-contracts 2`**. S4's enabling commit is merged; S1 is not.
 | [OWNERSHIP](OWNERSHIP.md) · [ownership.json](ownership.json) | who may edit what; crossing a boundary |
 | [INTEGRATION_PLAN](INTEGRATION_PLAN.md) | starting the branches, merge order, gates |
 | [ENABLING_REVIEW](ENABLING_REVIEW.md) | review and merge of the S4, S3 and S2 enabling commits; log |
+| [COORDINATION](COORDINATION.md) | S1 to S6: commits, CI, findings, decisions |
+| [OWNERSHIP_REVIEW](OWNERSHIP_REVIEW.md) | the serial port: every program that opens it |
+| [VALIDATION](VALIDATION.md) | endurance and reproducible builds |
 | [CI_COVERAGE](CI_COVERAGE.md) | what CI runs, silent skips, gaps, the intermittent failure |
 | [TEST_MATRIX](TEST_MATRIX.md) | evidence categories, baseline results, regression |
 | [RESOURCE_BUDGET](RESOURCE_BUDGET.md) | flash, RAM, stack, removable components, profiles |

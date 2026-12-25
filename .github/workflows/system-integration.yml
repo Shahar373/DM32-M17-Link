@@ -6,6 +6,9 @@
 name: system-integration
 on:
   push:
+    # validation/fp31-* branches run fp31-validation.yml alone; everything else as before, tags too
+    branches: ["**", "!validation/**"]
+    tags: ["**"]
     paths:
       - "tests/system_integration/**"
       - "tools/system_integration/**"

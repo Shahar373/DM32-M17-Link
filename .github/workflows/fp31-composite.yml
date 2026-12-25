@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MIT
+# Unmerged FP3.1 commits together (docs/fp31/VALIDATION.md): the 14 mandatory S1/S4 scenarios, S1's own suite and the port ownership tests.
+# Starts only on a temporary branch made by `tools/fp31/composite.py request`. SIMULATION: no radio, no RF, no firmware image.
+name: fp31-composite
+on:
+  push:
+    branches: ["validation/composite-*"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The named commits, merged here and nowhere else
+        run: python tools/fp31/composite.py make .fp31-composite.json "$RUNNER_TEMP/tree" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The pinned flasher (it only drives its own simulated radio)
+        run: |
+          cd "$RUNNER_TEMP/tree"
+          rev=$(python -c 'import json;print(json.load(open("updater/m17link_updater/tool_pin.json"))["commit"])')
+          git init -q "$RUNNER_TEMP/rf"
+          git -C "$RUNNER_TEMP/rf" fetch -q --depth 1 https://github.com/RadioFoundry/RadioFoundry "$rev"
+          git -C "$RUNNER_TEMP/rf" checkout -q FETCH_HEAD
+          echo "M17LINK_RF_TOOL=$RUNNER_TEMP/rf" >> "$GITHUB_ENV"
+      - name: Packages and the core library
+        run: |
+          cd "$RUNNER_TEMP/tree"
+          sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+          pip install -q -r gateway/vgw/requirements.txt -r gateway/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx pyserial PySide6
+          cmake -S . -B build -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+      - name: "The 14 scenarios, and one program at a time on the port (a skip is a failure)"
+        run: |
+          cd "$RUNNER_TEMP/tree" && set -o pipefail
+          python -m pytest -q -rsA -p no:cacheprovider --tb=short tests/fp31_integration 2>&1 | tee "$RUNNER_TEMP/s7.txt"
+          ! grep -qE "[0-9]+ (skipped|xfailed)" "$RUNNER_TEMP/s7.txt"
+        env:
+          FP31_EXPECT: lease,phase10,diagnostics,cps,studio,updater
+      - name: S1's own suite against the real gateway (one skip is expected, the test of an old gateway)
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/tree" && set -o pipefail
+          python -m pytest -q -rs -p no:cacheprovider --tb=short tests/fp31_updater 2>&1 | tee "$RUNNER_TEMP/s1.txt"
+          [ "$(grep -c '^SKIPPED' "$RUNNER_TEMP/s1.txt")" -le 1 ] && ! grep '^SKIPPED' "$RUNNER_TEMP/s1.txt" | grep -v "contracts 2 now"
