@@ -125,7 +125,8 @@ session after 30 s. `vgw` shows `role` and `role_source` (`mgmt.py`).
 - A manual choice beats auto. A choice made on the radio's keys beats every host setting.
 - **Standalone is temporary (revision 5, decision S3-6).** "Standalone" on the radio (`requested` = `handheld`, by hand) holds until the radio restarts; then the
   choice is `auto` again. The radio says so: **"עצמאי עד להפעלה מחדש"**, or **"עצמאי זמני"** where the room is short. A UI that shows this choice uses the same words.
-  - It is kept in RAM only. No settings write is added for it.
+  - It is kept in RAM only. No settings write is added for it: chosen from Automatic it writes nothing. Leaving a **stored** Gateway writes the record once, as
+    before, because otherwise the restart would bring Gateway back.
   - After the restart, `auto` starts without a session, an attach or a permission. It becomes `gateway` only with all the evidence above, from a session that is
     live **after** the restart. A restart never permits a transmission, and nothing that waited before it is sent.
   - `gateway` chosen by hand is kept over a restart, as before. It gives no permission either.
@@ -299,6 +300,9 @@ After the operator's PTT the radio may send its own receipt only when **all** of
 When the computer becomes the owner again, a radio receipt that has not started is withdrawn; one on the air is finished. In a doubt **no** receipt is sent:
 the sender asks again, and a missing receipt is `DELIVERY_UNKNOWN`, never a wrong `ACKNOWLEDGED`. The receipt is the radio's own; it gives the computer no
 permission. A repeated copy of a message may be answered again, by whoever owns the receipts then.
+
+The hold after the operator's PTT exists for an **attached** program only. A program that declared the role and never attached (FP3's gateway, and today's) is not refused after a
+PTT and goes on answering, as in FP3: owner and permission still agree, and one side answers.
 
 **Automatic and today's gateway.** The gateway (`vgw`) declares its role but does not send HOST_ATTACH, so a radio in Automatic stays "עצמאי" with it; "שער" by hand works
 as before. The two rules do not meet yet: the attach needs a declared role and drops the permission, and the gateway declares its role only while it has the
