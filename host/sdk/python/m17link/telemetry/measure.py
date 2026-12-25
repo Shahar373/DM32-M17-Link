@@ -57,8 +57,8 @@ METRICS: dict[str, tuple[str, tuple, Optional[float], Optional[float]]] = {
     "fer": ("ratio", (MEASURED, ESTIMATED, DERIVED), 0.0, 1.0),
     "ber": ("ratio", (MEASURED,), 0.0, 1.0),          # only with a known test pattern (source "bert")
     "fec_corrected": ("bits", (MEASURED, DERIVED), 0.0, None),     # not BER
-    "crc_fail": ("count", (MEASURED,), 0.0, None),
-    "sync_loss": ("count", (MEASURED,), 0.0, None),
+    "crc_fail": ("count", (MEASURED, DERIVED), 0.0, None),
+    "sync_loss": ("count", (MEASURED, DERIVED), 0.0, None),
     "frames_expected": ("frames", (MEASURED, DERIVED), 0.0, None),
     "frames_received": ("frames", (MEASURED,), 0.0, None),
     "frame_loss": ("ratio", (MEASURED, DERIVED), 0.0, 1.0),
@@ -79,14 +79,61 @@ DEFAULT_WHY = {
 }
 
 
+UTC_MIN, UTC_MAX = 1.0, 4_102_444_800.0                # up to 2100-01-01. A computer without a clock reads 1970: kept
+TEXT_MAX, NOTE_MAX = 200, 2000
+SEQ_MAX = 2 ** 32 - 1
+NUMBER_MAX = 1e15
+
+
 class MeasurementError(ValueError):
-    """A record or metric that breaks the model. Count it and drop it: never repair by guessing."""
+    """A record or metric that breaks the model. Count it and drop it: never repair by guessing.
+    ``field`` names what broke it, when one field did; ``code`` says how (for a message in the user's language)."""
+
+    def __init__(self, message: str, field: Optional[str] = None, code: str = "invalid"):
+        super().__init__(message)
+        self.field, self.code = field, code
+
+
+_HE = {"not_finite": "הערך אינו מספר סופי", "type": "סוג הערך אינו מתאים", "range": "הערך מחוץ לטווח המותר",
+       "time": "זמן לא תקין", "version": "גרסת רשומה שאינה נתמכת", "schema": "זו אינה רשומת מדידה",
+       "missing": "שדה חובה חסר", "invalid": "ערך לא תקין"}
+
+
+def hebrew_error(where: str, e: Exception) -> str:
+    """One sentence for the operator: which record, which field, what is wrong."""
+    field_ = getattr(e, "field", None)
+    at = f"{where}, שדה {field_}" if field_ else where
+    return f"{at}: {_HE.get(getattr(e, 'code', 'invalid'), _HE['invalid'])}"
 
 
 def _num(v, what: str) -> float:
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-        raise MeasurementError(f"{what}: not a finite number")
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise MeasurementError(f"{what}: not a number", what, "type")
+    if isinstance(v, float) and not math.isfinite(v):
+        raise MeasurementError(f"{what}: not a finite number", what, "not_finite")
+    if not -NUMBER_MAX <= v <= NUMBER_MAX:
+        raise MeasurementError(f"{what}: too large", what, "range")
     return v
+
+
+def _time(v, what: str) -> float:
+    if not UTC_MIN <= _num(v, what) <= UTC_MAX:
+        raise MeasurementError(f"{what}: not a unix time before the year 2100", what, "time")
+    return v
+
+
+def _text(v, what: str, limit: int = TEXT_MAX) -> None:
+    if v is not None and not isinstance(v, str):
+        raise MeasurementError(f"{what}: text expected", what, "type")
+    if v is not None and len(v) > limit:
+        raise MeasurementError(f"{what}: longer than {limit} characters", what, "range")
+
+
+def _whole(v, what: str, limit: int) -> None:
+    if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
+        raise MeasurementError(f"{what}: a whole number expected", what, "type")
+    if v is not None and not 0 <= v <= limit:
+        raise MeasurementError(f"{what}: out of range", what, "range")
 
 
 @dataclass(frozen=True)
@@ -102,6 +149,10 @@ class Metric:
     unit: str = ""
 
     def __post_init__(self):
+        for n in ("name", "kind", "direction", "source", "why", "basis", "unit"):
+            _text(getattr(self, n), f"metrics.{n}")
+        if self.measured_at is not None:
+            _time(self.measured_at, "metrics.measured_at")
         spec = METRICS.get(self.name)
         if spec is None:
             raise MeasurementError(f"unknown metric {self.name!r}")
@@ -161,6 +212,10 @@ class Position:
     source: Optional[str] = None
 
     def __post_init__(self):
+        _text(self.validity, "position.validity")
+        _text(self.source, "position.source")
+        if self.fix_time is not None:
+            _time(self.fix_time, "position.fix_time")
         if self.validity not in (GPS_VALID, GPS_STALE, GPS_INVALID, GPS_MISSING, GPS_UNKNOWN_AGE):
             raise MeasurementError(f"position validity {self.validity!r}")
         drawable = self.validity in (GPS_VALID, GPS_STALE, GPS_UNKNOWN_AGE)
@@ -183,6 +238,17 @@ def position(lat=None, lon=None, *, at: float, fix_time: Optional[float] = None,
              fix_valid: Optional[bool] = None, stale_after_s: float = STALE_AFTER_S) -> Position:
     """Classify a raw fix. Missing, refused (``fix_valid`` False, out of range, 0,0, future) and stale fixes are told
     apart; an invalid fix keeps no coordinates."""
+    if fix_time is not None:                          # text, NaN or nonsense is not a fix time
+        try:
+            _time(fix_time, "fix_time")
+        except MeasurementError:
+            fix_time, fix_valid = None, False
+    if accuracy_m is not None:
+        try:
+            if _num(accuracy_m, "accuracy_m") < 0:
+                accuracy_m = None
+        except MeasurementError:
+            accuracy_m = None
     if lat is None or lon is None:
         return Position(GPS_INVALID if fix_valid is False else GPS_MISSING, source=source)
     try:
@@ -206,6 +272,10 @@ class Delivery:
     bytes_ok: Optional[bool] = None      # received UTF-8 equals what was sent (when known)
 
     def __post_init__(self):
+        _text(self.message_key, "delivery.message_key")
+        _text(self.state, "delivery.state")
+        if self.bytes_ok is not None and not isinstance(self.bytes_ok, bool):
+            raise MeasurementError("delivery.bytes_ok: true or false", "delivery.bytes_ok", "type")
         if not self.message_key or self.state not in DELIVERY_STATES:
             raise MeasurementError(f"delivery: key and a C12 state are required, got {self.state!r}")
         if self.latency_s is not None and _num(self.latency_s, "latency_s") < 0:
@@ -241,6 +311,14 @@ class Record:
     heard: Optional[bool] = None           # operator's statement about one attempt: False = listened and heard nothing
 
     def __post_init__(self):
+        for n in ("event_id", "experiment_id", "type", "observer", "link", "mono_boot", "device_id", "callsign",
+                  "codec", "mode_requested", "mode_effective", "source", "category", "tx_id", "tx_boot", "traffic"):
+            _text(getattr(self, n), n)
+        _text(self.note, "note", NOTE_MAX)
+        _whole(self.mono_ns, "mono_ns", 2 ** 63)
+        _whole(self.tx_seq, "tx_seq", SEQ_MAX)
+        if self.heard is not None and not isinstance(self.heard, bool):
+            raise MeasurementError("heard: true or false", "heard", "type")
         if not self.event_id or not self.experiment_id:
             raise MeasurementError("event_id and experiment_id are required")
         if self.type not in TYPES:
@@ -251,8 +329,7 @@ class Record:
             raise MeasurementError(f"category {self.category!r}")
         if not self.source:
             raise MeasurementError("source is required")
-        if _num(self.utc, "utc") <= 0:
-            raise MeasurementError("utc must be a unix time")
+        _time(self.utc, "utc")
         if self.mono_ns is not None and not self.mono_boot:
             raise MeasurementError("mono_ns needs mono_boot: monotonic times compare only within one boot")
         if self.mode_requested is not None and self.mode_requested not in REQUESTED_MODES:
@@ -263,9 +340,6 @@ class Record:
             raise MeasurementError(f"traffic {self.traffic!r}")
         if self.type == "attempt" and (self.traffic is None or self.link == UNKNOWN_LINK):
             raise MeasurementError("an attempt needs its traffic and direction")
-        if self.tx_seq is not None and (isinstance(self.tx_seq, bool) or not isinstance(self.tx_seq, int)
-                                        or self.tx_seq < 0):
-            raise MeasurementError("tx_seq: a whole number of 0 or more")
         if self.type == "message" and self.delivery is None:
             raise MeasurementError("a message record needs its delivery status")
         object.__setattr__(self, "metrics", tuple(self.metrics))
@@ -303,18 +377,29 @@ def _known(cls, d: dict) -> dict:
 
 
 def from_dict(d: dict) -> Record:
-    """Read a record. A higher major version is refused; unknown keys are ignored (contract rule 5)."""
+    """Read a record. A higher major version is refused; unknown keys are ignored (contract rule 5). Anything wrong
+    raises ``MeasurementError`` and nothing else, whatever was given."""
     if not isinstance(d, dict) or d.get("schema") != SCHEMA:
-        raise MeasurementError("not an m17link.lab.record")
-    if not isinstance(d.get("version"), int) or d["version"] > VERSION:
-        raise MeasurementError(f"record version {d.get('version')!r} is newer than this reader ({VERSION})")
+        raise MeasurementError("not an m17link.lab.record", "schema", "schema")
+    ver = d.get("version")
+    if isinstance(ver, bool) or not isinstance(ver, int) or not 1 <= ver <= VERSION:
+        raise MeasurementError(f"record version {str(ver)[:20]!r} is not supported by this reader ({VERSION})",
+                               "version", "version")
     try:
         v = _known(Record, d)
-        v["metrics"] = tuple(Metric(**_known(Metric, m)) for m in d.get("metrics", ()))
+        metrics = d.get("metrics", [])
+        if not isinstance(metrics, (list, tuple)) or len(metrics) > 2 * len(METRICS):
+            raise MeasurementError("metrics: a short list expected", "metrics", "type")
+        for name, kind in (("position", "position"), ("delivery", "delivery")):
+            if d.get(name) is not None and not isinstance(d[name], dict):
+                raise MeasurementError(f"{name}: an object expected", kind, "type")
+        v["metrics"] = tuple(Metric(**_known(Metric, m)) for m in metrics)
         v["position"] = Position(**_known(Position, d["position"])) if d.get("position") else None
         v["delivery"] = Delivery(**_known(Delivery, d["delivery"])) if d.get("delivery") else None
         return Record(**v)
-    except (TypeError, KeyError, AttributeError) as e:
+    except MeasurementError:
+        raise
+    except (TypeError, KeyError, AttributeError, ValueError, OverflowError, RecursionError) as e:
         raise MeasurementError(f"malformed record: {type(e).__name__}") from None
 
 

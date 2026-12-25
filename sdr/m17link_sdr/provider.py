@@ -16,6 +16,7 @@ import json
 import pathlib
 import sys
 import time
+import uuid
 from typing import Iterator
 
 import numpy as np
@@ -89,6 +90,7 @@ class MeasurementProvider:
         if src is None:
             raise ProviderUnavailable("NOT_STARTED", "start() first")
         rx = None
+        session = uuid.uuid4().hex[:12]                         # the counters below start from zero here
         buf: list = []
         have = 0
         n = idle = 0
@@ -120,12 +122,12 @@ class MeasurementProvider:
             live = self.category == "HARDWARE"
             utc = block.wall if live else t0 + media
             n += 1
-            yield self._record(n, utc, z, rx, gap)
+            yield self._record(n, utc, z, rx, gap, session)
             gap = False
         if rx is not None:
             rx.close()
 
-    def _record(self, n: int, utc: float, z: np.ndarray, rx: ModemReceiver, gap: bool) -> "M.Record":
+    def _record(self, n: int, utc: float, z: np.ndarray, rx: ModemReceiver, gap: bool, session: str) -> "M.Record":
         src = self.source
         name = self.id
         est = spectrum.channel_estimate(z, src.rate, self.offset_hz())
@@ -144,18 +146,21 @@ class MeasurementProvider:
                       M.metric("freq_offset", round(est["offset_hz"], 1), source=name, kind=M.ESTIMATED,
                                basis="power centroid; moves with the data"))
         # cumulative decoder counters; false syncs are included by the C core's own definition
-        ms.append(M.metric("crc_fail", int(stages["lsf_fail"] + stages["crc_fail"]), source=name))
+        ms.append(M.metric("crc_fail", int(stages["lsf_fail"] + stages["crc_fail"]), source=name, basis="cumulative"))
         ms.append(M.unavailable("ber", source=name))
         fec = counters.get("fec_corrected_bits")
         if fec is not None:
-            ms.append(M.metric("fec_corrected", int(fec), source=name, kind=M.DERIVED))
+            ms.append(M.metric("fec_corrected", int(fec), source=name, kind=M.DERIVED, basis="cumulative"))
         db = spectrum.psd_dbfs(z, self.fft)
         if db is not None:
             self._spectra.append((utc, spectrum.reduce_bins(db, 256)))
             del self._spectra[:-600]
         note = "gap in the IQ stream before this period" if gap else None
-        return M.Record(event_id=f"{self.id}:{self.experiment_id}:{n:06d}", experiment_id=self.experiment_id,
+        # a second live run must not collide with the first; a replayed file keeps its ids, so it is stored once
+        run = f"{session}:" if self.category == "HARDWARE" else ""
+        return M.Record(event_id=f"{self.id}:{self.experiment_id}:{run}{n:06d}", experiment_id=self.experiment_id,
                         type="sample", utc=utc, observer="SDR", source=self.id, category=self.category,
+                        mono_boot=session,
                         metrics=tuple(ms), note=note)
 
     def spectrum(self, rows: int = 120) -> dict:

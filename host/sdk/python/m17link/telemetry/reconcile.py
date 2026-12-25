@@ -321,11 +321,15 @@ MAX_SHEET_ROWS = 5000
 def parse_sheet(text: str, experiment_id: str, *, category: str = "HARDWARE") -> tuple[list, list]:
     """A hand-filled CSV -> (records, errors). The handheld keeps no log we can rely on, so this is enough on its own.
     ``utc`` is ISO 8601 with Z or an offset (a time without a zone is refused)."""
-    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    try:
+        reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+        rows = list(reader) if reader.fieldnames else []
+    except csv.Error as e:
+        return [], [{"line": 1, "error": str(e)[:200], "message": "הקובץ אינו CSV תקין"}]
     if not reader.fieldnames or not {"utc", "event"} <= set(reader.fieldnames):
         return [], [{"line": 1, "error": f"columns: {', '.join(SHEET_COLUMNS)}"}]
     records, errors = [], []
-    for n, row in enumerate(reader, start=2):
+    for n, row in enumerate(rows, start=2):
         if n > MAX_SHEET_ROWS + 1:
             errors.append({"line": n, "error": "too many rows"})
             break
@@ -369,7 +373,8 @@ def parse_sheet(text: str, experiment_id: str, *, category: str = "HARDWARE") ->
             else:                                         # acked: seen on the sender's screen
                 records.append(M.Record(type="message", observer=sender, delivery=M.Delivery(
                     g.get("id") or f"{link}:{g.get('seq')}", "ACKNOWLEDGED"), **base))
-        except (ValueError, KeyError) as e:
+        except (ValueError, KeyError, TypeError, OverflowError) as e:
             if len(errors) < 50:
-                errors.append({"line": n, "error": str(e)[:200]})
+                errors.append({"line": n, "field": getattr(e, "field", None), "error": str(e)[:200],
+                               "message": M.hebrew_error(f"שורה {n}", e)})
     return records, errors
