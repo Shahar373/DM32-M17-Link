@@ -90,7 +90,7 @@ The DM-32's PTT contact pulls the same line low that carries the cable's data to
 | Computer sends requests now and then | yes, once no good byte arrived for 50 ms and the line was low for 20 ms | code |
 | Computer feeds a transmission, or the radio transmits | **no.** While the radio transmits, the driver accepts no new press (`shared_ptt.c:28`), because its own RF can look like one | code |
 | The transmission ends, the key is still down | about 20 ms later, **only if the radio said nothing on the cable since the key went down**. If it did, the line counts as latched: release, and press again | the driver's code, run in `test_role.py` |
-| What the operator gets then | the key corrupts the data; the call ends about 0.7 s later for lack of it | simulation, [R18](../../fp3/RISKS.md) |
+| What the operator gets then | the key corrupts the data; the call ends 0.9 to 1.1 s after the press for lack of it; a burst runs to its end | simulation, [PTT_TIMING](../PTT_TIMING.md) |
 | Both sides send at once | the line can latch low until power is removed | reported on a similar radio, [R17](../../fp3/RISKS.md) |
 
 So "PTT stops the computer at once" is **not available on this cable** and is not claimed. What does work during a computer's transmission by
@@ -160,6 +160,6 @@ longer than the busy channel's 5 s, as in FP3.
 | HW-R2 | A program attaches; pull the cable | שער, then עצמאי within 13 s; no transmission after it |
 | HW-R3 | Attached and allowed; press PTT while idle | the call goes out; the computer's next packet is refused with 13 |
 | HW-R4 | Attached, usual polling, one hour, no key touched | `local PTT events` stays 0 |
-| HW-R5 | Press PTT during a computer's transmission, dummy load | note the time to the end of the call. Expected about 0.7 s, not at once |
+| HW-R5 | Press PTT during a computer's transmission, dummy load | note the time to the end of the call. Expected 0.9 to 1.1 s, not at once |
 | HW-R6 | IDENT on both radios, ten restarts each | two different values, each the same every time |
 | HW-R7 | Choose שער, restart; choose עצמאי, restart | שער; אוטומטי |

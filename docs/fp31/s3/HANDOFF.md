@@ -99,7 +99,7 @@ The coordinator's approval for both came through S7. Details, the condition tabl
 - **The 8 KB RAM target:** 6,584 bytes were recovered. More needs measured heap and stack use from a radio.
 - **Link-time optimization:** rejected. Its image fails the HI/LO safety check.
 - **PTT does not stop a computer's transmission at once.** The key garbles the data on the shared pin and the call
-  ends about 0.7 s later for lack of it (simulation). While nothing is being sent, local PTT comes first.
+  ends 0.9 to 1.1 s after the press for lack of it, a burst not at all (simulation, [PTT_TIMING](../PTT_TIMING.md)). While nothing is being sent, local PTT comes first.
 - **"Standalone" is not kept over a restart.** The radio returns to Automatic, and the screen says so. Gateway is kept.
 - After the cable is pulled, a packet already permitted can still go out if the channel was busy, within 5 s.
 - The input task's stack margin is 4 bytes lower than FP3's (392; floor 364).
