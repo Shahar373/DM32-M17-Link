@@ -1,0 +1,91 @@
+{
+ "schema": "fp31.linkq",
+ "version": 1,
+ "peer": "N0SYN-B",
+ "max_age_s": 60.0,
+ "metrics": [
+  {
+   "name": "ber",
+   "value": null,
+   "unit": "ratio",
+   "kind": "unavailable",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": null,
+   "why": "no known test pattern in this traffic"
+  },
+  {
+   "name": "crc_fail",
+   "value": 0,
+   "unit": "count",
+   "kind": "measured",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": 1798102350.0
+  },
+  {
+   "name": "frame_loss",
+   "value": 0.0,
+   "unit": "ratio",
+   "kind": "derived",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": 1798102350.0
+  },
+  {
+   "name": "frames_expected",
+   "value": 125,
+   "unit": "frames",
+   "kind": "derived",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": 1798102350.0
+  },
+  {
+   "name": "frames_received",
+   "value": 125,
+   "unit": "frames",
+   "kind": "measured",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": 1798102350.0
+  },
+  {
+   "name": "max_consecutive_loss",
+   "value": 0,
+   "unit": "frames",
+   "kind": "derived",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": 1798102350.0
+  },
+  {
+   "name": "rssi",
+   "value": -61.7,
+   "unit": "dBm",
+   "kind": "estimated",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": 1798102350.0
+  },
+  {
+   "name": "snr",
+   "value": null,
+   "unit": "dB",
+   "kind": "unavailable",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": null,
+   "why": "the synthetic radio reports none"
+  },
+  {
+   "name": "sync_loss",
+   "value": 0,
+   "unit": "count",
+   "kind": "measured",
+   "direction": "inbound",
+   "source": "labsynth",
+   "measured_at": 1798102350.0
+  }
+ ]
+}
