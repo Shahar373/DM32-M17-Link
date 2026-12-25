@@ -55,6 +55,8 @@ def convert(snapshot: Snapshot) -> tuple[Document, list]:
         note("secrets_removed", count=snapshot.redacted["secrets"])
     if snapshot.redacted.get("passwords"):
         note("passwords_removed", count=snapshot.redacted["passwords"])
+    if snapshot.image[slice(*N.SERIAL_AT)].strip(b"\x00\xff"):
+        note("serial_in_backup")
     if snapshot.redacted.get("leftover"):
         note("leftover_removed")
     if cfg["callsign"] is None:
@@ -156,7 +158,7 @@ def report(snapshot: Snapshot) -> dict:
     """What a person reads after a read: counts, what was special, and the validation against the radio's limits."""
     cfg, (doc, notes) = snapshot.config, convert(snapshot)
     issues = validate(doc, limits=limits_for(snapshot))
-    return {"digest": cfg["digest"], "bytes_sha256": snapshot.sha256, "created": snapshot.created,
+    return {"simulated": bool(snapshot.device.get("simulated")), "digest": cfg["digest"], "bytes_sha256": snapshot.sha256, "created": snapshot.created,
             "counts": {k: len(cfg[k]) for k in ("channels", "zones", "contacts", "rx_lists")},
             "m17_channels": sum(1 for c in cfg["channels"] if c["mode"] == "m17"),
             "callsign": cfg["callsign"], "radio_name": cfg["radio_name"], "dmr_id": cfg["dmr_id"],

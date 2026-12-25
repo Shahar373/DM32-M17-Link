@@ -34,6 +34,20 @@ try {
   const see = (text) => page.getByText(text, { exact: false }).first().waitFor();
   const button = (name) => page.getByRole('button', { name, exact: true });
 
+  // wait for the finished change itself (a new draft version, nothing in flight), never for a word on the page
+  const changed = async (action) => {
+    await page.locator('[data-cps][data-busy="false"]:not([data-version=""])').waitFor();
+    const version = await page.locator('[data-cps]').getAttribute('data-version');
+    await action();
+    await page.locator(`[data-cps][data-busy="false"]:not([data-version="${version}"]):not([data-version=""])`).waitFor();
+  };
+  // DEMO_DELAY_MS slows every answer to a change: a step that does not wait for it then fails
+  const delay = Number(process.env.DEMO_DELAY_MS ?? 0);
+  if (delay) await page.route('**/api/**', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((ok) => setTimeout(ok, delay));
+    await route.continue();
+  });
+
   await page.goto(url);
   await see('מכשיר A (נייד)');
   assert.equal(new URL(page.url()).hash, '', 'the token leaves the address bar');
@@ -42,8 +56,7 @@ try {
   await shot('01-overview');
 
   await nav('radios');
-  await button('קריאה מהמכשיר').click();
-  await see('שמור');
+  await changed(() => button('קריאה מהמכשיר').click());
   await tab('channels');
   await page.locator('[data-channel="M17 Lab"]').waitFor();
   await button('הוספה').click();

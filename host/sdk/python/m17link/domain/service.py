@@ -117,7 +117,7 @@ class CpsService:
                 d = {"session": EditSession(Document.from_dict(s), s.get("active_channel")),
                      "base": s["base_revision_id"], "version": int(s["version"]), "origin": s["origin"]}
                 self._drafts[t] = d
-                head = self.store.head(t)
+                head, _ = self._head(t)
                 if head and d["base"] != head["revision_id"] and \
                         Document.from_dict(head).to_dict() == d["session"].doc.to_dict():
                     d["base"], d["origin"] = head["revision_id"], "edited"   # saved, then stopped before this file was
@@ -160,8 +160,17 @@ class CpsService:
         except A.AdapterError:
             return None
 
+    def _head(self, t: str) -> tuple[dict | None, bool]:
+        """(the saved head, False), or (None, True) when it exists and cannot be read."""
+        try:
+            return self.store.head(t), False
+        except DocumentError:
+            return None, True
+
     def _dirty(self, t: str, doc: Document) -> bool:
-        head = self.store.head(t)
+        head, damaged = self._head(t)
+        if damaged:
+            return True                                   # saving again makes a readable head
         if head is None:
             return bool(doc.codeplug.channels)
         return Document.from_dict(head).to_dict() != doc.to_dict()
@@ -225,7 +234,7 @@ class CpsService:
         d = self._check(t, version)
         info = self.adapters[t].info()
         rev = self.store.commit(t, d["session"].doc, parent_id=d["base"], origin=d["origin"],
-                                device_id=info.device_id, note=str(note)[:200])
+                                device_id=info.device_id, note=str(note)[:200], synthetic=self.simulated)
         d["base"], d["origin"] = rev["revision_id"], "edited"
         return self._changed(t)
 
@@ -245,11 +254,12 @@ class CpsService:
         return self.draft(t)
 
     def _recover(self, t: str) -> dict:
-        os.replace(self._path(t), f"{self._path(t)}.damaged-{time.time_ns()}")
-        head = self.store.head(t)
+        if os.path.exists(self._path(t)):
+            os.replace(self._path(t), f"{self._path(t)}.damaged-{time.time_ns()}")
+        head, _ = self._head(t)
         doc = Document.from_dict(head) if head else Document(cps.Codeplug(callsign=TARGETS[t]["callsign"]))
         # a new version number that no open window can hold
-        self._drafts[t] = {"session": EditSession(doc), "base": head["revision_id"] if head else None,
+        self._drafts[t] = {"session": EditSession(doc), "base": self.store.head_id(t),
                            "version": int(time.time()), "origin": "edited"}
         return self._changed(t)
 
@@ -307,6 +317,9 @@ class CpsService:
             merged = {}
             for n in (c.name for c in chans):
                 kept = {k: x for k, x in new.channel_ext.get(n, {}).items() if k not in header}
+                before = new.channel_ext.get(n, {})
+                if before.get("device_name") == "" and not ext.get(n, {}).get("device_name"):
+                    kept["device_name"] = ""                # an empty cell cannot say "the stored name is empty"
                 if kept or ext.get(n):
                     merged[n] = {**kept, **ext.get(n, {})}
             new.channel_ext = merged
@@ -336,9 +349,14 @@ class CpsService:
         if fmt == "json":
             d = doc.codeplug_dict()
             d["ext"] = doc.ext_dict()
+            if self.simulated:
+                d["synthetic"] = True
             return json.dumps(d, indent=2, ensure_ascii=False), f"{name}.json"
         if fmt == "backup":
-            return make_backup(doc, note="export"), f"{name}.m17bak.json"
+            text = make_backup(doc, note="export")
+            if self.simulated:
+                text = json.dumps({**json.loads(text), "synthetic": True}, indent=2, ensure_ascii=False)
+            return text, f"{name}.m17bak.json"
         raise OpError("bad_request", format=fmt)
 
     @locked
@@ -464,7 +482,7 @@ class CpsService:
             if mine:
                 new.channel_ext[name] = {**new.channel_ext.get(name, {}), **mine}
         if not apply:
-            return self._preview(t, new, notes=notes)
+            return self._preview(t, new, notes=notes, simulated=self.codeplug.simulated(t))
         d["session"].active = None          # the stored configuration does not say which channel is in use
         return {"applied": True, "notes": notes, "draft": self._replace(t, new, "read_from_radio")}
 

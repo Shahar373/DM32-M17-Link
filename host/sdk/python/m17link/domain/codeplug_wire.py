@@ -105,24 +105,23 @@ class StreamExchange:
         self.stream.write(req)
         end = self.clock() + self.timeout_s
         while True:
-            start = self.buffer.find(MAGIC)
-            if start < 0:
-                self.buffer = self.buffer[-1:]                  # a lone A5 may begin the next frame
-            else:
-                self.buffer = self.buffer[start:]
-                if len(self.buffer) >= 6:
-                    total = struct.unpack("<H", self.buffer[4:6])[0] + 8
-                    if total > MAX_ANSWER:
-                        self.buffer = self.buffer[2:]           # not a frame
-                        continue
-                    if len(self.buffer) >= total:
-                        got = self.buffer[:total]
-                        crc = binascii.crc_hqx(got[2:-2], 0xFFFF) == struct.unpack("<H", got[-2:])[0]
-                        if crc and got[2] == req[2] | 0x80 and got[3] == req[3]:
-                            self.buffer = self.buffer[total:]
+            # every place a frame may begin is tried: a false `A5 5A` in other traffic must not hide a real one
+            start, keep = self.buffer.find(MAGIC), None
+            while start >= 0:
+                if len(self.buffer) >= start + 6:
+                    total = struct.unpack("<H", self.buffer[start + 4:start + 6])[0] + 8
+                    if total <= MAX_ANSWER:
+                        got = self.buffer[start:start + total]
+                        if len(got) < total:
+                            keep = start if keep is None else keep
+                        elif binascii.crc_hqx(got[2:-2], 0xFFFF) == struct.unpack("<H", got[-2:])[0] \
+                                and got[2] == req[2] | 0x80 and got[3] == req[3]:
+                            self.buffer = self.buffer[start + total:]
                             return got
-                        self.buffer = self.buffer[total if crc else 2:]
-                        continue
+                else:
+                    keep = start if keep is None else keep
+                start = self.buffer.find(MAGIC, start + 2)
+            self.buffer = self.buffer[-1:] if keep is None else self.buffer[keep:]   # a lone A5 may begin the next
             if self.clock() > end:
                 raise ReadError("read_timeout")
             self.buffer += self.stream.read(256)

@@ -67,7 +67,7 @@ export function Transfer({ client, draft, call, msg, fail, sourceSelection }: { 
           <button className="btn" onClick={() => void exp('backup', `m17link-radio-${t}.m17bak.json`)}>{he.exportBackup}</button>
         </div>
         {/* the browser's own picker button is not in Hebrew: it is hidden behind this one */}
-        <label className={`btn mt-3 cursor-pointer ${client.canEdit ? '' : 'pointer-events-none opacity-45'}`}>{he.importFile}
+        <label className={`btn mt-3 cursor-pointer [fieldset:disabled_&]:pointer-events-none [fieldset:disabled_&]:opacity-45 ${client.canEdit ? '' : 'pointer-events-none opacity-45'}`}>{he.importFile}
           <input type="file" accept=".csv,.json" className="sr-only" disabled={!client.canEdit} onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} /></label>
         {imp && file && (
           <div className="mt-3 space-y-2 border-t border-line pt-2">

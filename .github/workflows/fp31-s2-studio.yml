@@ -54,6 +54,9 @@ jobs:
           (cd gateway/frontend && npx playwright install --with-deps chromium)
           NODE_PATH=gateway/frontend/node_modules node tools/apps/studio_demo.mjs "$RUNNER_TEMP/screens"
           NODE_PATH=gateway/frontend/node_modules node tools/apps/owner_demo.mjs "$RUNNER_TEMP/screens/owner"
+          # again with slow answers: no step may depend on the service being quick
+          DEMO_DELAY_MS=600 NODE_PATH=gateway/frontend/node_modules node tools/apps/studio_demo.mjs "$RUNNER_TEMP/slow"
+          DEMO_DELAY_MS=600 NODE_PATH=gateway/frontend/node_modules node tools/apps/owner_demo.mjs "$RUNNER_TEMP/slow/owner"
       - uses: actions/upload-artifact@v4
         with:
           name: studio-screens

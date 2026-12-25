@@ -100,13 +100,15 @@ class RevisionStore:
         return self.get(target, h) if h else None
 
     def commit(self, target: str, doc: Document, *, parent_id: str | None, origin: str,
-               device_id: str | None = None, note: str = "") -> dict:
+               device_id: str | None = None, note: str = "", synthetic: bool = False) -> dict:
         lock = self._lock(target)
         try:
             head = self.head_id(target)
             if head != parent_id:
                 raise Conflict(parent_id, head)
             rev = envelope(doc, parent_id=parent_id, origin=origin, device_id=device_id, note=note)
+            if synthetic:
+                rev["synthetic"] = True
             _atomic(os.path.join(self._dir(target, "revisions"), rev["revision_id"] + ".json"),
                     json.dumps(rev, ensure_ascii=False))
             _atomic(os.path.join(self._dir(target), "HEAD"), rev["revision_id"])

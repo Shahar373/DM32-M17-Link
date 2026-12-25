@@ -160,6 +160,8 @@ class SimulatedCodeplugDevice:
     because there is no write to perform: any other operation is refused. Faults for tests are attributes."""
     CHUNK = 900
 
+    simulated = True
+
     def __init__(self, memory: bytes):
         self.memory = bytearray(memory)
         self.ops: list[int] = []
