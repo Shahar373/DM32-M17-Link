@@ -1,19 +1,19 @@
 <!-- SPDX-License-Identifier: MIT -->
 # State of the six sessions
 
-2026-12-25, 13:45 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The candidate is described in [CANDIDATE](CANDIDATE.md).
+2026-12-25, 18:00 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
+The current candidate is `aa5aa223`: [CANDIDATE_2](CANDIDATE_2.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
 | Branch | `feature/fp31-quick-updater` | `feature/fp31-studio-cps` | `feature/fp31-firmware-experience` | `feature/fp31-gateway-operations` | `research/fp31-adaptive-link` | `feature/fp31-mapping-analytics` |
-| Merged | `c4346a12e11516f3843ec0cba192bcb84466b2ef` | `ba09049e0f21c308448bf71ba36b7fc8feb60c86` | `9c7f5958acf7c0e8067b47648f2972d864765f9b` | lock package `d933e808` | nothing, on purpose | `5d3285336bf16a8a930fc41f89d4bb5039eb7a07` |
-| Merge commit | `ca06be08` | `622a01de` | `4f96ed84` | `37bbd3e2` | – | `c3ac711f` |
-| Latest seen | the same | the same | `3ae19d5c29b048ef47fcc4b07aebbb32947424ec` | `03abd7e7a7cdcf17b05a663ee4ec4f8374166167` | `da3c59d9` | the same |
-| Not merged | – | – | write gate prototype and staging study | web package `db2469d9`: offered, not reviewed | all | – |
+| Merged | `c4346a12e11516f3843ec0cba192bcb84466b2ef` | `bab2d4afcc31e65cae8e49052938918a14b2ac32` | `6615e7d4d0b9063198555ca13d5d79aeab143d20` | `d5d06bb39ea7346cac39cb690ece30861fc74b28` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
+| Merge commit | `ca06be08` | `4ad1741c` | `8faf5c8f`; tests and documents after the candidate: `96ac0f48` | `423f492d` | – | `00cd4182` |
+| Latest seen | the same | `ebc65d65e76cac646daaaeb56e1950dc24d5b50e` | the same | the same | `da3c59d9` | the same |
+| Not merged | – | S2-18: reviewed, first merge after the candidate | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | none | F1, F4, before a revision is written to a radio | S3-3, S3-6: decisions | S4-9: the radio page can stay "Busy"; S4-10: a test, and silence filled into a call is not shown | none known | S6-5, 7, 8, 9, 11, before field use |
+| Open findings | none | S2-18 until merged | S3-7: a held key after a computer's call, design note only | S4-14: no attach, so Automatic stays "עצמאי" (needs decision D-1); S4-15: a refused stream is written to its end; S4-16: a test that fails on a loaded computer | none known | **S6-7, 8, 11, before field use.** The session waits for its user's word |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
@@ -28,14 +28,19 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `gateway-ci` job `sdr-modem`, S2 `ba09049e` ([51786833376](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51786833376)) | S4-10: `test_a_recorded_message_goes_out_as_hd_live`. The radio's buffer holds about 0.3 s; a longer stop of the runner makes the simulated radio fill in silence, as designed. Reproduced with a stop of 0.6 s; 0.1 s passes. Code older than FP3.1 | intermittent, test; open |
 | `gateway-ci`, S1 `f12df7af` | the pinned flasher was not in that workflow | missing dependency, S7's; fixed with the updater's merge |
 | `lease`, first local round at `4f96ed84` | S7's harness did not know `updater/`, so the updater against the gateway was skipped, and a skip is a failure | harness, fixed; the test is now a gate in `gateway-ci` too |
+| `ci`, S4 `9355b692` ([51800464662](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51800464662)) | a system test of S7 read the English word for a text that S4 had put into Hebrew | test, fixed (`76eb5a4d`) |
+| `ci`, S3 `3ae19d5c` and `6729c7ae` | that branch has the older closed test lists, without FP3.1's profiles and overlays | test baseline of the branch; green on the integration branch |
+| `gateway/tests`, local at `aa5aa223` | S4-16: one HD test on a loaded computer; the first candidate too | intermittent, existing; with S4 |
 
 Nothing was reverted.
 
 ## Order from here
 
-1. S4's web package, with S4-9 and S4-10. With it the update page gets its menu entry.
-2. S6: S6-5, 7, 8, 9, 11. 3. S3: the write gate (`3ae19d5c`), prototype profile only; no write to a real radio's data flash.
-4. Decisions of the coordinator: S3-3, S3-6 ([CANDIDATE](CANDIDATE.md#decisions-asked-for)).
+1. After this candidate: S2 `ebc65d65` (S2-18), S4's correction of the test S4-16.
+2. S6: S6-7, 8, 11, G-16 and the help note.
+3. Session 8 reviews `aa5aa223` with the [REVIEW_PACKAGE](REVIEW_PACKAGE.md). Its findings go to the owners through S7.
+4. The coordinator's decision D-1 ([CANDIDATE_2](CANDIDATE_2.md#decisions-asked-for)); then S3 and S4 together.
+5. No write to a radio's data flash before ST-02, the write gate in a production image and the open gaps of [STAGING](s3/STAGING.md).
 
 ## CI of the integration branch
 

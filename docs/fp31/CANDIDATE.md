@@ -90,7 +90,7 @@ SIMULATION; not Raspberry Pi numbers. Numbers in [VALIDATION](VALIDATION.md).
 
 - **Port:** the rights on the lock folders were not tested on a Pi. The `com5`/`COM5` spelling is not folded everywhere.
 - **Updater:** the radio, the gateway's radio and the answer to GET_INFO are separate simulations. Interrupting a real write stays deferred. Its write was never made to a real radio.
-- **Local PTT:** it comes first while nothing is being sent. It does **not** stop a computer's transmission at once: the call ends about 0.7 s later (simulation).
+- **Local PTT:** it comes first while nothing is being sent. It does **not** stop a computer's transmission at once: the call ends about 0.9 to 1.1 s later (simulation; this report first said 0.7 s, which was too low: [PTT_TIMING](PTT_TIMING.md)).
 - **Codeplug:** reading only. Before a revision is written to a radio: F1 (`ext_digest` is not checked), F4 (limit of DMR IDs), ST-02, and the approval on the radio ([CPS_ARCHITECTURE](CPS_ARCHITECTURE.md)).
 - **Compatibility:** qdmr and RadioFoundry's own programs write without asking. With the gate they will need a person's approval on the radio; in this candidate nothing changes for them.
 - **Radio page:** it can keep showing "Busy" after the channel is free, because no event tells the page (found by S4). The programming interface gives the right state, and that decides about sending.
@@ -114,7 +114,9 @@ Nothing here is approved. The plan is [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.
 
 ## Decisions asked for
 
+Both were approved. This source does not have them yet; [the second candidate](CANDIDATE_2.md) does.
+
 | | Question | S7 recommends |
 |---|---|---|
-| S3-3 | May the radio send the receipt of a standard M17 message after the operator's own PTT took the priority from the computer? | yes; it is the radio's own answer and is short |
-| S3-6 | "Standalone" returns to "Automatic" at a restart, which C5 does not say. Keep it, and correct the contract? | yes; the menu should say so |
+| S3-3, **approved 2026-12-25** | May the radio send the receipt of a standard M17 message after the operator's own PTT took the priority from the computer? | yes; it is the radio's own answer and is short |
+| S3-6, **approved 2026-12-25** | "Standalone" returns to "Automatic" at a restart, which C5 does not say. Keep it, and correct the contract? | yes; the menu should say so |

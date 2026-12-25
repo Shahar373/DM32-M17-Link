@@ -3,7 +3,7 @@
 **2026-12-22 · Field Preview 2.1 is a software release candidate** on branch `integration/field-preview-2.1`. It joins seven development branches.
 **Nothing in FP2.1 has run on a radio or on the Raspberry Pi.** `develop` and `main` are unchanged.
 
-**Field Preview 3.1** is being integrated on `integration/field-preview-3.1`: [first host candidate](docs/fp31/CANDIDATE.md), [state of its sessions](docs/fp31/COORDINATION.md). Not released, not on any radio or Pi.
+**Field Preview 3.1** is being integrated on `integration/field-preview-3.1`: [second host candidate](docs/fp31/CANDIDATE_2.md), [state of its sessions](docs/fp31/COORDINATION.md). Not released, not on any radio or Pi.
 
 This is the only current status page. Details per feature: [feature matrix](docs/field-preview-2.1/FEATURE_MATRIX.md). Everything before this date:
 [status history](docs/development/STATUS_HISTORY.md).
@@ -34,7 +34,7 @@ This is the only current status page. Details per feature: [feature matrix](docs
 | HD voice receiver (research, `m17link-hd-*`) | host and simulation only; receive only; not in any production profile | none; [checklist](research/m17link-hd-voice-data/phase2/HARDWARE_VALIDATION.md) awaits approval |
 | FP3 HD laboratory, `m17link-fp3-hd-lab` ([docs](docs/fp3/HD_LAB.md)) | research image: M17, HD voice and HD DATA reception, transmitter locked; HOST, SIMULATION and BUILD | none; [plan](docs/fp3/HARDWARE_PLAN.md) awaits approval |
 | **FP3 full, `m17link-fp3-full`** ([docs](docs/fp3/FULL.md)) | RC1 evaluation candidate on `integration/field-preview-3` (TX inhibit on when nothing is saved): M17, HD LIVE (also over the serial cable), HD DATA and DATA ONLY, sending and receiving; all firmware findings of the independent review repaired, ST-02 in software only; HOST, SIMULATION and BUILD | none, never on air; [two-radio plan](docs/fp3/TWO_RADIO_PLAN.md) awaits approval |
-| FP3.1: updater, codeplug reader, RF lab, `m17link-dedicated` and `m17link-engineering` | [host candidate](docs/fp31/CANDIDATE.md): HOST, SIMULATION, SYNTHETIC, BUILD | none; not approved for a radio |
+| FP3.1: updater, codeplug reader, RF lab, `m17link-dedicated` and `m17link-engineering` | [host candidate](docs/fp31/CANDIDATE_2.md): HOST, SIMULATION, SYNTHETIC, BUILD | none; not approved for a radio |
 | HD DATA on the computer ([docs](docs/hd-data/README.md)) | Gateway page, Studio tab, receive-only mode, SDR reception (`--hd`): SIMULATION and SYNTHETIC; off by default; real transmission disabled in code | none; nothing on air |
 | Encryption, frequency hopping | paused, no code in any image | – |
 

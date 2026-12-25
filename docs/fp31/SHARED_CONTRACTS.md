@@ -122,6 +122,7 @@ session after 30 s. `vgw` shows `role` and `role_source` (`mgmt.py`).
 
 - `auto` may select `gateway` only with **all of**: a live session from a host that declared the gateway role, a callsign match,
   and the radio's own setting allowing auto. **A connected cable is never enough.**
+  The radio's own automatic role asks for more: HOST_ATTACH with an unused nonce, the program's three required promises, and a sign of life in the last 12 s.
 - A manual choice beats auto. A choice made on the radio's keys beats every host setting.
 - **Standalone is temporary (revision 5, decision S3-6).** "Standalone" on the radio (`requested` = `handheld`, by hand) holds until the radio restarts; then the
   choice is `auto` again. The radio says so: **"עצמאי עד להפעלה מחדש"**, or **"עצמאי זמני"** where the room is short. A UI that shows this choice uses the same words.
@@ -151,10 +152,13 @@ TX_DISARM (port 0), TX_ABORT, V_ABORT. UIs show the stop **state**, never "stopp
 ```
 IDLE ─host job─▶ HOST_PENDING ─checks+permission─▶ HOST_TX
 HOST_TX ─PTT seen, or TX ends with PTT/unknown reason─▶ LOCAL_PTT      (job: interrupted, never resumed)
-IDLE/HOST_PENDING ─PTT─▶ LOCAL_PTT                                     (waiting burst refused, reason 7)
+IDLE/HOST_PENDING ─PTT─▶ LOCAL_PTT                                     (waiting HD burst refused, reason 7; a waiting M17 packet also ends, with the general reason)
 LOCAL_PTT ─release─▶ REVALIDATE ─session live, TX_DISARM→GET_INFO, status fresh, channel clear─▶ IDLE
 any ─cable lost, silence, restart, sequence break─▶ UNKNOWN            (permission gone; job: delivery_unknown)
 ```
+
+An **attached** program needs more on the way back: after the press it stays refused (13) until a new HOST_ATTACH with an unused nonce, and then the operator's yes again.
+TX_DISARM → GET_INFO is enough only for a program that never attached.
 
 - From REVALIDATE only **new** jobs start. An interrupted or uncertain job is never restarted by the program; the user may
   send it again as a new action.
@@ -294,7 +298,7 @@ After the operator's PTT the radio may send its own receipt only when **all** of
    the refused receipt for later;
 4. the operator's PTT is released;
 5. TX inhibit, receive-only channel, busy channel, battery, temperature and every other check pass, as for any transmission;
-6. the receipt still helps: its sender is still waiting. A late one is dropped, never kept for a later call;
+6. the receipt still helps: it starts at most 18 s after the latest copy of the message, the longest that a sender waits. A late one is dropped, never kept for a later call;
 7. nothing of the computer's interrupted or older transmissions goes out with it or after it.
 
 When the computer becomes the owner again, a radio receipt that has not started is withdrawn; one on the air is finished. In a doubt **no** receipt is sent:

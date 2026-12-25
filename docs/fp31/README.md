@@ -3,11 +3,14 @@
 
 Phases 0 to 3, 2026-12-25. Integration branch `integration/field-preview-3.1`, from `159827692c18191d291757773aa9d858cb6113c6`.
 Installed firmware: source `5ea1b0d`, application `b880de69…`. **No radio, Pi or installed service was changed.**
-Contracts: **`fp31-contracts 5`**. The first integrated host candidate: [CANDIDATE](CANDIDATE.md). State of every session: [COORDINATION](COORDINATION.md).
+Contracts: **`fp31-contracts 5`**. The current integrated host candidate: [CANDIDATE_2](CANDIDATE_2.md). State of every session: [COORDINATION](COORDINATION.md).
 
 | Document | What |
 |---|---|
-| **[CANDIDATE](CANDIDATE.md)** | the first integrated host candidate: contents, builds, tests, limits, what hardware must still show |
+| **[CANDIDATE_2](CANDIDATE_2.md)** | the current integrated host candidate: contents, builds, tests, limits, changes since the first |
+| [CANDIDATE](CANDIDATE.md) | the first one, kept as it was, and what hardware must still show |
+| **[REVIEW_PACKAGE](REVIEW_PACKAGE.md)** | evidence package for the independent review (Session 8) |
+| [PTT_TIMING](PTT_TIMING.md) | local PTT while a computer transmits, in time |
 | [PRODUCT_DECISIONS](PRODUCT_DECISIONS.md) | requirements, milestones, conflicts |
 | [BASELINE_AUDIT](BASELINE_AUDIT.md) | branches, unmerged work, what exists, owner reports |
 | [ARCHITECTURE](ARCHITECTURE.md) | components, desktop/web technology, ownership transitions |
