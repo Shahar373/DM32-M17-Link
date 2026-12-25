@@ -67,7 +67,7 @@ The write gate's own findings, in the commit after the merge of these ([WRITE_GA
 | F4 | nothing may have been injected in the 10 s before the page came up either |
 | F5 | the host goes silent after every request before COMMIT: tested |
 
-Prototype: 691,344 / 170,744, +2,588 / +32 against Dedicated, all stack margins the same.
+Prototype: 691,344 / 170,744, +2,588 / +32 against Dedicated, all stack margins the same. With S3-3 and S3-6 merged: 691,508 / 170,768, +2,568 / +32.
 
 ## Receipts after a local PTT, and Standalone (S3-3, S3-6)
 
@@ -99,7 +99,8 @@ The coordinator's approval for both came through S7. Details, the condition tabl
 - **The 8 KB RAM target:** 6,584 bytes were recovered. More needs measured heap and stack use from a radio.
 - **Link-time optimization:** rejected. Its image fails the HI/LO safety check.
 - **PTT does not stop a computer's transmission at once.** The key garbles the data on the shared pin and the call
-  ends 0.9 to 1.1 s after the press for lack of it, a burst not at all (simulation, [PTT_TIMING](../PTT_TIMING.md)). While nothing is being sent, local PTT comes first.
+  ends 870 to 1,110 ms later for lack of it (S7's simulation, `docs/fp31/PTT_TIMING.md`; the 0.7 s given before was too low). A key held through that
+  end may have to be released and pressed again (S3-7, note in [ROLE](ROLE.md)). While nothing is being sent, local PTT comes first.
 - **"Standalone" is not kept over a restart.** The radio returns to Automatic, and the screen says so. Gateway is kept.
 - After the cable is pulled, a packet already permitted can still go out if the channel was busy, within 5 s.
 - The input task's stack margin is 4 bytes lower than FP3's (392; floor 364).

@@ -37,6 +37,17 @@ leave the radio עצמאי. The FP3-era gateway still works as it did, and the o
 
 Nothing is sent again by the radio after any of these. A computer starts over with new work only.
 
+### A key held through the end of the computer's call (S3-7, design note, nothing changed)
+
+The driver marks a low line on which the radio itself has just spoken (`after_send` in `shared_ptt.c`), and accepts no press until the line was high again. When
+a computer's call ends, the radio reports it on that same line, so a key that is already down is often not taken: release, and press again.
+S7 measured it in its gate model; `test_a_key_pressed_while_the_radio_transmits` shows the same rule in the driver's code. The mark is right: without it
+the radio's own bytes could look like a key.
+
+A possible remedy leaves the driver alone: the serial side holds back its reports from the end of a transmission until the line has been read high once, or
+for about 60 ms (the driver needs 20 ms, and the key scan two readings). A key that is down is then taken first, and the report follows after the release.
+Open points: the program hears of the end later, by the length of the operator's call; the reports waiting need a bound; how the real line behaves is unknown (HW-R5).
+
 ## Receipts have one sender
 
 Who answers a message is decided in one place, `m17l_port_host_acks` in `m17link_port.c`. The computer answers while it declares the gateway role
@@ -66,6 +77,8 @@ TX inhibit ends a receipt that waits in the radio core. DATA ONLY (the older tra
 | The program went silent, less than 12 s ago | the computer's turn, so **nobody** if it is dead. The sender repeats after 6 s and again after 12 s more; the radio answers the first copy that comes after the 12 s. With one transmission only there is no receipt and the sender shows "unknown" |
 | After 12 s | the radio. An attached program has lost its attach and its permission, so it cannot answer as well. An FP3 program that never attached keeps its permission for 30 s: if it wakes up and answers an old message, the sender can get two receipts for two copies. The second changes nothing there |
 | PTT ended the attach, the FP3 declaration is still alive | the radio alone. The computer is refused with 13 |
+| The program declared the gateway role and **never attached** (an FP3 gateway), after the operator's PTT | **the program alone**, as in FP3. The press takes back what waited, and what it writes while the key is down is not sent. The attach's hold does not start, so its permission stays, it is not refused, and it keeps the receipts by the 12 s rule |
+| The same program without the operator's permission | **nobody**: it owns the receipts and may not send. The same open rule as the next line |
 | The program attached again, the operator has not said yes yet | **nobody**: the computer owns the receipts and may not send. FP3's rule, not changed here. A decision is open: see [HANDOFF](HANDOFF.md) |
 
 ## Local PTT
@@ -90,7 +103,7 @@ The DM-32's PTT contact pulls the same line low that carries the cable's data to
 | Computer sends requests now and then | yes, once no good byte arrived for 50 ms and the line was low for 20 ms | code |
 | Computer feeds a transmission, or the radio transmits | **no.** While the radio transmits, the driver accepts no new press (`shared_ptt.c:28`), because its own RF can look like one | code |
 | The transmission ends, the key is still down | about 20 ms later, **only if the radio said nothing on the cable since the key went down**. If it did, the line counts as latched: release, and press again | the driver's code, run in `test_role.py` |
-| What the operator gets then | the key corrupts the data; the call ends 0.9 to 1.1 s after the press for lack of it; a burst runs to its end | simulation, [PTT_TIMING](../PTT_TIMING.md) |
+| What the operator gets then | the key corrupts the data; the call ends for lack of it 870 to 1,110 ms later, with 3 to 8 units sent ahead. The 0.7 s written here before left out the modem's queue and the end words | simulation by S7 (`docs/fp31/PTT_TIMING.md`), [R18](../../fp3/RISKS.md) |
 | Both sides send at once | the line can latch low until power is removed | reported on a similar radio, [R17](../../fp3/RISKS.md) |
 
 So "PTT stops the computer at once" is **not available on this cable** and is not claimed. What does work during a computer's transmission by
@@ -145,7 +158,7 @@ next to a second one: attach, PTT, cable out, a new program, channel change, man
 The 175 two-radio tests of FP3 pass on the same dedicated radio. How to build it is at the top of that file. Its three `RADIO_EXTRA` switches
 are not in the image: RadioFoundry's fake board needs two of them and 64-bit pointers need a larger audio block.
 It also has who answers (a held PTT, both directions of the hand-over, cable out, a new attach, repeated copies, TX inhibit, a late receipt) and the
-count of settings writes. `tests/fp3/mutate_receipts.py` takes sixteen rules out one at a time and checks that a test fails each time.
+count of settings writes. `tests/fp3/mutate_receipts.py` takes seventeen rules out one at a time and checks that a test fails each time.
 The PTT there is the input task's event. How the real key and the cable behave together is not shown (HW-R3 to HW-R5).
 
 **A limit the tests show**: the radio notices a missing computer after 12 s of silence, and a reception does not count as silence. A
@@ -160,6 +173,6 @@ longer than the busy channel's 5 s, as in FP3.
 | HW-R2 | A program attaches; pull the cable | שער, then עצמאי within 13 s; no transmission after it |
 | HW-R3 | Attached and allowed; press PTT while idle | the call goes out; the computer's next packet is refused with 13 |
 | HW-R4 | Attached, usual polling, one hour, no key touched | `local PTT events` stays 0 |
-| HW-R5 | Press PTT during a computer's transmission, dummy load | note the time to the end of the call. Expected 0.9 to 1.1 s, not at once |
+| HW-R5 | Press PTT during a computer's transmission, dummy load | note the time to the end of the call. Expected about 0.9 to 1.1 s, not at once |
 | HW-R6 | IDENT on both radios, ten restarts each | two different values, each the same every time |
 | HW-R7 | Choose שער, restart; choose עצמאי, restart | שער; אוטומטי |
