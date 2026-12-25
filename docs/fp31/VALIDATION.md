@@ -1,0 +1,105 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Endurance and reproducible builds for a named candidate
+
+Owner: S7. HOST, SIMULATION, SYNTHETIC and BUILD VERIFIED only. No radio, no RF, no Telegram, no firmware image is uploaded.
+
+`long.yml` and the weekly part of `sdr-modem-ci.yml` cannot start, because they are not on the default branch. Instead,
+[`fp31-validation.yml`](../../.github/workflows/fp31-validation.yml) runs on a push to `validation/fp31-*` and on nothing else. No other workflow with a push trigger runs there.
+
+## Run it
+
+Commit the harness first. The request names one full commit and prints the push command:
+
+```bash
+tools/fp31/request_validation.sh FULL_SHA gateway,lease,apps,storage,sdr 30
+```
+
+```bash
+tools/fp31/request_validation.sh FULL_SHA firmware 30 m17link-fp3-full,m17link-dedicated,m17link-engineering
+```
+
+The same without GitHub, in a checkout of the candidate:
+
+```bash
+python tools/fp31/validate.py verify --candidate FULL_SHA
+```
+
+```bash
+python tools/fp31/validate.py run lease --out results
+```
+
+`validate.py --help` lists the rest. The branch is temporary: it is never merged. The coordinator may delete it when its results are recorded.
+
+**The candidate is checked twice:** it must be on an FP3.1 branch, and in every job the checked-out commit must be the named one with a clean tree.
+
+## Unmerged commits together
+
+`tools/fp31/composite.py request BASE SHA [SHA…]` prints the push command for a branch `validation/composite-*`. There, [`fp31-composite.yml`](../../.github/workflows/fp31-composite.yml)
+merges the named commits in the runner and runs the 14 S1/S4 scenarios, S1's own suite and the port ownership tests. The merge is thrown away. Locally: `composite.py make`, with
+`M17LINK_RF_TOOL` set to the pinned flasher.
+
+## Suites
+
+| Suite | What | Fails on |
+|---|---|---|
+| `gateway` | vehicle gateway: the story of a long drive, and load with a SIGKILL halfway | lost or doubled messages, stale transmission after a restart, RSS above 40 MB/h, more than 20 open files or 8 threads gained |
+| `lease` | hand-over, restart and recovery in rounds | any failure or skip |
+| `apps` | Station Map, Home Station, messenger | the same limits; heap above 20 KB a round |
+| `storage` | campaigns of `long.yml` | any failure |
+| `sdr` | 30-minute synthetic receive | lost text or voice, a false decode, memory growth |
+| `firmware` | two clean builds on two runners, compared byte by byte; `expect` adds a known SHA-256 | any difference; a missing profile |
+
+A verdict of "not checked" is not a pass. The images are deleted in the job; hashes and sizes stay.
+
+The gateway ends with -15 after SIGTERM: uvicorn shuts down and then raises the signal again. That counts as a clean end; -9 (it hung) and any other number do not.
+
+## Calibration
+
+`60333a17`, 30 minutes each, all three at once on a development machine with 4 cores. **SIMULATION; not Raspberry Pi numbers.**
+
+| Run | Result | Measured |
+|---|---|---|
+| vehicle gateway, the story of a long drive | pass | 27 expectations pass; one (heartbeat to Telegram, mocked) needs two hours and was not checked |
+| vehicle gateway under load, killed halfway | pass | killed and healthy after 0.6 s; **nothing sent by itself afterwards**; at most 108 transmissions in an hour (limit 120); 3.5 MB/h |
+| gateway, map, home station | pass | 0.2, 4.7 and 0.8 MB/h; at most 3 more open files and 1 more thread; no failed request |
+| storage, short form | pass | all campaigns |
+| lease, 3 rounds | pass | 16 tests, none skipped |
+| SDR, 30 minutes of signal | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
+
+The same three suites in CI, `60333a17`, 30 minutes, run [51683802685](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51683802685), GitHub runners:
+
+| Suite | Result | Measured |
+|---|---|---|
+| gateway | the job is **red**; judged again with today's harness: pass | see below the table; 1,803 s, killed and healthy after 0.72 s, nothing sent by itself, no gap in the events, 5.3 MB/h |
+| apps | pass | gateway 332, map 4,484, home 855 KB/h; no failed request |
+| lease | pass | 42 rounds, none skipped |
+| storage | pass | all campaigns, also with the address sanitizer |
+| SDR | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
+
+The red job failed one check alone, "clean end", because that branch had the older harness, which took -15 for an error (above). Its raw results were judged again with the current
+`validate.py`; it was not run again.
+
+## Firmware builds
+
+BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equal images. Nothing was flashed and no image left the runner.
+
+| Source | Profile | Bytes | SHA-256 | Run |
+|---|---|---|---|---|
+| `5ea1b0df`, installed | `m17link-fp3-full` | 764,152 | `b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be`, **equal to the recorded installed image** | [51682509151](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682509151) |
+| S3 `e700aa73` | `m17link-fp3-full` | 764,152 | `625cb36bf18f70cc8143ccabd5c66f25b0764f489a9440a290e87e8497050bee` | [51682516740](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682516740) |
+| S3 `e700aa73` | `m17link-dedicated` | 688,536 | `909e1558d873f626d4809261a760dd5439aa01c23ac05c0630dcece09d26ee78` | same |
+| S3 `e700aa73` | `m17link-engineering` | 713,576 | `a6a6896a800c93ba4f6c501a9216a35abcb8fd47dd4d8c29a114c7a3f45c41fb` | same |
+
+S3's profiles are candidates that S7 has not reviewed. That a build is reproducible says nothing about how it behaves on a radio.
+
+## Time and cost
+
+The repository is public, so standard runners are free of charge. The price is **queue time**, which the six sessions share.
+
+| Run | Job minutes | By the clock, runners free |
+|---|---|---|
+| 30 minutes, everything, 3 profiles × 2 builds | about 138 (estimate; the firmware jobs took 2 to 3.5 min each) | about 34 min |
+| 2 hours, `gateway` and `apps` | about 250 (estimate) | about 2 h 5 min |
+| 12 hours, `gateway` alone | about 725 | **not possible in one job**: GitHub stops a job after 6 hours. Run it locally |
+
+Longer than 30 minutes is started only after the coordinator agrees. Each of the two is one request with other minutes.

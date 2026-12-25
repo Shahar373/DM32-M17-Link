@@ -3,6 +3,8 @@
 **2026-12-22 · Field Preview 2.1 is a software release candidate** on branch `integration/field-preview-2.1`. It joins seven development branches.
 **Nothing in FP2.1 has run on a radio or on the Raspberry Pi.** `develop` and `main` are unchanged.
 
+**Field Preview 3.1** is being integrated on `integration/field-preview-3.1`: [state of its sessions](docs/fp31/COORDINATION.md). Not released, not on any radio or Pi.
+
 This is the only current status page. Details per feature: [feature matrix](docs/field-preview-2.1/FEATURE_MATRIX.md). Everything before this date:
 [status history](docs/development/STATUS_HISTORY.md).
 

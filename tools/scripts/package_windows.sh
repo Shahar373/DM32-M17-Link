@@ -64,7 +64,7 @@ cp -r "$ROOT/sdr/m17link_sdr" "$P/sdr/"
 find "$P/sdr" -name __pycache__ -type d -prune -exec rm -rf {} +
 cp "$ROOT/sdr/requirements.txt" "$P/requirements-sdr.txt"
 cp "$ROOT"/sdr/windows/*.bat "$P/"
-cp "$ROOT/tools/diagnostics/m17kiss.py" "$P/tools/"
+cp "$ROOT/tools/diagnostics/m17kiss.py" "$ROOT/tools/diagnostics/port_lock.py" "$P/tools/"
 # the recording analyzer (Studio's SDR research tab and a CLI of its own) and the replay adapter it reads with
 mkdir -p "$P/tools/analyzer" "$P/adapters/replay"
 cp "$ROOT/tools/analyzer/m17analyze.py" "$P/tools/analyzer/"

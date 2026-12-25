@@ -19,7 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "host/sdk/p
 
 from m17link import kiss as K  # noqa: E402
 from m17link.client import KissClient, RxLoss, RxLsf, RxPacket, RxRaw, RxStream  # noqa: E402
-from m17link.transport import SerialTransport, SimTransport, TcpTransport  # noqa: E402
+from m17link.transport import SimTransport, TcpTransport, TransportError  # noqa: E402
 
 
 def make_transport(a):
@@ -27,7 +27,8 @@ def make_transport(a):
         from m17link.tnc_sim import SimConfig, SimulatedTNC
         return SimTransport(SimulatedTNC(SimConfig(underrun_seconds=0.5)))
     if a.serial:
-        return SerialTransport(a.serial, a.baud)
+        from port_lock import LockedSerial
+        return LockedSerial(a.serial, a.baud)
     if a.tcp:
         h, p = a.tcp.rsplit(":", 1)
         return TcpTransport(h, int(p))
@@ -120,9 +121,13 @@ def main():
     s.add_argument("text")
     sub.add_parser("selftest")
     a = ap.parse_args()
-    with KissClient(make_transport(a)) as c:
-        return {"info": cmd_info, "monitor": cmd_monitor, "send-packet": cmd_send_packet,
-                "selftest": cmd_selftest}[a.cmd](c, a)
+    try:
+        with KissClient(make_transport(a)) as c:
+            return {"info": cmd_info, "monitor": cmd_monitor, "send-packet": cmd_send_packet,
+                    "selftest": cmd_selftest}[a.cmd](c, a)
+    except TransportError as e:
+        print(e, file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":

@@ -103,27 +103,32 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     from m17link.client import KissClient
-    from m17link.transport import SerialTransport, SimTransport, TcpTransport
+    from m17link.transport import SimTransport, TcpTransport, TransportError
     if a.sim:
         from m17link.tnc_sim import SimConfig, SimulatedTNC
         t = SimTransport(SimulatedTNC(SimConfig()))
     elif a.serial:
-        t = SerialTransport(a.serial, a.baud)
+        from port_lock import LockedSerial
+        t = LockedSerial(a.serial, a.baud)
     else:
         h, p = a.tcp.rsplit(":", 1)
         t = TcpTransport(h, int(p))
-    with KissClient(t).start() as c:
-        try:
-            info_raw = c.control(K.OP_GET_INFO)
-        except TimeoutError as e:
-            print(f"no M17Link control extension answered: {e}")
-            return 2
-        end = time.monotonic() + a.watch
-        while True:
-            print(" ".join(report(info_raw, c.control(K.OP_GET_STATUS))), flush=True)
-            if time.monotonic() >= end:
-                return 0
-            time.sleep(1.0)
+    try:
+        with KissClient(t) as c:
+            try:
+                info_raw = c.control(K.OP_GET_INFO)
+            except TimeoutError as e:
+                print(f"no M17Link control extension answered: {e}")
+                return 2
+            end = time.monotonic() + a.watch
+            while True:
+                print(" ".join(report(info_raw, c.control(K.OP_GET_STATUS))), flush=True)
+                if time.monotonic() >= end:
+                    return 0
+                time.sleep(1.0)
+    except TransportError as e:
+        print(e, file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":

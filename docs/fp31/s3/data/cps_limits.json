@@ -1,0 +1,164 @@
+{
+ "format": "m17link.cps_limits",
+ "version": 1,
+ "device": "DM-32UV",
+ "firmware": "m17link-fp3-full at 5ea1b0d (unchanged in FP3.1)",
+ "evidence": "SOURCE: read from the pinned RadioFoundry tree with this repository's overlays. No radio was read or written",
+ "limits": {
+  "channels": {
+   "value": 1024,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_CHANNELS_MAX"
+  },
+  "zones": {
+   "value": 68,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_ZONES_MAX"
+  },
+  "channels_per_zone": {
+   "value": 80,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_ZONE_MAX",
+   "note": "16 in a codeplug with the older zone records (codeplug_zone_capacity)"
+  },
+  "contacts": {
+   "value": 1024,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_CONTACTS_MAX",
+   "note": "DMR and M17 contacts share the table"
+  },
+  "rx_group_lists": {
+   "value": 76,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_LISTS_MAX",
+   "note": "DMR"
+  },
+  "contacts_per_rx_group_list": {
+   "value": 32,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_LIST_LEN",
+   "note": "DMR"
+  },
+  "name_bytes": {
+   "value": 16,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_NAME_LEN",
+   "note": "channel, zone, contact, list"
+  },
+  "radio_name_bytes": {
+   "value": 8,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_RADIO_NAME_LEN"
+  },
+  "dmr_id_max": {
+   "value": 16776415,
+   "source": "core/codeplug/codeplug.h",
+   "define": "CODEPLUG_DMR_ID_MAX"
+  },
+  "m17_can_max": {
+   "value": 15,
+   "source": "core/m17/m17_codeplug.h",
+   "define": "M17_CP_CAN_MAX",
+   "note": "0..15"
+  },
+  "m17_callsign_bytes": {
+   "value": 10,
+   "source": "core/m17/m17_codeplug.h",
+   "define": "M17_CP_CALL_BYTES",
+   "note": "9 characters and a NUL"
+  },
+  "settings_area_bytes": {
+   "value": 4096,
+   "source": "core/storage/storage.h",
+   "define": "STORAGE_SECTOR",
+   "note": "keyed values share it, 16 B header; M17 channel tags are kept here, so the M17 channel count is also limited by it"
+  },
+  "text_message_bytes": {
+   "value": 80,
+   "source": "m17link_apps/m17l_vd.h",
+   "define": "M17L_VD_TEXT_MAX",
+   "note": "UTF-8 bytes, not letters"
+  }
+ },
+ "scan_lists": {
+  "supported": false,
+  "why": "The firmware has no scan list. It scans the zone's channels, and a channel has a 'left out of scans' flag (channel_t.scan_skip). A CPS scan list has nothing to be written to."
+ },
+ "names": {
+  "encoding": "latin-1 per byte, or 3-byte UTF-8 (U+0800..U+FFFF)",
+  "allowed_bytes": [
+   "0x20-0x7E",
+   "0x80-0x85 (glyphs)",
+   "0xA0-0xFE"
+  ],
+  "hebrew_allowed": false,
+  "why": "Hebrew UTF-8 is 2 bytes a letter, 0xD7 then 0x90..0xAA. 0x90..0x9F fails name_field_ok, so the record counts as damaged. When bad records are more than a quarter of the good ones the radio takes the whole codeplug for another firmware's and shows none of it.",
+  "rule_for_a_cps": "refuse Hebrew in stored names; keep a Hebrew alias on the computer"
+ },
+ "frequencies": {
+  "step_hz": 10,
+  "tx_hz": [
+   [
+    136000000,
+    174000000
+   ],
+   [
+    400000000,
+    480000000
+   ]
+  ],
+  "rx_only_hz": [
+   [
+    65000000,
+    108000000
+   ],
+   [
+    108000000,
+    136000000
+   ]
+  ],
+  "rx_extended_hz": [
+   [
+    16000000,
+    65000000
+   ],
+   [
+    174000000,
+    400000000
+   ],
+   [
+    480000000,
+    740000000
+   ]
+  ],
+  "note": "The extended ranges receive only while the user turns them on. A profile without broadcast FM or the air band does not have those rows",
+  "source": "boards/dm32/board.c"
+ },
+ "power_levels": {
+  "vhf": [
+   "500mW",
+   "1W",
+   "2.5W",
+   "5W",
+   "9W"
+  ],
+  "uhf": [
+   "500mW",
+   "1W",
+   "2.5W",
+   "5W",
+   "8W"
+  ],
+  "source": "boards/dm32/board.c"
+ },
+ "timeout_s": {
+  "step": 15,
+  "max": 3825,
+  "zero": "the radio's own setting",
+  "source": "core/codeplug/codeplug.c"
+ },
+ "m17_channel": {
+  "vfo": false,
+  "note": "An M17 channel is a receive-only DMR base record plus a tag in the settings area (m17_chan_store). A tool that writes only the base record loses the M17 part."
+ }
+}
