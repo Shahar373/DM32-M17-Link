@@ -244,9 +244,12 @@ for p in "$@"; do
 	echo "=== $p: make BOARD=dm32 $v"
 	# a failed make must not leave the previous image to be checked and shipped
 	rm -f "$elf" "build/m17link-$p/rfoundry_dm32.bin" "build/m17link-$p/rfoundry_dm32.map"
+	log=build/m17link-$p.log
+	mkdir -p build
 	# shellcheck disable=SC2086
-	make -s BOARD=dm32 BUILD="build/m17link-$p" CSKY_GCC_DIR="$TC" $IDV $v -j"$(nproc)" 2>&1 | grep -E "FLASH:|RAM:|^image |error|warning|\*\*\*" || true
-	[ -f "$elf" ] || { echo "$p: no image" >&2; exit 1; }
+	make -s BOARD=dm32 BUILD="build/m17link-$p" CSKY_GCC_DIR="$TC" $IDV $v -j"$(nproc)" 2>&1 | tee "$log" | grep -E "FLASH:|RAM:|^image |error|warning|\*\*\*" || true
+	# a generator's message has none of those words: show the end of the log
+	[ -f "$elf" ] || { echo "$p: no image. The end of $SRC/$log:" >&2; tail -n 25 "$log" >&2; exit 1; }
 	case "$v" in *CONFIG_M17LINK_RX_ONLY=y*)
 		# prove the RX-only build cannot key: the board's tx() must be 'return false' (2 instructions)
 		sz=$("${TC}csky-elf-nm" -S "$elf" | awk '$3 == "t" && $4 == "tx" { print $2 }')

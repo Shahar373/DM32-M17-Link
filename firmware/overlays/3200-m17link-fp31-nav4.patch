@@ -631,3 +631,18 @@
              if english[key] != msgid:
                  continue    # the catalog is not synced with this English (--check fails); the build shows the English
              if check_translation(msgid, msgstr, where, kind or False):
+@@ -1025,10 +1051,10 @@ def generate(out_path, found=None, used=None):
+ def main():
+     global hebrew_compact, hebrew_only, omitted
+     args = sys.argv[1:]
+-    if args[:1] == ["--compact"] and "--gen" in args[:6]:
+-        hebrew_compact, args = True, args[1:]
+-    if args[:1] == ["--hebrew-only"] and "--gen" in args[:6]:
+-        hebrew_only, args = True, args[1:]
++    # --compact and --hebrew-only go with --gen, before it, whatever number of --omit stands between
++    before = args[:args.index("--gen")] if "--gen" in args else []
++    hebrew_compact, hebrew_only = "--compact" in before, "--hebrew-only" in before
++    args = [a for a in before if a not in ("--compact", "--hebrew-only")] + args[len(before):]
+     while args[:1] == ["--omit"]:
+         omitted, args = omitted + (args[1],), args[2:]
+     try:
