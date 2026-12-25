@@ -34,6 +34,7 @@ class Tape:
 
     def __init__(self):
         self.q, self.rng, self.broken, self.opened = collections.deque(), np.random.default_rng(1), False, 0
+        self.hd = lambda: None          # the HD reception that reads this tape, once the backend made it
 
     def open(self):
         if self.broken:
@@ -52,6 +53,11 @@ class Tape:
         if self.broken:
             raise OSError("SYNTHETIC receiver failure")
         n = 12_500
+        # A radio delivers in real time; the tape is faster (silence 5 times, a call without any pause) and would overrun HD reception's
+        # bounded queue on a loaded computer. So it waits while more than a second is queued there.
+        end = time.monotonic() + timeout
+        while (hd := self.hd()) is not None and hd.health()["queue_s"] > 1.0 and time.monotonic() < end:
+            time.sleep(.01)
         if self.q:
             z = self.q.popleft()
         else:
@@ -79,7 +85,9 @@ def sdr(make_cfg, tmp_path):
         cfg = make_cfg(sub, radio={"backend": "rsp1b", "receiver": receiver, "rsp1b": {"rx_source": "synthetic", "voice_record": True, "hd_live": hd, "hd_data": hd} | (rsp or {})},
                        field={"station": "N0FLD"}, hddata={"enabled": hd, "source": "rsp1b"} if hd else {}, **k)
         tape = Tape()
-        gw = Gateway(cfg, backend=Rsp1bRxBackend(cfg, lambda: tape))
+        rx = Rsp1bRxBackend(cfg, lambda: tape)
+        tape.hd = lambda: rx.hd
+        gw = Gateway(cfg, backend=rx)
         return gw, create_app(gw, static_dir="/nonexistent"), tape
     return make
 
@@ -208,7 +216,9 @@ def dual(make_cfg):
                                    "rsp1b": {"rx_source": "synthetic", "voice_record": True} | (rsp or {}), "dual": {"hold_s": 1.0}},
                        field={"station": "4X1ABC"}, security={"auth_required": False, "api_rate_per_min": 100000}, **k)
         tape = Tape()
-        gw = Gateway(cfg, backend=Dm32SimBackend(cfg), monitor_backend=Rsp1bRxBackend(cfg, lambda: tape))
+        rx = Rsp1bRxBackend(cfg, lambda: tape)
+        tape.hd = lambda: rx.hd
+        gw = Gateway(cfg, backend=Dm32SimBackend(cfg), monitor_backend=rx)
         return gw, create_app(gw, static_dir="/nonexistent"), tape
     return make
 
@@ -270,6 +280,20 @@ def test_an_hd_live_call_heard_by_both_is_one_recording(dual, tmp_path, monkeypa
         gw.backend.live_radio.drop_units = set()
         tape.put(hd_iq([hd_air.voice(50, src=addr("4X1ABC"), dst=addr("GW1TST"), seed=9)[0]]))
         wait_until(lambda: len(calls(c)) == 2, what="the SDR's own call", timeout=30)
+
+
+@pytest.mark.skipif(not _paths.have("m17link_hd"), reason="hddata/ is not in this checkout")
+def test_an_overrun_of_hd_reception_is_counted_and_visible():
+    pytest.importorskip("scipy")
+    from m17link_vgw.radio.hdair import HdAir
+    hd = HdAir(RATE, OFFSET, voice=True, data=False, on_frame=lambda f: None)
+    try:
+        hd.QUEUE_S = 0.0                                   # nothing fits: what a computer that is far too slow sees
+        hd.feed(np.zeros(12_500, np.complex64))
+        hd.feed(np.zeros(12_500, np.complex64))
+        assert hd.health()["counters"]["overrun_blocks"] == 2 and hd.health()["queue_s"] == 0
+    finally:
+        hd.close()
 
 
 def test_the_monitor_cannot_hurt_the_dm32(dual):
