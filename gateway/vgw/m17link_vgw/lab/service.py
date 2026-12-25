@@ -301,8 +301,16 @@ class LabService:
         chunk = rs[: max(1, min(limit, 2000))]
         if chunk:                                   # never split one instant across two pages
             chunk += [r for r in rs[len(chunk):] if r.utc == chunk[-1].utc]
-        return {"records": [r.to_dict() for r in chunk], "next_after": chunk[-1].utc if chunk else after,
+        return {"records": [self._shown(r) for r in chunk], "next_after": chunk[-1].utc if chunk else after,
                 "done": len(chunk) == len(rs)}
+
+    def _shown(self, r: M.Record) -> dict:
+        """A record as a viewer may see it: a station that refused sharing has no position, only the fact of it."""
+        d = r.to_dict()
+        if r.position is not None and not self.allow_location(r.callsign or ""):
+            d.pop("position", None)
+            d["position_withheld"] = True
+        return d
 
     # ---- reconciliation, report, research ---------------------------------------------------------------------------
     def reconcile(self, exp_id: str, *, limit: int = 500) -> dict:

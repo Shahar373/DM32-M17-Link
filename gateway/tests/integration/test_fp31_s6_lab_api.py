@@ -157,6 +157,31 @@ def test_export_privacy(tmp_path):
     assert "A" not in m["stations"] and m["routes"]["A"] == [] and m["withheld_by_privacy"] > 0
 
 
+def test_no_read_route_shows_a_hidden_coordinate(tmp_path):
+    """C13 regression: with sharing refused for every station, no read route answers with one of their coordinates."""
+    (tmp_path / "open").mkdir()
+    (tmp_path / "hidden").mkdir()
+    seen = app_for(tmp_path / "open")
+    hidden = app_for(tmp_path / "hidden", allow=lambda _call: False)
+    for c in (seen, hidden):
+        c.post(f"{A}/demo", json={})
+    rs = labsynth.experiment(1, experiment_id=EXP)
+    secrets = {f"{v:.4f}" for r in rs if r.position and r.position.lat is not None and r.callsign
+               for v in (r.position.lat, r.position.lon)}
+    assert len(secrets) > 20
+    views = ["summary", "series?metric=rssi", "events?limit=5000", "map", "reconcile?limit=5000", "report",
+             "report.html", "replay?limit=2000", "ranges", "export?include_positions=true",
+             "export/preview?include_positions=true"]
+    leaking = []
+    for view in views:
+        r = hidden.get(f"{A}/experiments/{EXP}/{view}")
+        assert r.status_code == 200, (view, r.text[:200])
+        if any(x in r.text for x in secrets):
+            leaking.append(view)
+    assert leaking == []
+    assert any(x in seen.get(f"{A}/experiments/{EXP}/map").text for x in secrets)     # the search does find them
+
+
 def test_replay_pages_cover_everything_once(client):
     seen, after = [], None
     while True:
