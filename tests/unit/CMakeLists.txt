@@ -121,6 +121,11 @@ add_executable(test_m17l_reliable_fp3 test_m17l_reliable.c ${M17L_APPS}/m17l_vd.
 target_include_directories(test_m17l_reliable_fp3 PRIVATE ${M17L_APPS})
 target_compile_definitions(test_m17l_reliable_fp3 PRIVATE M17L_RELIABLE=1 M17L_HD_TX=1)
 add_test(NAME m17l_reliable_fp3_unit COMMAND test_m17l_reliable_fp3)
+# ... and FP3.1's receipts, which belong to who owns them when they go out
+add_executable(test_m17l_reliable_fp31 test_m17l_reliable.c ${M17L_APPS}/m17l_vd.c ${M17L_APPS}/m17l_msgr.c ${M17L_APPS}/m17l_quick.c ${M17L_APPS}/m17l_lq.c)
+target_include_directories(test_m17l_reliable_fp31 PRIVATE ${M17L_APPS})
+target_compile_definitions(test_m17l_reliable_fp31 PRIVATE M17L_RELIABLE=1 M17L_HD_TX=1 M17L_RCPT_OWNER=1)
+add_test(NAME m17l_reliable_fp31_unit COMMAND test_m17l_reliable_fp31)
 
 add_executable(test_m17l_apps_reliable test_m17l_apps_reliable.c ${M17L_APPS_SRC_LIB} ${M17L_APPS}/m17l_posrep.c)
 target_include_directories(test_m17l_apps_reliable PRIVATE ${M17L_APPS})

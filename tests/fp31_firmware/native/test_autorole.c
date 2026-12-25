@@ -226,9 +226,18 @@ static void busy(void)
 static void one_owner(void)
 {
     gateway(90); CHECK(m17l_port_host_acks(&P));
-    press(); release(); CHECK(m17l_port_host_acks(&P));               /* a short call of the operator's does not hand the receipts back and forth */
+    press(); CHECK(!m17l_port_host_acks(&P));                         /* the computer is refused from here on (13), so it cannot answer */
+    release(); status(); wait_(1000); status(); CHECK(!m17l_port_host_acks(&P));     /* still talking, still declared: still the radio's */
+    CHECK(attach(90) == M17L_ATTACH_STALE && !m17l_port_host_acks(&P));
+    CHECK(attach(91) == M17L_ATTACH_OK && m17l_port_host_acks(&P));   /* a new attach takes them, whole */
     wait_(M17L_OWNER_MS + 40); CHECK(!m17l_port_host_acks(&P) && ROLE.role == M17L_DEVROLE_HANDHELD);
     status(); CHECK(m17l_port_host_acks(&P));                         /* FP3's rule (HOST_CONTRACT.md), unchanged by the role */
+    gateway(92); press(); release(); /* silent through a long reception: the session is kept */
+    for (uint32_t t = 0; t < M17L_SESSION_MS + 1000; t += 20) { P.rx_call = true; P.rx_seen_ms = R.now; wait_(20); }
+    CHECK(m17l_port_session(&P) && m17l_ar_hold(&A) && !m17l_port_host_acks(&P));
+    wait_(M17L_SESSION_MS + 1000); CHECK(!m17l_port_session(&P) && !m17l_ar_hold(&A) && !m17l_port_host_acks(&P));
+    boot(M17L_POLICY_GATEWAY); info(M17L_ROLE_GATEWAY); allow();      /* FP3's gateway, never attached: no hold, it may send, it answers */
+    press(); release(); CHECK(m17l_port_host_acks(&P)); packet(); CHECK(R.submits == 1);
 }
 
 /* ---- the chosen policy over a restart: SIMULATED. Two slots of 8 bytes, written one after the other a byte at a time -------- */

@@ -1,6 +1,6 @@
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -1056,6 +1056,15 @@ ifeq ($(CONFIG_M17LINK_NAV4),y)
+@@ -1056,6 +1056,16 @@ ifeq ($(CONFIG_M17LINK_NAV4),y)
      $(error CONFIG_M17LINK_NAV4=y needs RC21, RC23_GWS1, RC23_TX, HD_TX and CHANNEL_LIST on)
    endif
  endif
@@ -8,6 +8,7 @@
 +# a computer has attached with this radio's callsign; the operator's PTT ends what the computer may send. Off: the role of overlay 1680
 +CONFIG_M17LINK_ROLE_AUTO ?= n
 +FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_ROLE_AUTO)),-DCONFIG_M17LINK_ROLE_AUTO=1)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_ROLE_AUTO)),-DM17L_RCPT_OWNER=1)
 +ifeq ($(CONFIG_M17LINK_ROLE_AUTO),y)
 +  ifneq ($(CONFIG_M17LINK_ROLE)$(CONFIG_M17LINK_NAV4),yy)
 +    $(error CONFIG_M17LINK_ROLE_AUTO=y needs ROLE and NAV4 on)

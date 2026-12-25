@@ -46,6 +46,8 @@ def test_the_role_on_the_real_port_and_tnc(tmp_path):
 
 @needs_cc
 @pytest.mark.parametrize("old,new", [
+    ("if (a->hold && (!m17l_port_session(port)", "if (a->hold && (!live(port)"),
+    ("if (p->ops.role_hold != NULL && p->ops.role_hold(p->ops.ctx)) return false;", ""),
     ("if (call != port->tnc.cfg.own_src) return M17L_ATTACH_CALLSIGN;", ""),
     ("if (!port->tnc.declared) return M17L_ATTACH_NOT_DECLARED;", ""),
     ("if (!m17_tnc_present(&port->tnc, M17_TNC_PRESENT_MS)) return M17L_ROLEWHY_STALE;", ""),
@@ -55,10 +57,10 @@ def test_the_role_on_the_real_port_and_tnc(tmp_path):
     ("if (port->tnc.breaks != a->breaks) return M17L_ROLEWHY_NOT_ATTACHED;", ""),
 ])
 def test_the_checks_are_noticed_when_they_go(tmp_path, old, new):
-    text = SRC[0].read_text(encoding="utf-8")
-    assert text.count(old) == 1
-    (tmp_path / "m17link_autorole.c").write_text(text.replace(old, new), encoding="utf-8")
-    exe = build(tmp_path, ROOT / "tests/fp31_firmware/native/test_autorole.c", tmp_path / "m17link_autorole.c", *SRC[1:])
+    src = [f for f in SRC if old in f.read_text(encoding="utf-8")]
+    assert len(src) == 1 and src[0].read_text(encoding="utf-8").count(old) == 1
+    (tmp_path / src[0].name).write_text(src[0].read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+    exe = build(tmp_path, ROOT / "tests/fp31_firmware/native/test_autorole.c", tmp_path / src[0].name, *[f for f in SRC if f != src[0]])
     assert subprocess.run([str(exe)], capture_output=True, timeout=120).returncode != 0
 
 
@@ -114,6 +116,47 @@ def test_only_the_radios_own_ptt_key_counts(tmp_path):
     assert r.returncode == 0, r.stderr[-2000:]
     said = subprocess.run([str(out)], capture_output=True, text=True).stdout
     assert said == "0:1:2:3:4:5:6:7:8:down 9:10:11:12:13:up 14:"
+
+
+@needs_tree
+@needs_cc
+def test_a_key_pressed_while_the_radio_transmits(tmp_path):
+    """HOST: RadioFoundry's own reading of the shared PTT and serial line (shared_ptt.c), scanned every 10 ms: a computer's transmission ends at
+    1000 ms, the key goes down at 500 ms and stays down. What the operator gets depends on whether the radio said anything on the cable meanwhile"""
+    d = TREE / "drivers/input"
+    c = tmp_path / "line.c"
+    c.write_text('''#include <stdio.h>
+#include "input/sharedptt/shared_ptt.h"
+// said: when the radio sent on the cable, 0 never. again: the key is up from 1200 to 1300 ms
+static unsigned pressed_at(unsigned said, bool again, unsigned down)
+{
+	shared_ptt_t s = { 0 };
+	shared_ptt_line_t l = { .rx_seen = true, .tx_seen = true };
+	for (unsigned t = 0; t < 10000; t += 10) {	// idle first: the line has been high since start-up
+		if (shared_ptt_pressed(&s, false, &l, t)) return 1;
+	}
+	for (unsigned t = 0; t < 3000; t += 10) {
+		bool low = t >= down && !(again && t >= 1200 && t < 1300);
+		if (!low && t % 100 == 0) l.rx_ms = 10000 + t;		// the computer talks until the key grounds the line
+		if (t < down && t % 100 == 30) l.tx_ms = 10000 + t;	// and the radio answers
+		if (said != 0 && t >= said) l.tx_ms = 10000 + said;
+		l.keyed = t < 1000;
+		if (shared_ptt_pressed(&s, low, &l, 10000 + t)) return t;
+	}
+	return 0;
+}
+int main(void)
+{
+	printf("%u %u %u %u %u", pressed_at(0, false, 500), pressed_at(700, false, 500), pressed_at(1000, false, 500), pressed_at(1000, true, 500), pressed_at(0, false, 1100));
+	return 0;
+}
+''')
+    out = tmp_path / "line"
+    r = subprocess.run([CC, "-std=gnu11", "-I", str(TREE / "drivers"), "-I", str(TREE / "core"), "-I", str(TREE / "hal"), "-o", str(out), str(c),
+                        str(d / "sharedptt/shared_ptt.c"), str(d / "plugptt/plug_ptt.c")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    said = subprocess.run([str(out)], capture_output=True, text=True).stdout
+    assert said == "1020 0 0 1320 1120"     # held: taken 20 ms after the end, unless the radio spoke on the cable since: then only a new press counts
 
 
 @needs_tree

@@ -133,7 +133,8 @@ check refused, 10 HD DATA mode is off or no M17 channel, 11 time-out timer, 12 t
 ### Who acknowledges standard messages
 
 A computer that declared the Gateway role acknowledges in the radio's place while it is there. **After 12 s without a valid frame from it the radio acknowledges again** (revision 4; it was 30 s), and the computer
-takes over with its next frame. `ack_owner` in GET_DEVICE says who it is now. The role itself still ends with the session, after 30 s.
+takes over with its next frame. `ack_owner` in GET_DEVICE says who it is now. In an FP3.1 radio
+with the automatic role the radio also takes the receipts at the operator's own PTT, and keeps them until the computer attaches again. The role itself still ends with the session, after 30 s.
 
 ## Objects
 

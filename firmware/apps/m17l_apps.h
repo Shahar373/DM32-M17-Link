@@ -110,6 +110,10 @@ typedef struct {
     /* A host that declared the gateway role is attached (m17l_port_host_role): it acknowledges what is addressed to
      * this station, so the radio does not. May be NULL */
     bool (*host_gateway)(void *ctx);
+#if M17L_RCPT_OWNER
+    /* Take back the receipt the radio core has under this token, if it is not on the air yet. May be NULL */
+    void (*withdraw)(void *ctx, uint32_t token);
+#endif
 #endif
 #if M17L_RC23
     /* RC2.3 dry run, once a second: the raw position and device values, read only (m17l_rsrc.h), and whether the
@@ -206,6 +210,9 @@ typedef struct {
     aplm_rx_t rx;
     uint8_t ack[APLM_ACK_MAX];
     uint8_t ack_len;                    /* 0: no acknowledgement waiting */
+#if M17L_RCPT_OWNER
+    uint32_t ack_ms;                    /* the packet it answers came */
+#endif
     uint64_t ack_dst;
     uint32_t tok;                       /* the acknowledgement the radio has now, 0: none */
     uint32_t packets, delivered, acks_sent, acks_dropped, ack_failed, host_owned;
