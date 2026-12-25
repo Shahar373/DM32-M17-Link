@@ -29,7 +29,7 @@ revision 3 (`firmware_installed`, `gateway_next`, five status lines). An older g
 
 ## Firmware builds
 
-BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes. Built with the commit time of the candidate; nothing was flashed or uploaded, and no image contains the codec.
+BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes; for the first three, two CI runners built them again and got the same SHA-256 ([run](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200)). Built with the commit time of the candidate; nothing was flashed or uploaded, and no image contains the codec.
 
 | Profile | SHA-256 | Flash, of 901,120 | RAM, of 211,456 | Free stack: ui, input, host |
 |---|---|---|---|---|
@@ -73,7 +73,18 @@ No mandatory case is left unrun:
 
 ## Endurance
 
-Running at the time of this commit; see [VALIDATION](VALIDATION.md). No result is claimed yet.
+SIMULATION; not Raspberry Pi numbers. Numbers in [VALIDATION](VALIDATION.md).
+
+| Run | Result |
+|---|---|
+| 30 minutes, five suites, clean | **pass**, in S7's container and in [CI](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
+| two hours, `sdr` and `lease` | **pass**, in S7's container |
+| two hours, `gateway` and `apps` | **no result yet**. The first run was stopped by S7's own time limit before its reports; a new one [runs in CI](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51812876332) |
+
+## CI
+
+`ci` and `gateway-ci` passed at `8d52d25e`, which has the candidate's product code and later test and document changes. At `622a01de` (before S3's last merge) also `sdr-modem`, `fp31-s1-updater` and
+`fp31-s2-studio`; at `4f96ed84` also `fp31-s3-firmware` and `hddata`.
 
 ## Known limits
 

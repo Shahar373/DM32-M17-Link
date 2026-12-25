@@ -57,6 +57,16 @@ therefore not carried through the firmware chain in CI.
 
 ## Runs of the integration branch
 
+2026-12-25, 16:15 UTC, the candidate `4f96ed84`:
+
+| Commit | Passed |
+|---|---|
+| `8d52d25e`, tests and documents after the candidate | `ci` [51797126669](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51797126669), `gateway-ci` [51797126622](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51797126622) |
+| `4f96ed84` | `fp31-s3-firmware` [51790227205](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51790227205), `hddata` [51790227152](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51790227152), `fp31-validation` [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
+| `622a01de` | `ci` [51787700172](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700172), `gateway-ci` [51787700229](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700229), `sdr-modem` [51787700168](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700168), `fp31-s1-updater` [51787700179](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700179), `fp31-s2-studio` [51787700202](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700202) |
+
+Red runs of the day, by cause: [COORDINATION](COORDINATION.md#red-runs-since-phase-2-by-class). Before that:
+
 Read on 2026-12-25, 00:26 UTC, job by job. Waiting, running and cancelled are **not** passed.
 
 | Commit | Workflow | Result |

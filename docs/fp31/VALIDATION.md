@@ -101,6 +101,16 @@ SIMULATION, GitHub runners; not Raspberry Pi numbers. The candidate has none of 
 | storage | pass | all campaigns, also with the address sanitizer |
 | SDR | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
 
+The same in CI, 30 minutes, run [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200): **all five suites and the firmware builds green**. Two earlier CI runs of the day
+([51787729104](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787729104), [51790232312](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51790232312)) are red in `lease` alone, for the harness error in the table.
+
+**Two hours, approved by the coordinator: not complete yet.**
+
+| Run | Result |
+|---|---|
+| in S7's container, from 14:07 UTC | SDR **pass** (7,200 s of signal, 3,411 of 3,411 texts, 593 of 593 voice, no false decode); lease **pass** (8 rounds, none skipped). `gateway` and `apps` have **no result**: S7's own two-hour limit for a background job stopped them just before their reports. Not a product failure, and not a pass |
+| CI [51812876332](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51812876332), from 16:14 UTC: `gateway`, `apps`, `lease`, `sdr` | running when this was written |
+
 ## Firmware builds
 
 BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equal images. Nothing was flashed and no image left the runner.
@@ -108,11 +118,14 @@ BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equa
 | Source | Profile | Bytes | SHA-256 | Run |
 |---|---|---|---|---|
 | `5ea1b0df`, installed | `m17link-fp3-full` | 764,152 | `b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be`, **equal to the recorded installed image** | [51682509151](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682509151) |
+| **candidate `4f96ed84`** | `m17link-fp3-full` | 764,152 | `bcaa3297d708da344687f635c8017142a08282dd1a7bd8963e3b35f9aafac4c1`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
+| **candidate `4f96ed84`** | `m17link-dedicated` | 688,756 | `9fd097ec53233dbd3ad5599597e2f7c7162408e5acdaf9653a30733c5dda2daa`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
+| **candidate `4f96ed84`** | `m17link-engineering` | 713,796 | `a40c70589982f2a85753407ba23916f9d9660a6cfa64c13edf9897123262d075`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
 | S3 `e700aa73` | `m17link-fp3-full` | 764,152 | `625cb36bf18f70cc8143ccabd5c66f25b0764f489a9440a290e87e8497050bee` | [51682516740](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682516740) |
 | S3 `e700aa73` | `m17link-dedicated` | 688,536 | `909e1558d873f626d4809261a760dd5439aa01c23ac05c0630dcece09d26ee78` | same |
 | S3 `e700aa73` | `m17link-engineering` | 713,576 | `a6a6896a800c93ba4f6c501a9216a35abcb8fd47dd4d8c29a114c7a3f45c41fb` | same |
 
-S3's profiles are candidates that S7 has not reviewed. That a build is reproducible says nothing about how it behaves on a radio.
+That a build is reproducible says nothing about how it behaves on a radio.
 
 ## Time and cost
 
