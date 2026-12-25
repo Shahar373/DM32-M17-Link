@@ -29,14 +29,15 @@ jobs:
       - run: python -m pytest -q -rs tests/fp31_updater
       - name: Again over Session 4's current head (its branch is not merged here; laid over a temporary copy)
         run: |
-          rev=0c8fda0ca4d4834f28adb3fd310e8591f9707cce
+          rev=39d0f8549ab7f8f0834e662649f5e5b4b59d098b
           git fetch -q --depth 1 origin "$rev"
           git worktree add -q --detach "$RUNNER_TEMP/s4" "$rev"
-          tar --exclude=__pycache__ -cf - updater tests/fp31_updater docs/fp31/examples gateway/vgw/m17link_vgw/update \
+          tar --exclude=__pycache__ -cf - updater tests/fp31_updater tests/fp31_integration docs/fp31/examples \
+            docs/fp31/UPDATE_ARCHITECTURE.md gateway/vgw/m17link_vgw/update \
             gateway/vgw/m17link_vgw/api/routers/update.py | tar -xf - -C "$RUNNER_TEMP/s4"
           python -m pip install -e "$RUNNER_TEMP/s4/gateway/vgw"
           cd "$RUNNER_TEMP/s4"
           PYTHONPATH="$PWD/host/sdk/python" M17LINK_LIB="$(find "$GITHUB_WORKSPACE/build" -name libm17link.so | head -1)" \
-            python -m pytest -q -rs tests/fp31_updater/test_s4_integration.py | tee out.txt
+            python -m pytest -q -rs tests/fp31_updater/test_s4_integration.py tests/fp31_integration/test_updater_scenarios.py | tee out.txt
           # the one expected skip is the "today's gateway is refused" test; anything else skipped fails the step
           grep -q " passed" out.txt && ! grep "^SKIPPED" out.txt | grep -qv "S4 reports contracts 2 now"
