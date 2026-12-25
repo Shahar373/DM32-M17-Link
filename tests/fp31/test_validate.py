@@ -104,7 +104,10 @@ def test_a_temporary_branch_starts_its_own_workflow_and_nothing_else():
     for f in wf.glob("*.yml"):
         on = f.read_text().split("\non:")[1].split("\njobs:")[0]
         if f.name not in TEMPORARY and "\n  push:" in on:
-            assert "!validation/**" in on or re.search(r"push:\n\s+branches: \[(feature|research)/", on), f.name
+            only = re.search(r"push:\n\s+branches: \[(.+?)\]", on)
+            names = re.findall(r"[^\s,\"']+", only[1]) if only else []
+            named = names and not any(n.startswith(("*", "validation")) for n in names)      # it lists its branches, none of them temporary
+            assert "!validation/**" in on or named, f.name
 
 
 @pytest.mark.parametrize("rc,ok", [(0, True), (-15, True), (-9, False), (-11, False), (1, False), (None, False)])
