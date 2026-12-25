@@ -36,6 +36,7 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `tests/integration`, `df859f2b` and S2 `ebc65d65` ([51821964954](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51821964954)) | a reworded message that a tool's test reads | test regression; fixed `808f3f34` |
 | `system-integration`, `df859f2b` ([51831319376](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51831319376)) | S7-3: the late receipt scenario restarted the gateway before it knew that its own transmission had ended (a gap of 6 to 16 ms); "unknown" is right there. It now starts from "sent" | intermittent test, existing; fixed after the candidate |
 | the same scenario, six processes started at once, local | S7-4: they compiled one library into one file and one loaded it half written. Now built aside and moved | harness, existing; fixed after the candidate, 36 of 36 |
+| `fp31-validation` 2 h, `gateway`, `df859f2b` ([51832001067](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51832001067)) and `f3a4cf64` ([51836079532](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836079532)) | S4-20: the heartbeat check counted a restart notice and passed for it; since the texts are Hebrew it counts none. In two hours none is due | harness, existing; earlier passes of this one check were false |
 
 Nothing was reverted.
 

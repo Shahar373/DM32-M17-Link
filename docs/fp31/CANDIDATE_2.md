@@ -64,7 +64,7 @@ Contracts: `fp31-contracts 5` ([SHARED_CONTRACTS](SHARED_CONTRACTS.md)), additiv
 
 ## Firmware
 
-BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes. @@CIFW@@ Nothing was flashed or uploaded, and no image contains a codec.
+BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes. CI made the same bytes: two computers, two fresh trees on each ([51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462)). Nothing was flashed or uploaded, and no image contains a codec.
 
 | Profile | SHA-256 | Flash, of 901,120 | RAM, of 211,456 | Free stack: ui, input, host | Since the first candidate |
 |---|---|---|---|---|---|
@@ -117,7 +117,8 @@ HOST, SIMULATION, SYNTHETIC. One container, Python 3.13; CI uses 3.11 and 3.12.
 - S4-16, found on the way: an HD test failed on a loaded computer, at the first candidate too. The HD receiver behind the SDR drops samples on purpose when the computer is too slow, and counts them
   (497 blocks at the failure); the test's source ran faster than real time and now waits. For the Pi it means: **HD through the SDR can miss calls on a loaded computer; the page shows the count.**
 
-**CI on `f3a4cf64`:** @@CI@@
+**CI on `f3a4cf64`:** all green: [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069256) with every job, `system-integration` too, [`gateway-ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069192), [`sdr-modem`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069195), [`fp31-s1-updater`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069198), [`fp31-s2-studio`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069114).
+The later head `5fc4bb21`, documents and test harness: [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51839810126) and [`system-integration`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51839810006), green.
 
 ## Endurance
 

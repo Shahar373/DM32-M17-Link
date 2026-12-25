@@ -113,7 +113,7 @@ source had passed in [51793380200](https://github.com/Shahar373/DM32-M17-Link/ac
 
 | Job | Conclusion | Artifact | Measured |
 |---|---|---|---|
-| `gateway` 160181817058 | **failure** | `fp31-gateway` 17864488105, `sha256:7a0ec250…3cae8` | vehicle half: 28 of 28 expectations in 7,201 s, now with the heartbeats; three kills and restarts, nothing sent by itself. Load half: 7,203 s, healthy 1.02 s after the kill, 3.3 MB/h, no event gap, 108 transmissions in an hour (limit 120). **Failed:** its own kill check did not run (below) |
+| `gateway` 160181817058 | **failure** | `fp31-gateway` 17864488105, `sha256:7a0ec250…3cae8` | vehicle half: 28 of 28 expectations in 7,201 s; **one of them, the heartbeats, was a false pass** (S4-20, below), so 27 are shown; three kills and restarts, nothing sent by itself. Load half: 7,203 s, healthy 1.02 s after the kill, 3.3 MB/h, no event gap, 108 transmissions in an hour (limit 120). **Failed:** its own kill check did not run (below) |
 | `lease` 160181817091 | success | `fp31-lease` 17860122232, `sha256:9cb44575…4c69` | 8 rounds, none skipped |
 | `apps` 160181817118 | success | `fp31-apps` 17864214338, `sha256:720c4844…9337` | 120.01 min; gateway 0.3, map 0.0, home 0.0 MB/h; at most 3 more open files; no failed request |
 | `sdr` 160181817151 | success | `fp31-sdr` 17858774812, `sha256:c99c97cf…4158` | 7,200 s of signal; 3,411 of 3,411 texts, 593 of 593 voice, no false decode |
@@ -130,6 +130,26 @@ GitHub keeps the artifacts until 2027-01-24.
 | "no error in the harness", and "nothing sent by itself after the kill" not checked | the harness sends 12 texts a minute, and the budget lets 108 out in an hour. After 60 minutes, when it kills the gateway, the queue has its 200 texts and the gateway refuses five more (429, as it should). The watched set was empty, so the check had nothing to look at. At 30 minutes the queue is not full and the check runs | harness, S4-19 |
 | one jump in 58,540 event numbers, run 2 only | an event published from another thread gets its number before it is delivered, and another can overtake it. S7 showed that order on purpose; which event it was here was not recorded, so this is the likely cause, not a proven one. A page that loses its line at that moment would miss one event | product, minor, old: S4-18 |
 
+### Two hours, after the first candidate
+
+**No two-hour `gateway` run is clean so far.** What the two complete runs showed, and why neither is a pass:
+
+| Run | Source | Job, conclusion | Artifact |
+|---|---|---|---|
+| [51832001067](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51832001067), 18:54 UTC | `df859f2b`, a rejected try | `gateway` 160243366555 **failure** | `fp31-gateway` 17871637732, `sha256:2bf67ef5ac0c40d3da83e158eaa4e7de0e9f9bf14fccbda63b371c77d777f015` |
+| same | same | `apps` 160243366656 success | `fp31-apps` 17872920148, `sha256:8a5aea16c78d479116da578e26aaf93f8cd3f03e428d5473f94f0820eb204b85` |
+| [51836079532](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836079532), 19:29 UTC | **candidate 2, `f3a4cf64`** | `gateway` 160256204250 **failure** | `fp31-gateway` 17874325151, `sha256:8d2fc814f28994db0e82e6ec8d9f507166493dafa56e9f7bbd42595572a02443` |
+
+`firmware` and `independent-builds` were skipped by plan (not asked for). In both `gateway` runs the load half passed: 200 texts waited at the kill, all held after it, **none sent by itself**; no harness error; no gap in 58,000 event numbers; so S4-18
+and S4-19 are shown fixed. The vehicle half met 27 of 28 expectations. The one that failed:
+
+**S4-20, the heartbeat to the Telegram admins: 0 seen.** Harness, and older than FP3.1's candidates. The gateway sends it every 60 minutes, and no session of the two-hour story lives that long, so none was due. Until the Telegram texts became
+Hebrew, the check counted "Gateway restarted during an autonomous session: …", the notice of a restart, and passed for that. S7 found it in the database of an earlier local run: 4 counted, 2 restarts for 2 admins, no heartbeat.
+**So no endurance run has shown a heartbeat.** That it is sent after its interval and reaches the admins is shown by a unit test with a stepped clock only (`test_heartbeat_reaches_the_admins`).
+
+30 minutes, all five suites and four firmware profiles, **all green**: [51831993756](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51831993756) on `df859f2b` and [51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462) on
+**`f3a4cf64`**. On the latter: `gateway` 160257282244, `lease` 160257282198, `apps` 160257282168, `storage` 160257282226, `sdr` 160257282197, `independent-builds` 160270931165.
+
 ## Firmware builds
 
 BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equal images. Nothing was flashed and no image left the runner.
@@ -140,6 +160,10 @@ BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equa
 | **candidate `4f96ed84`** | `m17link-fp3-full` | 764,152 | `bcaa3297d708da344687f635c8017142a08282dd1a7bd8963e3b35f9aafac4c1`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
 | **candidate `4f96ed84`** | `m17link-dedicated` | 688,756 | `9fd097ec53233dbd3ad5599597e2f7c7162408e5acdaf9653a30733c5dda2daa`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
 | **candidate `4f96ed84`** | `m17link-engineering` | 713,796 | `a40c70589982f2a85753407ba23916f9d9660a6cfa64c13edf9897123262d075`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
+| **candidate 2 `f3a4cf64`** | `m17link-fp3-full` | 764,152 | `6268fa69d61cbcdafacd64abc7a93e30ae38faff2ef825c7de3dd02556b147c7`, equal to S7's own two builds | [51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462) |
+| **candidate 2 `f3a4cf64`** | `m17link-dedicated` | 688,940 | `cded3bcf59dfbb03d7dc231ec9a0c9c55482d9c2a69c26f3a5f97fa2d2d8a984`, equal to S7's own two builds | [51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462) |
+| **candidate 2 `f3a4cf64`** | `m17link-engineering` | 713,976 | `b3b5e6cd4fa85e3cee71a73bde69a99c90aeee59d37416ddf9f391644891bfe4`, equal to S7's own two builds | [51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462) |
+| **candidate 2 `f3a4cf64`** | `m17link-fp3-base` | 710,828 | `0c9c1fc37583cc71ee4e1681b201ab122a228aa6ce87d6a447f061cd25bd364b`, equal to S7's own two builds | [51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462) |
 | S3 `e700aa73` | `m17link-fp3-full` | 764,152 | `625cb36bf18f70cc8143ccabd5c66f25b0764f489a9440a290e87e8497050bee` | [51682516740](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51682516740) |
 | S3 `e700aa73` | `m17link-dedicated` | 688,536 | `909e1558d873f626d4809261a760dd5439aa01c23ac05c0630dcece09d26ee78` | same |
 | S3 `e700aa73` | `m17link-engineering` | 713,576 | `a6a6896a800c93ba4f6c501a9216a35abcb8fd47dd4d8c29a114c7a3f45c41fb` | same |
