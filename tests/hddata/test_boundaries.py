@@ -21,7 +21,8 @@ def test_the_data_only_receiver_is_enabled_nowhere_new():
 OURS = {"rf_tree/core/m17hd": None, "rf_tree/core/m17link": None, "rf_tree/core/ui": {"m17l_home.c", "m17l_home_e3.c"}, "rf_tree/m17link_apps": {"m17l_rf_apps.h", "m17l_rf_glue.c", "m17l_msgr.h", "m17l_msgr.c"},
         "apps": {"m17l_pool.h", "m17l_home.c", "m17l_home_e3.c", "m17l_msgr.h", "m17l_msgr.c"},
         "host_interface": {"m17link_port.c", "m17link_port.h", "m17_tnc.c", "m17_tnc.h"},
-        "scripts": {"build_profiles.sh", "sync_tree.sh"}, "overlays": {"2100-m17link-fp3-hd-lab.patch", "2200-m17link-fp3-full.patch", "3100-m17link-fp31-dedicated.patch", "3200-m17link-fp31-nav4.patch", "3300-m17link-fp31-role.patch"}}
+        "scripts": {"build_profiles.sh", "sync_tree.sh"}, "overlays": {"2100-m17link-fp3-hd-lab.patch", "2200-m17link-fp3-full.patch", "3100-m17link-fp31-dedicated.patch", "3200-m17link-fp31-nav4.patch", "3300-m17link-fp31-role.patch",
+                     "3400-m17link-fp31-cps-gate.patch"}}
 
 
 def firmware_files():

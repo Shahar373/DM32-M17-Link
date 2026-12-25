@@ -34,7 +34,7 @@ def _profiles():
     return sorted(set(re.findall(r"^\t([a-z0-9][a-z0-9-]*)\)\s", body, re.M)))
 
 
-FP31 = ("m17link-engineering", "m17link-dedicated")      # FP3 full in Hebrew alone, smaller (docs/fp31/s3/OPTIMIZATION.md)
+FP31 = ("m17link-engineering", "m17link-dedicated", "m17link-dedicated-gate")      # FP3 full in Hebrew alone, smaller (docs/fp31/s3/OPTIMIZATION.md); the last: a prototype (s3/WRITE_GATE.md)
 FP3_FULL = "m17link-fp3-full"      # the RC1 evaluation candidate, it transmits (docs/fp3/FULL.md)
 FP3_LAB = ("m17link-fp3-hd-lab-ref", "m17link-fp3-hd-lab")       # research, transmitter locked (docs/fp3/HD_LAB.md)
 # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)
