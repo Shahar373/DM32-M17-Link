@@ -235,7 +235,7 @@ class Gateway:
         if self._claim_task:
             self._claim_task.cancel()
         try:
-            if not self.lease.active:            # a lent cable is closed already
+            if not self.lease.active or self.lease.stuck:            # a lent cable is closed already
                 await self.backend.stop()
         except Exception:  # noqa: BLE001
             pass

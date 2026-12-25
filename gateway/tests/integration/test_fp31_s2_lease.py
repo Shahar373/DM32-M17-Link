@@ -28,24 +28,6 @@ pytestmark = pytest.mark.integration
 FIELD, PORT = "4X1ABC", "/dev/ttyFAKE0"
 
 
-@pytest.fixture(autouse=True)
-def revision2(request, monkeypatch):
-    """SIMULATED stand-in for Session 4's S4-1 (not in the merged gateway): `contracts.fp31 = 2` and
-    `extra_lock_dirs` in the snapshot. Tests named `*_as_merged` run the gateway exactly as it is."""
-    if request.node.name.endswith("_as_merged"):
-        return
-    from m17link_vgw import capabilities
-    from m17link_vgw.core.radio_lease import RadioLease
-    real = RadioLease.snapshot
-
-    def snapshot(self):
-        d = real(self)
-        d.setdefault("extra_lock_dirs", [x for x in self.cfg.radio.extra_lock_dirs if x and os.path.isdir(x)])
-        return d
-    monkeypatch.setattr(capabilities, "CONTRACTS", {"fp31": 2})
-    monkeypatch.setattr(RadioLease, "snapshot", snapshot)
-
-
 class Rig:
     """The real app over its own event loop (TestClient), a simulated radio and a real lock directory."""
 
@@ -313,13 +295,19 @@ def test_authentication_and_csrf(make_cfg, tmp_path):
             pass
 
 
-def test_the_gateway_is_refused_as_merged(make_cfg, tmp_path):
+def test_a_gateway_of_the_first_revision_is_refused(make_cfg, tmp_path, monkeypatch):
+    """The gateway itself is of revision 2 now (S4-1); an older one is asked for nothing."""
+    from m17link_vgw import capabilities
     with Rig(make_cfg, tmp_path) as r:
+        with gateway_port(r.handover(), "cps", "x", state_dir=r.state):          # as merged, no stand-in
+            assert r.gw.lease.state != "gateway"
+        n = r.gw.lease.generation
+        monkeypatch.setattr(capabilities, "CONTRACTS", {"fp31": 1})
         with pytest.raises(LeaseError) as e:
             with gateway_port(r.handover(), "cps", "x", state_dir=r.state):
                 raise AssertionError("must not get the port")
         assert (e.value.code, e.value.restored) == ("gateway_too_old", True)
-        assert (r.gw.lease.state, r.gw.lease.generation) == ("gateway", 0)      # nothing was asked of it
+        assert (r.gw.lease.state, r.gw.lease.generation) == ("gateway", n)
 
 
 def test_an_unverified_write_does_not_give_the_radio_back_by_itself(make_cfg, tmp_path):

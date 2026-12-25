@@ -14,11 +14,12 @@ import pytest
 import rig
 
 NAMES = participants.present()
-# SDK commands and sessions that open the port without the lock: a finding for S4 (docs/fp31/OWNERSHIP_REVIEW.md). When one is fixed, its test says so.
-OPEN = {"data_only": ["-m", "m17link.data_only", "--port", "PORT", "--own", "SIM3", "receive", os.devnull + "-none"],
-        "webstatus": ["-m", "m17link.webstatus", "--kiss", "PORT", "--port", "0"],
-        "data_session": ["-c", "import sys, time; from m17link.data_session import DataOnlySession; DataOnlySession().connect(sys.argv[1], 'SIM3'); time.sleep(20)", "PORT"],
-        "file_session": ["-c", "import sys, time; from m17link.file_session import FileTransferSession; FileTransferSession().connect(sys.argv[1], 'SIM3'); time.sleep(20)", "PORT"]}
+# SDK commands and sessions that open a serial port themselves (OW-1, docs/fp31/OWNERSHIP_REVIEW.md): each must lock first.
+_SESSION = "import sys, time; from m17link.{m} import {c}; s = {c}(); s.connect(sys.argv[1], 'SIM3'); time.sleep(3); print(s.snapshot())"
+SDK = {"data_only": ["-m", "m17link.data_only", "--port", "PORT", "--own", "SIM3", "receive", os.devnull + "-none"],
+       "webstatus": ["-m", "m17link.webstatus", "--kiss", "PORT", "--port", "0"],
+       "data_session": ["-c", _SESSION.format(m="data_session", c="DataOnlySession"), "PORT"],
+       "file_session": ["-c", _SESSION.format(m="file_session", c="FileTransferSession"), "PORT"]}
 
 
 def test_everybody_who_is_expected_takes_part():
@@ -169,15 +170,11 @@ def test_diagnostic_commands_lock_first(cmd, program, cable, dirs):
     assert r.returncode == 0 and cable.written, r
 
 
-@pytest.mark.parametrize("name", sorted(OPEN))
-def test_sdk_commands_that_still_ignore_the_lock(name, program, cable, dirs):
-    """A finding written down as it is, not a wish: the command writes into a port that another program holds."""
-    assert program("lease").held
-    p = subprocess.Popen([sys.executable, *[cable.port if a == "PORT" else a for a in OPEN[name]]],
-                         env=rig.environment(dirs[0], "host/sdk/python"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    try:
-        rig.wait(lambda: cable.written or p.poll() is not None, "it writes or ends", 15)
-        assert cable.written, f"{name} no longer writes into a held port? Then take it out of OPEN. {p.stdout.read()[-900:] if p.poll() is not None else ''}"
-    finally:
-        p.kill()
-        p.communicate()
+@pytest.mark.parametrize("name", sorted(SDK))
+def test_sdk_commands_lock_first(name, program, cable, dirs):
+    holder = program("lease")
+    assert holder.held
+    r = subprocess.run([sys.executable, *[cable.port if a == "PORT" else a for a in SDK[name]]],
+                       env=rig.environment(dirs[0], "host/sdk/python"), capture_output=True, text=True, timeout=40)
+    assert cable.written == 0, r
+    assert "in use" in r.stdout + r.stderr and str(holder.p.pid) in r.stdout + r.stderr, r

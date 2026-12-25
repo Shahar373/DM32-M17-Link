@@ -7,8 +7,8 @@ names its holder. The vehicle gateway takes, before it opens a radio:
 * the shared directory ($M17LINK_RUN_DIR, the unit sets /run/m17link), used by the SDR receiver and the Home Station;
 * every directory in ``radio.extra_lock_dirs`` that exists. The default is the Phase 10 gateway's own lock directory
   (/var/lib/m17link-gateway/run: Phase 10 locks its serial port there, not in /run/m17link), so the two gateways
-  installed side by side cannot open the same DM32 serial port. A missing directory is skipped (Phase 10 not
-  installed); a directory we cannot write is reported, not skipped.
+  installed side by side cannot open the same DM32 serial port. Only a directory that certainly does not exist is
+  skipped (Phase 10 not installed); one that we cannot look into or write is reported, not skipped.
 
 The DM32 serial transport (reused from Phase 10) already locks its port in the shared directory itself, so for the
 DM32 only the extra directories are taken here (two flocks on one file from one process would block each other).
@@ -17,12 +17,15 @@ The kernel releases a lock when its holder dies, so a stale file never blocks a 
 """
 from __future__ import annotations
 
+import logging
 import os
 from urllib.parse import urlparse
 
 from ..config import Config
 
 PHASE10_LOCK_DIR = "/var/lib/m17link-gateway/run"
+log = logging.getLogger("m17link_vgw")
+_reported: set[str] = set()                 # absent folders already logged: wanted() is asked again and again
 
 
 def shared_dir(cfg: Config) -> str:
@@ -52,8 +55,13 @@ def _rx_key(cfg: Config, monitor: bool = False) -> str | None:
 def wanted(cfg: Config, monitor: bool = False) -> list[tuple[str, str]]:
     """(directory, key) pairs the configured backend must hold before it opens anything."""
     from m17link.devlock import key_for
+    from m17link.portlock import present
     r = cfg.radio
-    extra = [d for d in r.extra_lock_dirs if d and os.path.isdir(d)]
+    extra = [d for d in r.extra_lock_dirs if d and present(d)]
+    for d in r.extra_lock_dirs:
+        if d and d not in extra and d not in _reported:
+            _reported.add(d)
+            log.warning("lock folder %s does not exist, so the port is not locked there", d)
     if r.backend == "dm32" and not monitor:
         return [(d, key_for(r.dm32.port)) for d in extra
                 if os.path.realpath(d) != os.path.realpath(r.dm32.lock_dir or shared_dir(cfg))]

@@ -273,8 +273,11 @@ def main(argv=None) -> int:
         sources.append(RadioHttpSource(a.radio))
     if a.kiss:
         from .client import KissClient
-        from .transport import SerialTransport
-        sources.append(KissSource(KissClient(SerialTransport(a.kiss)).start()))
+        from .transport import SerialTransport, TransportError
+        try:
+            sources.append(KissSource(KissClient(SerialTransport(a.kiss)).start()))
+        except TransportError as e:
+            ap.error(str(e))
     if a.simulate:
         sources.append(SimSource())
     s = StatusServer(sources, a.host, a.port, simulated=a.simulate).start()

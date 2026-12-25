@@ -64,6 +64,15 @@ def estimate(size: int, bearer: str, mtu: int, name: str = "", turnaround_s: flo
             "est_bps": round(8 * size / t, 1) if t else 0.0, "estimated": True}
 
 
+def _close(*opened) -> None:
+    for x in opened:
+        if x is not None:
+            try:
+                x.close()
+            except Exception:  # noqa: BLE001  the error that brought us here is the one to report
+                pass
+
+
 @dataclass
 class FileRecord:
     id: int
@@ -312,6 +321,7 @@ class FileTransferSession:
         from .client import KissClient
         self.target, self.own, self.bearer_kind, self.ack_mode = target, own, bearer, ack_mode
         self.simulated = target.lower() == "simulation"
+        client = link = None
         try:
             if transport_factory is not None:
                 factory = transport_factory
@@ -339,6 +349,7 @@ class FileTransferSession:
                             fragment_mtu=self.fragment_mtu)
             ep.on_message(self._on_message)
         except Exception as e:  # noqa: BLE001
+            _close(link, client)               # the port first: nobody else may get it while it is open
             self.registry.release(target, self.owner)
             self._teardown_sim()
             with self._lock:

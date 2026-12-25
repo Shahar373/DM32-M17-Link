@@ -6,7 +6,7 @@ The truth about who has a port is the :class:`m17link.devlock.DeviceLock` file l
 a program that is not the gateway (updater, CPS, Studio, a diagnostic tool) takes a port: lock first, open afterwards.
 
 A lease is never stolen, and no timeout lets a second program open a held port. To take the radio from a running gateway,
-ask it first (``POST /api/v1/radio/lease/release``), then use :func:`hold_port` with the ``lock_dir`` and ``generation``
+ask it first (``POST /api/v1/radio/lease/release``), then use :func:`hold_port` with the ``lock_dir``, ``extra_lock_dirs`` and ``generation``
 that it answered, and call ``POST /api/v1/radio/lease/resume`` when the port has been released again.
 """
 from __future__ import annotations
@@ -16,7 +16,8 @@ import json
 import os
 import time
 
-from .devlock import DeviceLock, default_run_dir, key_for
+from .devlock import default_run_dir, key_for
+from .portlock import LockUnavailable, known_dirs, lock, present
 
 SCHEMA, VERSION = "fp31.lease", 1
 OWNERS = ("gateway", "updater", "cps", "studio", "diagnostics", "manual")
@@ -63,19 +64,40 @@ def remove_sidecar(run_dir: str, key: str) -> None:
 
 @contextlib.contextmanager
 def hold_port(port: str, owner: str, purpose: str, *, run_dir: str | None = None, generation: int = 0, wait_s: float = 2.0,
-              yieldable: bool = False):
+              yieldable: bool = False, extra_lock_dirs: "tuple[str, ...] | list[str]" = ()):
     """Lock ``port`` for ``owner`` for the length of the block (open the port inside it and close it before leaving).
+
+    ``run_dir`` and ``extra_lock_dirs``: for a managed hand-over, exactly what the gateway answered, unfiltered. Without
+    ``run_dir`` the port is locked in every known directory (m17link.portlock). All locks or none: a required directory
+    that is missing, closed to us or held is an error, never skipped.
 
     Raises :class:`m17link.devlock.DeviceBusy`, naming the holder, when another program has it. ``wait_s`` covers the
     moment in which a gateway looks at the lock. The kernel releases the lock if the process dies."""
     if owner not in OWNERS:
         raise ValueError(f"unknown lease owner {owner!r}")
+    if any(not d for d in extra_lock_dirs):
+        raise LockUnavailable("an empty lock directory was named")
     directory = run_dir or default_run_dir()
+    # no run_dir: nobody manages this hand-over, so every gateway's directory on this computer is locked too
+    named = list(extra_lock_dirs) if run_dir else [*(d for d in known_dirs() if d != directory), *extra_lock_dirs]
+    # a directory that a gateway named is that gateway's: one that is not there is not created and locked in as if it were
+    others = [d for d in extra_lock_dirs if os.path.realpath(d) != os.path.realpath(directory)]
+    missing = [d for d in ([directory] if generation else []) + others if not present(d)]
+    if missing:
+        raise LockUnavailable(f"a required lock directory does not exist: {', '.join(missing)}")
     key = key_for(port)
-    lock = DeviceLock(directory, key, f"m17link-{owner}").acquire(wait_s=wait_s)
+    name = f"m17link-{owner}"
+    held = [lock(directory, key, name, wait_s)]
     try:
+        seen = {os.path.realpath(directory)}                # two locks on one file from one process would refuse each other
+        for d in named:
+            if os.path.realpath(d) not in seen:
+                seen.add(os.path.realpath(d))
+                held.append(lock(d, key, name, wait_s))
         write_sidecar(directory, key, owner, purpose, yieldable=yieldable, generation=generation)
-        yield lock
+        yield held[0]
     finally:
         remove_sidecar(directory, key)
-        lock.release()
+        for x in reversed(held):
+            with contextlib.suppress(OSError):
+                x.release()
