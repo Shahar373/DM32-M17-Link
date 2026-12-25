@@ -24,7 +24,8 @@ allocated on a radio.**
 - Order: lease ([C3](SHARED_CONTRACTS.md)), TX disarmed, INFO, SUMS, READ, SUMS again. Sums that differ mean "changed while reading": no result.
 - READ and SUMS that disagree about an unchanged block mean the buffer of ST-02 may be damaged. Report it; never show the data as read.
 - The result is `m17link.radio_config` 1. Until S3 freezes it, a consumer refuses an unknown version.
-- The settings area holds keys. A reader counts them; they are never stored, logged, exported or shown.
+- Secrets are the keys in the settings area, **and** the boot PIN (EE `0x751C`) and the programming password (EE `0x0100`), which are elsewhere. A reader
+  blanks and counts them; they are never stored, logged, exported or shown.
 
 ## 3. What must survive a round trip
 
