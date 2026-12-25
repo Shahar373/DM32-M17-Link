@@ -30,7 +30,7 @@ index 39981ad1..5a745e17 100644
          "apps": {"m17l_pool.h", "m17l_home.c", "m17l_home_e3.c", "m17l_msgr.h", "m17l_msgr.c"},
          "host_interface": {"m17link_port.c", "m17link_port.h", "m17_tnc.c", "m17_tnc.h"},
 -        "scripts": {"build_profiles.sh", "sync_tree.sh"}, "overlays": {"2100-m17link-fp3-hd-lab.patch", "2200-m17link-fp3-full.patch"}}
-+        "scripts": {"build_profiles.sh", "sync_tree.sh"}, "overlays": {"2100-m17link-fp3-hd-lab.patch", "2200-m17link-fp3-full.patch", "3100-m17link-fp31-dedicated.patch", "3200-m17link-fp31-nav4.patch", "3300-m17link-fp31-role.patch"}}
++        "scripts": {"build_profiles.sh", "sync_tree.sh"}, "overlays": {"2100-m17link-fp3-hd-lab.patch", "2200-m17link-fp3-full.patch", "3100-m17link-fp31-dedicated.patch", "3200-m17link-fp31-nav4.patch", "3300-m17link-fp31-role.patch", "3400-m17link-fp31-cps-gate.patch"}}
  
  
  def firmware_files():
@@ -42,7 +42,7 @@ index 85d1eaf1..1a12d981 100644
      return sorted(set(re.findall(r"^\t([a-z0-9][a-z0-9-]*)\)\s", body, re.M)))
  
  
-+FP31 = ("m17link-engineering", "m17link-dedicated")      # FP3 full in Hebrew alone, smaller (docs/fp31/s3/OPTIMIZATION.md)
++FP31 = ("m17link-engineering", "m17link-dedicated", "m17link-dedicated-gate")      # FP3 full in Hebrew alone, smaller (docs/fp31/s3/OPTIMIZATION.md)
  FP3_FULL = "m17link-fp3-full"      # the RC1 evaluation candidate, it transmits (docs/fp3/FULL.md)
  FP3_LAB = ("m17link-fp3-hd-lab-ref", "m17link-fp3-hd-lab")       # research, transmitter locked (docs/fp3/HD_LAB.md)
  # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (docs/phase27a/HEBREW_NOTIFICATION_BUG.md)

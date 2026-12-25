@@ -67,11 +67,11 @@ written, cut off, or "restart to finish". A cut-off stays shown until a later se
 | Stock protocol, "save and restart" | saves the radio's own settings, restarts | no |
 | Network file service (TFTP) | would write the codeplug | not linked; the build fails if it appears beside the gate |
 
-## Cost (BUILD, measured: same tree, switch off and on)
+## Cost (BUILD, measured on both images, two clean trees each)
 
 | | Dedicated | With the gate | Difference |
 |---|---:|---:|---:|
-| Flash | 688,536 | 690,996 | **+2,460** (76.41 % → 76.68 %) |
+| Flash | 688,536 | 691,000 | **+2,464** (76.41 % → 76.68 %) |
 | RAM | 170,696 | 170,736 | **+40** |
 | Stack margin: host / UI / input | 1,256 / 1,148 / 392 | 1,256 / 1,148 / 392 | **0** |
 | All other tasks and interrupts | | | 0 |
@@ -80,6 +80,9 @@ The audit gave 156 bytes for a gate without a page and *estimated* under 500 for
 further write paths cost about four times that. The codeplug reader costs the firmware **0 / 0 / 0**: it uses commands that the installed image has.
 
 With the switch off, all 41 other profiles have the flash and RAM they had before.
+
+The prototype image at `88c20194`: SHA-256 `f192d1ea827a67bc483d8635c17aa3d08708f56c19600e812556903b390ac803`, the same from two clean trees. It passes the
+stack gate with the dedicated image's floors, and the FP3.1 preflight.
 
 ## Before an image with it can be offered
 

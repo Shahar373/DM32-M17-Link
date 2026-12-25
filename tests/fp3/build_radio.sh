@@ -17,6 +17,7 @@ src="$src $T/third_party/c2fx/src/dsp/c2fx_exp2_tab.c $C/m17/m17Voice.c $C/air/a
 for d in "$C/m17hd" "$C/mbe" "$T/third_party/c2fx/src" "$T/third_party/c2fx/src/tables" "$T/m17link_codec" "$T/m17link_apps"; do src="$src $(ls "$d"/*.c 2>/dev/null || true)"; done
 src="$src $C/ui/m17h_text.c"
 ! grep -q "^-DCONFIG_M17LINK_ROLE_AUTO=1" "$W/defs" || src="$src $C/m17link/m17link_autorole.c $C/support/sha256.c"	# FP3.1
+! grep -q "^-DCONFIG_M17LINK_CPS_GATE=1" "$W/defs" || src="$src $C/cps/cps_gate.c"	# the write gate's prototype
 for f in m17link_rf m17link_hd_svc kiss m17_tnc m17link_port m17link_prefs m17link_role; do src="$src $C/m17link/$f.c"; done
 grep -v "^-DHAL_VOCODER" "$W/defs" | tr '\n' ' ' > "$W/flags"
 fl="-std=gnu11 -O1 -g -fPIC -fgnu89-inline -w -Werror=implicit-function-declaration -D__attribute__(x)= -U_FORTIFY_SOURCE -DCONFIG_SFR=1 -DC2FX_EXTERNAL_DSP -DHAL_VOCODER_LEND_BYTES=0x3000 -DHAL_BOARD_HOST=1 -I$N/stubs -I$C -I$T -I$H -I$H/out/gen -I$H/stubs/m17_bench_rtos -I$T/hal -I$T/drivers -I$T/m17link_apps -I$C/m17hd -I$C/m17link -I$C/m17 -I$T/third_party/c2fx/include -I$T/third_party/c2fx/src -I$T/third_party/c2fx/src/dsp -I$T/third_party/c2fx/src/tables -I$T/m17link_codec"

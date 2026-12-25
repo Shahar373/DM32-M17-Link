@@ -73,3 +73,23 @@ def test_the_port_refuses_a_write_and_other_commands(port):
         return port.exchange(b"\xA5\x5A" + body + struct.pack("<H", binascii.crc_hqx(body, 0xFFFF)))
     assert raw(0x1C, bytes([g.BEGIN, 0]))[6:8] == g.NOT_AUTHORIZED
     assert raw(0x0A, b"\0")[6] == 2
+
+
+def test_studios_reader_gets_the_same_from_the_firmware_code(tmp_path):
+    """S2's reader (m17link.domain), when it is in this tree: the same configuration, every byte, no write. Runs by itself after the merge."""
+    if str(t.ROOT / "host/sdk/python") not in sys.path:
+        sys.path.append(str(t.ROOT / "host/sdk/python"))
+    snapshot = pytest.importorskip("m17link.domain.codeplug_snapshot", reason="S2's reader is not in this tree")
+    wire = pytest.importorskip("m17link.domain.codeplug_wire")
+    import cps_sim
+    radio = cps_sim.make(tmp_path)
+    units = radio.so.c_units()
+    snap, _ = snapshot.read_snapshot(radio.exchange)
+    assert radio.so.c_units() == units
+    assert snap.config == radio.read()[0]
+    assert snapshot.Snapshot.from_json(snap.to_json()).blocks == snap.blocks
+    for a in wire.BLOCKS:
+        assert a == wire.SETTINGS_BLOCK or snap.blocks[a] == radio.flash(t.EE + a, 4096), hex(a)
+    assert b"SECRETSECRET" not in snap.image
+    with pytest.raises(PermissionError):
+        wire.request(g.BEGIN, b"\0", 1)
