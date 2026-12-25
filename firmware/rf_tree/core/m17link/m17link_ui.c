@@ -14,6 +14,7 @@
 #include "ui/ui_screens.h"
 #include "ui/ui_svc.h"
 #include "ui/fmt.h"
+#include "m17link/m17link_gate_ui.h"
 #include "m17link/m17link_hd_ui.h"
 #include "ui/i18n.h"
 #include "ui/gfx.h"
@@ -3499,6 +3500,9 @@ void ui_m17a_tick(void)
 	m17l_rf_apps_poll();
 #if CONFIG_M17LINK_NOTICES
 	notices_tick();
+#endif
+#if CONFIG_M17LINK_CPS_GATE
+	m17w_tick();
 #endif
 	m17l_apps_t *a = apps();
 	if (a == NULL)

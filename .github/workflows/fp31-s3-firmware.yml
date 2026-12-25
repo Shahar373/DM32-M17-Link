@@ -48,7 +48,7 @@ jobs:
           - name: part4
             profiles: m17-voice-packet m17link-c1a-ramfft m17link-preview m17link-preview-reliable-dataonly m17link-preview-rc2-fp21 m17link-experimental-5b m17link-hd-bench m17link-engineering
           - name: part5
-            profiles: m17-full-exp m17link-msg-long m17link-preview-next m17link-rc23-field m17link-fp3-base daily-rx-only m17link-fp3-hd-lab-ref daily-no-kiss
+            profiles: m17-full-exp m17link-msg-long m17link-preview-next m17link-rc23-field m17link-fp3-base daily-rx-only m17link-fp3-hd-lab-ref daily-no-kiss m17link-dedicated-gate
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

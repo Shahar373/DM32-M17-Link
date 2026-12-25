@@ -191,6 +191,9 @@ CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS
 	# except its emergency alarm, the Audio Test, the HD self-test and the debug link's memory writes. More stack for the UI task.
 	# m17link-engineering: the same plus the bench tools. EXPERIMENTAL, never on a radio; m17link-fp3-full stays as it is, the way back
 	m17link-dedicated) echo "$(vars m17link-engineering | sed 's/M17LINK_PROFILE=m17link-engineering/M17LINK_PROFILE=m17link-dedicated/; s/CONFIG_M17LINK_AUDIO_TEST=3/CONFIG_M17LINK_AUDIO_TEST=0/; s/CONFIG_M17LINK_AUDIO_TEST_POOL=8192/CONFIG_M17LINK_AUDIO_TEST_POOL=7912/; s/CONFIG_M17LINK_HD_SELF=y/CONFIG_M17LINK_HD_SELF=n/') CONFIG_GPS_SKY=n CONFIG_DEBUG_MEM=n" ;;
+	# FP3.1 write gate (overlay 3400, docs/fp31/s3/WRITE_GATE.md): dedicated, and a program on the cable changes the codeplug only after the
+	# operator allows it on the radio. PROTOTYPE for simulation and size: no production profile, never on a radio
+	m17link-dedicated-gate) echo "$(vars m17link-dedicated | sed 's/M17LINK_PROFILE=m17link-dedicated/M17LINK_PROFILE=m17link-dedicated-gate/') CONFIG_M17LINK_CPS_GATE=y" ;;
 	m17link-engineering) echo "$(vars m17link-fp3-full | sed 's/M17LINK_PROFILE=m17link-fp3-full/M17LINK_PROFILE=m17link-engineering/') CONFIG_LANG_DEFAULT_HE=y CONFIG_M17LINK_HEBREW_ONLY=y \
 CONFIG_BCAST_FM=n CONFIG_SIG_TONES=n CONFIG_CRASH_REPORT=n CONFIG_DMR_DATA_ALARM_ONLY=y CONFIG_M17LINK_UI_STACK_128=y CONFIG_M17LINK_NAV4=y CONFIG_M17LINK_ROLE_AUTO=y" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
@@ -509,6 +512,15 @@ for p in "$@"; do
 		done
 		python3 "$ROOT/tools/fwmatrix/resource_report.py" "build/m17link-$p" --budget >/dev/null || exit 1
 		echo "$p: FP3.1 dedicated set checked (removed parts absent, protections and recovery linked, under 85 % of flash and RAM): OK" ;;
+	esac
+	case "$v" in *CONFIG_M17LINK_CPS_GATE=y*)
+		for s in cps_gate_ok cps_gate_open cps_gate_end m17w_gate_screen cps_gate_menu_ok m17link_local_answer; do
+			has "$s" || { echo "$p: $s not linked: the codeplug can be written without the operator" >&2; exit 1; }
+		done
+		if has 'tftp_.*|cp_put.*|net_services.*'; then echo "$p: a network file service can write the codeplug past the gate" >&2; exit 1; fi
+		echo "$p: codeplug write gate linked: OK" ;;
+	*)
+		if has 'cps_gate_.*|m17w_.*'; then echo "$p: the write gate's prototype in an image built without it" >&2; exit 1; fi ;;
 	esac
 	sha256sum "build/m17link-$p/rfoundry_dm32.bin" | sed "s|build/m17link-$p/||;s|^|$p: sha256 |"
 done

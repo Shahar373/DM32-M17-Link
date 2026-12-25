@@ -34,6 +34,7 @@
 #if CONFIG_M17_CONTACTS
 #include "m17/m17_contact.h"
 #endif
+#include "m17link/m17link_gate_ui.h"
 #include "m17link/m17link_rc23_ui.h"
 #if CONFIG_M17LINK_NAV4
 #include "ui/m17l_e3_meter.h"
@@ -1684,6 +1685,13 @@ void m17n_home_row(unsigned i, ui_item_t *it)
 	static const uint8_t rows[M17N_HOME_ROWS] = { N_TX, N_SIGNAL, N_GPS, N_GW };
 	if (i == 0)
 		(void)refresh();
+#if CONFIG_M17LINK_CPS_GATE
+	if (i == 1 && m17w_active()) {	// instead of the signal's row, which the level bar shows too
+		label(it, TR(M17W_TITLE, "Computer writing"));
+		m17w_value(it);
+		return;
+	}
+#endif
 	if (i < M17N_HOME_ROWS)
 		n_item(rows[i], it);
 }

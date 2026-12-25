@@ -14,6 +14,7 @@ bool m17x_hub_select(uint16_t i);	// false: the caller opens the row (Location)
 extern const ui_scr_def_t m17x_diag_screen, m17x_counters_screen;
 #if CONFIG_M17LINK_NAV4
 extern const ui_scr_def_t m17n_comm_screen, m17n_sys_screen;	// FP3.1: the four-row menu's Communication and Settings
+#include "m17link/m17link_gate_ui.h"	// m17w_gate_screen
 #else
 extern const ui_scr_def_t m17x_radio_screen;
 #endif

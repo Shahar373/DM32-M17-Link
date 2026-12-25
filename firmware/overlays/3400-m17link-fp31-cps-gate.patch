@@ -1,0 +1,703 @@
+--- a/Makefile
++++ b/Makefile
+@@ -476,7 +476,7 @@ $(shell python3 tools/gen_about.py AUTHORS platform/$(PLATFORM)/THIRD_PARTY $(BU
+ # language tables come after the compile (below)
+ # DM32-M17-Link: a key costs a byte in every table even where nothing uses it. The HD reception pages' keys exist only in a
+ # build that has them, so every other build's tables and key numbers are what they were without the pages
+-I18N_OMIT := $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),,--omit M17HS_)$(if $(filter y,$(CONFIG_M17LINK_HD_TX)),, --omit M17HF_)$(if $(filter y,$(CONFIG_M17LINK_NAV4)),, --omit M17N_)
++I18N_OMIT := $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),,--omit M17HS_)$(if $(filter y,$(CONFIG_M17LINK_HD_TX)),, --omit M17HF_)$(if $(filter y,$(CONFIG_M17LINK_NAV4)),, --omit M17N_)$(if $(filter y,$(CONFIG_M17LINK_CPS_GATE)),, --omit M17W_)
+ ifneq ($(filter i18n-failed,$(shell python3 tools/i18n.py $(I18N_OMIT) --keys $(BUILD)/gen || echo i18n-failed)),)
+ $(error tools/i18n.py --keys failed (above))
+ endif
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -1065,6 +1065,15 @@ ifeq ($(CONFIG_M17LINK_ROLE_AUTO),y)
+     $(error CONFIG_M17LINK_ROLE_AUTO=y needs ROLE and NAV4 on)
+   endif
+ endif
++# CPS_GATE (overlay 3400, docs/fp31/s3/WRITE_GATE.md): a program on the cable changes the codeplug only while the operator lets it, for five
++# minutes at most, from the radio's own keys. PROTOTYPE: no production profile sets it
++CONFIG_M17LINK_CPS_GATE ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_CPS_GATE)),-DCONFIG_M17LINK_CPS_GATE=1)
++ifeq ($(CONFIG_M17LINK_CPS_GATE),y)
++  ifneq ($(CONFIG_M17LINK_NAV4)$(CONFIG_M17LINK_TX_GUARD)$(CONFIG_M17LINK_ROLE_AUTO),yyy)
++    $(error CONFIG_M17LINK_CPS_GATE=y needs NAV4, TX_GUARD and ROLE_AUTO on)
++  endif
++endif
+ # DMR_DATA_ALARM_ONLY: the DMR data service keeps the emergency alarm (sent and heard) and drops what only text, IP and presence need:
+ # the packet buffers, the inbox and the answers to data packets. The build stops when any feature that needs them is on
+ CONFIG_DMR_DATA_ALARM_ONLY ?= n
+--- a/core/config.h
++++ b/core/config.h
+@@ -603,6 +603,12 @@
+ #if CONFIG_M17LINK_ROLE_AUTO && !(CONFIG_M17LINK_ROLE && CONFIG_M17LINK_NAV4)
+ #error "CONFIG_M17LINK_ROLE_AUTO needs CONFIG_M17LINK_ROLE and CONFIG_M17LINK_NAV4"
+ #endif
++#ifndef CONFIG_M17LINK_CPS_GATE
++#define CONFIG_M17LINK_CPS_GATE	0	// DM32-M17-Link FP3.1 (overlay 3400): writing the codeplug from the cable needs the operator
++#endif
++#if CONFIG_M17LINK_CPS_GATE && !(CONFIG_M17LINK_NAV4 && CONFIG_M17LINK_TX_GUARD && CONFIG_M17LINK_ROLE_AUTO)
++#error "CONFIG_M17LINK_CPS_GATE needs CONFIG_M17LINK_NAV4, CONFIG_M17LINK_TX_GUARD and CONFIG_M17LINK_ROLE_AUTO"
++#endif
+ #if CONFIG_M17LINK_ROLE && !CONFIG_M17LINK_KISS
+ #error "CONFIG_M17LINK_ROLE needs CONFIG_M17LINK_KISS"
+ #endif
+--- a/core/cps/cps_fast.c
++++ b/core/cps/cps_fast.c
+@@ -19,6 +19,9 @@
+ #include "cps/cps_fast.h"
+ #include "cps/cps_lz4.h"
+ #include "cps/cps_openfw.h"
++#if CONFIG_M17LINK_CPS_GATE
++#include "cps/cps_gate.h"
++#endif
+ #include "codeplug/codeplug.h"
+ #include "codeplug/codeplug_kv.h"
+ #include "storage/storage.h"
+@@ -41,6 +44,9 @@ static struct {
+ 	uint32_t last_ms;	// the session's last request
+ 	bool written;		// direct: a block went in this session (the codeplug is re-read at its end)
+ 	uint16_t blocks;	// blocks ended this session
++#if CONFIG_M17LINK_CPS_GATE
++	bool lapsed;		// the operator's window closed under the last session
++#endif
+ 	// The block in progress
+ 	uint32_t addr;
+ 	uint32_t crc;
+@@ -283,6 +289,9 @@ static void drop_block(void)
+ static void end_session(uint8_t state)
+ {
+ 	drop_block();
++#if CONFIG_M17LINK_CPS_GATE
++	cps_gate_end(CPS_GATE_FAST, state == CPSF_ST_DONE);
++#endif
+ 	if (s.written) {
+ 		codeplug_written();	// the radio core follows codeplug_serial()
+ 		stats.commits++;
+@@ -297,6 +306,22 @@ static bool in_session(void)
+ 	return s.state == CPSF_ST_OPEN || s.state == CPSF_ST_BLOCK;
+ }
+ 
++#if CONFIG_M17LINK_CPS_GATE
++// The operator's window closed under a write session: it ends here, between two blocks. Staged blocks are dropped, blocks written
++// directly stay as they are. A commit that has begun is not a session any more and runs to its end
++static void check_gate(void)
++{
++	if (in_session() && cps_gate_lapsed(CPS_GATE_FAST)) {
++		end_session(CPSF_ST_IDLE);
++		stats.reason = CPS_GATE_REASON;
++		s.lapsed = true;
++	}
++}
++#define NO_SESSION	(s.lapsed ? CPS_GATE_REASON : (uint8_t)CPSF_R_STATE)	// what a request that needs a session is told without one
++#else
++#define NO_SESSION	CPSF_R_STATE
++#endif
++
+ // --- operations ---
+ 
+ static size_t op_info(uint8_t *out)
+@@ -402,6 +427,11 @@ static size_t op_begin(const uint8_t *a, uint16_t len, uint8_t *out, uint32_t no
+ 	if (in_session()) {
+ 		return refuse(out, CPSF_R_STATE);
+ 	}
++#if CONFIG_M17LINK_CPS_GATE
++	if (!cps_gate_ok(CPS_GATE_FAST)) {
++		return refuse(out, CPS_GATE_REASON);
++	}
++#endif
+ 	if (!storage_ready()) {
+ 		return refuse(out, CPSF_R_STORAGE);
+ 	}
+@@ -426,6 +456,10 @@ static size_t op_begin(const uint8_t *a, uint16_t len, uint8_t *out, uint32_t no
+ 			return refuse(out, CPSF_R_FLASH);
+ 		}
+ 	}
++#if CONFIG_M17LINK_CPS_GATE
++	cps_gate_take(CPS_GATE_FAST);
++	s.lapsed = false;
++#endif
+ 	s.state = CPSF_ST_OPEN;
+ 	s.mode = a[0];
+ 	s.written = false;
+@@ -464,7 +498,7 @@ static size_t op_block(const uint8_t *a, uint16_t len, uint8_t *out)
+ 		return status_only(out, DL_ST_BAD_ARG);
+ 	}
+ 	if (!in_session()) {
+-		return refuse(out, CPSF_R_STATE);
++		return refuse(out, NO_SESSION);
+ 	}
+ 	if (!block_ok(addr)) {
+ 		return refuse(out, CPSF_R_RANGE);
+@@ -517,7 +551,7 @@ static size_t op_data(const uint8_t *a, uint16_t len, uint8_t *out)
+ 		return status_only(out, DL_ST_BAD_ARG);
+ 	}
+ 	if (s.state != CPSF_ST_BLOCK) {
+-		return refuse(out, CPSF_R_STATE);
++		return refuse(out, NO_SESSION);
+ 	}
+ 	uint32_t off = get16(a), n = len - 2u;
+ 	if (off + n > s.received) {
+@@ -561,7 +595,7 @@ static size_t op_end(uint16_t len, uint8_t *out, uint32_t now_ms)
+ 		return status_only(out, DL_ST_BAD_ARG);
+ 	}
+ 	if (s.state != CPSF_ST_BLOCK) {
+-		return refuse(out, CPSF_R_STATE);
++		return refuse(out, NO_SESSION);
+ 	}
+ 	if (s.received != s.length || (s.format != CPSF_FMT_BLANK && !cps_lz4_dec_done(&s.dec))) {
+ 		drop_block();
+@@ -581,6 +615,13 @@ static size_t op_end(uint16_t len, uint8_t *out, uint32_t now_ms)
+ 		cps_openfw_vfo_written(phys(s.addr), s.buf, now_ms);
+ 		ok = codeplug_kv_commit(phys(s.addr), s.buf);
+ 		s.written = s.written || ok;
++#if CONFIG_M17LINK_CPS_GATE
++		if (ok) {
++			cps_gate_wrote();
++		} else {
++			cps_gate_broke();	// the sector may be erased, or part written
++		}
++#endif
+ 	}
+ 	drop_block();
+ 	if (!ok) {
+@@ -600,7 +641,7 @@ static size_t op_commit(uint16_t len, uint8_t *out)
+ 		return status_only(out, DL_ST_BUSY);
+ 	}
+ 	if (s.state != CPSF_ST_OPEN) {
+-		return refuse(out, CPSF_R_STATE);
++		return refuse(out, NO_SESSION);
+ 	}
+ 	if (s.mode == CPSF_MODE_DIRECT || s.slots == 0) {
+ 		end_session(CPSF_ST_DONE);
+@@ -641,6 +682,9 @@ size_t cps_fast_cmd(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap,
+ 	if (map() == NULL) {
+ 		return status_only(out, DL_ST_UNAVAILABLE);
+ 	}
++#if CONFIG_M17LINK_CPS_GATE
++	check_gate();
++#endif
+ 	if (in_session()) {
+ 		s.last_ms = now_ms;
+ 	}
+@@ -680,6 +724,10 @@ size_t cps_fast_cmd(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap,
+ 
+ void cps_fast_tick(uint32_t now_ms)
+ {
++#if CONFIG_M17LINK_CPS_GATE
++	check_gate();
++	cps_openfw_gate_tick(now_ms);
++#endif
+ 	if (in_session() && now_ms - s.last_ms > CPSF_SESSION_MS) {
+ 		end_session(CPSF_ST_IDLE);	// the host went away
+ 		return;
+@@ -698,14 +746,23 @@ void cps_fast_tick(uint32_t now_ms)
+ 		if (!ok) {
+ 			stats.reason = CPSF_R_FLASH;
+ 			s.state = CPSF_ST_FAILED;	// the record stays: the next boot copies again
++#if CONFIG_M17LINK_CPS_GATE
++			cps_gate_failed(CPS_GATE_FAST);
++#endif
+ 			return;
+ 		}
+ 		s.copied++;
++#if CONFIG_M17LINK_CPS_GATE
++		cps_gate_wrote();
++#endif
+ 		return;
+ 	}
+ 	ferase(map()->staging_addr);
+ 	s.slots = 0;
+ 	s.state = CPSF_ST_DONE;
++#if CONFIG_M17LINK_CPS_GATE
++	cps_gate_end(CPS_GATE_FAST, true);
++#endif
+ 	stats.commits++;
+ 	codeplug_written();
+ }
+--- a/core/cps/cps_openfw.c
++++ b/core/cps/cps_openfw.c
+@@ -9,6 +9,9 @@
+ #include <string.h>
+ #include "cps/cps_openfw.h"
+ #include "board.h"
++#if CONFIG_M17LINK_CPS_GATE
++#include "cps/cps_gate.h"
++#endif
+ #include "codeplug/codeplug.h"
+ #include "codeplug/codeplug_kv.h"
+ #include "settings/settings.h"
+@@ -102,8 +105,14 @@ static void drop_sector(void)
+ 	stats.pending = false;
+ }
+ 
++#if CONFIG_M17LINK_CPS_GATE
++static void end_session_as(bool clean)
++{
++	cps_gate_end(CPS_GATE_OPENFW, clean);
++#else
+ static void end_session(void)
+ {
++#endif
+ 	drop_sector();
+ 	if (image_written) {
+ 		image_written = false;
+@@ -111,6 +120,10 @@ static void end_session(void)
+ 	}
+ 	stats.session = false;
+ }
++#if CONFIG_M17LINK_CPS_GATE
++static void end_session(void) { end_session_as(sector == NULL); }	// the program closed it, or asked for a restart: with a sector still to be
++							// written, that is a write cut short
++#endif
+ 
+ // --- The live VFO in the image (open-firmware-cps.md 2.2 "VFO overlay") ---
+ 
+@@ -397,6 +410,20 @@ static void cmd_write(void)
+ 		return;
+ 	}
+ 	switch (sub) {
++#if CONFIG_M17LINK_CPS_GATE
++	case 1: case 3:		// a sector is taken, a sector is written: only while the operator's window is open
++		if (!cps_gate_ok(CPS_GATE_OPENFW)) {
++			end_session_as(false);
++			refuse();
++			return;
++		}
++		cps_gate_take(CPS_GATE_OPENFW);
++		break;
++	default:
++		break;
++	}
++	switch (sub) {
++#endif
+ 	case 1: {
+ 		uint32_t addr = (((uint32_t)req[2] << 16) | ((uint32_t)req[3] << 8) | req[4]) * STORAGE_SECTOR;
+ 		bool cal;
+@@ -446,11 +473,19 @@ static void cmd_write(void)
+ 		// without the area writes it 0xFF) is acknowledged and left as it is (codeplug-settings.md 6)
+ 		bool ok = codeplug_kv_commit(sector_addr, sector);
+ 		drop_sector();
++#if CONFIG_M17LINK_CPS_GATE
++		if (!ok) {
++			cps_gate_broke();	// the sector may be erased, or part written
++		}
++#endif
+ 		if (!ok) {
+ 			refuse();
+ 			return;
+ 		}
+ 		stats.commits++;
++#if CONFIG_M17LINK_CPS_GATE
++		cps_gate_wrote();
++#endif
+ 		image_written = true;
+ 		ack();
+ 		return;
+@@ -667,6 +702,17 @@ static void reboot_now(void)
+ 	}
+ }
+ 
++#if CONFIG_M17LINK_CPS_GATE
++// The program went quiet, or the operator's window closed: what is not written yet is dropped. Also called on every pass of the host link
++// (cps_fast_tick), because the link can leave this protocol while a session still holds the window
++void cps_openfw_gate_tick(uint32_t now_ms)
++{
++	if (stats.session && ((now_ms - last_rx_ms) > CPS_SESSION_MS || cps_gate_lapsed(CPS_GATE_OPENFW))) {
++		end_session_as(false);
++	}
++}
++#endif
++
+ void cps_feed(const uint8_t *buf, size_t len, uint32_t now_ms)
+ {
+ 	bool gap = (now_ms - last_rx_ms) >= CPS_GAP_MS;
+@@ -684,9 +730,13 @@ void cps_feed(const uint8_t *buf, size_t len, uint32_t now_ms)
+ 	}
+ 	if (len == 0) {
+ 		// Tick: a long quiet ends the session
++#if CONFIG_M17LINK_CPS_GATE
++		cps_openfw_gate_tick(now_ms);
++#else
+ 		if (stats.session && (now_ms - last_rx_ms) > CPS_SESSION_MS) {
+ 			end_session();
+ 		}
++#endif
+ 		reboot_now();
+ 		return;
+ 	}
+--- a/core/cps/cps_openfw.h
++++ b/core/cps/cps_openfw.h
+@@ -46,6 +46,9 @@ void cps_init(const cps_io_t *io);
+ // requests complete, the session times out)
+ void cps_feed(const uint8_t *buf, size_t len, uint32_t now_ms);
+ void cps_get_stats(cps_stats_t *s);
++#if CONFIG_M17LINK_CPS_GATE
++void cps_openfw_gate_tick(uint32_t now_ms);	// ends a session that went quiet or lost its window (cps_gate.h)
++#endif
+ // A request can start with this byte (any other is noise on the line)
+ bool cps_request_start(uint8_t b);
+ // Part of a request is held (waiting for the rest of it, or dropping an overlong one until the gap)
+--- a/core/debuglink/debuglink_cpkv.c
++++ b/core/debuglink/debuglink_cpkv.c
+@@ -7,6 +7,9 @@
+ #include "debuglink/debuglink.h"
+ #include "debuglink/debuglink_proto.h"
+ #include "codeplug/codeplug_kv.h"
++#if CONFIG_M17LINK_CPS_GATE
++#include "cps/cps_gate.h"
++#endif
+ 
+ #if CONFIG_DMR_DATA_CORE || CONFIG_DMR_TRUNK
+ #define VALUE_MAX	128u	// the longest value set through here: a request is at most DL_REQ_MAX bytes a piece
+@@ -26,6 +29,13 @@ size_t __attribute__((noinline)) debuglink_cmd_cpkv(const uint8_t *req, uint16_t
+ 	}
+ 	uint16_t key = rd16(req + 1);
+ 	out[0] = DL_ST_OK;
++#if CONFIG_M17LINK_CPS_GATE
++	if ((req[0] == DL_CPKV_SET || req[0] == DL_CPKV_REMOVE) && !cps_gate_ok(CPS_GATE_ONE)) {
++		out[0] = DL_ST_REFUSED;		// the operator has not opened the write window
++		out[1] = CPS_GATE_REASON;
++		return 2;
++	}
++#endif
+ 	switch (req[0]) {
+ 	case DL_CPKV_GET: {	// key u16, offset u16 -> length u16, the value's bytes from offset
+ 		if ((key >= CODEPLUG_KEY_SYS_KEY && key < CODEPLUG_KEY_CH_TAG) ||
+@@ -74,12 +84,22 @@ size_t __attribute__((noinline)) debuglink_cmd_cpkv(const uint8_t *req, uint16_t
+ 		if (!codeplug_kv_set(key, v, total)) {
+ 			out[0] = DL_ST_BUSY;
+ 		}
++#if CONFIG_M17LINK_CPS_GATE
++		if (out[0] == DL_ST_OK) {
++			cps_gate_wrote();
++		}
++#endif
+ 		return 1;
+ 	}
+ 	case DL_CPKV_REMOVE:	// key u16
+ 		if (!codeplug_kv_remove(key)) {
+ 			out[0] = DL_ST_BUSY;
+ 		}
++#if CONFIG_M17LINK_CPS_GATE
++		if (out[0] == DL_ST_OK) {
++			cps_gate_wrote();
++		}
++#endif
+ 		return 1;
+ 	default:
+ 		out[0] = DL_ST_BAD_ARG;
+--- a/core/debuglink/debuglink_dmr_data.c
++++ b/core/debuglink/debuglink_dmr_data.c
+@@ -5,6 +5,9 @@
+ // HIL tests. Requests go through dmr_data_api.h, so they are handled by the radio task at its next tick.
+ #include <string.h>
+ #include "config.h"
++#if CONFIG_M17LINK_CPS_GATE
++#include "cps/cps_gate.h"
++#endif
+ #include "debuglink/debuglink.h"
+ #include "debuglink/debuglink_proto.h"
+ #if CONFIG_DMR_DATA_CORE
+@@ -238,10 +241,19 @@ size_t debuglink_cmd_dmr_data(const uint8_t *req, uint16_t len, uint8_t *out, si
+ 				fmt == 32u ? DMR_SMS_FORMAT_ETSI_IP :
+ 				fmt == 8u ? DMR_SMS_FORMAT_ETSI : DMR_SMS_FORMAT_TMS;
+ 		set.radioCheckEtsi = (a[4] & 16u) != 0;
++#if CONFIG_M17LINK_CPS_GATE
++		if (!cps_gate_ok(CPS_GATE_ONE)) {
++			st = DL_ST_REFUSED;	// codeplug keys: the operator's write window
++			break;
++		}
++#endif
+ 		if (!codeplug_keys_store(radio_keys, RADIO_KEYS_N, &was, &set)) {
+ 			st = DL_ST_BUSY;
+ 			break;
+ 		}
++#if CONFIG_M17LINK_CPS_GATE
++		cps_gate_wrote();
++#endif
+ 		dmr_data_set_settings(&set);
+ 		break;
+ 	}
+@@ -333,10 +345,19 @@ size_t debuglink_cmd_dmr_data(const uint8_t *req, uint16_t len, uint8_t *out, si
+ 			st = DL_ST_BAD_ARG;	// as DL_DATA_OP_SETTINGS: only a new ID out of range
+ 			break;
+ 		}
++#if CONFIG_M17LINK_CPS_GATE
++		if (!cps_gate_ok(CPS_GATE_ONE)) {
++			st = DL_ST_REFUSED;	// codeplug keys: the operator's write window
++			break;
++		}
++#endif
+ 		if (!codeplug_keys_store(radio_keys, RADIO_KEYS_N, &was, &set)) {
+ 			st = DL_ST_BUSY;
+ 			break;
+ 		}
++#if CONFIG_M17LINK_CPS_GATE
++		cps_gate_wrote();
++#endif
+ 		dmr_data_set_settings(&set);
+ 		break;
+ 	}
+--- a/core/debuglink/debuglink_view_radio.c
++++ b/core/debuglink/debuglink_view_radio.c
+@@ -28,6 +28,9 @@
+ #include "ui/ui.h"
+ #if CONFIG_KEY_ASSIGN
+ #include "input/keyassign.h"
++#if CONFIG_M17LINK_CPS_GATE
++#include "cps/cps_gate.h"
++#endif
+ #include "codeplug/codeplug.h"
+ #endif
+ #if CONFIG_DMR
+@@ -874,6 +877,11 @@ uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *a, uint16_t len)
+ 			if (v & ~RADIO_TONES_MASK) {
+ 				return DL_ST_BAD_ARG;
+ 			}
++#if CONFIG_M17LINK_CPS_GATE
++			if (!cps_gate_ok(CPS_GATE_ONE)) {
++				return DL_ST_REFUSED;	// a codeplug key: the operator's write window
++			}
++#endif
+ 			radio_settings_t s;
+ 			radio_tones_t was, now;
+ 			radio_get_settings(&s);
+@@ -882,6 +890,9 @@ uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *a, uint16_t len)
+ 			if (!codeplug_keys_store(radio_tone_rows, RADIO_TONE_ROWS_N, &was, &now)) {
+ 				return DL_ST_BUSY;
+ 			}
++#if CONFIG_M17LINK_CPS_GATE
++			cps_gate_wrote();
++#endif
+ 			radio_get_settings(&s);		// again after the flash write: another change meanwhile stays
+ 			s.tones_off = (uint8_t)v;
+ 			radio_set_settings(&s);
+--- a/core/storage/storage.c
++++ b/core/storage/storage.c
+@@ -16,6 +16,9 @@
+ #include <string.h>
+ #include "config.h"
+ #include "storage/storage.h"
++#if CONFIG_M17LINK_CPS_GATE
++#include "cps/cps_gate.h"
++#endif
+ 
+ #define J_MAGIC		0x4C4E4A4Fu	// "OJNL"
+ #define J_HDR_LEN	16u		// magic, target, data CRC, header CRC
+@@ -812,6 +815,12 @@ bool storage_job_post(storage_job_fn fn, void *ctx)
+ 	if (fn == NULL || job_fn != NULL) {
+ 		return false;
+ 	}
++#if CONFIG_M17LINK_CPS_GATE
++	// The menus store the codeplug through here. Keys injected over the cable drive them too: a program is not the operator there either
++	if (ctx != CPS_GATE_OWN && !cps_gate_menu_ok()) {
++		return false;
++	}
++#endif
+ 	job_ctx = ctx;
+ 	job_fn = fn;
+ 	return true;
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -11905,3 +11905,118 @@ msgstr "תפקיד: אוטומטי"
+ msgctxt "M17N_TOAST_ALONE"
+ msgid "Role: Standalone"
+ msgstr "תפקיד: עצמאי"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_TITLE"
++msgid "Computer writing"
++msgstr "כתיבה מהמחשב"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_CLOSED"
++msgid "Blocked"
++msgstr "חסומה"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_OPEN"
++msgid "Allowed"
++msgstr "מותרת"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_WRITING"
++msgid "Writing"
++msgstr "כותב"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_FINISHING"
++msgid "Finishing"
++msgstr "מסיים"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_LAST_DONE"
++msgid "Completed"
++msgstr "הכתיבה הושלמה"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_LAST_NOTHING"
++msgid "Nothing written"
++msgstr "לא נכתב דבר"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_LAST_CUT"
++msgid "Write cut off"
++msgstr "הכתיבה נקטעה"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_LAST_RESTART"
++msgid "Restart to finish"
++msgstr "הפעל מחדש לסיום הכתיבה"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_LAST_NONE"
++msgid "None"
++msgstr "לא הייתה"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_ROW_CANCEL"
++msgid "Cancel"
++msgstr "ביטול"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_ROW_ALLOW"
++msgid "Allow for 5 minutes"
++msgstr "אפשר ל-5 דקות"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_ROW_STATE"
++msgid "State"
++msgstr "מצב"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_ROW_WROTE"
++msgid "Written"
++msgstr "נכתבו"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_ROW_LAST"
++msgid "Last write"
++msgstr "אחרונה"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_ROW_STOP"
++msgid "Block now"
++msgstr "חסום עכשיו"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_TOAST_CLOSED"
++msgid "Computer writing blocked"
++msgstr "הכתיבה מהמחשב נחסמה"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_TOAST_OPEN"
++msgid "Computer writing allowed, 5 minutes"
++msgstr "כתיבה מהמחשב מותרת ל-5 דקות"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_TOAST_KEYS"
++msgid "Not allowed: open this page again with the radio's own keys"
++msgstr "לא אושר: פתח את הדף שוב במקשי המכשיר"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_TOAST_REFUSED"
++msgid "Computer writing blocked: allow it in Settings"
++msgstr "כתיבת הגדרות חסומה, פתח בתפריט הגדרות"
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_BODY"
++msgid "Let the connected computer change this radio's channels and settings? Closes after 5 minutes, when the write ends, or at power off. Reading is always possible."
++msgstr "לאפשר למחשב המחובר לשנות ערוצים והגדרות במכשיר? ההרשאה נסגרת אחרי 5 דקות, בסיום הכתיבה או בכיבוי. קריאה אפשרית תמיד."
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_BODY_OPEN"
++msgid "The connected computer may change this radio's channels and settings now. You can block it at any time."
++msgstr "המחשב המחובר יכול כעת לשנות ערוצים והגדרות במכשיר. אפשר לחסום בכל רגע."
++
++#: core/m17link/m17link_gate_ui.c
++msgctxt "M17W_BODY_CUT"
++msgid "The last write was cut off: channels and settings may be part old, part new. Allow the computer to write again, for 5 minutes?"
++msgstr "הכתיבה האחרונה נקטעה: ייתכן שחלק מההגדרות ישנות וחלק חדשות. לאפשר למחשב לכתוב שוב, ל-5 דקות?"
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -10560,6 +10560,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ #endif
+ 	[SCR_M17X_DIAG] = &m17x_diag_screen,	// m17link_rc21.c (overlay 1690)
+ 	[SCR_M17X_COUNTERS] = &m17x_counters_screen,
++#if CONFIG_M17LINK_CPS_GATE
++	[SCR_M17W_GATE] = &m17w_gate_screen,	// core/m17link/m17link_gate_ui.c (overlay 3400)
++#endif
+ #endif
+ #if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
+ 	[SCR_M17T_LOC] = &m17t_loc_screen, [SCR_M17T_GW] = &m17t_gw_screen, [SCR_M17T_PICK] = &m17t_pick_screen,	// overlay 1696
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -131,6 +131,9 @@ typedef enum {
+ 	SCR_M17N_SYS,			// FP3.1 main menu's Settings: radio settings, TX inhibit, role, tools, diagnostics
+ 	SCR_M17N_NOW,			// FP3.1 Now: channel, destination, permission, reception, peer, GPS ..., read only
+ #endif
++#if CONFIG_M17LINK_CPS_GATE
++	SCR_M17W_GATE,			// Computer writing: the operator's permission (overlay 3400)
++#endif
+ #if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
+ 	SCR_M17T_LOC,			// RC2.3 Location menu by task (overlay 1696, core/m17link/m17link_rc23_ui.c)
+ 	SCR_M17T_GW,			// RC2.3 Gateway: contact, typed callsign or recent station (RAM only)
+--- a/core/ui/ui_svc_storage.c
++++ b/core/ui/ui_svc_storage.c
+@@ -887,6 +887,9 @@ static bool job_busy(void)
+ 	return storage_job_busy() || job.held != 0;
+ }
+ 
++#if CONFIG_M17LINK_CPS_GATE
++static void cp_drop(void);
++#endif
+ // A codeplug write as a storage job, or held for the question
+ static bool cp_post(void (*fn)(void *ctx))
+ {
+@@ -894,7 +897,15 @@ static bool cp_post(void (*fn)(void *ctx))
+ 		return false;
+ 	}
+ 	if (!codeplug_foreign()) {
++#if CONFIG_M17LINK_CPS_GATE
++		bool posted = storage_job_post(fn, NULL);
++		if (!posted && !storage_job_busy()) {
++			cp_drop();	// a program's edit, refused (overlay 3400): the zone and side key queues must not try it again later
++		}
++		return posted;
++#else
+ 		return storage_job_post(fn, NULL);
++#endif
+ 	}
+ 	const uint8_t n = (uint8_t)(sizeof(cp_jobs) / sizeof(cp_jobs[0]));
+ 	uint8_t i = 0;
+@@ -1714,6 +1725,9 @@ static void key_load(void)
+ static void key_reload(void)
+ {
+ 	key_loaded = false;
++#if CONFIG_M17LINK_CPS_GATE
++	key_dirty = false;
++#endif
+ }
+ 
+ static void key_write_job(void *ctx)
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3583,6 +3583,15 @@ uiSimFp31: M17L_BOOT = 1
+ uiSimFp31: ATEST_LEVEL = 3
+ uiSimFp31: M17L_CONTACTS = 1
+ uiSimFp31: $(FP21_SRC)
+-uiSimFp31: $(FP31_GEN)/lang_tables.h $(RC23_SIM_DEPS) $(FP3HD_SRC) $(CORE)/m17link/m17link_hd_ui.h sim/m17l_hd_sim.c
++# With the prototype of overlay 3400 as well (Computer writing): its own program, so that uiSimFp31 stays what the profiles show
++uiSimFp31Gate: M17L_PREVIEW_MENU = 1
++uiSimFp31Gate: M17L_MSG_V2 = 1
++uiSimFp31Gate: M17L_SPLASH_MIN = 1
++uiSimFp31Gate: M17L_BOOT = 1
++uiSimFp31Gate: ATEST_LEVEL = 3
++uiSimFp31Gate: M17L_CONTACTS = 1
++uiSimFp31Gate: $(FP21_SRC) $(CORE)/cps/cps_gate.c $(CORE)/m17link/m17link_gate_ui.c sim/m17l_gate_sim.c
++uiSimFp31Gate: FP31_GATE = -DCONFIG_M17LINK_CPS_GATE=1 $(CORE)/cps/cps_gate.c $(CORE)/m17link/m17link_gate_ui.c
++uiSimFp31 uiSimFp31Gate: $(FP31_GEN)/lang_tables.h $(RC23_SIM_DEPS) $(FP3HD_SRC) $(CORE)/m17link/m17link_hd_ui.h sim/m17l_hd_sim.c
+ 	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
+-		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) $(FP21_FLAGS) $(FP3FULL_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(FP31_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(CORE)/m17link/m17link_autorole.c $(RC21_SRC) $(RC23_SRC) $(FP21_SRC) $(FP3HD_SRC) -lm
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) $(FP21_FLAGS) $(FP3FULL_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(FP31_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(CORE)/m17link/m17link_autorole.c $(RC21_SRC) $(RC23_SRC) $(FP21_SRC) $(FP3HD_SRC) $(FP31_GATE) -lm
