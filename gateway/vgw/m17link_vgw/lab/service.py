@@ -3,6 +3,7 @@
 refuses is never drawn or exported with coordinates."""
 from __future__ import annotations
 
+import math
 import re
 import time
 import uuid
@@ -41,6 +42,14 @@ class LabService:
         unknown = set(meta) - set(META_KEYS)
         if unknown:
             raise LabError("bad_meta", f"unknown fields: {', '.join(sorted(unknown))}")
+        offset = meta.get("clock_offset_s")
+        if offset not in (None, ""):
+            try:
+                ok = math.isfinite(float(offset)) and abs(float(offset)) <= 86_400
+            except (TypeError, ValueError, OverflowError):
+                ok = False
+            if not ok:
+                raise LabError("bad_meta", "clock_offset_s: שדה clock_offset_s חייב להיות מספר שניות")
         if meta.get("speed_profile", "unknown") not in posassoc.PROFILES:
             raise LabError("bad_meta", f"speed_profile: one of {', '.join(posassoc.PROFILES)}")
         cat = meta.get("category", "HOST")
@@ -63,7 +72,8 @@ class LabService:
                 records.append(r)
             except M.MeasurementError as e:
                 if len(errors) < 20:
-                    errors.append({"index": i, "error": str(e)})
+                    errors.append({"index": i, "field": e.field, "error": str(e),
+                                   "message": M.hebrew_error(f"רשומה {i + 1}", e)})
         out = self.store.add(records)
         out["invalid"] = len(docs) - len(records)
         out["errors"] = errors
@@ -342,7 +352,10 @@ class LabService:
                 location[locate(r).cls] += 1
         out = report.build(exp, rs, ranges=self.ranges(exp_id), location=location)
         total = self.store.count(exp_id)
-        if total > len(rs):
+        bad = self.store.quarantined.get(exp_id, 0)
+        if bad:
+            out["warnings"].insert(0, f"{bad} רשומות שמורות אינן קריאות ולא נכללו.")
+        elif total > len(rs):
             out["warnings"].insert(0, f"הדוח מבוסס על {len(rs)} הרשומות האחרונות מתוך {total}.")
         return out
 

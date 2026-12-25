@@ -32,6 +32,7 @@ class LabStore:
     def __init__(self, path: str | Path, max_records: int = MAX_RECORDS, max_bytes: int = MAX_BYTES,
                  min_free_bytes: int = MIN_FREE_BYTES, free_bytes=None):
         self.path = str(path)
+        self.quarantined: dict = {}          # experiment -> stored records the last read had to skip
         self.max_records, self.max_bytes, self.min_free_bytes = max_records, max_bytes, min_free_bytes
         self._free = free_bytes or (lambda: shutil.disk_usage(Path(self.path).resolve().parent).free)
         self._lock = threading.RLock()
@@ -193,4 +194,15 @@ class LabStore:
             rows = self.rdb.execute(sql, args).fetchall()
         if newest:
             rows.reverse()
-        return (M.from_dict(json.loads(r[0])) for r in rows)
+        return self._valid(exp_id, rows)
+
+    def _valid(self, exp_id: str, rows: list) -> Iterator[M.Record]:
+        """A stored record this program cannot read (written before a rule, or damaged) is left where it is, skipped
+        and counted: it must not take the rest of the experiment with it."""
+        bad = 0
+        for r in rows:
+            try:
+                yield M.from_dict(json.loads(r[0]))
+            except (ValueError, RecursionError):
+                bad += 1
+        self.quarantined[exp_id] = bad
