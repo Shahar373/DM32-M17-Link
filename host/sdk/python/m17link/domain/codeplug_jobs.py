@@ -33,6 +33,9 @@ class CodeplugReads:
         self._threads: dict[str, threading.Thread] = {}
         self._cancel: dict[str, threading.Event] = {}
 
+    def simulated(self, t: str) -> bool:
+        return bool(getattr(self.devices.get(t), "simulated", False))
+
     def _dir(self, t: str) -> str:
         d = os.path.join(self.root, safe_id(t))
         os.makedirs(d, exist_ok=True)
@@ -62,7 +65,7 @@ class CodeplugReads:
             self._set(t, state="failed", code=code, message_he=he.message(code))
         try:
             with self.lease_for(t):
-                snap, stats = read_snapshot(device, device={"target": t, "simulated": True},
+                snap, stats = read_snapshot(device, device={"target": t, "simulated": self.simulated(t)},
                                             progress=lambda step, done, total: self._set(t, step=step, done=done, total=total),
                                             cancel=self._cancel[t].is_set)
                 name = self.save(t, snap)
@@ -126,4 +129,4 @@ class CodeplugReads:
             job = dict(self._jobs.get(t) or {"state": "idle"})
         available = t in self.devices
         return {"available": available, "reason": None if available else "read_not_validated",
-                "simulated": available, "job": job, "snapshots": self.snapshots(t)}
+                "simulated": self.simulated(t), "job": job, "snapshots": self.snapshots(t)}

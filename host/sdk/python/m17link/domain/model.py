@@ -172,7 +172,7 @@ class Document:
             if not isinstance(v, dict):
                 raise DocumentError("document_malformed", "channel extension must be an object")
             # known keys are text; a key from a newer version is kept as it is
-            kept = {k: x for k, x in v.items() if (isinstance(x, str) and x) or
+            kept = {k: x for k, x in v.items() if (isinstance(x, str) and (x or k == "device_name")) or
                     (k not in CHANNEL_EXT_KEYS and isinstance(x, (int, float, bool)))}
             if kept:
                 chans[name] = kept

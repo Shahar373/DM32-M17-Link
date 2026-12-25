@@ -84,6 +84,7 @@ export function StoredConfig({ client, draft, call, msg, fail }: { client: CpsCl
           <p className="text-sm">{he.channels} <Ltr>{report.counts.channels}</Ltr> (M17 <Ltr>{report.m17_channels}</Ltr>) · {he.zones} <Ltr>{report.counts.zones}</Ltr> (<Ltr>{report.zone_channels_max}</Ltr> {t_.perZone}) · {he.contacts} <Ltr>{report.counts.contacts}</Ltr> · {he.station} <Ltr>{report.callsign ?? '—'}</Ltr> · {t_.fingerprint} <Ltr>{report.digest.slice(0, 16)}</Ltr></p>
           {report.notes.length > 0 && <details open><summary className="text-sm">{t_.notes} (<Ltr>{report.notes.length}</Ltr>)</summary><Notes notes={report.notes} msg={msg} /></details>}
           {report.issues.length > 0 && <details><summary className="text-sm">{he.issues} (<Ltr>{report.issues.length}</Ltr>)</summary><ul className="text-sm">{report.issues.slice(0, 40).map((i, n) => <li key={n} className={i.level === 'error' ? 'text-bad' : 'text-warn'}>{msg[i.code] ?? i.code} <bdi>{String(i.params.name ?? '')}</bdi></li>)}</ul></details>}
+          <p className="text-xs text-muted">{t_.private}</p>
           <div className="flex flex-wrap items-end gap-2">
             <button className="btn" disabled={!client.canEdit} onClick={() => void exp()}>{t_.export}</button>
             <button className="btn" data-action="codeplug-preview" disabled={!client.canEdit} onClick={async () => setPreview(await call<Preview>(`${base}/load`, { version: draft.version, snapshot: picked }))}>{t_.toEditor}</button>

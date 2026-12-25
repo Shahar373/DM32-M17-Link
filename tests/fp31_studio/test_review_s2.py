@@ -244,3 +244,87 @@ def test_passwords_outside_the_settings_area_never_reach_a_snapshot_or_its_backu
     assert snap.redacted["passwords"] == 2 and 0x0000 not in snap.sums and 0x7000 not in snap.sums
     assert Snapshot.from_json(text).blocks == snap.blocks
     assert "passwords_removed" in [n["code"] for n in I.convert(snap)[1]]
+
+
+def test_a_damaged_saved_revision_does_not_condemn_the_draft(tmp_path):
+    s, d = _service(tmp_path)
+    d = s.save("a", d["version"])
+    head = next((tmp_path).rglob(f"{d['head_revision_id']}.json"))
+    head.write_text("{")
+    again = CpsService(str(tmp_path), simulated=True)
+    d = again.draft("a")
+    assert d["dirty"] and [c["name"] for c in d["codeplug"]["channels"]] == ["One"]
+    again.save("a", d["version"])
+    assert not again.draft("a")["dirty"]
+    # both damaged: discard sets the draft aside and leaves something that can be used, twice over
+    next(tmp_path.rglob(f"{again.draft('a')['head_revision_id']}.json")).write_text("{")
+    (tmp_path / "a" / "draft.json").write_text("{")
+    third = CpsService(str(tmp_path), simulated=True)
+    after = third.discard("a", 0)
+    with pytest.raises(DocumentError) as e:                       # nothing saved can be read: a refusal with a code
+        third.discard("a", after["version"])
+    assert e.value.code == "revision_corrupt"
+    assert third.draft("a")["codeplug"]["channels"] == []
+
+
+def test_an_empty_stored_name_survives_a_reload_and_a_csv(tmp_path):
+    s, d = _service(tmp_path)
+    s._draft("a")["session"].doc.channel_ext["One"] = {"device_name": ""}
+    d = _op(s, "a", "add_channel", channel={"name": "Two", **FM})
+    again = CpsService(str(tmp_path), simulated=True)
+    assert again.draft("a")["ext"]["channels"]["One"]["device_name"] == ""
+    text = again.export_text("a", "csv")[0]
+    assert _csv(again, "a", text)["draft"]["ext"]["channels"]["One"]["device_name"] == ""
+
+
+def test_demo_data_says_it_is_synthetic(tmp_path):
+    s, d = _service(tmp_path)
+    s.save("a", d["version"])
+    assert json.loads(s.export_text("a", "json")[0])["synthetic"] is True
+    assert json.loads(s.export_text("a", "backup")[0])["synthetic"] is True
+    assert json.loads(next(tmp_path.rglob("revisions/*.json")).read_text())["synthetic"] is True
+    s.codeplug_read("a")
+    s.codeplug.wait("a")
+    name = s.codeplug_status("a")["snapshots"][0]["id"]
+    assert s.codeplug_snapshot("a", name)["report"]["simulated"] is True
+    assert s.codeplug_load("a", s.draft("a")["version"], name)["simulated"] is True
+
+
+def test_a_false_frame_start_does_not_hide_the_answer():
+    import struct
+
+    from m17link.domain import codeplug_sim as S
+    from m17link.domain import codeplug_wire as W
+    from m17link.domain.codeplug_snapshot import read_snapshot
+
+    class Stream:
+        def __init__(self, device):
+            self.device, self.pending = device, b""
+
+        def write(self, data):
+            # a chance A5 5A in KISS traffic that announces a long frame which never comes
+            self.pending += b"\xc0" + W.MAGIC + b"\x00\x00" + struct.pack("<H", 900) + b"kiss" + self.device(data)
+
+        def read(self, n):
+            out, self.pending = self.pending[:n], self.pending[n:]
+            return out
+
+    snap, _ = read_snapshot(W.StreamExchange(Stream(S.SimulatedCodeplugDevice(S.demo_memory("N0CALL"))),
+                                             timeout_s=0.5))
+    assert snap.config["channels"]
+
+
+def test_secrets_are_counted_by_key_and_the_password_windows_are_only_the_fields():
+    from m17link.domain import codeplug_native as N
+    from m17link.domain import codeplug_sim as S
+    from m17link.domain.codeplug_snapshot import read_snapshot
+
+    memory = S.Memory()
+    memory.secret(0x0300, b"one")
+    memory.secret(0x0300, b"two")
+    raw = bytearray(memory.bytes())
+    raw[0x7524:0x7526] = b"\x12\x34"                                    # a key assignment next to the PIN
+    snap, _ = read_snapshot(S.SimulatedCodeplugDevice(bytes(raw)))
+    assert snap.redacted["secrets"] == 1
+    assert snap.image[0x7524:0x7526] == b"\x12\x34" and snap.image[0x751C:0x751F] == b"\xff" * 3
+    assert N.PASSWORD_WINDOWS == ((0x0100, 0x0108), (0x751C, 0x751F))

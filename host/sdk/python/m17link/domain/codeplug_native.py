@@ -129,10 +129,10 @@ def settings_area(sec: bytes):
     return "valid", hdr, n, entries
 
 
-# Passwords outside the settings area (image offsets): the programming password at EE 0x0100 and the boot PIN at
-# EE 0x751C. Their lengths are not in this repository, so a whole 256-byte window around each is blanked; nothing this
-# program decodes lies inside either.
-PASSWORD_WINDOWS = ((0x0100, 0x0200), (0x7500, 0x7600))
+# Passwords outside the settings area (image offsets; upstream docs/spec at the pinned 56417e3e, read by Session 7):
+# the programming password, 8 bytes at EE 0x0100, and the boot PIN, 3 BCD bytes at EE 0x751C.
+PASSWORD_WINDOWS = ((0x0100, 0x0108), (0x751C, 0x751F))
+SERIAL_AT = (0x0098, 0x00A8)        # the radio's serial number: not a secret, but private; it stays and is said
 
 
 def redact_passwords(blocks: dict) -> tuple[dict, int]:
@@ -157,17 +157,17 @@ def redact_settings(sec: bytes) -> tuple[bytes, dict]:
     if state != "valid":
         marker = b"RFKV\x02" if state == "newer" else b"\x00" * 5        # still reads as `newer` or `bad`
         return marker.ljust(len(sec), b"\xFF"), {"secrets": None, "leftover": False, "dropped": True}
-    out, secrets = bytearray(sec), 0
+    out, secrets = bytearray(sec), set()                # distinct keys, as Session 3 counts
     for key, off, length in entries:
         if secret_key(key):
-            secrets += 1
+            secrets.add(key)
             out[off:off + length] = bytes(length)
     tail = bytes(out[hdr + n:])
     leftover = tail != b"\xFF" * len(tail)
     out[hdr + n:] = b"\xFF" * len(tail)
     if secrets:
         out[8:12] = zlib.crc32(out[hdr:hdr + n]).to_bytes(4, "little")
-    return bytes(out), {"secrets": secrets, "leftover": leftover, "dropped": False}
+    return bytes(out), {"secrets": len(secrets), "leftover": leftover, "dropped": False}
 
 
 def m17_address(v: int) -> str:
