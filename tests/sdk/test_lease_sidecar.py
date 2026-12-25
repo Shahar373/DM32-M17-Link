@@ -2,6 +2,8 @@
 """m17link.lease (fp31.lease v1): the sidecar describes, the lock decides."""
 import json
 
+import os
+
 import pytest
 
 from m17link import lease
@@ -40,6 +42,8 @@ def test_extra_lock_dirs_are_all_or_nothing(tmp_path):
     """FP3.1 S4-1: a Phase 10 gateway locks in its own directory; a requester must hold that lock too."""
     main, legacy, other = str(tmp_path / "run"), str(tmp_path / "phase10"), str(tmp_path / "third")
     key = key_for("/dev/ttyFAKE1")
+    os.mkdir(legacy)                                  # a gateway names directories that are there; none is made up
+    os.mkdir(other)
     with lease.hold_port("/dev/ttyFAKE1", "updater", "u", run_dir=main, extra_lock_dirs=[legacy, main, legacy]):
         for d in (main, legacy):
             with pytest.raises(DeviceBusy):
