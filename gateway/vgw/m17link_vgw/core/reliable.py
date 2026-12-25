@@ -268,6 +268,9 @@ class AckResponder:
             while True:
                 d = rel.sched.check(channel=True)
                 if d.allowed:
+                    if rel.owner() == "none":       # asked again at the hand-over: the radio answers now, nothing is kept
+                        self._record(key, tl, "not_owner", sent_tries)
+                        return
                     tl.setdefault("gate_ok", time.monotonic() - t0)
                     frame = TxFrame("ack", rel.cfg.gateway.callsign, src, payload=bytes([result]), vd_id=vid,
                                     ref=f"ack:{src}:{vid}")

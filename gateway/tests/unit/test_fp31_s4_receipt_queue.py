@@ -46,7 +46,6 @@ async def answer(monkeypatch, rel):
     return rel.sent
 
 
-@pytest.mark.xfail(strict=True, reason="S4: the responder does not ask who owns the receipts again before it sends")
 async def test_a_waiting_receipt_is_dropped_when_the_radio_takes_over(monkeypatch):
     looks = []
 
