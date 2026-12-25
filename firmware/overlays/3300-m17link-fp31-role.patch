@@ -41,8 +41,8 @@
 +// numbers, which its assertions hold, and with them every image without the switch, stay as they were
 +#if CONFIG_M17LINK_ROLE_AUTO
 +void m17link_local_ptt(bool down);	// core/m17link/m17link_rf.c
-+#define INPUT_LOCAL_PTT(ev, source)	((ev)->action == ACT_PTT && (source) != INPUT_SRC_HOST && \
-+	((ev)->gesture == GESTURE_DOWN || (ev)->gesture == GESTURE_UP) ? m17link_local_ptt((ev)->gesture == GESTURE_DOWN) : (void)0)
++#define INPUT_LOCAL_PTT(ev, source)	((ev)->action == ACT_PTT && ((ev)->gesture == GESTURE_UP || /* UP: no key holds PTT, whoever was last */ \
++	((ev)->gesture == GESTURE_DOWN && (source) != INPUT_SRC_HOST)) ? m17link_local_ptt((ev)->gesture == GESTURE_DOWN) : (void)0)
 +#else
 +#define INPUT_LOCAL_PTT(ev, source)	((void)0)
 +#endif

@@ -93,18 +93,20 @@ def shown(sim, script):
 @needs_tree
 @needs_cc
 def test_only_the_radios_own_ptt_key_counts(tmp_path):
-    """HOST: the one line in the input task (overlay 3300): the radio's key, down and up; not a key injected over the link, no other key"""
+    """HOST: the one line in the input task (overlay 3300): the radio's key down, not one injected over the link, no other key. An UP always counts:
+    the scan is the radio's keys OR the injected ones, so nothing holds PTT any more, and dropping it left "PTT held" on (S7's finding S3-2)"""
     c = tmp_path / "ptt.c"
     c.write_text('#include <stdio.h>\n#include "input/input.h"\n#include "input/input_forward.h"\n'
                  'void m17link_local_ptt(bool down) { printf(down ? "down " : "up "); }\n'
                  'int main(void) { input_event_t e = { .action = ACT_PTT, .gesture = GESTURE_DOWN };\n'
                  'INPUT_LOCAL_PTT(&e, INPUT_SRC_HOST); INPUT_LOCAL_PTT(&e, INPUT_SRC_KEYS); e.gesture = GESTURE_UP; INPUT_LOCAL_PTT(&e, INPUT_SRC_KEYS);\n'
+                 'e.gesture = GESTURE_DOWN; INPUT_LOCAL_PTT(&e, INPUT_SRC_KEYS); e.gesture = GESTURE_UP; INPUT_LOCAL_PTT(&e, INPUT_SRC_HOST);\n'
                  'e.action = ACT_MONITOR; INPUT_LOCAL_PTT(&e, INPUT_SRC_KEYS); return 0; }\n')
     out = tmp_path / "ptt"
     r = subprocess.run([CC, "-std=gnu11", "-DCONFIG_M17LINK_ROLE_AUTO=1", "-I", str(TREE / "core"), "-I", str(TREE / "hal"), "-o", str(out), str(c)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-2000:]
-    assert subprocess.run([str(out)], capture_output=True, text=True).stdout == "down up "
+    assert subprocess.run([str(out)], capture_output=True, text=True).stdout == "down up down up "
 
 
 @needs_tree

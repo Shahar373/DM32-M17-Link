@@ -403,3 +403,17 @@ def test_the_published_numbers_are_these():
     d = json.loads((ROOT / "docs/fp31/s3/data/cps_limits.json").read_text())
     assert d["power_levels"]["stored_bytes"]["levels"] == [rc.power_byte(i) for i in range(5)] and d["power_levels"]["uhf"] == list(rc.POWER)
     assert d["power_levels"]["vhf"] == list(rc.POWER_VHF) and d["m17_channel"]["max"] == 255
+
+
+def test_a_short_answer_is_a_read_error(radio):
+    """S7's finding S3-4: a well-formed READ answer that is too short ends as ReadError, whatever its length."""
+    full(radio)
+    for n in range(13):
+        def exchange(q, n=n):
+            r = radio.exchange(q)
+            if q[6] != rc.READ:
+                return r
+            body = r[2:4] + struct.pack("<H", 1 + n) + r[6:7 + n]
+            return b"\xA5\x5A" + body + struct.pack("<H", binascii.crc_hqx(body, 0xFFFF))
+        with pytest.raises(rc.ReadError):
+            rc.Reader(exchange).image()

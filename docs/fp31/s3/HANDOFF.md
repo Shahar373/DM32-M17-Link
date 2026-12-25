@@ -36,6 +36,9 @@ its commit's time:
 | Dedicated | `e7317bb1cbf2ddd12cbd80a2213196db395b6ea556fc9316ff9543bb6777987a` | 688,536 | 170,696 | 1,148 |
 | **Prototype** `m17link-dedicated-gate`, never for a radio | `f192d1ea827a67bc483d8635c17aa3d08708f56c19600e812556903b390ac803` | 691,000 | 170,736 | 1,148 |
 
+After these builds, S7's finding S3-2 was fixed: "PTT held" could stay on when a key injected over the cable was released last. It changes Engineering,
+Dedicated and the prototype, not FP3 Full. Flash and RAM are the same; the input task has 4 bytes more stack (396).
+
 The rebuilt FP3 Full is the installed image, byte for byte. Its profile gives the same bytes from this branch's sources when the time stamp is equal.
 These images contain no codec, as before.
 
@@ -70,7 +73,7 @@ These images contain no codec, as before.
 | Suite | Result |
 |---|---|
 | C core (`ctest`) | 38 passed |
-| `tests/fp31_firmware` (role, all profiles, Hebrew, CPS, gate, staging) | 211 passed, 1 skipped (S2's reader is not in this tree; with it, passed) |
+| `tests/fp31_firmware` (role, all profiles, Hebrew, CPS, gate, staging) | 212 passed, 1 skipped (S2's reader is not in this tree; with it, passed) |
 | Role rules under memory checkers, 200,000 random steps, power cuts | 1,159 checks, 0 failures |
 | `tests/fp3` on FP3 Full, two simulated radios | 230 passed, 2 skipped (role tests; codec library not built) |
 | `tests/fp3` on the dedicated and on the prototype's code | 251 passed, 1 skipped, each |
@@ -86,7 +89,8 @@ These images contain no codec, as before.
 | `tests/fp3_kit`, `tests/firmware_validation`, `tests/device_diagnostics`, `tests/fp31` | 156, 34, 83, 30 passed |
 | Ownership checker | 0 files outside S3 |
 
-**IMBE:** no codec or audio file was changed, and FP3 Full builds to the same bytes. The role work does change PTT handling in `radio_m17.c`. The codec itself was not run here, so voice quality on
+**IMBE:** no codec or audio file was changed, and FP3 Full builds to the same bytes. The role work reads the PTT key in the input task; in
+`radio_m17.c` only a compile-time size check changed. The codec itself was not run here, so voice quality on
 the new images is not verified.
 
 Known failures: **15**, all lists owned by S7 that name the allowed profiles. [Request 001](requests/001-profile-allowlists.md) has the patch;

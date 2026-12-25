@@ -21,7 +21,7 @@ permissions:
   contents: read
 concurrency:
   group: fp31-s3-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # a push does not stop a build that runs (S7)
 jobs:
   host:
     runs-on: ubuntu-24.04
