@@ -1,0 +1,26 @@
+{
+ "schema": "fp31.validation",
+ "version": 1,
+ "candidate": "df859f2b972fd00ef1ca4af9920b4660095a04c3",
+ "suites": [
+  "gateway",
+  "lease",
+  "apps",
+  "storage",
+  "sdr",
+  "firmware"
+ ],
+ "minutes": 30,
+ "profiles": [
+  "m17link-fp3-full",
+  "m17link-fp3-base",
+  "m17link-dedicated",
+  "m17link-engineering"
+ ],
+ "expect": {
+  "m17link-fp3-full": "d0a8603d547ae1780cdcbc58572494105ced19fd2cee926df2d7cfcad9a19a2b",
+  "m17link-fp3-base": "60c5e9a0c8fc697faee98d099f06611223d3dce587aa451abda4670a2da75749",
+  "m17link-dedicated": "f0344551a1ce8bb5eae17670609d29670f131c858a7dee7e6e63907898228724",
+  "m17link-engineering": "826067d6d75996b081340f494243dcff778b217d4c97a810a048766918401920"
+ }
+}
