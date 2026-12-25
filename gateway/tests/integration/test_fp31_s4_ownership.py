@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -242,3 +243,91 @@ def test_one_refused_directory_leaves_the_others_free(dirs, fake_serial, held_by
 
 def test_the_spellings_of_a_windows_port_are_one_cable():
     assert {portlock.port_key(p) for p in ("COM5", "com5", "\\\\.\\COM5")} == {"COM5"}
+
+
+# ---- a connection that fails leaves neither the port open nor the registry claimed ------------------------------------
+class Silent:
+    """A port that opens and never answers."""
+    is_open = False
+
+    def __init__(self, order):
+        self.order = order
+
+    def open(self):
+        self.is_open = True
+
+    def close(self):
+        if self.is_open:
+            self.order.append("closed")
+        self.is_open = False
+
+    def write(self, data):
+        pass
+
+    def read(self, timeout):
+        time.sleep(min(timeout, 0.01))
+        return b""
+
+    def describe(self):
+        return "silent"
+
+
+class Registry:
+    def __init__(self, order):
+        self.order = order
+
+    def claim(self, port, owner, shared=False):
+        self.order.append("claimed")
+
+    def release(self, port, owner):
+        self.order.append("released")
+
+
+def connect(kind, order):
+    t = Silent(order)
+    if kind == "data":
+        from m17link.data_session import DataOnlySession, SimOptions
+        s = DataOnlySession(registry=Registry(order))
+        s._do_connect("/dev/ttyFAKE0", "SIM3", 0, SimOptions(), lambda: t)
+    else:
+        from m17link.file_session import FileTransferSession
+        s = FileTransferSession(registry=Registry(order))
+        s._do_connect("/dev/ttyFAKE0", "SIM3", 0, "stream", "auto", 1.0, 0.0, 1, lambda: t)
+    return s, t
+
+
+@pytest.mark.parametrize("kind", ["data", "file"])
+def test_a_silent_radio_leaves_the_port_closed_before_it_is_given_up(kind):
+    order = []
+    s, t = connect(kind, order)
+    assert "cannot connect" in s.last_error and not t.is_open
+    assert order[-2:] == ["closed", "released"], order
+
+
+@pytest.mark.parametrize("kind", ["data", "file"])
+def test_a_failure_after_the_radio_answered_closes_the_port_too(kind, monkeypatch):
+    from m17link.client import KissClient
+    from m17link.data_only import DataOnly
+    from unittest.mock import MagicMock
+
+    def boom(self):
+        raise RuntimeError("injected")
+    monkeypatch.setattr(KissClient, "get_info", lambda self, *a, **k: MagicMock(capabilities=-1))
+    monkeypatch.setattr(DataOnly, "open", boom)
+    order = []
+    s, t = connect(kind, order)
+    assert "injected" in s.last_error and not t.is_open and order[-2:] == ["closed", "released"], order
+
+
+# ---- the vehicle gateway's own folders -------------------------------------------------------------------------------
+def test_the_gateway_names_the_folder_it_cannot_lock_and_logs_the_absent_one(make_cfg, tmp_path, monkeypatch):
+    from m17link_vgw.radio import devlocks
+    (tmp_path / "file").write_text("")
+    bad, absent = str(tmp_path / "file"), str(tmp_path / "absent")
+    cfg = make_cfg("folders", radio={"backend": "dm32", "extra_lock_dirs": [absent, bad],
+                                     "dm32": {"port": PORT, "lock_dir": str(tmp_path / "run")}})
+    logged = []
+    monkeypatch.setattr(devlocks.log, "warning", lambda msg, *a: logged.append(msg % a))
+    claim = devlocks.Claim(cfg)
+    reason = claim.take()
+    assert bad in reason and claim.held == [] and any(f"{absent} does not exist" in x for x in logged)
