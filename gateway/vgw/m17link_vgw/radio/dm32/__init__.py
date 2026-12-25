@@ -515,11 +515,21 @@ class Dm32SerialBackend(RadioBackend):
 
     # ---- GET_DEVICE (read only; capability bit 13, GATEWAY_SESSION_V1.md) -----------------------------------------------
     def _reset_device(self) -> None:
-        self.device.update(rec=None, wall=0.0, error="", supported=None, next=0.0, unknown_opcode=False)
+        self.device.update(rec=None, role=None, wall=0.0, error="", supported=None, next=0.0, unknown_opcode=False)
 
     def device_fresh(self) -> bool:
         d = self.device
         return d["rec"] is not None and time.time() - d["wall"] <= 3 * self.DEVICE_POLL_S
+
+    def _read_role(self, a):  # noqa: ANN001, ANN202
+        """The radio's role record (ROLE_GET, FP3.1 bit 21), read with the device record; None: it has none or did not say."""
+        from m17link import kiss as K
+        if not a.info.capabilities & K.CAP_ROLE_AUTO:
+            return None
+        try:
+            return K.RoleRecord.unpack(a.client.control(K.OP_ROLE_GET, timeout=1.0))
+        except Exception:  # noqa: BLE001 - refused, no answer or another version: unknown, never a guess
+            return None
 
     def _device_step(self, now: float, may_write: bool) -> None:
         a = self.adapter
@@ -546,6 +556,7 @@ class Dm32SerialBackend(RadioBackend):
             else:
                 d.update(rec=rec, wall=time.time(), error="")
                 self._recover_receipt(rec)
+                d["role"] = self._read_role(a)
         except ControlError as e:
             code = getattr(e, "code", -1)
             d["errors"] += 1

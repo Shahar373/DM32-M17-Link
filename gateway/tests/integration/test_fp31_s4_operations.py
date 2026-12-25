@@ -3,7 +3,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from vgw_fakes import wait_until
+from test_dm32_reliable import build
+from vgw_fakes import wait_for, wait_until
+
+from m17link_vgw.core import operations
 
 pytestmark = pytest.mark.integration
 
@@ -52,3 +55,17 @@ def test_the_view_needs_a_login(sim_app):
     _, app = sim_app("auth", security={"auth_required": True})
     with TestClient(app) as c:
         assert c.get("/api/v1/operations").status_code == 401
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("policy,expected", [(1, ("handheld", "radio_key")), (None, ("unknown", "unknown"))])
+async def test_the_requested_role_comes_from_the_radios_record_or_is_unknown(make_cfg, policy, expected):
+    fw = {"device_status": True} if policy is None else {"device_status": True, "role_policy": policy}
+    gw, be, _ = await build(make_cfg, f"rolerec{policy}", fw=fw)
+    try:
+        be.DEVICE_POLL_S = 0.2
+        await wait_for(lambda: be.device_fresh() and (policy is None or be.device.get("role") is not None), timeout=15, what="the record")
+        r = operations.role(gw)
+        assert (r["requested"], r["source"]) == expected
+    finally:
+        await gw.stop()
