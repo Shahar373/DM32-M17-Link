@@ -159,14 +159,16 @@ class AutonomyManager:
         self.gw.messages.kick()
         return self.status()
 
-    def stop(self, reason: str, by: str = "", detail: str = "") -> dict | None:
-        """End the session (if any). Always leaves TX disarmed. Safe to call more than once."""
+    def stop(self, reason: str, by: str = "", detail: str = "", *, disarm: bool = True) -> dict | None:
+        """End the session (if any). Always leaves TX disarmed. Safe to call more than once.
+        ``disarm=False``: the caller has just disarmed the gate with its own reason, which the radio's stop status keeps."""
         s = self.session
         self.session = None
-        try:
-            self.gate.disarm("autonomy_ended" if s else "disarmed")      # arming and session both: back to not transmitting
-        except Exception:  # noqa: BLE001
-            log.exception("disarm")
+        if disarm:
+            try:
+                self.gate.disarm("autonomy_ended" if s else "disarmed")  # arming and session both: back to not transmitting
+            except Exception:  # noqa: BLE001
+                log.exception("disarm")
         if s is None:
             return None
         held = self._hold_queue()

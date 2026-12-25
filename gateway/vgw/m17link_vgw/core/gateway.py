@@ -215,11 +215,13 @@ class Gateway:
             return                       # stopped already
         self.running = False
         self.gate.disarm("gateway_stopping")     # first of all, while everything still works
+        # in the same step, nothing awaited between: or the watcher finds the gate closed and records that somebody disarmed
+        self.autonomy.stop("gateway_stopping", detail="the gateway service stopped", disarm=False)
         if self.monitor:
             await self.monitor.stop()
             await self.diversity.stop()
         await self.lease.stop()
-        await self.autonomy.stop_loop()          # a session never outlives the service
+        await self.autonomy.stop_loop()
         await self.return_telemetry.stop()
         for t in self._tasks:
             await stop_task(t)

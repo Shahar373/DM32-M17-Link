@@ -273,6 +273,45 @@ async def test_radio_stop_sms_inhibits_only_from_listed_callsigns(make_cfg):
         await gw.stop()
 
 
+async def test_a_slow_shutdown_is_not_recorded_as_a_disarm(make_cfg, monkeypatch):
+    """The watcher ticks while the service is still stopping: the session is already closed as gateway_stopping."""
+    cfg = auto_cfg(make_cfg, "slow", autonomy={"check_interval_s": 0.01})
+    gw, _ = make_gw(cfg)
+    await gw.start()
+    start(gw)
+    sid, closed, told = gw.autonomy.session["id"], [], gw.gate.on_close
+    gw.gate.on_close = lambda why: (closed.append((why, gw.autonomy.session is not None)), told(why))
+    real_check, real_stop, ticks = gw.autonomy.check, gw.lease.stop, []
+    monkeypatch.setattr(gw.autonomy, "check", lambda: (ticks.append(1), real_check())[1])
+
+    async def slow_stop():
+        n = len(ticks)
+        while len(ticks) < n + 2:                        # until the watcher has looked, however long that takes
+            await asyncio.sleep(0)
+        await real_stop()
+    monkeypatch.setattr(gw.lease, "stop", slow_stop)
+    await gw.stop()
+    assert closed[0] == ("gateway_stopping", True)       # the disarm comes first, with the session still open
+    assert "autonomy_ended" not in [why for why, _ in closed]
+    gw2, _ = make_gw(cfg)
+    row = gw2.db.one("SELECT end_reason FROM autonomy_sessions WHERE id=?", (sid,))
+    assert row["end_reason"] == "gateway_stopping"
+    gw2.db.close()
+
+
+async def test_an_operators_disarm_is_recorded_as_disarmed(make_cfg):
+    gw, _ = make_gw(auto_cfg(make_cfg, "op"))
+    await gw.start()
+    try:
+        start(gw)
+        sid = gw.autonomy.session["id"]
+        gw.disarm_tx("admin")
+        row = gw.db.one("SELECT end_reason, ended_by FROM autonomy_sessions WHERE id=?", (sid,))
+        assert (row["end_reason"], row["ended_by"]) == ("disarmed", "admin")
+    finally:
+        await gw.stop()
+
+
 async def test_restart_ends_an_open_session_and_never_resumes(make_cfg):
     cfg = auto_cfg(make_cfg, "rs")
     gw, _ = make_gw(cfg)
