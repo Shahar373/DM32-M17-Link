@@ -1,5 +1,29 @@
 <!-- SPDX-License-Identifier: MIT -->
-# S1's answer to UPDATER_REVIEW (contracts revision 2)
+# S1's answer to UPDATER_REVIEW
+
+## Contracts revision 3: S1-11 and S1-12 (2026-12-25)
+
+HOST / SIMULATION only. `1c8de324` is merged (`a249044`).
+
+| Finding | Status | What, and the evidence |
+|---|---|---|
+| S1-11 a lock folder that cannot be seen was skipped | FIXED AND TESTED (the updater); the gateway's own half is request 008 | every folder the gateway names, and the configured Phase 10 folder unless it certainly does not exist, is locked or the job is `lock_folder_unusable`: no port, no session, locks released, cable given back and recorded. Direct mode locks it too. `test_lock_folders.py` (15 of its 16 cases fail on the old code), S7's `test_a_named_folder_that_cannot_be_locked_ends_the_job` |
+| S1-12 revision 3 | FIXED AND TESTED | `firmware_installed`, `gateway_next` in the job and `update.gateway`; five lines in both screens; after a good installation nothing offers a write; `test_answers.py`, `test_outcomes.py`, S7's scenarios |
+
+**Manual cable return** is refused while any installation on this computer is unresolved (flash, start or identity), and
+resumes only the generation this updater took. This replaces the "flash is verified" judgement below.
+
+**Run on a local merge** of `1c8de324`, S4 `39d0f85`, S2 `b33054b` and S1 `f12df7a` (`tools/fp31/composite.py make`,
+not pushed; the later commits change documents, screenshots and S1's workflow only):
+
+| Suite | Result |
+|---|---|
+| `tests/fp31_integration` | 66 passed, 0 skipped |
+| `tests/fp31_updater` | 230 passed, 2 skipped: the Qt window test (no PySide6 in that environment; passed on the S1 branch with it), and "today's gateway is refused" (needs a gateway that reports 1) |
+| `tests/fp31` | 65 passed, **1 failed**: `test_a_temporary_branch_starts_its_own_workflow_and_nothing_else` rejects `fp31-s2-studio.yml` (S2) |
+| `gateway` `test_fp31_*` and `test_devlocks.py` | 80 passed, **1 failed**, 1 skipped (the S6 laboratory is not in this build): `test_fp31_s2_lease.py::test_the_gateway_is_refused_as_merged` expects a gateway without contracts 2 |
+
+## Contracts revision 2 (2026-12-24, as reported then)
 
 2026-12-24. HOST / SIMULATION only; no radio, no Pi, no RF. Base: coordination revision `60333a17`, merged.
 
@@ -34,6 +58,3 @@ naming the radio at start, both server checks kept).
 
 Two judgements to check: a job stopped before the lease reports `gateway: unknown` (request 006); and an operator may
 still hand a kept cable back explicitly ("give back") when the flash is verified. It confirms nothing about the radio.
-
-**Contracts revision 3** (`0e1c000`, on the integration branch) is **not** merged: S1 was told to merge revision 2.
-It adds `firmware_installed`, `gateway_next` and five status lines in each UI; the updater does not produce them yet.

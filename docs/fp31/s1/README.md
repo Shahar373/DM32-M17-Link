@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1 S1: firmware updater and recovery
 
-2026-12-24. Evidence level of everything here: **HOST / SIMULATED**. No radio, cable, Raspberry Pi or Windows PC was
+2026-12-25. Evidence level of everything here: **HOST / SIMULATED**. No radio, cable, Raspberry Pi or Windows PC was
 used. Nothing was flashed.
 
 | Document | What |
@@ -13,8 +13,8 @@ used. Nothing was flashed.
 | [ACCEPTANCE.md](ACCEPTANCE.md) | physical acceptance procedure (**not run**) |
 | [WIRELESS_FEASIBILITY.md](WIRELESS_FEASIBILITY.md) | wireless update: study only, nothing implemented |
 | [HANDOFF.md](HANDOFF.md) | session hand-off |
-| [REVIEW_RESPONSE.md](REVIEW_RESPONSE.md) | the ten findings of UPDATER_REVIEW, one by one |
-| [screenshots/](screenshots/) | Hebrew web page and Windows window, simulated radio, standalone mode (no gateway line) |
+| [REVIEW_RESPONSE.md](REVIEW_RESPONSE.md) | the findings of UPDATER_REVIEW, one by one |
+| [screenshots/](screenshots/) | Hebrew web page and Windows window, simulated radio; web: managed by S4's real gateway; Windows: standalone |
 | `requests/` | changes needed in files other sessions own |
 
 ## Code

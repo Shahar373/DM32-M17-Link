@@ -16,8 +16,10 @@
 | The radio answers without a callsign | unknown (`identity_unconfirmed`) | yes | `check` again, or recover |
 | Another callsign, a missing capability | failed (`post_check_failed`) | operator decides | check the radio and version; `check` or recover |
 | Gateway below contracts 2, unreachable, refusing, wrong token, unclear answer | aborted | nothing to recover | no port opened |
+| A mandatory lock folder cannot be taken (missing, not a folder, no permission) | aborted `lock_folder_unusable` | nothing to recover | no port opened; taken locks released; cable given back, result recorded |
+| Another program holds the port in any of those folders | aborted `port_busy` | nothing to recover | the same |
 | Gateway lost after writing began | the write finishes; gateway fact `unknown` | yes | check the gateway |
-| Resume accepted, radio does not come back to the gateway | firmware done, gateway `not_restored` | yes | look at the gateway; not shown as success |
+| Resume accepted, radio does not come back to the gateway | firmware done, gateway `not_restored` | no write needed | `firmware_installed` true: the screen says the installation succeeded and only offers to give the cable back |
 | Boot ROM does not answer | aborted or unknown | not by this tool | check cable and power; otherwise hardware |
 | Bootloader damaged | refused (`revision_mismatch`) | not by this tool | the updater never writes it |
 | Codec slot lost and no kit or recovery image | refused | **no**, by this tool | codec material is private; the FP3 kit's first install |
@@ -34,11 +36,13 @@ failed read-back; radio never answers; cancel before and during writing; process
 recovery without the application; no restart answer; GET_INFO silent, contradicting or without a callsign; every row of
 `update_outcomes.json`; every hand-over transition (unreachable, timeout after release, malformed or incomplete grant,
 missing generation, lock failure, lease changed before the first write, resume refused or unknown, radio not back);
-stale or foreign web requests. Against S4's real gateway application: `test_s4_integration.py`.
+stale or foreign web requests. lock folders: `test_lock_folders.py`; installation against gateway: `test_answers.py`.
+Against S4's real gateway application: `test_s4_integration.py`.
 
 Not covered: real electrical behaviour, partially erased sector patterns of real flash, USB re-enumeration under another
 port name, a Windows or Pi power cut with a real file system, a real Pi, two real users' permissions on the lock
-directories, a Phase 10 gateway process (its directory only). Queued messages being held (I-12) is S4's behaviour and
+directories (one unprivileged user against one root-owned or closed folder is tested), a real Phase 10 gateway (a process
+holding its lock is). Queued messages being held (I-12) is S4's behaviour and
 was not tested here.
 
 **Same-cable swap:** identification and writing are one boot-ROM session, so swapping radios needs a power loss that
