@@ -38,6 +38,7 @@
 #include "radio/radio_m17.h"
 #if CONFIG_M17LINK_TX_GUARD
 #include "radio/m17link_tx_guard.h"
+#include "input/input_engine.h"	// INPUT_KEYS_MAX
 #endif
 #include "m17/m17.h"
 #if CONFIG_M17LINK_C2_1600
@@ -76,6 +77,8 @@ static m17l_autorole_t autorole;
 static volatile bool ui_role_stored;
 static volatile bool ptt_down;		// the radio's own PTT key as the input task has it (m17link_local_ptt)
 static volatile uint16_t ptt_events;
+static volatile uint32_t arm_ask_ms;	// when the computer's request to transmit was last put to the operator
+static bool arm_ask;
 static bool cached_call;		// the radio core is in a call of its own, either way
 static uint8_t ident[M17L_IDENT_LEN];
 #endif
@@ -472,6 +475,20 @@ void m17link_local_ptt(bool down)
 	ptt_down = down;
 }
 
+// Input task, each scan: the radio's own PTT key, debounced as the input engine does it (two samples agree). From the scan and not from the
+// engine's events: an injected PTT that is already down hides the real press there
+void m17link_local_keys(const keymap_entry_t *map, uint32_t keys)
+{
+	static bool last;
+	bool down = false;
+
+	for (unsigned i = 0; i < INPUT_KEYS_MAX; i++)
+		down = down || (map[i].short_action == ACT_PTT && map[i].bit < 32 && (keys >> map[i].bit & 1u) != 0);
+	if (down == last && down != ptt_down)
+		m17link_local_ptt(down);
+	last = down;
+}
+
 static bool role_hold(void *ctx) { (void)ctx; return HOST_HELD; }
 
 static size_t role_op(void *ctx, uint8_t opcode, const uint8_t *args, const uint8_t **out)
@@ -549,6 +566,10 @@ static void poll(void)
 	last_poll = t;
 	m17l_port_poll(&port);
 #if CONFIG_M17LINK_ROLE_AUTO
+	bool ask = m17l_port_confirm_pending(&port);
+	if (ask && !arm_ask)
+		arm_ask_ms = t;		// the question comes up on the radio
+	arm_ask = ask;
 	m17l_ar_env_t e = role_env();
 	m17l_ar_poll(&autorole, &role, &port, &e);
 #endif
@@ -1002,7 +1023,11 @@ bool ui_svc_m17link(ui_m17link_t *out)
 
 #if CONFIG_M17LINK_TX_GUARD
 // Only the radio's own keys arm host TX: a key injected over the debug link or Web Control answers No
+#if CONFIG_M17LINK_ROLE_AUTO
+void ui_svc_m17link_answer(bool allow) { m17link_host_confirm(allow && m17link_local_answer(arm_ask_ms)); }
+#else
 void ui_svc_m17link_answer(bool allow) { m17link_host_confirm(allow && m17link_local_input()); }
+#endif
 bool ui_svc_m17link_local(void) { return m17link_local_input(); }
 bool ui_svc_m17link_remote(bool on)
 {

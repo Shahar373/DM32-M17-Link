@@ -45,6 +45,12 @@ while it declares the gateway role and was heard in the last 12 s, else the radi
 A press on the radio's own key, while a computer is attached: the attach ends, the permission is dropped, what waits is withdrawn,
 and everything the computer then sends is refused with reason **13** until it attaches again with a new nonce. Then the operator is
 asked again. A press injected over the link does not count. This is the only priority there is; no option turns it off.
+The key is read from the scan of the radio's own keys, so an injected PTT that is held can neither hide a real press nor keep "held" on.
+
+**The operator's answer.** The question that a computer's request to transmit brings up is answered by the operator alone. An OK counts only if
+it came from the radio's keys, and nothing was injected since the question came up, nor in the 10 s before it. Otherwise the answer is No and the
+computer can ask again. Someone who drives the menus over the cable therefore waits 10 s before a program asks. Images without the automatic role
+keep the older, weaker rule: only the last input must be the radio's own.
 
 ### The shared line: what the radio can and cannot see
 
