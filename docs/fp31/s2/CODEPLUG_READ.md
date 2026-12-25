@@ -66,3 +66,14 @@ reference reader on the firmware's own code; **this** reader has not run against
 
 ![Read report](screenshots/10-stored-configuration.png)
 ![Preview before loading into the editor](screenshots/11-load-preview.png)
+
+## Session 7's rules (CPS_ARCHITECTURE section 3) and review
+
+- Equal names: the editor gives later ones a handle `name~number`, shows the stored name ("השם השמור במכשיר") and says
+  so; references follow record numbers for what was read. A JSON or CSV file cannot say which of two equal names a
+  reference meant: it stays with the first.
+- DCS is kept in `dcs_tx`, `dcs_rx`, also through CSV and JSON.
+- A power byte above 10 is shown as full power with a warning.
+- One fingerprint: `digest` of `m17link.radio_config` 1. The SHA-256 in a backup file only checks the file.
+- Still open: a real read needs the lease with TX disarmed and a serial transport; F1 (`ext_digest` in the revision
+  store) and F4 (DMR ID upper limit) before any revision is written to a radio.
