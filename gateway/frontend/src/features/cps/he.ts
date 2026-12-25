@@ -4,7 +4,7 @@ export const he = {
   radioA: 'מכשיר A', radioB: 'מכשיר B',
   channels: 'ערוצים', zones: 'אזורים', contacts: 'אנשי קשר', talkgroups: 'קבוצות שיחה', scanLists: 'רשימות סריקה',
   profiles: 'פרופילי תקשורת', compare: 'השוואה', transfer: 'ייבוא וייצוא', backups: 'גיבויים', device: 'מכשיר',
-  undo: 'בטל', redo: 'בצע שוב', save: 'שמירת גרסה', discard: 'ביטול שינויים', unsaved: 'יש שינויים שלא נשמרו',
+  undo: 'בטל', redo: 'בצע שוב', save: 'שמירת גרסה', discard: 'ביטול שינויים', discardDamaged: 'הטיוטה פגומה: שמירתה בצד וחזרה לגרסה השמורה', unsaved: 'יש שינויים שלא נשמרו',
   saved: 'שמור', add: 'הוספה', duplicate: 'שכפול', remove: 'מחיקה', up: 'למעלה', down: 'למטה', edit: 'עריכה',
   close: 'סגירה', apply: 'החלה', cancel: 'ביטול', search: 'חיפוש', selected: 'נבחרו', all: 'בחירת הכול',
   name: 'שם', rx: 'קליטה (MHz)', tx: 'שידור (MHz)', mode: 'מצב', power: 'עוצמה', bandwidth: 'רוחב סרט (kHz)',

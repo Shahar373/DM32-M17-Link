@@ -6,10 +6,12 @@ memory. Every changing call names the draft `version` it saw: two windows cannot
 """
 from __future__ import annotations
 
+import copy
 import functools
 import json
 import os
 import threading
+import time
 
 from .. import cps
 from . import adapters as A
@@ -41,6 +43,33 @@ def locked(fn):
     def inner(self, *a, **kw):
         with self._mutex:
             return fn(self, *a, **kw)
+    return inner
+
+
+def _serializable(value) -> None:
+    """Refuses what could be written to disk but never sent back (NaN, Infinity, lone surrogates)."""
+    json.dumps(value, allow_nan=False, ensure_ascii=False).encode("utf-8")
+
+
+def guarded(fn):
+    """A change of one radio's draft happens whole or not at all: on any error the draft in memory is as before, and
+    the file is only replaced after the new state was validated and serialized (`_changed`)."""
+    @functools.wraps(fn)
+    def inner(self, t, *a, **kw):
+        with self._mutex:
+            before = copy.deepcopy(self._drafts.get(t))
+            try:
+                return fn(self, t, *a, **kw)
+            except BaseException as e:
+                if before is None:
+                    self._drafts.pop(t, None)
+                else:
+                    self._drafts[t] = before
+                if isinstance(e, (DocumentError, OpError, Conflict, A.AdapterError)):
+                    raise
+                if isinstance(e, (ValueError, TypeError, ArithmeticError, KeyError, AttributeError, RecursionError)):
+                    raise DocumentError("bad_value", f"{type(e).__name__}: {e}") from e
+                raise
     return inner
 
 
@@ -86,14 +115,17 @@ class CpsService:
                 with open(self._path(t), encoding="utf-8") as f:
                     s = json.load(f)
                 d = {"session": EditSession(Document.from_dict(s), s.get("active_channel")),
-                     "base": s["base_revision_id"], "version": s["version"], "origin": s["origin"]}
+                     "base": s["base_revision_id"], "version": int(s["version"]), "origin": s["origin"]}
+                self._drafts[t] = d
+                _serializable(self.draft(t))                  # a file that loads but cannot be shown is damaged
             except FileNotFoundError:
                 head = self.store.head(t)
                 doc = Document.from_dict(head) if head else \
                     Document(cps.Codeplug(callsign=TARGETS[t]["callsign"]))
                 d = {"session": EditSession(doc), "base": head["revision_id"] if head else None, "version": 1,
                      "origin": "edited"}
-            except (OSError, ValueError, KeyError) as e:
+            except Exception as e:                           # whatever is wrong with it, only this radio is affected
+                self._drafts.pop(t, None)
                 raise DocumentError("revision_corrupt", f"the saved draft is damaged: {e}") from e
             self._drafts[t] = d
         return d
@@ -103,7 +135,7 @@ class CpsService:
         os.makedirs(os.path.dirname(self._path(t)), exist_ok=True)
         _atomic(self._path(t), json.dumps({**d["session"].doc.to_dict(), "active_channel": d["session"].active,
                                            "base_revision_id": d["base"], "version": d["version"],
-                                           "origin": d["origin"]}, ensure_ascii=False))
+                                           "origin": d["origin"]}, ensure_ascii=False, allow_nan=False))
 
     def _check(self, t: str, version: int) -> dict:
         d = self._draft(t)
@@ -113,8 +145,10 @@ class CpsService:
 
     def _changed(self, t: str) -> dict:
         self._drafts[t]["version"] += 1
+        view = self.draft(t)
+        _serializable(view)
         self._persist(t)
-        return self.draft(t)
+        return view
 
     def _capabilities(self, t: str):
         try:
@@ -148,14 +182,17 @@ class CpsService:
             except A.AdapterError as e:
                 info = A.DeviceInfo(read_reason=e.code, write_reason=e.code)
             row["device"] = {**info.to_dict(), "stages": A.stages(info)}
-            doc = self._draft(t)["session"].doc
-            row.update(channels=len(doc.codeplug.channels), head_revision_id=self.store.head_id(t),
-                       dirty=self._dirty(t, doc), backups=len(self.store.backups(t)))
+            try:
+                doc = self._draft(t)["session"].doc
+                row.update(channels=len(doc.codeplug.channels), dirty=self._dirty(t, doc), damaged=False)
+            except DocumentError:                                # the other radio stays usable
+                row.update(channels=0, dirty=True, damaged=True)
+            row.update(head_revision_id=self.store.head_id(t), backups=len(self.store.backups(t)))
             out.append(row)
         return out
 
     # ---- editing -------------------------------------------------------------------------------------------------
-    @locked
+    @guarded
     def apply(self, t: str, version: int, op: str, args: dict) -> dict:
         d = self._check(t, version)
         if op == "replace":
@@ -163,12 +200,12 @@ class CpsService:
         d["session"].apply(op, args)
         return self._changed(t)
 
-    @locked
+    @guarded
     def undo(self, t: str, version: int) -> dict:
         self._check(t, version)["session"].undo()
         return self._changed(t)
 
-    @locked
+    @guarded
     def redo(self, t: str, version: int) -> dict:
         self._check(t, version)["session"].redo()
         return self._changed(t)
@@ -179,7 +216,7 @@ class CpsService:
         d["origin"] = origin
         return self._changed(t)
 
-    @locked
+    @guarded
     def save(self, t: str, version: int, note: str = "") -> dict:
         d = self._check(t, version)
         info = self.adapters[t].info()
@@ -188,15 +225,29 @@ class CpsService:
         d["base"], d["origin"] = rev["revision_id"], "edited"
         return self._changed(t)
 
-    @locked
+    @guarded
     def discard(self, t: str, version: int) -> dict:
-        """Drop the draft and take the saved head."""
-        self._check(t, version)
+        """Drop the draft and take the saved head. A damaged draft file is kept aside, never deleted."""
+        try:
+            self._check(t, version)
+        except DocumentError as e:
+            if e.code != "revision_corrupt":
+                raise
+            return self._recover(t)
         head = self.store.head(t)
         if head:
             self._drafts[t]["base"] = head["revision_id"]
             return self._replace(t, Document.from_dict(head), "edited")
         return self.draft(t)
+
+    def _recover(self, t: str) -> dict:
+        os.replace(self._path(t), f"{self._path(t)}.damaged-{time.time_ns()}")
+        head = self.store.head(t)
+        doc = Document.from_dict(head) if head else Document(cps.Codeplug(callsign=TARGETS[t]["callsign"]))
+        # a new version number that no open window can hold
+        self._drafts[t] = {"session": EditSession(doc), "base": head["revision_id"] if head else None,
+                           "version": int(time.time()), "origin": "edited"}
+        return self._changed(t)
 
     @locked
     def history(self, t: str) -> list[dict]:
@@ -228,11 +279,13 @@ class CpsService:
         return diff(other, doc)
 
     def _preview(self, t: str, new: Document, **extra) -> dict:
-        return {"applied": False, "diff": diff(self._draft(t)["session"].doc, new),
-                "issues": [issue_dict(i) for i in validate(new, capabilities=self._capabilities(t),
-                                                           limits=self.limits)], **extra}
+        out = {"applied": False, "diff": diff(self._draft(t)["session"].doc, new),
+               "issues": [issue_dict(i) for i in validate(new, capabilities=self._capabilities(t),
+                                                          limits=self.limits)], **extra}
+        _serializable(out)
+        return out
 
-    @locked
+    @guarded
     def import_text(self, t: str, version: int, fmt: str, text: str, *, apply: bool = False,
                     accept_errors: bool = False) -> dict:
         d = self._check(t, version)
@@ -293,14 +346,14 @@ class CpsService:
     def backups(self, t: str) -> list[dict]:
         return self.store.backups(self._target(t))
 
-    @locked
+    @guarded
     def restore(self, t: str, version: int, source: str) -> dict:
         self._check(t, version)
         if not source.startswith(("backup:", "revision:")):
             raise OpError("bad_request", source=source)
         return self._replace(t, self._other(t, source), "restored")
 
-    @locked
+    @guarded
     def copy_from(self, t: str, version: int, source: str, *, names: list | None = None,
                   include_contacts: bool = False, apply: bool = False) -> dict:
         d = self._check(t, version)
@@ -318,7 +371,7 @@ class CpsService:
         # a simulated radio has its own lock name; no serial port is opened anywhere in this module
         return SerialLease(f"sim-{t}", "configuration", run_dir=os.path.join(self.root, "run"))
 
-    @locked
+    @guarded
     def read_radio(self, t: str, version: int) -> dict:
         self._check(t, version)
         adapter = self.adapters[t]
@@ -388,7 +441,7 @@ class CpsService:
         self._target(t)
         return compare(self.codeplug.load(t, old), self.codeplug.load(t, new))
 
-    @locked
+    @guarded
     def codeplug_load(self, t: str, version: int, snapshot_id: str, *, apply: bool = False) -> dict:
         """A snapshot into the editor. Names and notes kept on this computer stay with channels of the same name."""
         d = self._check(t, version)

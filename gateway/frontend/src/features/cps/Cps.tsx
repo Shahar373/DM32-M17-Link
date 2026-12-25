@@ -32,6 +32,7 @@ export function Cps({ client, advanced = true, initialTab = 'channels', onChange
   const [targets, setTargets] = useState<Target[]>([]);
   const [msg, setMsg] = useState<Msg>({});
   const [error, setError] = useState('');
+  const [damaged, setDamaged] = useState(false);
   const [picked, setPicked] = useState<Record<string, Set<string>>>({ a: new Set(), b: new Set() });
   const catalog = useRef<Msg>({});
 
@@ -43,10 +44,11 @@ export function Cps({ client, advanced = true, initialTab = 'channels', onChange
     try {
       const [d, all] = await Promise.all([client.get<Draft>(`/cps/targets/${target}/draft`), client.get<Target[]>('/cps/targets')]);
       setDraft(d); setTargets(all);
-    } catch (e) { fail(e); }
+      setDamaged(false);
+    } catch (e) { if (e instanceof CpsError && e.code === 'revision_corrupt') setDamaged(true); fail(e); }
   }, [client, fail]);
   useEffect(() => { client.get<{ he: Msg }>('/cps/catalog').then((c) => { catalog.current = c.he; setMsg(c.he); }).catch(fail); }, [client, fail]);
-  useEffect(() => { setDraft(null); setError(''); void load(t); }, [t, load]);
+  useEffect(() => { setDraft(null); setError(''); setDamaged(false); void load(t); }, [t, load]);
 
   /** POST, then reload: the answer on success, null after showing the reason. */
   const call = useCallback(async <T,>(path: string, body: Record<string, unknown> = {}): Promise<T | null> => {
@@ -73,8 +75,9 @@ export function Cps({ client, advanced = true, initialTab = 'channels', onChange
       </div>
       {!canEdit && <p className="text-xs text-warn">{he.readOnly}</p>}
       {error && <p role="alert" className="rounded-md border border-bad/60 bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
+      {damaged && <button className="btn" data-action="discard-damaged" disabled={!canEdit} onClick={() => void call(`/cps/targets/${t}/discard`, { version: 0 })}>{he.discardDamaged}</button>}
       <nav className="flex gap-1 overflow-x-auto border-b border-line pb-1">{tabs.map((k) => <button key={k} data-tab={k} className={`btn btn-ghost whitespace-nowrap ${shown === k ? '!border-accent !text-accent' : ''}`} onClick={() => setTab(k)}>{TABS[k]}</button>)}</nav>
-      {!draft ? <p className="text-sm text-muted">{he.loading}</p> : <>
+      {damaged ? null : !draft ? <p className="text-sm text-muted">{he.loading}</p> : <>
         {shown === 'channels' && <>
           <Station key={`${t}:${draft.codeplug.callsign}:${draft.codeplug.dmr_id}`} draft={draft} canEdit={canEdit} run={run} />
           <Channels draft={draft} canEdit={canEdit} run={run} picked={picked[t]} setPicked={(s) => setPicked({ ...picked, [t]: s })} /></>}
