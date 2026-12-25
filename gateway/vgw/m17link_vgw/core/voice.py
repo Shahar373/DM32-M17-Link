@@ -580,14 +580,15 @@ class VoiceService:
             self.counters["failed"] += 1
             self._set(v["id"], FAILED, f"{e.code}: {e.detail}")
             return
+        gaps = {"filled_units": res.filled} if res.filled else {}       # silence went out where the recording should have
         if res.ok:
             self.counters["sent"] += 1
             self._set(v["id"], TRANSMITTED, res.detail, {"transmitted": res.evidence,
                                                         "airtime_s": round(res.airtime_s, 2),
-                                                        "simulated": res.simulated})
+                                                        "simulated": res.simulated, **gaps})
         elif res.ambiguous:
             self._set(v["id"], DELIVERY_UNKNOWN, f"outcome unknown, part or all may have been transmitted: {res.detail}",
-                      {"delivery_unknown": "transmission"})
+                      {"delivery_unknown": "transmission", **gaps})
         else:
             self.counters["failed"] += 1
             self._set(v["id"], FAILED, res.detail)

@@ -116,6 +116,8 @@ function VoiceRow({ item, playing, progress, onPlay, onChanged, rxOnly }: { item
   const { t, locale } = usePrefs();
   const run = useAction();
   const fromTg = item.origin === 'telegram';
+  // HD LIVE: units the radio replaced with silence (a recording: filled_units; spoken in the browser: the radio's own count)
+  const filled = Number(item.evidence?.filled_units ?? (item.evidence?.radio as { filled?: number } | undefined)?.filled ?? 0);
   return (
     <li className="px-3 py-2" data-testid="voice-item" data-id={item.id} data-state={item.state}>
       <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
@@ -152,6 +154,7 @@ function VoiceRow({ item, playing, progress, onPlay, onChanged, rxOnly }: { item
           {item.loss.clamped_frames > 0 && <> · <span className="text-warn">{t('voice.loss.clamped')}: <bdi>{item.loss.clamped_frames}</bdi></span></>}
         </p>
       )}
+      {filled > 0 && <p className="mt-1 text-[11px] text-warn" data-testid="voice-filled">{t('voice.filled', { n: filled, s: (filled * 0.04).toFixed(1) })}</p>}
       <ErrorLine error={item.error} />
       {item.state === 'DELIVERY_UNKNOWN' && <p className="mt-1 text-[11px] text-warn" data-testid="unknown-note">{t('msg.unknownNote')}</p>}
       {item.direction === 'out' && !rxOnly && (

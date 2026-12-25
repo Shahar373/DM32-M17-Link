@@ -348,3 +348,33 @@ def test_the_configuration(make_cfg):
                      (dm, {"enabled": True, "outbound": "imbe_4400"}), ({"backend": "simulator"}, {"enabled": True})):
         with pytest.raises(ValueError, match="hdlive"):
             make_cfg("b", radio=radio, hdlive=h)
+
+
+def test_units_the_radio_filled_with_silence_are_on_the_voice_item(rig, codec):
+    """S4-10: some of the data never reaches the simulated radio, which fills their places. Sent, but not whole, and said so."""
+    import numpy as np
+    from m17link_hd import liveif
+
+    from m17link_vgw.audio import wav_bytes
+    gw, app = rig("filled", hdlive={"outbound": "imbe_4400"})
+    with TestClient(app) as c:
+        ready(gw, c)
+        radio = gw.backend.live_radio
+        radio.echo, radio.clock = False, SteadyClock()
+        take, lost = radio.message, []
+
+        def lossy(op, body):
+            if op == liveif.DATA and len(lost) < 1 and int.from_bytes(body[2:4], "big") >= 10:
+                lost.append((len(body) - 4) // liveif.UNIT)
+                return
+            take(op, body)
+        radio.message = lossy
+        r = c.post("/api/v1/voice", data={"station": "4X1ABC"}, files={"audio": ("a.wav", wav_bytes(np.arange(16000, dtype=np.int16)))})
+        i = r.json()["id"]
+
+        def now():
+            return next(v for v in voices(c, "out") if v["id"] == i)
+        wait_until(lambda: now()["state"] not in ("QUEUED", "TRANSMITTING"), what="the end", timeout=30)
+        v = now()
+        assert lost and v["state"] == "TRANSMITTED", v
+        assert v["evidence"]["filled_units"] == lost[0], (v["evidence"], lost)
