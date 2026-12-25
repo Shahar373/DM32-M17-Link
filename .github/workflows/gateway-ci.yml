@@ -114,6 +114,7 @@ jobs:
           set -o pipefail
           pip install -q pyserial
           python -m pytest -q -rs -p no:cacheprovider tests/fp31_integration | tee ownership.txt
+          PYTHONPATH=updater python -m pytest -q -rs -p no:cacheprovider gateway/tests/integration/test_fp31_s4_contention.py | tee -a ownership.txt
           if grep -q "skipped" ownership.txt; then echo "::error::an ownership test was skipped"; exit 1; fi
 
   sdr-modem:
