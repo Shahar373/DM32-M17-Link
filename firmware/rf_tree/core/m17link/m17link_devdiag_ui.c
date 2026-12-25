@@ -102,6 +102,23 @@ static const char *dd_word(unsigned row, const char *v)
 		if (strcmp(v, "no") == 0 || strcmp(v, "0") == 0)
 			return TR(M17D_VAL_NO, "No");
 		break;
+#if CONFIG_M17LINK_NAV4
+	case M17L_DR_RESET: {	// crash_reset_name()'s words
+		static const struct { const char *name; tr_id_t word; } why[] = {
+			{ "unknown", TRN(M17N_RST_UNKNOWN, "unknown") },
+			{ "power", TRN(M17N_RST_POWER, "power") },
+			{ "software", TRN(M17N_RST_SOFTWARE, "software") },
+			{ "watchdog", TRN(M17N_RST_WATCHDOG, "watchdog") },
+			{ "brownout", TRN(M17N_RST_BROWNOUT, "brownout") },
+			{ "pin", TRN(M17N_RST_PIN, "pin") },
+			{ "warm", TRN(M17N_RST_WARM, "warm") },
+		};
+		for (unsigned i = 0; i < sizeof why / sizeof why[0]; i++)
+			if (strcmp(v, why[i].name) == 0)
+				return tr(why[i].word);
+		break;
+	}
+#endif
 	default:
 		break;
 	}

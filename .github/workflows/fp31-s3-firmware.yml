@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT
+# FP3.1 Session 3: every firmware profile is generated, compiled and linked, and the FP3.1 host tests run (finding S3-1, docs/fp31/s3/S3-1.md).
+# Images are built and checked, never flashed and never uploaded.
+name: fp31-s3-firmware
+on:
+  push:
+    branches: ["feature/fp31-firmware-experience", "integration/field-preview-3.1"]
+    paths: &paths
+      - "firmware/**"
+      - "core/**"
+      - "host/kiss/**"
+      - "host/sdk/python/m17link/kiss.py"
+      - "hddata/c/**"
+      - "tools/fp3/**"
+      - "tools/fwmatrix/**"
+      - "tests/fp31_firmware/**"
+      - ".github/workflows/fp31-s3-firmware.yml"
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  group: fp31-s3-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest numpy pillow
+      - run: firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/build_profiles.sh --prepare
+      - run: python -m pytest -q -p no:cacheprovider -rs tests/fp31_firmware
+  images:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: part1
+            profiles: baseline daily m17link-experimental m17link-preview-reliable m17link-rc23-c2 m17link-preview-rc21 daily-rx-only-novoice m17link-fp3-hd-lab daily-aprs
+          - name: part2
+            profiles: lab-rx-only m17link-daily m17link-integration m17link-preview-reliable-roles m17link-rc23-c4 m17link-lean-net m17link-hd-ref m17link-fp3-full
+          - name: part3
+            profiles: m17-voice m17link-c1a m17link-lean m17link-rc23-telemetry m17link-preview-rc2-fp2 m17link-daily-5b m17link-hd-rx m17link-dedicated
+          - name: part4
+            profiles: m17-voice-packet m17link-c1a-ramfft m17link-preview m17link-preview-reliable-dataonly m17link-preview-rc2-fp21 m17link-experimental-5b m17link-hd-bench m17link-engineering
+          - name: part5
+            profiles: m17-full-exp m17link-msg-long m17link-preview-next m17link-rc23-field m17link-fp3-base daily-rx-only m17link-fp3-hd-lab-ref daily-no-kiss
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: firmware/scripts/fetch_radiofoundry.sh && firmware/scripts/fetch_toolchain.sh
+      - name: Build (nothing is flashed or uploaded)
+        run: set -o pipefail; firmware/scripts/build_profiles.sh ${{ matrix.profiles }}

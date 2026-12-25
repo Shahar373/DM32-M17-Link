@@ -2,6 +2,7 @@
 """SIMULATION: whole radios on this computer (radio_core.c, libradio.so), each a copy of the library of its own, that hear each other. The air
 between them carries the transmitted symbols, with noise or cuts on demand; over_iq gives a transmission to the complete modem chain instead."""
 import ctypes as C
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from hdlab.native import BUILD
 
-LIB = Path(BUILD) / "libradio.so"
+LIB = Path(os.environ.get("M17LINK_RADIO_LIB", Path(BUILD) / "libradio.so"))      # another profile's radio: build_radio.sh, RADIO_PROFILE
 STEP, SYMS, PCM = .06, 288, 480                                             # rc_run
 PACKET, VOICE, HD = 0, 1, 2                                                 # message routes
 STANDARD, LIVE, DATA = 0, 1, 2                                              # modes

@@ -34,6 +34,10 @@
 #include "m17link/m17link_role_ui.h"
 #include "m17link/m17link_rc21.h"
 #include "m17link/m17link_rc23_ui.h"
+#if CONFIG_M17LINK_NAV4
+#include "m17link/m17link_rf.h"		// m17link_inhibit_set
+void m17p_inhibit_toggle(void);			// core/m17link/m17link_m17menu.c
+#endif
 
 uint8_t ui_m17a_unread(void);			// core/m17link/m17link_ui.c
 void item_num_set(ui_item_t *it, uint16_t n);	// core/ui/ui_menus.c
@@ -51,6 +55,148 @@ static void x_new(ui_item_t *it, uint32_t n)
 	it->flags |= UI_ITEM_WARN;
 }
 
+#if CONFIG_M17LINK_NAV4
+// ======================= FP3.1 main menu: four daily rows =======================
+// docs/fp31/s3/UX.md. The nine rows above, by how often they are used: talk, messages, location, and the rest under
+// Settings. Every screen of the nine-row menu is still reachable, at most one level lower:
+//
+//   1 Communication  Now (one read-only page: channel, destination, mode, permission to transmit, reception, the peer's
+//                    feedback, GPS, battery, messages, Gateway), Channels, Zones, Contacts, Stations heard, Recent, Link
+//                    quality, the M17 screen, DMR messages
+//   2 Messages       the Chats
+//   3 Location       the Location menu
+//   4 Settings       the radio's settings, TX inhibit, Device role, Tools, Diagnostics
+enum { X4_COMM, X4_MSGS, X4_LOCATION, X4_SYS, X4_N };
+
+uint16_t m17x_hub_count(void) { return X4_N; }
+
+void m17x_hub_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[X4_N] = { TRN(M17N_ROW_COMM, "Communication"), TRN(M17X_ROW_MESSAGES, "Messages"),
+		TRN(M17X_ROW_LOCATION, "Location"), TRN(TITLE_SETTINGS, "Settings") };
+	if (i >= X4_N)
+		return;
+	str_copy(it->label, sizeof it->label, tr(names[i]));
+	item_num_set(it, (uint16_t)(i + 1u));
+	switch (i) {
+	case X4_COMM: {
+		uint32_t m17 = ui_m17a_unread();	// unread DMR messages live under this row
+		x_new(it, ui_st.unread > m17 ? ui_st.unread - m17 : 0);
+		if (it->value[0] == '\0' && ui_st.scanning)
+			str_copy(it->value, sizeof it->value, TR(HUB_VALUE_SCANNING, "Scanning"));
+		break;
+	}
+	case X4_MSGS: x_new(it, ui_m17a_unread()); break;
+	case X4_LOCATION: m17t_hub_value(it); break;
+	case X4_SYS:	// the one setting that stops every transmission is named before the row is opened
+		if (m17link_inhibit_set()) {
+			str_copy(it->value, sizeof it->value, TR(M17N_TX_BLOCKED, "TX blocked"));
+			it->flags |= UI_ITEM_WARN;
+		}
+		break;
+	default: break;
+	}
+}
+
+bool m17x_hub_select(uint16_t i)
+{
+	static const uint8_t scr[X4_N] = { SCR_M17N_COMM, SCR_M17A_CHATS, SCR_M17T_LOC, SCR_M17N_SYS };
+	if (i < X4_N)
+		ui_push(scr[i], 0);
+	return true;
+}
+
+// ----------------------- Communication -----------------------
+enum { N_NOW, N_CHANNELS, N_ZONES, N_CONTACTS, N_STATIONS, N_RECENT, N_LINKQ, N_M17, N_DMR, N_N };
+
+static uint16_t n_count(void) { return N_N; }
+
+static void n_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[N_N] = { TRN(M17N_ROW_NOW, "Now"), TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_ZONES, "Zones"),
+		TRN(TITLE_CONTACTS, "Contacts"), TRN(M17A_ROW_STATIONS, "Stations heard"), TRN(TITLE_RECENT, "Recent"),
+		TRN(M17A_ROW_LINKQ, "Link quality"), TRN(M17N_ROW_M17, "M17 modes"), TRN(HUB_ROW_DMR_MESSAGES, "DMR messages") };
+	sbuf_t b;
+	if (i >= N_N)
+		return;
+	str_copy(it->label, sizeof it->label, tr(names[i]));
+	item_num_set(it, (uint16_t)(i + 1u));
+	sb_init(&b, it->value, sizeof it->value);
+	switch (i) {
+	case N_CHANNELS:	// the channel in use; a name that does not fit beside the label is left out
+		sb_str(&b, TEXT_ALT_OPEN);
+		sb_str(&b, ui_view()->vfo ? "VFO" : ui_view()->ch.name);
+		sb_str(&b, TEXT_ALT_NEXT TEXT_ALT_CLOSE);
+		break;
+	case N_ZONES:
+		sb_str(&b, TEXT_ALT_OPEN);
+		sb_str(&b, ui_view()->zone_name);
+		sb_str(&b, TEXT_ALT_NEXT TEXT_ALT_CLOSE);
+		break;
+	case N_DMR: {
+		uint32_t m17 = ui_m17a_unread();
+		x_new(it, ui_st.unread > m17 ? ui_st.unread - m17 : 0);
+		break;
+	}
+	default: break;
+	}
+}
+
+static void n_select(uint16_t i, bool hold)
+{
+	static const uint8_t scr[N_N] = { SCR_M17N_NOW, SCR_CHANNELS, SCR_ZONES, SCR_CONTACTS, SCR_M17A_STATIONS, SCR_RECENT,
+		SCR_M17A_LINKQ, SCR_M17P_MENU, SCR_MESSAGES };
+	(void)hold;
+	if (i < N_N)
+		ui_push(scr[i], 0);
+}
+
+const ui_scr_def_t m17n_comm_screen = {
+	.name = "m17n-comm", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .prefix = TRN(M17N_ROW_COMM, "Communication"),
+	.hint = TRN(HINT_1_9_OPEN_BACK, "1-9 open  Back"), .count = n_count, .item = n_item, .select = n_select,
+};
+
+// ----------------------- Settings -----------------------
+enum { Y_RADIO, Y_INHIBIT, Y_ROLE, Y_TOOLS, Y_DIAG, Y_N };
+
+static uint16_t y_count(void) { return Y_N; }
+
+static void y_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[Y_N] = { TRN(M17N_ROW_RADIO_SET, "Radio settings"), TRN(M17L_ROW_INHIBIT, "TX inhibit"),
+		TRN(M17R_TITLE_ROLE, "Device role"), TRN(TITLE_TOOLS, "Tools"), TRN(M17N_ROW_DIAG, "Diagnostics and recovery") };
+	if (i >= Y_N)
+		return;
+	str_copy(it->label, sizeof it->label, tr(names[i]));
+	item_num_set(it, (uint16_t)(i + 1u));
+	if (i == Y_INHIBIT) {
+		bool on = m17link_inhibit_set();
+		str_copy(it->value, sizeof it->value, on ? TR(M17L_VALUE_ON, "ON") : TR(M17L_VALUE_OFF, "Off"));
+		if (on)
+			it->flags |= UI_ITEM_WARN;
+	} else if (i == Y_ROLE) {
+		m17r_role_value(it);
+	}
+}
+
+static void y_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	switch (i) {
+	case Y_RADIO: ui_push(SCR_SETTINGS, 0); return;
+	case Y_INHIBIT: m17p_inhibit_toggle(); return;
+	case Y_ROLE: m17r_open_role(); return;
+	case Y_TOOLS: ui_push(SCR_TOOLS, 0); return;
+	case Y_DIAG: ui_push(SCR_M17X_DIAG, 0); return;
+	default: return;
+	}
+}
+
+const ui_scr_def_t m17n_sys_screen = {
+	.name = "m17n-sys", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .prefix = TRN(TITLE_SETTINGS, "Settings"),
+	.hint = TRN(HINT_BACK, "Back"), .count = y_count, .item = y_item, .select = y_select,
+};
+#else
 // ======================= main menu =======================
 enum { X_RADIO, X_MSGS, X_CONTACTS, X_LOCATION, X_LINKQ, X_ROLE, X_SETTINGS, X_DIAG, X_TOOLS, X_N };
 
@@ -80,10 +226,14 @@ void m17x_hub_item(uint16_t i, ui_item_t *it)
 	case X_LOCATION: m17t_hub_value(it); break;	// RC2.3: a peer report not yet shown (overlay 1696)
 #endif
 	case X_ROLE: {
+#if CONFIG_M17LINK_NAV4
+		m17r_role_value(it);
+#else
 		m17l_gwstat_t g;
 		if (m17r_svc_status(&g))
 			str_copy(it->value, sizeof it->value, g.role == M17L_DEVROLE_GATEWAY ? TR(M17R_ROLE_GATEWAY, "Gateway") :
 				 g.role == M17L_DEVROLE_PC ? TR(M17R_ROLE_PC, "PC / Terminal") : TR(M17R_ROLE_HANDHELD, "Handheld"));
+#endif
 		break;
 	}
 	default: break;
@@ -179,6 +329,8 @@ const ui_scr_def_t m17x_radio_screen = {
 	.name = "m17x-radio", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .prefix = TRN(M17X_ROW_RADIO, "Radio"),
 	.hint = TRN(HINT_BACK, "Back"), .count = r_count, .item = r_item, .select = r_select,
 };
+
+#endif
 
 // ======================= Diagnostics =======================
 // Kept apart from the everyday rows: each opens a read-only screen (the Audio Test plays locally and never transmits)

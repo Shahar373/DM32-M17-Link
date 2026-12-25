@@ -149,7 +149,18 @@
    "5W",
    "8W"
   ],
-  "source": "boards/dm32/board.c"
+  "source": "boards/dm32/board.c",
+  "stored_bytes": {
+   "default": 0,
+   "levels": [
+    1,
+    3,
+    6,
+    8,
+    10
+   ],
+   "read": "min(byte-1, 9)*4/9 rounded; every byte above 10 is the highest level: write only the listed ones"
+  }
  },
  "timeout_s": {
   "step": 15,
@@ -159,6 +170,14 @@
  },
  "m17_channel": {
   "vfo": false,
-  "note": "An M17 channel is a receive-only DMR base record plus a tag in the settings area (m17_chan_store). A tool that writes only the base record loses the M17 part."
+  "note": "An M17 channel is a receive-only DMR base record plus a tag in the settings area (m17_chan_store). A tool that writes only the base record loses the M17 part.",
+  "max": 255,
+  "max_note": "4080 bytes of settings area / 16 bytes a tag; less when other settings use the area"
+ },
+ "read_protocol": {
+  "exists": true,
+  "writes_gated_on_radio": false,
+  "hardware_tested": false,
+  "see": "docs/fp31/s3/CPS_AUDIT.md"
  }
 }

@@ -34,10 +34,16 @@ static __attribute__((noinline)) uint8_t capture(const m17l_apps_t *a, uint8_t o
 	m17a_prefs_get(&s);
 	s.report = a->rc23.dry.pol.cfg;		// its sharing mode is not encoded
 #if CONFIG_M17LINK_ROLE
+#if CONFIG_M17LINK_ROLE_AUTO
+	m17r_auto_t ra;
+	m17r_svc_auto(&ra);
+	s.role = m17r_kept_role(ra.policy);
+#else
 	m17l_gwstat_t st;
 	if (m17r_svc_status(&st)) {
 		s.role = st.role;
 	}
+#endif
 #endif
 	return (uint8_t)m17l_set_encode(&s, M17L_SET_VERSION, out, M17L_SET_MAX_BYTES);
 }

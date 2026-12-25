@@ -23,6 +23,7 @@
 #include "m17link/m17link_hd_ui.h"
 #include "m17link/m17link_prefs.h"
 #include "m17link/m17link_rf.h"
+#include "m17link/m17link_role_ui.h"
 #include "m17link_apps/m17l_rf_apps.h"
 #include "radio/m17link_tx_guard.h"
 #include "radio/radio_m17_msg_tx.h"
@@ -119,7 +120,8 @@ bool m17link_prefs_forget(void) { return true; }
 // ---- what the image has and this file does not need ----
 uint32_t hal_micros(void) { return now * 1000u; }
 uint32_t hal_cycles(void) { return now * 192000u; }
-input_source_t input_last_source(void) { return (input_source_t)0; }
+static input_source_t last_source = INPUT_SRC_KEYS;
+input_source_t input_last_source(void) { return last_source; }
 uint32_t input_injected_keys(void) { return 0; }
 bool codeplug_channel_used(uint16_t n) { return n <= NCH && used[n]; }
 void dlog(const char *f, ...) { (void)f; }
@@ -250,11 +252,17 @@ int rc_run(const uint8_t *rx, const int8_t *soft, uint8_t *tx, const int16_t *mi
 	return sent;
 }
 
-void rc_ptt(int on) { req(RREQ_PTT, on); }
+void rc_ptt(int on)
+{
+#if CONFIG_M17LINK_ROLE_AUTO
+	m17link_local_ptt(on != 0);	// the input task, before it forwards the key (overlay 3300)
+#endif
+	req(RREQ_PTT, on);
+}
 void rc_channel(int pos) { req(RREQ_ZONE_POS, pos); }
 void rc_vfo_mode(int mode) { req(RREQ_MODE, mode); }
 void rc_queue_full(int on) { queue_full = on != 0; }
-void rc_key(int host) { m17link_input_seen(host != 0, now); }		// the operator's own key, or one a computer injected
+void rc_key(int host) { last_source = host != 0 ? INPUT_SRC_HOST : INPUT_SRC_KEYS; m17link_input_seen(host != 0, now); }		// the operator's own key, or one a computer injected
 void rc_inhibit(int on) { radio_settings_t s = sm.set; s.tx_inhibit = on != 0; radio_sm_set_settings(&sm, &s, now); }
 void rc_serial_in(const uint8_t *p, unsigned n) { tnc_of->feed(p, n, now); }
 unsigned rc_serial_out(uint8_t *p, unsigned max) { return (unsigned)tnc_of->output(p, max); }
@@ -349,6 +357,19 @@ int rc_station(const char *call, double *lat, double *lon)
 	return 0;
 }
 void rc_role(int r) { m17r_svc_restore_role((uint8_t)r); }
+int rc_policy(int p) { return m17r_svc_set_role((uint8_t)p); }	// the operator's choice in the menu
+unsigned rc_role_now(void)	// role in force | policy << 4 | why << 8
+{
+	m17l_gwstat_t s;
+	unsigned v = m17r_svc_status(&s) ? s.role : 0xFu;
+
+#if CONFIG_M17LINK_ROLE_AUTO
+	m17r_auto_t a;
+	m17r_svc_auto(&a);
+	v |= (unsigned)a.policy << 4 | (unsigned)a.why << 8;
+#endif
+	return v;
+}
 void rc_host_cancel(void) { m17link_host_cancel(); }
 int rc_send_display(const char *dst, const char *text)	// the radio's ready-made replies: display text, as ui_menus.c sends it
 {
