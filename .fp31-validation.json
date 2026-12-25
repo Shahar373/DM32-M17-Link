@@ -1,0 +1,16 @@
+{
+ "schema": "fp31.validation",
+ "version": 1,
+ "candidate": "4f96ed84003a51c745efa3fafa8491527d93a10c",
+ "suites": [
+  "gateway",
+  "apps",
+  "lease",
+  "sdr"
+ ],
+ "minutes": 120,
+ "profiles": [
+  "auto"
+ ],
+ "expect": {}
+}
