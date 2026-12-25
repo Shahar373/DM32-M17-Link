@@ -14,6 +14,7 @@ import contextlib
 import json
 import os
 import socket
+import stat
 import time
 import urllib.error
 import urllib.parse
@@ -35,6 +36,35 @@ CONFIRM_S = 10.0                # for the gateway to say "held, by you"
 RESTORE_WAIT_S = 60.0           # for the radio to be the gateway's again after resume
 KEPT_CODES = ("stop_unconfirmed", "tx_active", "port_busy", "lease_busy", "no_serial_radio", "stale_lease", "lease_used",
               "gateway_auth", "handover_unsupported")
+PHASE10_LOCK_DIR = "/var/lib/m17link-gateway/run"       # where a Phase 10 gateway locks its serial port
+
+
+def installed_dirs():
+    """Directories another program on this computer locks in, whatever a gateway says about them."""
+    return [PHASE10_LOCK_DIR] if os.name == "posix" else []
+
+
+def _folders(required, optional=()):
+    """The directories that must be locked, once each (C3 rule 3: one that cannot be locked counts as held, so none is
+    ever left out because it cannot be looked into). ``required``: named by the gateway, must be there. ``optional``: known
+    here, left out only when it certainly does not exist."""
+    out, seen = [], set()
+    for d, may_be_absent in [(d, False) for d in required] + [(d, True) for d in optional]:
+        if os.path.realpath(d) in seen:
+            continue
+        try:
+            mode = os.stat(d).st_mode
+        except FileNotFoundError:
+            if may_be_absent:
+                continue
+            raise UpdateError("lock_folder_unusable", f"{d}: it does not exist on this computer", retryable=True)
+        except OSError as e:
+            raise UpdateError("lock_folder_unusable", f"{d}: {type(e).__name__}: {e.strerror}", retryable=True)
+        if not stat.S_ISDIR(mode):
+            raise UpdateError("lock_folder_unusable", f"{d}: it is not a directory", retryable=True)
+        seen.add(os.path.realpath(d))
+        out.append(d)
+    return out
 
 
 class Lease:
@@ -57,28 +87,34 @@ class _Held:
 
     def __init__(self, port, purpose, dirs, generation=0):
         self.held = []
-        try:
-            for d in dirs:
+        for d in dirs:
+            try:
                 ctx = hold_port(port, OWNER, purpose, run_dir=d, generation=generation)
                 ctx.__enter__()
-                self.held.append(ctx)
-        except (devlock.DeviceBusy, OSError) as e:
-            self.drop()
-            raise UpdateError("port_busy", str(e), retryable=True)
+            except devlock.DeviceBusy as e:
+                self.drop()
+                raise UpdateError("port_busy", str(e), retryable=True)
+            except OSError as e:
+                self.drop()
+                raise UpdateError("lock_folder_unusable", f"{d}: {type(e).__name__}: {e.strerror or e}", retryable=True)
+            self.held.append(ctx)
 
     def drop(self):
         while self.held:
-            self.held.pop().__exit__(None, None, None)
+            with contextlib.suppress(OSError):
+                self.held.pop().__exit__(None, None, None)
 
 
 class LocalLease:
     managed = False
 
-    def __init__(self, run_dir=None, extra_dirs=()):
-        self.run_dir, self.extra = run_dir or devlock.default_run_dir(), list(extra_dirs)
+    def __init__(self, run_dir=None, extra_dirs=None):
+        self.run_dir = run_dir or devlock.default_run_dir()
+        self.extra = installed_dirs() if extra_dirs is None else list(extra_dirs)
 
     def acquire(self, port, purpose):
-        held = _Held(port, purpose, [self.run_dir] + self.extra)
+        own = os.path.realpath(self.run_dir)                # its own directory, created when it is not there
+        held = _Held(port, purpose, [self.run_dir] + [d for d in _folders((), self.extra) if os.path.realpath(d) != own])
 
         def release(_resume):
             held.drop()
@@ -197,10 +233,11 @@ def _grant(s):
 class GatewayLease:
     managed = True
 
-    def __init__(self, client, state_dir=None, extra_dirs=(), sleep=time.sleep):
+    def __init__(self, client, state_dir=None, extra_dirs=None, sleep=time.sleep):
         """``state_dir``: where a kept lease is noted, so that a restarted updater can take it up again. Without one
         nothing is noted and a kept lease is never adopted."""
-        self.client, self.extra, self.sleep = client, list(extra_dirs), sleep
+        self.client, self.sleep = client, sleep
+        self.extra = installed_dirs() if extra_dirs is None else list(extra_dirs)
         self.path = os.path.join(state_dir, "gateway-lease.json") if state_dir else ""
 
     def _record(self):
@@ -254,17 +291,12 @@ class GatewayLease:
         self._note(generation=generation)
         problem = _grant(s)
         if problem or not _same_port(port, s.get("port")):
-            back = self._give_back(generation, adopted)
-            raise UpdateError("gateway_bad_answer", f"{problem or 'another port'}; gateway: {back}")
+            self._refuse("gateway_bad_answer", problem or "another port", generation, adopted)
         port = s["port"]
-        # the directories the gateway names, and any configured here; one that is not on this machine has no holder
-        dirs = [s["lock_dir"]]
-        dirs += [d for d in s["extra_lock_dirs"] + self.extra if d not in dirs and os.path.isdir(d)]
         try:
-            held = _Held(port, purpose, dirs, generation)
+            held = _Held(port, purpose, _folders([s["lock_dir"]] + s["extra_lock_dirs"], self.extra), generation)
         except UpdateError as e:
-            back = self._give_back(generation, adopted)
-            raise UpdateError("port_busy", f"{e.detail}; gateway: {back}", retryable=True)
+            self._refuse(e.code, e.detail, generation, adopted)
 
         def confirm():
             self._confirm(generation)
@@ -276,8 +308,15 @@ class GatewayLease:
             confirm()
         except UpdateError as e:
             held.drop()
-            raise UpdateError(e.code, f"{e.detail}; gateway: {self._give_back(generation, adopted)}", retryable=True)
+            self._refuse(e.code, e.detail, generation, adopted)
         return Lease(port, release, confirm)
+
+    def _refuse(self, code, detail, generation, adopted):
+        """The cable was handed over and cannot be used: nothing was opened. Give it back and say what became of it."""
+        back = self._give_back(generation, adopted)
+        error = UpdateError(code, f"{detail}; gateway: {back}", retryable=True)
+        error.gateway = back
+        raise error
 
     def _confirm(self, generation):
         """C3 rule 4: the gateway must see this process holding the port, under this generation."""
@@ -381,12 +420,15 @@ class GatewayLease:
         """The operator gives the cable back after a job that kept it. Only a lease of the updater's."""
         try:
             s = self.client.state()
+            if s["state"] == "gateway":             # the lease is over: restored only if the radio is really there
+                radio, armed = self.client.radio()
+                self._forget()
+                return "restored" if radio in ("connected", "rx") and armed is False else "not_restored"
         except GatewayError:
             return "unknown"
-        if s["state"] == "gateway":
-            self._forget()
-            return "restored"
+        rec = self._record()
+        ours = s["generation"] == rec.get("generation") or s["generation"] == rec.get("pending_after", -2) + 1
         # "held" may be a poll old (the holder just left); the gateway looks again and refuses while somebody has the lock
-        if s.get("owner") != OWNER or s["state"] not in ADOPTABLE + ("held",):
+        if not ours or s.get("owner") != OWNER or s["state"] not in ADOPTABLE + ("held",):
             return "not_restored"
         return self._resume(s["generation"])

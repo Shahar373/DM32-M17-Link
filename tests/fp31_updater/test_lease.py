@@ -3,6 +3,7 @@
 real S4 application is exercised in test_s4_integration.py. HOST."""
 import io
 import json
+import os
 import socket
 import urllib.error
 
@@ -20,6 +21,7 @@ class Model:
 
     def __init__(self, run_dir):
         self.dir, self.state_, self.generation, self.owner, self.faults, self.calls = str(run_dir), "gateway", 4, "gateway", {}, []
+        os.makedirs(self.dir, exist_ok=True)         # the gateway has locked in it: it exists
 
     revision, extra, radio_now = 2, (), ("connected", False)
 
@@ -246,8 +248,8 @@ def test_a_grant_that_does_not_name_everything_is_not_a_grant(m, gl, field):
 def test_every_named_and_configured_directory_is_locked_with_the_generation(m, tmp_path):
     phase10, mine = tmp_path / "phase10", tmp_path / "mine"
     phase10.mkdir(), mine.mkdir()
-    m.extra = (str(phase10), str(tmp_path / "not-on-this-machine"))
-    gl = lease.GatewayLease(m, str(tmp_path / "data"), [str(mine)])
+    m.extra = (str(phase10),)
+    gl = lease.GatewayLease(m, str(tmp_path / "data"), [str(mine), str(tmp_path / "not-on-this-machine")])
     held = gl.acquire(PORT, "x")
     for d in (m.dir, str(phase10), str(mine)):
         assert devlock.holder(devlock.lock_path(d, devlock.key_for(PORT)))["owner"] == "m17link-updater"
