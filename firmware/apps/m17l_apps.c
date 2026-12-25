@@ -418,6 +418,9 @@ static void do_rx(m17l_apps_t *a, const m17l_apps_pkt_t *p, uint32_t now)
         memcpy(d->ack, ack, al);
         d->ack_len = (uint8_t)al;
         d->ack_dst = p->src;
+#if M17L_RCPT_OWNER
+        d->ack_ms = now;
+#endif
     }
 }
 
@@ -427,6 +430,12 @@ static void do_poll(m17l_apps_t *a, uint32_t now)
 {
     m17l_apps_dataonly_t *d = &a->dataonly;
     (void)aplm_rx_expire(&d->rx, now);
+#if M17L_RCPT_OWNER
+    if (d->ack_len != 0 && (uint32_t)(now - d->ack_ms) >= M17L_REL_ACK_HAND_MS) {
+        d->ack_len = 0;                 /* late: the sender asks again (QUERY) */
+        d->acks_dropped++;
+    }
+#endif
     if (d->ack_len == 0 || d->tok != 0u || a->ops.send_packet == NULL || m17l_msgr_reliable_busy(&a->msgr))
         return;
     if (a->ops.posrep_tx_ok != NULL && !a->ops.posrep_tx_ok(a->ops.ctx))
@@ -730,9 +739,32 @@ static void context_look(m17l_apps_t *a)
     (void)m17l_lt_respond(&a->lt, false, false, a_now(a));
 }
 
+#if M17L_RCPT_OWNER
+/* Who answers now, before this poll's packets are looked at. A computer that takes the receipts over ends the radio's own */
+static M17L_NOINLINE void owner_look(m17l_apps_t *a)
+{
+    bool was = a->msgr.host_owner, host = a->ops.host_gateway != NULL && a->ops.host_gateway(a->ops.ctx);
+
+    m17l_msgr_set_host_owner(&a->msgr, host);
+    if (!host || was)
+        return;
+    uint32_t tok = m17l_msgr_acks_end(&a->msgr);
+#if M17L_DATAONLY
+    a->dataonly.ack_len = 0;
+    if (tok == 0u)
+        tok = a->dataonly.tok;
+#endif
+    if (tok != 0u && a->ops.withdraw != NULL)
+        a->ops.withdraw(a->ops.ctx, tok);
+}
+#endif
+
 void m17l_apps_poll(m17l_apps_t *a)
 {
     uint32_t now = a_now(a);
+#if M17L_RCPT_OWNER
+    owner_look(a);
+#endif
 #if M17L_RC23_TX
     a->msgr.set.share_location = false;         /* the RC2.3 sharing state is the only one */
     m17l_apps_posrep_set(a, 0, 0);
@@ -791,7 +823,7 @@ void m17l_apps_poll(m17l_apps_t *a)
         m17l_msgr_voice_tx_start(&a->msgr);
     a->in_voice_tx = vtx;
     uint32_t before = a->msgr.c.tx_voice_sent;
-#if M17L_RELIABLE
+#if M17L_RELIABLE && !M17L_RCPT_OWNER
     m17l_msgr_set_host_owner(&a->msgr, a->ops.host_gateway != NULL && a->ops.host_gateway(a->ops.ctx));
 #endif
 #if M17L_DATAONLY

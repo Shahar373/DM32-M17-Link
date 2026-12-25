@@ -531,9 +531,16 @@ static void test_fallbacks(void)
     run(500);
     N[1].slot_until = 0xFFFFFFFFu;
     run(9000);
+#if M17L_RCPT_OWNER
+    /* FP3.1: it waits, until it is late. Never in a voice transmission; every copy of the message starts the time again */
+    CHECK(N[1].m.rel.ack_dropped == 0 && m17l_msgr_reliable_busy(&N[1].m));
+    run(100000);
+    CHECK(N[1].m.rel.ack_dropped == 1 && N[1].m.rel.ack_fallback == 0 && m17l_vd_tx_queued(&N[1].vtx) == 0 && N[1].sent_acks == 0);
+#else
     CHECK(N[1].m.rel.ack_fallback == 1 && N[1].m.c.tx_acks_queued == 1);   /* once per acknowledgement */
     run(100000);                                          /* the sender's retries ask again: each one falls back too */
     CHECK(N[1].m.rel.ack_fallback == N[1].m.c.tx_acks_queued && N[1].m.rel.ack_fallback <= M17L_REL_MAX_TRIES);
+#endif
     CHECK(!m17l_msgr_reliable_busy(&N[1].m) && N[1].m.n_inbox == 1);
 
     /* a message the radio refuses outright (no callsign) is FAILED, not retried */
@@ -572,6 +579,39 @@ static void test_states_and_image(void)
     run(60000);
     CHECK(tx_texts_from_a() == 0);
 }
+
+#if M17L_RCPT_OWNER
+/* ---- 13b. FP3.1: a receipt is given to the radio within 13 s of the message, or not at all (docs/fp31/s3/ROLE.md) ---- */
+static void test_receipts_in_time(void)
+{
+    for (unsigned last = 0; last < 2; last++) {
+        reset(true);
+        N[0].m.set.attempts = 1;
+        m17l_msgr_send_text(&N[0].m, B_ADDR, "in time?", M17L_VIA_PACKET);
+        while (N[1].m.n_inbox == 0) run(50);
+        uint32_t heard = T;
+        N[1].slot_until = 0xFFFFFFFFu;
+        run(M17L_REL_ACK_HAND_MS - 2500);
+        CHECK(N[1].sent_acks == 0);
+        run(last ? 3000 : 0);
+        N[1].slot_until = 0;
+        run(30000);
+        CHECK(N[1].sent_acks == (last ? 0 : 1) && T > heard);
+    }
+    /* the computer takes the receipts over: what waited is gone, and its end does not bring it back */
+    reset(true);
+    N[0].m.set.attempts = 1;
+    m17l_msgr_send_text(&N[0].m, B_ADDR, "whose?", M17L_VIA_PACKET);
+    while (N[1].m.n_inbox == 0) run(50);
+    CHECK(m17l_msgr_reliable_busy(&N[1].m));
+    m17l_msgr_set_host_owner(&N[1].m, true);
+    CHECK(m17l_msgr_acks_end(&N[1].m) == 0 && !m17l_msgr_reliable_busy(&N[1].m));
+    run(1000);
+    m17l_msgr_set_host_owner(&N[1].m, false);
+    run(30000);
+    CHECK(N[1].sent_acks == 0 && sent0()->state == M17L_MSG_UNKNOWN);
+}
+#endif
 
 #if M17L_REL_POLICY
 /* ---- 15. the owner's repeat policy (RELIABLE_MESSAGING.md section 10) ---- */
@@ -655,6 +695,9 @@ int main(void)
     test_policy();
     test_fallbacks();
     test_states_and_image();
+#if M17L_RCPT_OWNER
+    test_receipts_in_time();
+#endif
 #if M17L_REL_POLICY
     test_repeat_policy();
 #endif

@@ -85,6 +85,11 @@ typedef enum { M17L_VIA_PACKET = 0, M17L_VIA_VOICE = 1, M17L_VIA_HD = 2 } m17l_v
 #define M17L_REL_POLICY 0
 #endif
 #endif
+/* FP3.1 (CONFIG_M17LINK_ROLE_AUTO, docs/fp31/s3/ROLE.md): a receipt belongs to who owns the receipts when it goes out, not only when the
+ * message came. A computer that takes them over ends what waits here, and a receipt that is late is dropped, never kept for a later call */
+#ifndef M17L_RCPT_OWNER
+#define M17L_RCPT_OWNER 0
+#endif
 #define M17L_IS_HD(via) (M17L_HD_TX && (via) == M17L_VIA_HD)     /* false at compile time without it: other images do not change */
 #if M17L_HD_TX
 /* The type byte that hands send_packet a whole HD DATA object (hddata/m17link_hd/objects.py) and no M17 packet. Its token's
@@ -222,12 +227,17 @@ typedef struct {
 #define M17L_REL_EXPIRE_MS 90000u       /* a message that is not on air after this long is EXPIRED */
 #define M17L_REL_ACK_DELAY_MS 400u      /* the peer finished transmitting: give it time to turn round (+0..300 by id) */
 #define M17L_REL_ACKQ 4u                /* acknowledgements waiting to go out (bounded; a retry from the sender asks again) */
+#define M17L_REL_ACK_HAND_MS 13000u     /* M17L_RCPT_OWNER: not given to the radio later than this after the message. The radio waits for a
+                                         * free channel for 5 s at most, and no sender waits longer than 3 x 6 s: 18 s */
 #define M17L_REL_ACK_TRIES 3u           /* packet attempts per acknowledgement, then the voice route */
 typedef struct {
     uint64_t dst;                       /* 0: free */
     uint16_t id;                        /* the message being acknowledged */
     uint8_t result, tries;
     uint32_t due_ms;
+#if M17L_RCPT_OWNER
+    uint32_t heard_ms;                  /* its latest copy came */
+#endif
 } m17l_ack_t;
 typedef struct {
     uint32_t retries, acks_tx, acks_rx, ack_fallback, ack_dropped, dup_reacked, rejected, expired, unknown, deferred,
@@ -342,6 +352,10 @@ bool m17l_msgr_reliable_busy(const m17l_msgr_t *m);
 /* A gateway host is attached (its role, KISS_INTERFACE.md 2.4) and owns the receipts of messages addressed to this
  * station: the radio does not acknowledge them too. Messages the radio's own messenger sends are unaffected */
 void m17l_msgr_set_host_owner(m17l_msgr_t *m, bool owned);
+#if M17L_RCPT_OWNER
+/* The computer took the receipts over: what waits is dropped. Returns the token of one the radio core has, 0: none */
+uint32_t m17l_msgr_acks_end(m17l_msgr_t *m);
+#endif
 #endif
 
 /* ---- receiving (one task: the binding serialises) ---------------------------------------------------------------- */

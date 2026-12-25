@@ -15,8 +15,8 @@ if not two.LIB.exists():
 if not hasattr(ctypes.CDLL(str(two.LIB)), "m17l_ar_op"):
     pytest.skip("this radio has no automatic role: build it with RADIO_PROFILE=m17link-dedicated", allow_module_level=True)
 
-from m17link import kiss  # noqa: E402
-from test_two_radios import DATA, ID, PACKET, A, B, Port, host, m17_packet, pair, pcm  # noqa: E402, F401
+from m17link import gwsession, kiss  # noqa: E402
+from test_two_radios import DATA, ID, PACKET, A, B, Port, apl_text, host, m17_packet, pair, pcm  # noqa: E402, F401
 
 HANDHELD, GATEWAY = 0, 1
 AUTO, ALONE, BY_HAND = 0, 1, 2
@@ -248,3 +248,236 @@ def test_a_packet_asked_for_before_the_cable_goes_lives_a_few_seconds_at_most(pa
         assert a.t - t < 7
     a.run(20)
     assert x.get("tx_calls") <= n + 1 and now(x)[0] == HANDHELD
+
+
+# --- who answers a message, and when it is too late (ROLE.md "Receipts have one sender") -----------------------------------------------------------
+# x is the radio beside the gateway program, y sends to it, z only keeps the channel busy. The clock is the simulation's own.
+
+def three(pair, attempts=1, codec=0):
+    a, x, y, z = pair(n=3, codec=codec)
+    y.attempts(attempts)
+    return a, x, y, z
+
+
+def text_arrives(a, x, y, text="hello"):
+    """y's message has just ended; x has not answered yet (0.4 s at least)."""
+    n = len(x.box(0))
+    y.send(PACKET, A, text)
+    assert a.run(3, until=lambda: len(x.box(0)) > n and not y.on)
+
+
+def outcome(y):
+    return y.box(1)[0]["state"]
+
+
+@pytest.mark.parametrize("held, answers", [(4, 1), (22, 0)])
+def test_a_receipt_waits_for_the_operators_key_and_not_for_long(pair, held, answers):
+    """PTT held with a receipt pending: nothing beside the operator's own call, then the receipt, unless it is late by then."""
+    a, x, y, z = three(pair, codec=1)                                      # 1600: the call that could carry a receipt in it
+    text_arrives(a, x, y)
+    x.ptt(1)
+    a.run(held)
+    assert x.get("tx_calls") == 1 and outcome(y) != "delivered"
+    x.ptt(0)
+    a.run(12)
+    assert x.get("tx_calls") == 1 + answers and (outcome(y) == "delivered") == bool(answers)
+    a.talk(x, pcm(2.0))                                                    # and no later call brings it
+    a.run(3)
+    assert (outcome(y) == "delivered") == bool(answers)
+
+
+def test_no_receipt_while_the_key_is_held_after_the_time_out(pair):
+    """The operator's call is over (time-out timer), the key is still down, the radio is free: the receipt waits for the release."""
+    a, x, y, z = three(pair)
+    x.tot(2)
+    text_arrives(a, x, y)
+    x.ptt(1)
+    a.run(7)
+    assert not x.on and x.get("state") == two.DENIED and x.get("tx_calls") == 1 and outcome(y) != "delivered"
+    x.ptt(0)
+    a.run(5)
+    assert x.get("tx_calls") == 2 and outcome(y) == "delivered"
+
+
+def test_after_the_operators_ptt_the_radio_answers_and_the_computer_cannot(pair):
+    """Ownership from the computer to the radio, across the repeats of one message: shown once, answered once."""
+    a, x, y, z = three(pair, attempts=3)
+    p = Port(a, x)
+    attach(p, 1)
+    p.arm()
+    text_arrives(a, x, y)                                                  # the program's to answer, and it does not
+    a.run(2)
+    assert x.get("tx_calls") == 0
+    a.talk(x, pcm(.6))
+    assert gwsession.parse_record(p.ask(kiss.OP_GET_DEVICE)[-1].args).ack_owner == 0     # it is told, and it still talks
+    assert a.run(9, until=lambda: outcome(y) == "delivered")
+    send(a, p, b"mine too")
+    assert p.status()["last_refusal_code"] == 13
+    a.run(20)
+    assert x.get("tx_calls") == 2 and len(x.box(0)) == 1                   # the operator's call and one receipt
+
+
+def test_a_new_attach_gives_the_receipts_back_to_the_computer(pair):
+    a, x, y, z = three(pair)
+    p = Port(a, x)
+    attach(p, 1)
+    a.talk(x, pcm(.6))
+    text_arrives(a, x, y, "one")
+    a.run(3)
+    assert outcome(y) == "delivered" and x.get("tx_calls") == 2
+    assert attach(p, 1)[0] != "ok"                                         # the old one: still the radio's
+    text_arrives(a, x, y, "two")
+    a.run(3)
+    assert outcome(y) == "delivered" and x.get("tx_calls") == 3
+    text_arrives(a, x, y, "three")
+    assert attach(p, 2)[0] == "ok"                                         # a receipt of the radio's own was pending
+    a.run(10)
+    assert x.get("tx_calls") == 3 and outcome(y) != "delivered"
+
+
+@pytest.mark.parametrize("when", ["queued", "in the radio core", "on the air"])
+def test_a_computer_that_takes_over_ends_the_radios_own_receipt(pair, when):
+    a, x, y, z = three(pair)
+    p = Port(a, x)
+    text_arrives(a, x, y)
+    if when == "in the radio core":
+        z.ptt(1)
+        a.run(1.5)                                                         # given to the radio core, which waits for a free channel
+    elif when == "on the air":
+        assert a.run(3, until=lambda: x.on)
+    p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    a.run(.5)
+    z.ptt(0)
+    a.run(20)
+    sent = when == "on the air"                                            # that one is finished: it was the radio's to give
+    assert x.get("tx_calls") == sent and (outcome(y) == "delivered") == sent
+
+
+@pytest.mark.parametrize("how", ["cable out", "new program"])
+def test_the_radio_answers_after_the_computer_is_gone(pair, how):
+    a, x, y, z = three(pair, attempts=3)
+    p = Port(a, x)
+    attach(p, 1)
+    p.arm()
+    if how == "cable out":
+        p.up = False
+        a.run(8)
+    else:
+        a.talk(x, pcm(.6))
+        p.seq = 100
+        p.ask(kiss.OP_GET_INFO, bytes([0]))                                # it does not say it is a gateway
+    n = x.get("tx_calls")
+    text_arrives(a, x, y)
+    a.run(3)
+    assert x.get("tx_calls") == n + (how != "cable out")                   # 12 s of silence are not over: nobody answers yet
+    a.run(30)
+    assert x.get("tx_calls") == n + 1 and outcome(y) == "delivered" and len(x.box(0)) == 1
+
+
+@pytest.mark.parametrize("why", ["inhibit", "late"])
+def test_a_receipt_that_could_not_go_out_never_comes_later(pair, why):
+    a, x, y, z = three(pair, codec=1)
+    text_arrives(a, x, y)
+    z.ptt(1)
+    a.run(1.5)                                                             # it waits in the radio core
+    if why == "inhibit":
+        x.inhibit(1)
+        a.run(.5)
+        x.key(0)
+        x.inhibit(0)
+    else:
+        a.run(20)
+    z.ptt(0)
+    a.run(10)
+    assert x.get("tx_calls") == 0
+    a.talk(x, pcm(2.0))                                                    # not inside the operator's next call either
+    a.run(5)
+    assert x.get("tx_calls") == 1 and outcome(y) != "delivered"
+
+
+def test_the_computers_waiting_packet_does_not_come_back_with_the_radios_receipt(pair):
+    a, x, y, z = three(pair, attempts=3)
+    p = Port(a, x)
+    attach(p, 1)
+    p.arm()
+    text_arrives(a, x, y)
+    z.ptt(1)
+    a.run(.6)
+    p.ask(kiss.OP_GET_STATUS)
+    m17_packet(p, b"the computer's")
+    a.run(.3)
+    x.ptt(1)
+    a.run(.3)
+    x.ptt(0)
+    z.ptt(0)
+    a.run(1)
+    own = x.get("tx_calls")
+    assert own <= 1                                                        # the operator's, if the busy channel let it out
+    a.run(30)
+    assert x.get("tx_calls") == own + 1 and outcome(y) == "delivered"      # one receipt, and nothing of the computer's
+    assert not any("computer" in m["text"] for m in y.box(0))
+
+
+@pytest.mark.parametrize("where, how, sent", [("core", "nothing", 1), ("core", "computer", 0), ("core", "late", 0),
+                                              ("queue", "nothing", 1), ("queue", "computer", 0), ("queue", "late", 0)])
+def test_the_receipt_of_a_data_only_message_follows_the_same_rules(pair, where, how, sent):
+    """The older transfer over standard M17 (APL): its receipt has one sender too, and is not kept. It waits in the radio core for a free channel,
+    or before that (here: TX inhibit was on when the message came)."""
+    a, x, y, z = three(pair)
+    q = Port(a, y)
+    q.arm()
+    x.inhibit(where == "queue")
+    q.ask(kiss.OP_GET_STATUS)
+    m17_packet(q, apl_text("data only"), dst=A, src=B)
+    assert a.run(4, until=lambda: x.box(0) and not y.on) and x.get("tx_calls") == 0
+    z.ptt(where == "core")
+    a.run(1.5)
+    if how == "computer":
+        Port(a, x).ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    elif how == "late":
+        a.run(16)
+    assert x.get("tx_calls") == 0
+    z.ptt(0)
+    x.key(0)                                                               # only the operator's own key clears it
+    x.inhibit(0)
+    a.run(10)
+    assert x.get("tx_calls") == sent
+
+
+# --- Standalone is for now only ------------------------------------------------------------------------------------------------------------------
+
+def kept(before, policy):
+    """A radio that starts with the settings record `before`; the operator chooses; what is written, and what the next start makes of it."""
+    x = two.Radio(A, flash=before)
+    air = two.Air(x)
+    air.run(5)
+    assert x.get("flash_writes") == 0
+    x.key(0)
+    assert x.policy(policy)
+    air.run(10)
+    writes, record = x.get("flash_writes"), x.flash()
+    again = two.Radio(A, flash=record)
+    air2 = two.Air(again)
+    p = Port(air2, again)
+    air2.run(5)
+    role, now_policy, _ = now(again)
+    assert again.get("tx_calls") == 0 and not p.status()["armed"]          # a restart allows nothing and sends nothing
+    return writes, record, role, now_policy
+
+
+def test_standalone_ends_with_a_restart_and_is_not_written(pair):
+    assert kept(b"", ALONE)[0::2] == (0, HANDHELD) and kept(b"", ALONE)[3] == AUTO
+    writes, by_hand, role, policy = kept(b"", BY_HAND)
+    assert (writes, role, policy) == (1, GATEWAY, BY_HAND)                 # the store works, and Gateway chosen by hand is kept
+    writes, record, role, policy = kept(by_hand, ALONE)                    # ... so leaving it is written, once: it must not come back
+    assert (writes, role, policy) == (1, HANDHELD, AUTO)
+    assert kept(record, ALONE)[0] == 0 and kept(record, AUTO)[0] == 0
+
+
+def test_after_a_restart_automatic_still_needs_the_attach(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    a.run(1)
+    assert now(x)[:2] == (HANDHELD, AUTO)
+    assert attach(p, 1)[0] == "ok" and now(x)[0] == GATEWAY and not p.status()["armed"]

@@ -88,7 +88,7 @@ void m17l_ar_poll(m17l_autorole_t *a, m17l_role_t *r, m17l_port_t *port, const m
 
     a->ptt_seen = env->ptt_events;
     a->ptt_count = (uint16_t)(a->ptt_count + pressed);
-    if (a->hold && (!live(port) || port->tnc.breaks != a->breaks)) a->hold = false;     /* that program is gone, and its permission */
+    if (a->hold && (!m17l_port_session(port) || port->tnc.breaks != a->breaks)) a->hold = false;     /* that program is gone, and its permission */
     if (a->attached) {
         uint8_t why = attach_fault(a, port);
         if (why != M17L_ROLEWHY_NONE) {
