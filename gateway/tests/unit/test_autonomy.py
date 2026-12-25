@@ -353,8 +353,8 @@ async def test_heartbeat_reaches_the_admins(make_cfg):
         gw.autonomy.check()
         assert gw.autonomy.counters["heartbeats"] == 1
         texts = [r["text"] for r in gw.db.all("SELECT body AS text FROM tg_outbox WHERE chat_id=?", (ADMIN,))]
-        assert any("Autonomous session started" in t for t in texts)
-        assert any("h left" in t and "SIMULATION" in t for t in texts)
+        assert any("הסשן האוטונומי התחיל" in t for t in texts)
+        assert any("נותרו" in t and "[סימולציה]" in t for t in texts)
     finally:
         await gw.stop()
 
@@ -375,7 +375,7 @@ async def test_telegram_two_step_start_and_inhibit_for_any_user(make_cfg):
         await flush_all(gw)
         assert gw.autonomy.session is None
         terms = replies(gw, ADMIN)[-1]
-        assert "terms" in terms and "/autonomy confirm" in terms
+        assert "תנאי הסשן" in terms and "/autonomy confirm" in terms
         code = terms.split("/autonomy confirm ")[1].split()[0]
         api.user_says(ADMIN, f"/autonomy confirm {code} GW1XXX")       # wrong callsign: consumed, refused
         await pump(gw)
@@ -394,7 +394,7 @@ async def test_telegram_two_step_start_and_inhibit_for_any_user(make_cfg):
         await flush_all(gw)
         assert gw.gate.inhibited is True and gw.autonomy.session is None
         assert _ended(gw)["end_reason"] == "inhibited"
-        assert any("ACTIVE" in r for r in replies(gw, USER))
+        assert any("סשן אוטונומי פעיל" in r for r in replies(gw, USER))
         api.user_says(ADMIN, "/uninhibit")
         await pump(gw)
         assert gw.gate.inhibited is False and gw.gate.autonomous is False   # cleared, still disarmed

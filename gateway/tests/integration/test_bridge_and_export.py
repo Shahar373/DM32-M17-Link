@@ -36,7 +36,7 @@ def make(make_cfg):
 
 
 def said(api, chat=5001):
-    return [s.get("text") or s.get("caption") or "" for s in api.to(chat)]
+    return [(s.get("text") or s.get("caption") or "").replace("\u2066", "").replace("\u2069", "") for s in api.to(chat)]
 
 
 def user():
@@ -64,11 +64,11 @@ def test_a_file_from_telegram_to_the_radio(make):
     gw, app, api = make(route={"forward_files": True}, hddata={"enabled": True, "partner": "N0HD", "speed": 0, "telegram": True})
     with TestClient(app) as c:
         api.user_file(user(), "מפה.txt", b"abc" * 100, chat_id=5001)
-        wait_until(lambda: any("whole file" in t for t in said(api)), what="the outcome", timeout=20)
+        wait_until(lambda: any("את הקובץ כולו" in t for t in said(api)), what="the outcome", timeout=20)
         t = c.get("/api/v1/hddata").json()["transfers"]
         assert len(t) == 1 and t[0]["state"] == "DELIVERED" and t[0]["peer"] == "N0HD"
         api.user_file(user(), "big", b"x" * (gw.cfg.hddata.max_file_bytes + 1), chat_id=5001)
-        wait_until(lambda: any("larger than" in t for t in said(api)), what="the refusal", timeout=10)
+        wait_until(lambda: any("גדול מ-" in t for t in said(api)), what="the refusal", timeout=10)
         assert len(c.get("/api/v1/hddata").json()["transfers"]) == 1
 
 
@@ -76,7 +76,7 @@ def test_files_are_refused_by_default(make):
     gw, app, api = make("nofiles")
     with TestClient(app):
         api.user_file(user(), "a.txt", b"abc", chat_id=5001)
-        wait_until(lambda: any("not sent to the radio" in t for t in said(api)), what="the refusal", timeout=10)
+        wait_until(lambda: any("אינם נשלחים לרדיו" in t for t in said(api)), what="the refusal", timeout=10)
 
 
 def test_voice_refused_by_the_chat_goes_as_a_file(make):
@@ -100,7 +100,7 @@ def test_a_chat_writes_only_where_it_may(make):
     with TestClient(app) as c:
         for text in ("/send @ALL hello", "/send N0OTHER hello", "/send 4X1ABC allowed"):
             api.user_says(user(), text, chat_id=5001)
-        wait_until(lambda: any("Queued for 4X1ABC" in t for t in said(api)), what="the allowed one", timeout=10)
+        wait_until(lambda: any("בתור ל-4X1ABC" in t for t in said(api)), what="the allowed one", timeout=10)
         assert [m["station_id"] for m in c.get("/api/v1/messages").json()] == ["4X1ABC"] and gw.telegram.counters["send_not_permitted"] == 2
 
 
@@ -119,7 +119,7 @@ def test_telemetry_summaries_are_rare_and_have_no_position(make):
     with TestClient(app) as c:
         for pct in (80, 79, 78):
             assert gw.rc23.ingest(dt1(gw, battery_pct=pct, battery_mv=7900))["accepted"], gw.rc23.stats()
-        wait_until(lambda: any("battery 80%" in t for t in said(api)), what="the summary", timeout=10)
+        wait_until(lambda: any("סוללה 80%" in t for t in said(api)), what="the summary", timeout=10)
         time.sleep(1)
         assert sum("🔋" in t for t in said(api)) == 1
         # a station that never had a position is shown with its battery

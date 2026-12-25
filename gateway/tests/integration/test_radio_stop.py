@@ -578,13 +578,13 @@ async def test_telegram_says_what_the_radio_said_and_follows_up(make_cfg):
         async def said():
             await r.gw.telegram.flush()
             return str(r.api.to(7)[-1])
-        assert "The radio confirmed that it is disarmed" in await command("/disarm")
+        assert "הרדיו אישר שהוא לא דרוך" in await command("/disarm")
         r.mute = {K.OP_TX_DISARM}
-        assert "NOT confirmed by the radio" in (t := await command("/inhibit")) and "TX INHIBITED" in t and "לא אישר" in t
+        assert "הרדיו לא אישר" in (t := await command("/inhibit")) and "השידור נחסם" in t
         r.mute.clear()
         await r.stopped(12)
         await asyncio.sleep(.1)
-        assert "The radio confirmed" in await said()
+        assert "הרדיו אישר" in await said()
 
 
 def test_the_end_of_an_autonomous_session_closes_the_gate_and_says_why(make_cfg):

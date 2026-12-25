@@ -30,6 +30,7 @@ try {
   for (const [name, url] of PAGES) for (const lang of ['he', 'en']) { shots.push([name, url, lang, false]); if (PHONE.has(name)) shots.push([name, url, lang, true]); }
   const one = async ([name, url, lang, phone]) => {
     const ctx = await browser.newContext(phone ? { ...devices['Pixel 7'] } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.level')) localStorage.setItem('m17gw.level', 'advanced'); });
     await ctx.addInitScript((l) => { localStorage.setItem('m17gw.lang', l); localStorage.setItem('m17gw.theme', 'dark'); }, lang);
     const p = await ctx.newPage();
     p.on('pageerror', (e) => problems.push(`${url} ${lang}: ${e}`));

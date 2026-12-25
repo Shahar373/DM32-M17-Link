@@ -17,7 +17,9 @@ export interface FeatureRoute {
   path: string;
   component: ComponentType | LazyExoticComponent<ComponentType>;
 }
-export interface FeatureNav { to: string; icon: IconName; label: string; simOnly?: boolean }
+export interface FeatureNav { to: string; icon: IconName; label: string; simOnly?: boolean;
+  /** Also in the normal (operator) view. Without it the entry is engineering and shows in the advanced view only. */
+  normal?: boolean }
 
 export interface FeatureModule {
   /** Lower case, unique; also the folder's name. */

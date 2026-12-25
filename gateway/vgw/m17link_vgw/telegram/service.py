@@ -32,14 +32,12 @@ from ..config import Config, TelegramRoute
 from ..core.stopwords import stop_words
 from ..events import EventBus
 from ..storage import Database, new_id
+from . import he
+from .he import ltr
 from .transport import TelegramError, Transport
 
 QUEUED, SENDING, SENT, FAILED, UNCERTAIN, EXPIRED = "QUEUED", "SENDING", "SENT", "FAILED", "UNCERTAIN", "EXPIRED"
 OUTBOX_TTL_S = 6 * 3600
-
-
-def _he(s: str) -> bool:
-    return any("\u0590" <= c <= "\u05ff" for c in s)
 
 
 class RateLimiter:
@@ -205,7 +203,7 @@ class TelegramService:
         ok = r is None or not r.send_stations or station.strip().upper() in [s.strip().upper() for s in r.send_stations]
         if not ok:
             self.counters["send_not_permitted"] += 1
-            self.enqueue(chat, "text", f"This chat may not write to {station[:12]}. / אין לצ'אט הזה הרשאה לכתוב לתחנה הזו.")
+            self.enqueue(chat, "text", f"אין לצ'אט הזה הרשאה לכתוב לתחנה {ltr(station[:12])}.")
         return ok
 
     def chats_for_station(self, station: str, what: str) -> list[int]:
@@ -245,8 +243,7 @@ class TelegramService:
         if self._age(msg) <= limit:
             return False
         self.counters["too_old"] += 1
-        self.enqueue(chat, "text", "Not done: this waited while the gateway was away. Send it again if it still holds. / "
-                                   "לא בוצע: ההודעה חיכתה בזמן שהשער לא היה זמין. אם היא עדיין רלוונטית, שלחו שוב.", reply_to=msg.get("message_id"))
+        self.enqueue(chat, "text", "לא בוצע: ההודעה חיכתה בזמן שהשער לא היה זמין. אם היא עדיין רלוונטית, שלחו שוב.", reply_to=msg.get("message_id"))
         return True
 
     async def handle_update(self, u: dict) -> None:
@@ -262,11 +259,11 @@ class TelegramService:
                                      "message": f"update from an unauthorized Telegram user ({uid})"})
             if uid not in self._refused_once and chat:
                 self._refused_once.add(uid)
-                self.enqueue(chat, "text", "Not authorized. / אין הרשאה.")
+                self.enqueue(chat, "text", "אין הרשאה.")
             return
         if not self.rate.allow(uid):
             self.counters["rate_limited"] += 1
-            self.enqueue(chat, "text", "Too many messages, wait a minute. / יותר מדי הודעות, המתינו דקה.")
+            self.enqueue(chat, "text", "יותר מדי הודעות, המתינו דקה.")
             return
         text = (msg.get("text") or "").strip()
         key = f"tg:{u['update_id']}"
@@ -288,8 +285,7 @@ class TelegramService:
         if station is None:
             station = self.default_station(chat)
         if not station:
-            self.enqueue(chat, "text", "No default station for this chat. Use /send CALL text.\n"
-                                       "אין תחנת ברירת מחדל לצ'אט הזה. השתמשו ב-/send CALL טקסט.")
+            self.enqueue(chat, "text", f"אין תחנת ברירת מחדל לצ'אט הזה. השתמשו בפקודה:\n{ltr('/send CALL text')}")
             return
         self._to_radio(station, text, name, chat, msg, key)
 
@@ -301,10 +297,10 @@ class TelegramService:
             m = self.gw.messages.create(station, text, origin="telegram", author=f"tg:{name}", idempotency_key=key, asked_at=msg.get("date"),
                                         tg_chat_id=chat, tg_message_id=msg.get("message_id"))
         except MessageError as e:
-            self.enqueue(chat, "text", f"Not queued: {e.detail}")
+            self.enqueue(chat, "text", f"ההודעה לא נכנסה לתור: {he.why(e.code)}")
             return
         self.counters["to_radio"] += 1
-        self.enqueue(chat, "text", f"Queued for {m['station_id']} ({m['state']}). / בתור ל-{m['station_id']}.",
+        self.enqueue(chat, "text", f"בתור ל-{ltr(m['station_id'])}.",
                      reply_to=msg.get("message_id"))
 
     async def _voice(self, msg, uid, name, chat, key) -> None:
@@ -313,16 +309,15 @@ class TelegramService:
         r = self.route_for(chat)
         station = self.default_station(chat)
         if not station:
-            self.enqueue(chat, "text", "No default station for voice in this chat.")
+            self.enqueue(chat, "text", "אין תחנת ברירת מחדל להודעות קוליות בצ'אט הזה.")
             return
         if r and not r.forward_voice:
-            self.enqueue(chat, "text", "Voice is disabled for this chat.")
+            self.enqueue(chat, "text", "הודעות קוליות כבויות בצ'אט הזה.")
             return
         if not self._may_write(chat, station):
             return
         if (v.get("duration") or 0) > self.cfg.voice.max_seconds:
-            self.enqueue(chat, "text", f"Voice longer than {self.cfg.voice.max_seconds:g} s is not sent. / "
-                                       f"הקלטה ארוכה מ-{self.cfg.voice.max_seconds:g} שניות לא נשלחת.")
+            self.enqueue(chat, "text", f"הקלטה ארוכה מ-{self.cfg.voice.max_seconds:g} שניות לא נשלחת.")
             return
         if self.db.kv_get(f"tgvoice:{key}") or self._too_old(msg, chat, self.CONTENT_S):
             return
@@ -331,11 +326,11 @@ class TelegramService:
             vm = self.gw.voice.create(station, data, origin="telegram", author=f"tg:{name}", tg_chat_id=chat,
                                       tg_message_id=msg.get("message_id"))
         except (TelegramError, MessageError) as e:
-            self.enqueue(chat, "text", f"Voice not queued: {getattr(e, 'detail', None) or e}")
+            self.enqueue(chat, "text", f"ההקלטה לא נכנסה לתור: {he.why(getattr(e, 'code', 'telegram_download'))}")
             return
         self.db.kv_set(f"tgvoice:{key}", vm["id"])
         self.counters["voice_to_radio"] += 1
-        self.enqueue(chat, "text", f"Voice queued for {station} ({vm['duration_s']} s).", reply_to=msg.get("message_id"))
+        self.enqueue(chat, "text", f"ההקלטה בתור ל-{ltr(station)} ({vm['duration_s']} שניות).", reply_to=msg.get("message_id"))
 
     async def _file(self, msg, name, chat, key) -> None:
         """A file from Telegram goes out as one HD DATA object, when the route and the radio allow it. Otherwise the sender is told why."""
@@ -343,31 +338,31 @@ class TelegramService:
         hd, r, d = self.gw.hddata, self.route_for(chat), msg.get("document")
         say = lambda t: self.enqueue(chat, "text", t, reply_to=msg.get("message_id"))  # noqa: E731
         if not (self.cfg.hddata.enabled and self.cfg.hddata.telegram and r and r.forward_files):
-            say("Files are not sent to the radio from this chat. / קבצים אינם נשלחים לרדיו מהצ'אט הזה.")
+            say("קבצים אינם נשלחים לרדיו מהצ'אט הזה.")
             return
         if d is None:
-            say("Send it as a file (document). / שלחו כקובץ (מסמך).")
+            say("שלחו כקובץ (מסמך).")
             return
         station = self.default_station(chat)
         if not station:
-            say("No default station for this chat. / אין תחנת ברירת מחדל לצ'אט הזה.")
+            say("אין תחנת ברירת מחדל לצ'אט הזה.")
             return
         if not self._may_write(chat, station) or self.db.kv_get(f"tgfile:{key}") or self._too_old(msg, chat, self.CONTENT_S):
             return
         limit = self.cfg.hddata.max_file_bytes
         if int(d.get("file_size") or 0) > limit:
-            say(f"The file is larger than {limit} bytes. / הקובץ גדול מ-{limit} בתים.")
+            say(f"הקובץ גדול מ-{limit} בתים.")
             return
         try:
             data = await self.api.download_file(d["file_id"], limit)
             t = await asyncio.to_thread(hd.send, "file", None, station, name=str(d.get("file_name") or "file")[:100], content=data)
         except (TelegramError, MessageError) as e:
-            say(f"File not queued: {getattr(e, 'detail', None) or e}")
+            say(f"הקובץ לא נכנס לתור: {he.why(getattr(e, 'code', 'telegram_download'))}")
             return
         self.db.kv_set(f"tgfile:{key}", t["id"])
         self.db.kv_set(f"hdtg:{t['id']}", [chat, msg.get("message_id"), station])
         self.counters["file_to_radio"] += 1
-        say(f"File queued for {station} ({t['bytes']} bytes, HD DATA). / הקובץ בתור ל-{station}.")
+        say(f"הקובץ בתור ל-{ltr(station)} ({t['bytes']} בתים, {ltr('HD DATA')}).")
 
     def _station_for_reply(self, chat: int, tg_mid: int) -> str | None:
         r = self.db.one("SELECT ref FROM tg_outbox WHERE chat_id=? AND tg_message_id=?", (chat, tg_mid))
@@ -380,50 +375,51 @@ class TelegramService:
         cmd, _, arg = text.partition(" ")
         cmd = cmd.split("@")[0].lower()
         arg = arg.strip()
-        he = _he(arg) or (msg.get("from") or {}).get("language_code") == "he"
         self.counters[f"cmd{cmd}"] += 1
         g = self.gw
         if cmd in ("/start", "/help"):
-            self.enqueue(chat, "text", HELP_HE if he else HELP_EN)
+            self.enqueue(chat, "text", HELP)
         elif cmd == "/status":
             s = g.status()
-            lines = [f"{self.cfg.gateway.name} ({self.cfg.gateway.callsign})",
-                     f"Radio: {s['radio']['backend']} {s['radio']['state']}"
-                     + (" [SIMULATED]" if s["radio"]["simulated"] else ""),
-                     f"TX: {'armed' if s['radio']['tx']['armed'] else 'not armed'}"
-                     + (" INHIBITED" if s['radio']['tx']['inhibited'] else ""),
-                     f"Internet: {s['internet']}", f"Queue: {s['queue']['messages']} text, {s['queue']['voice']} voice",
-                     f"Stations active: {s['stations_active']}"]
+            tx = s["radio"]["tx"]
+            refused = "" if s["radio"]["tx_check"]["allowed"] else f" ({he.why(s['radio']['tx_check']['reason'])})"
+            lines = [f"{ltr(self.cfg.gateway.name)} ({ltr(self.cfg.gateway.callsign)})",
+                     f"רדיו: {he.radio_state(s['radio']['state'])}" + (" [סימולציה]" if s["radio"]["simulated"] else ""),
+                     f"שידור: {'דרוך' if tx['armed'] else 'לא דרוך'}{refused}",
+                     f"אינטרנט: {he.INTERNET.get(s['internet'], s['internet'])}",
+                     f"בתור: {s['queue']['messages']} טקסט, {s['queue']['voice']} קול",
+                     f"תחנות פעילות: {s['stations_active']}"]
             if s["alerts"]:
-                lines.append("Alerts: " + "; ".join(a["text"] for a in s["alerts"][:5]))
+                lines.append("התראות: " + "; ".join(he.alert(a["code"]) for a in s["alerts"][:5]))
             self.enqueue(chat, "text", "\n".join(lines))
         elif cmd == "/stations":
             rows = g.location.all_current(hd=False)
             if not rows:
-                self.enqueue(chat, "text", "No stations heard yet.")
+                self.enqueue(chat, "text", "עוד לא נשמעה אף תחנה.")
                 return
             out = []
             for r in rows[:20]:
                 p = r["position"]
-                age = f"{int(time.time() - r['last_seen'])} s ago" if r["last_seen"] else "never"
+                age = f"לפני {int(time.time() - r['last_seen'])} שניות" if r["last_seen"] else "אף פעם"
                 shared = self._shares_location(r["station_id"], chat)
-                pos = "not shared" if not shared else f"{r['status']}" + (f", {p['distance_m'] / 1000:.1f} km" if p and p.get("distance_m") else "")
-                out.append(f"{r['callsign']}: heard {age}; position {pos}")
+                distance = f"{p['distance_m'] / 1000:.1f} km" if p and p.get("distance_m") else ""
+                pos = "לא משותף" if not shared else he.POSITION.get(r["status"], r["status"]) + (
+                    f", {ltr(distance)}" if distance else "")
+                out.append(f"{ltr(r['callsign'])}: נשמעה {age}; מיקום {pos}")
             self.enqueue(chat, "text", "\n".join(out))
         elif cmd == "/location":
             await self._cmd_location(chat, arg)
         elif cmd == "/map":
-            url = self.cfg.server.host
-            self.enqueue(chat, "text", f"Map: open the gateway web application (http://{url}:{self.cfg.server.port}/map)"
-                                       " over Tailscale.")
+            url = f"http://{self.cfg.server.host}:{self.cfg.server.port}/map"
+            self.enqueue(chat, "text", f"מפה: פתחו את אתר השער דרך Tailscale\n{ltr(url)}")
         elif cmd == "/battery":
             rows = [s for s in g.stations.list() if s.get("battery_pct") is not None]
-            self.enqueue(chat, "text", "\n".join(f"{s['callsign']}: {s['battery_pct']:.0f}%" for s in rows)
-                         or "No battery reports.")
+            self.enqueue(chat, "text", "\n".join(f"{ltr(s['callsign'])}: {s['battery_pct']:.0f}%" for s in rows)
+                         or "אין דיווחי סוללה.")
         elif cmd == "/send":
             call, _, body = arg.partition(" ")
             if not call or not body.strip():
-                self.enqueue(chat, "text", "Usage: /send CALL text")
+                self.enqueue(chat, "text", f"שימוש: {ltr('/send CALL text')}")
                 return
             self._to_radio(call, body, name, chat, msg, key)
         elif cmd in ("/arm", "/disarm") and role == "admin":
@@ -431,27 +427,28 @@ class TelegramService:
                 return
             if cmd == "/arm":
                 d = g.arm_tx(f"tg:{name}")
-                self.enqueue(chat, "text", "TX armed." if d.allowed else f"Not armed: {d.detail}")
+                self.enqueue(chat, "text", "השידור דרוך." if d.allowed else f"לא נדרך: {he.why(d.reason)}")
             else:
                 g.disarm_tx(f"tg:{name}")
-                self.enqueue(chat, "text", "\n".join(["TX disarmed.", *filter(None, stop_words(await g.stop_report()))]))
+                self.enqueue(chat, "text", "\n".join(filter(None, ["השידור לא דרוך.", stop_words(await g.stop_report())[1]])))
         elif cmd == "/inhibit":
             # stopping is always allowed to any allowed user (G16); clearing the inhibit is admin only
             g.autonomy.emergency_stop(f"tg:{name}", source="telegram")
-            self.enqueue(chat, "text", "\n".join(["TX INHIBITED. The Gateway transmits nothing until an administrator clears it "
-                                                  "(/uninhibit). / השידור נחסם.", *filter(None, stop_words(await g.stop_report()))]))
+            self.enqueue(chat, "text", "\n".join(filter(None, [
+                f"השידור נחסם. השער לא משדר דבר עד שמנהל מבטל את החסימה ({ltr('/uninhibit')}).",
+                stop_words(await g.stop_report())[1]])))
         elif cmd == "/uninhibit" and role == "admin":
             if self._too_old(msg, chat, self.COMMAND_S):
                 return
             g.set_inhibit(False, f"tg:{name}")
-            self.enqueue(chat, "text", "TX inhibit cleared. TX is still disarmed. / חסימת השידור הוסרה.")
+            self.enqueue(chat, "text", "חסימת השידור הוסרה. השידור עדיין לא דרוך.")
         elif cmd == "/autonomy":
             if arg.split(" ")[0].lower() not in ("start", "confirm") or not self._too_old(msg, chat, self.COMMAND_S):
                 self._cmd_autonomy(arg, name, role, chat)
-                if arg.split(" ")[0].lower() == "stop" and any(w := stop_words(await g.stop_report())):
-                    self.enqueue(chat, "text", "\n".join(w))
+                if arg.split(" ")[0].lower() == "stop" and (w := stop_words(await g.stop_report())[1]):
+                    self.enqueue(chat, "text", w)
         else:
-            self.enqueue(chat, "text", "Unknown command. /help")
+            self.enqueue(chat, "text", f"פקודה לא מוכרת. {ltr('/help')}")
 
     def _cmd_autonomy(self, arg: str, name: str, role: str, chat: int) -> None:
         """/autonomy status | stop (any allowed user) | start HOURS, then confirm CODE CALLSIGN (admins). Two steps:
@@ -464,61 +461,61 @@ class TelegramService:
             st = am.status()
             if st["active"]:
                 x = st["session"]
-                txt = (f"Autonomous session ACTIVE{' [SIMULATION]' if st['simulated'] else ''}: "
-                       f"{x['remaining_s'] / 3600:.1f} h left, {x['tx']} TX, {x['airtime_s']:.0f} s on air, by "
-                       f"{x['by']}. Stop: /autonomy stop or /inhibit")
+                txt = (f"סשן אוטונומי פעיל{' [סימולציה]' if st['simulated'] else ''}: נותרו {x['remaining_s'] / 3600:.1f} שעות, "
+                       f"{x['tx']} שידורים, {x['airtime_s']:.0f} שניות באוויר. עצירה: {ltr('/autonomy stop')} או {ltr('/inhibit')}")
             else:
-                txt = "No autonomous session. " + ("Available to administrators." if st["available"]
-                                                   else f"Not available: {st['unavailable_detail']}")
+                txt = "אין סשן אוטונומי. " + ("זמין למנהלים." if st["available"]
+                                               else f"לא זמין: {he.why(am.available().reason)}")
             self.enqueue(chat, "text", txt)
         elif sub == "stop":
             r = am.stop("stopped", by=f"tg:{name}")
-            self.enqueue(chat, "text", "Autonomous session stopped; TX disarmed." if r else
-                         "No autonomous session was running. TX disarmed.")
+            self.enqueue(chat, "text", "הסשן האוטונומי נעצר; השידור לא דרוך." if r else
+                         "לא רץ סשן אוטונומי. השידור לא דרוך.")
         elif sub == "start" and role == "admin":
             try:
                 hours = float(rest.strip())
             except ValueError:
-                self.enqueue(chat, "text", "Usage: /autonomy start HOURS")
+                self.enqueue(chat, "text", f"שימוש: {ltr('/autonomy start HOURS')}")
                 return
             av = am.available()
             if not av.allowed:
-                self.enqueue(chat, "text", f"Not available: {av.detail}")
+                self.enqueue(chat, "text", f"לא זמין: {he.why(av.reason)}")
                 return
             t = am.terms()
             code = t["digest"][:6]
             self._autonomy_pending[chat] = (hours, code, time.monotonic())
             self.enqueue(chat, "text",
-                         f"Autonomous session terms{' [SIMULATION]' if t['simulated'] else ''}:\n"
-                         f"callsign {t['callsign']}, {t['frequency_hz'] / 1e6:.4f} MHz, backend {t['backend']}\n"
-                         f"duration {hours:g} h (max {t['max_session_h']:g} h)\n"
-                         f"budgets {t['max_tx_per_hour']} TX / {t['max_airtime_s_per_hour']:g} s per hour, "
-                         f"{t['max_airtime_s_per_session']:g} s per session, voice {t['max_voice_per_hour']}/h "
-                         f"{'(admins only)' if t['voice_admin_only'] else ''}\n"
-                         f"ends on: radio down {t['radio_down_s']:g} s, {t['max_consecutive_tx_failures']} failures, "
-                         f"stuck TX, inhibit, restart, {t['max_temp_c']:g} °C\n"
-                         f"To start, within 2 minutes: /autonomy confirm {code} {t['callsign']}")
+                         f"תנאי הסשן האוטונומי{' [סימולציה]' if t['simulated'] else ''}:\n"
+                         f"אות קריאה {ltr(t['callsign'])}, {ltr(format(t['frequency_hz'] / 1e6, '.4f') + ' MHz')}, {ltr(t['backend'])}\n"
+                         f"משך {hours:g} שעות (מקסימום {t['max_session_h']:g})\n"
+                         f"מכסה לשעה: {t['max_tx_per_hour']} שידורים / {t['max_airtime_s_per_hour']:g} שניות; "
+                         f"{t['max_airtime_s_per_session']:g} שניות לסשן; קול {t['max_voice_per_hour']} לשעה"
+                         f"{' (מנהלים בלבד)' if t['voice_admin_only'] else ''}\n"
+                         f"מסתיים כאשר: הרדיו לא זמין {t['radio_down_s']:g} שניות, {t['max_consecutive_tx_failures']} כשלים, "
+                         f"שידור תקוע, חסימה, הפעלה מחדש, {t['max_temp_c']:g} °C\n"
+                         f"להתחלה, בתוך 2 דקות:\n{ltr('/autonomy confirm ' + str(code) + ' ' + t['callsign'])}")
         elif sub == "confirm" and role == "admin":
             parts = rest.split()
             p = self._autonomy_pending.pop(chat, None)
+            again = ltr("/autonomy start HOURS")
             if not p or len(parts) != 2 or time.monotonic() - p[2] > 120 or parts[0] != p[1]:
-                self.enqueue(chat, "text", "No matching request (or it is older than 2 minutes). /autonomy start HOURS")
+                self.enqueue(chat, "text", f"אין בקשה תואמת (או שהיא בת יותר מ-2 דקות). {again}")
                 return
             t = am.terms()
             if not t["digest"].startswith(parts[0]):
-                self.enqueue(chat, "text", "The terms changed since they were shown. /autonomy start HOURS")
+                self.enqueue(chat, "text", f"התנאים השתנו מאז שהוצגו. {again}")
                 return
             try:
                 st = am.start(hours=p[0], by=f"tg:{name}", terms_digest=t["digest"], confirm=parts[1],
                               source="telegram")
             except AutonomyError as e:
-                self.enqueue(chat, "text", f"Not started: {e.message}")
+                self.enqueue(chat, "text", f"לא התחיל: {he.why(e.code)}")
                 return
-            self.enqueue(chat, "text", f"Autonomous session started for {st['session']['hours']:g} h. "
-                                       "Stop: /autonomy stop or /inhibit")
+            self.enqueue(chat, "text", f"הסשן האוטונומי התחיל ל-{st['session']['hours']:g} שעות. "
+                                       f"עצירה: {ltr('/autonomy stop')} או {ltr('/inhibit')}")
         else:
-            self.enqueue(chat, "text", "Usage: /autonomy status | stop" + (" | start HOURS" if role == "admin"
-                                                                         else ""))
+            usage = "/autonomy status | stop" + (" | start HOURS" if role == "admin" else "")
+            self.enqueue(chat, "text", f"שימוש: {ltr(usage)}")
 
     def _shares_location(self, sid: str, chat: int) -> bool:
         """May this chat be told anything about where the station is? One answer for every command."""
@@ -530,15 +527,15 @@ class TelegramService:
         loc = self.gw.location
         rows = [r for r in loc.all_current(hd=False) if not arg or r["callsign"] == arg.upper()]
         if not rows:
-            self.enqueue(chat, "text", "No such station.")
+            self.enqueue(chat, "text", "אין תחנה כזו.")
             return
         r = rows[0]
         if not self._shares_location(r["station_id"], chat):
-            self.enqueue(chat, "text", "Location sharing is disabled. / שיתוף מיקום כבוי.")
+            self.enqueue(chat, "text", "שיתוף מיקום כבוי.")
             return
         p = r["position"]
         if not p:
-            self.enqueue(chat, "text", f"{r['callsign']}: no position. / אין מיקום.")
+            self.enqueue(chat, "text", f"{ltr(r['callsign'])}: אין מיקום.")
             return
         # a position answer is only worth sending while it is still about now: it expires with the fix's freshness
         # window, and a newer answer for the same chat and station replaces one still waiting (Internet down)
@@ -546,10 +543,9 @@ class TelegramService:
         self.db.execute("UPDATE tg_outbox SET state=?, updated_at=?, error='superseded by a newer position' "
                         "WHERE chat_id=? AND kind='location' AND ref=? AND state=?",
                         (EXPIRED, time.time(), chat, r["station_id"], QUEUED))
-        self.enqueue(chat, "text", f"{r['callsign']}: {p['status'].upper()}, " + ("fix age unknown" if p["age_s"] is None else
-                                                                                 f"fix {'at least ' if p['age_at_least'] else ''}{int(p['age_s'])} s old")
-                                   + (" (fix time not sent by the radio; age from reception)" if not p["fix_known"]
-                                      else ""), ttl_s=ttl)
+        age = "גיל המיקום לא ידוע" if p["age_s"] is None else f"המיקום בן {'לפחות ' if p['age_at_least'] else ''}{int(p['age_s'])} שניות"
+        note = "" if p["fix_known"] else " (הרדיו לא שלח את זמן המדידה; הגיל לפי זמן הקליטה)"
+        self.enqueue(chat, "text", f"{ltr(r['callsign'])}: מיקום {he.POSITION.get(p['status'], p['status'])}, {age}{note}", ttl_s=ttl)
         self.enqueue(chat, "location", json.dumps({"lat": p["lat"], "lon": p["lon"]}), ref=r["station_id"],
                      ttl_s=ttl)
 
@@ -602,15 +598,15 @@ class TelegramService:
 
     def hd_outcome(self, t: dict) -> None:
         """What became of a file that somebody sent from Telegram."""
-        words = {"DELIVERED": "the station confirmed the whole file / התחנה אישרה את הקובץ כולו", "REJECTED": "refused by the station / נדחה",
-                 "UNKNOWN": "outcome unknown; not sent again / מצב המסירה לא ידוע", "INTERRUPTED": "interrupted; not sent again / נקטע",
-                 "CANCELLED": "cancelled / בוטל"}
+        words = {"DELIVERED": "התחנה אישרה את הקובץ כולו", "REJECTED": "התחנה דחתה את הקובץ",
+                 "UNKNOWN": "מצב המסירה לא ידוע; לא יישלח שוב", "INTERRUPTED": "ההעברה נקטעה; לא תישלח שוב",
+                 "CANCELLED": "בוטל"}
         w = words.get(t.get("state"))
         k = f"hdtg:{t.get('id')}"
         to = self.db.kv_get(k) if w else None
         if to:
             self.db.kv_set(k, None)
-            self._soon(lambda: self.enqueue(to[0], "text", f"{to[2]}: {w}", reply_to=to[1]))
+            self._soon(lambda: self.enqueue(to[0], "text", f"{ltr(to[2])}: {w}", reply_to=to[1]))
 
     def forward_telemetry(self, src: str, f: dict, simulated: bool, path: str) -> None:
         """A short summary of a station's own report. No coordinates, ever."""
@@ -618,9 +614,9 @@ class TelegramService:
         if (st and not st["allow_telegram"]) or self._rx_blocked({"station_id": src, "simulated": simulated,
                                                                   "evidence": {"path": "rsp1b"} if path == "sdr" else {}}):
             return
-        parts = [f"battery {f['battery_pct']}%" if f.get("battery_pct") is not None else "",
-                 f"{f['battery_mv'] / 1000:.2f} V" if f.get("battery_mv") else "", "charging" if f.get("charging") else "",
-                 f"GPS {f['gps']}" if f.get("gps") else "", f"up {f['uptime_s'] // 3600} h" if f.get("uptime_s") else ""]
+        parts = [f"סוללה {f['battery_pct']}%" if f.get("battery_pct") is not None else "",
+                 ltr(f"{f['battery_mv'] / 1000:.2f} V") if f.get("battery_mv") else "", "בטעינה" if f.get("charging") else "",
+                 f"GPS {ltr(f['gps'])}" if f.get("gps") else "", f"פועל {f['uptime_s'] // 3600} שעות" if f.get("uptime_s") else ""]
         text = ", ".join(p for p in parts if p)
         for chat in self.chats_for_station(src, "telemetry") if text else ():
             now, every = time.monotonic(), (self.route_for(chat) or TelegramRoute()).telemetry_interval_s
@@ -644,15 +640,14 @@ class TelegramService:
         """Tell the Telegram sender what happened to their message (no delivery claim without evidence)."""
         if m["origin"] != "telegram" or not m.get("tg_chat_id"):
             return
-        words = {"TRANSMITTED": "transmitted on the radio (no delivery receipt) / שודר ברדיו (ללא אישור קבלה)",
-                 "ACKNOWLEDGED": "acknowledged by the station / אושר על ידי התחנה",
-                 "FAILED": "failed / נכשל", "EXPIRED": "expired / פג תוקף",
-                 "DELIVERY_UNKNOWN": "delivery unknown, it may have gone out; not re-sent / מצב מסירה לא ידוע"}
+        words = {"TRANSMITTED": "שודרה ברדיו (ללא אישור קבלה)", "ACKNOWLEDGED": "אושרה על ידי התחנה", "FAILED": "נכשלה",
+                 "EXPIRED": "פג תוקפה ולא נשלחה", "CANCELLED": "בוטלה",
+                 "DELIVERY_UNKNOWN": "מצב המסירה לא ידוע, ייתכן שיצאה; לא תישלח שוב"}
         w = words.get(m["state"])
         if m["state"] == "TRANSMITTED" and (m.get("evidence") or {}).get("transmitted") == "handed_over":
-            w = "handed to the radio, which does not report whether it was transmitted / נמסרה לרדיו, שאינו מדווח אם שודרה"
+            w = "נמסרה לרדיו, שאינו מדווח אם שודרה"
         if w:
-            self.enqueue(m["tg_chat_id"], "text", f"{m['station_id']}: {w}", reply_to=m.get("tg_message_id"))
+            self.enqueue(m["tg_chat_id"], "text", f"{ltr(m['station_id'])}: {w}", reply_to=m.get("tg_message_id"))
 
     def enqueue(self, chat_id: int, kind: str, body: str, *, ref: str | None = None,
                 reply_to: int | None = None, ttl_s: float | None = None) -> str | None:
@@ -787,19 +782,7 @@ class TelegramService:
                                     (EXPIRED, oid, UNCERTAIN, FAILED, QUEUED)).rowcount)
 
 
-HELP_EN = """M17Link Gateway
-/status - gateway, radio, Internet, queue
-/stations - stations heard and their positions
-/location [CALL] - a station's position (when sharing is on)
-/map - link to the web map
-/battery - battery reports
-/send CALL text - send text to a radio station
-/inhibit - STOP all transmission now (any user; an admin clears it with /uninhibit)
-/autonomy status|stop - the autonomous session (admins: start HOURS)
-Plain text goes to this chat's default station; reply to a forwarded radio message to answer that station.
-A voice note goes to the default station as a voice message (30 s at most)."""
-
-HELP_HE = """שער M17Link
+HELP = """שער M17Link
 ‏/status - מצב השער, הרדיו, האינטרנט והתור
 ‏/stations - תחנות שנשמעו ומיקומן
 ‏/location [אות קריאה] - מיקום תחנה (כששיתוף מיקום פעיל)

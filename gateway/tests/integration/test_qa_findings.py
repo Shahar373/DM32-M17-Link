@@ -39,7 +39,8 @@ def gw(make_cfg):
 
 
 def says(gw):
-    return [r["body"] for r in gw.db.all("SELECT body FROM tg_outbox ORDER BY rowid")]
+    rows = gw.db.all("SELECT kind, body FROM tg_outbox ORDER BY rowid")
+    return [json.loads(r["body"])["text"] if r["kind"] == "reply" else r["body"] for r in rows]      # a reply is stored as JSON
 
 
 @pytest.mark.parametrize("age", [6 * 3600, 90, -3600])            # hours old; a little old; from a "future" that a clock without a battery sees
@@ -51,7 +52,7 @@ def test_gw01_commands_that_waited_do_not_open_the_transmitter(gw, age):
         gw.set_inhibit(False, "test")
         await gw.telegram.handle_update(upd("/arm", age, n=2))
         await gw.telegram.handle_update(upd("/autonomy start 1", age, n=3))
-        assert not gw.gate.armed and len([s for s in says(gw) if "Not done" in s]) == 3
+        assert not gw.gate.armed and len([s for s in says(gw) if "לא בוצע" in s]) == 3
         await gw.telegram.handle_update(upd("/arm", 5, n=4))
         assert gw.gate.armed
         await gw.telegram.handle_update(upd("/disarm", age, n=5))             # stopping always counts
@@ -137,7 +138,7 @@ def test_gw07_stations_follows_the_same_rule_as_location(gw):
         gw.location.ingest(pos())
         gw.cfg.location.sharing_enabled = False
         await gw.telegram.handle_update(upd("/stations", 1))
-        assert "position not shared" in says(gw)[-1] and "km" not in says(gw)[-1]
+        assert "מיקום לא משותף" in says(gw)[-1] and "km" not in says(gw)[-1]
     asyncio.run(go())
 
 

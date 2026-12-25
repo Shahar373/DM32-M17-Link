@@ -17,6 +17,8 @@ without it and ``GET /api/v1/features`` says why):
   DELETE) depends on ``ctx.admin`` (which checks the CSRF token), or ``ctx.actor`` when it can only stop something;
 * a WebSocket is declared with ``ctx.websocket`` (it checks Origin and the login), never on the router directly.
 
+A module written around its own router factory is wired by an entry in ``adapters.py``.
+
 A route that can lead to RF still goes through the radio scheduler and the TX gate; mounting grants nothing.
 A module that changes something records it with ``ctx.audit``.
 """
@@ -32,6 +34,7 @@ from fastapi import APIRouter, FastAPI, WebSocket
 from fastapi.routing import APIRoute, APIWebSocketRoute
 
 from ..events import TYPES
+from .adapters import ADAPTERS
 
 log = logging.getLogger("m17link_vgw")
 
@@ -122,6 +125,8 @@ def mount_features(app: FastAPI, ctx: FeatureContext, package: str = "m17link_vg
         name = info.name
         try:
             mod = importlib.import_module(f"{package}.{info.name}")
+            if not hasattr(mod, "build") and info.name in ADAPTERS:
+                mod = ADAPTERS[info.name](mod)
             name = getattr(mod, "NAME", info.name)
             if any(n == name for n, _, _ in out):
                 raise ValueError(f"a module named {name!r} is mounted already")

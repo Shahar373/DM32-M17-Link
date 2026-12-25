@@ -24,9 +24,9 @@ No new web page or feature registration is in it.
 
 - **S7:** apply [004-s7-ow1.patch](requests/004-s7-ow1.patch) in the same merge, or
   `test_sdk_commands_that_still_ignore_the_lock` fails by design. With it `tests/fp31_integration`: 21 passed.
-- **S1 (S1-11):** `GatewayLease.acquire` still filters the named directories with `isdir` before it calls `hold_port`.
-  Pass `run_dir=lock_dir` and `extra_lock_dirs=extra_lock_dirs` unfiltered, in one call. `LocalLease` passes `run_dir`,
-  so direct mode does not lock the gateways' directories: pass none.
+- **S1 (S1-11):** at `80938598` `GatewayLease.acquire` filtered the named directories with `isdir`. Its later head
+  `49976110` has its own `_folders` with the same rule as here (read, not run by S4). `LocalLease` passes `run_dir`, so
+  check that direct mode locks the gateways' directories.
 - **S2:** `SerialLease` also uses `isdir` for the known directories; `m17link.portlock.present` says "may be there" correctly.
 
 ## Open

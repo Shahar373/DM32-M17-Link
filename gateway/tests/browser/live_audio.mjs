@@ -13,6 +13,7 @@ const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream',
 const problems = [];
 const open = async (b, url, lang = 'en', opt = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', permissions: ['microphone'], ...opt });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.level')) localStorage.setItem('m17gw.level', 'advanced'); });
   await ctx.addInitScript((l) => localStorage.setItem('m17gw.lang', l), lang);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => problems.push(String(e)));
@@ -39,6 +40,12 @@ try {
   await apiCall(b.base, 'POST', '/sim', { action: 'voice', station: '4X1ABC', value: 2 });
   await p.waitForFunction(() => +document.querySelector('[data-testid="listen"]').dataset.units >= 45, null, { timeout: 15000 });
   console.log('ok  a call is heard while it is received');
+  // S4-9: opened while the channel is busy, the radio page must show it free again by itself
+  const radio = await open(b, '/radio'), chip = radio.locator('[data-cap="channel_occupancy"]');
+  await chip.getByText('Busy', { exact: true }).waitFor();
+  await chip.getByText('Clear', { exact: true }).waitFor();
+  await radio.context().close();
+  console.log('ok  the radio page follows the channel from busy to free');
   await p.getByTestId('listen').getByText('Call ended').waitFor();
   await channelFree(p, b.base);
 
@@ -57,6 +64,20 @@ try {
   assert.equal(sent.length, 1);
   assert(sent[0].duration_s >= 1 && sent[0].duration_s < 4, `${sent[0].duration_s} s`);
   console.log(`ok  push-to-talk: ${sent[0].duration_s} s spoken and sent (simulated)`);
+  // S4-10: units the radio filled with silence are said to the operator, in both languages (the count is injected here)
+  for (const [lang, words, outgoing] of [['en', 'sent silence in place of 3 units', /^Outgoing/], ['he', 'שקט במקום 3 יחידות', /^יוצאות/]]) {
+    const q = await open(b, '/', lang);
+    await q.route(/\/api\/v1\/voice(\?|$)/, async (route) => {
+      const r = await route.fetch(), d = await r.json();
+      d.items = d.items.map((v) => (v.direction === 'out' ? { ...v, evidence: { ...v.evidence, filled_units: 3 } } : v));
+      await route.fulfill({ response: r, json: d });
+    });
+    await q.goto(`${b.base}/voice`);
+    await q.getByRole('radio', { name: outgoing }).click();
+    await q.getByTestId('voice-filled').first().getByText(words).waitFor();
+    await q.context().close();
+  }
+  console.log('ok  filled silence is shown on the recording');
   // the window loses the focus while the key is held: the transmission ends by itself
   await p.waitForTimeout(3500);
   await channelFree(p, b.base);

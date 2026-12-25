@@ -17,6 +17,7 @@ import { ProtocolsCard } from '../components/Protocols';
 import { Dm32Card } from '../components/Dm32Card';
 import { fmtAgo, fmtClock, fmtDbm, fmtFreq, fmtTime, fmtDb, cls } from '../lib/format';
 import { stopText } from '../lib/radioStop';
+import { codeText } from '../lib/errors';
 import type { Key } from '../i18n/en';
 
 interface Rx { at: number; kind: string; src: string; rssi: number | null; snr: number | null }
@@ -25,7 +26,8 @@ export default function Radio() {
   const { t, locale } = usePrefs();
   const lv = useLive();
   useTick(1000);
-  const r = useResource<R>('/radio', { events: ['radio.', 'status'], debounce: 600 });
+  // the interval: the channel clearing raises no event, and a short busy can fall between two status samples
+  const r = useResource<R>('/radio', { events: ['radio.', 'status'], debounce: 600, interval: 3000 });
   const [rx, setRx] = useState<Rx[]>([]);
   const [confirmArm, setConfirmArm] = useState(false);
   const run = useAction();
@@ -98,7 +100,7 @@ export default function Radio() {
                 <dt>{t('radio.txEnabled')}</dt><dd>{gate?.tx_enabled ? t('c.yes') : t('c.no')}</dd>
                 <dt>{t('radio.armedBy')}</dt><dd><bdi>{gate?.armed_by || '—'}</bdi></dd>
                 <dt>{t('radio.txHour')}</dt><dd><Ltr>{gate?.tx_last_hour ?? '—'} / {gate?.max_tx_per_hour ?? '—'}</Ltr></dd>
-                <dt>{t('radio.txCheck')}</dt><dd>{d.tx_check.allowed ? <Chip tone="ok">{t('tx.allowed')}</Chip> : <Chip tone="bad">{d.tx_check.reason}</Chip>}</dd>
+                <dt>{t('radio.txCheck')}</dt><dd>{d.tx_check.allowed ? <Chip tone="ok">{t('tx.allowed')}</Chip> : <Chip tone="bad" title={d.tx_check.reason}>{codeText(t, d.tx_check.reason)}</Chip>}</dd>
                 {d.tx_check.detail && <><dt>{t('c.detail')}</dt><dd className="text-muted"><bdi>{d.tx_check.detail}</bdi></dd></>}
               </dl>
               {cap('rx_only') ? <p className="mt-3 text-xs text-warn" data-testid="radio-rx-only">{t('rxo.banner')}</p> : (<>

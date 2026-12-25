@@ -20,6 +20,7 @@ const browser = await chromium.launch();
 
 async function shot(base, name, { url = '/', lang = 'he', size = 'fhd', wait = 2500, full = false } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], isMobile: size === 'mobile', hasTouch: size === 'mobile' || size === 'tablet' });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.level')) localStorage.setItem('m17gw.level', 'advanced'); });
   await ctx.addInitScript((l) => { localStorage.setItem('m17gw.lang', l); localStorage.setItem('m17gw.theme', 'dark'); }, lang);
   const p = await ctx.newPage();
   await p.goto(base + url);
@@ -79,6 +80,7 @@ if (phase === 'after') {
     await shot(be.base, 'stale-he-1366', { size: 'laptop' });
     // the browser loses the gateway: what is on screen is marked as old
     const ctx = await browser.newContext({ viewport: SIZES.laptop });
+    await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.level')) localStorage.setItem('m17gw.level', 'advanced'); });
     await ctx.addInitScript(() => localStorage.setItem('m17gw.lang', 'he'));
     const p = await ctx.newPage();
     await p.goto(be.base + '/');

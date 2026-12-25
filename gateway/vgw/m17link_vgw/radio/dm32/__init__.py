@@ -284,8 +284,8 @@ class Dm32SerialBackend(RadioBackend):
         from .hdvoice import AHEAD, CallRefused
         t0, v = time.time(), self.hdvoice
 
-        def no(why: str, ambiguous: bool = False, aired: float = 0.0) -> TxResult:
-            return TxResult(False, t0, time.time(), aired, why, simulated=self.device_simulated, ambiguous=ambiguous)
+        def no(why: str, ambiguous: bool = False, aired: float = 0.0, filled: int = 0) -> TxResult:
+            return TxResult(False, t0, time.time(), aired, why, simulated=self.device_simulated, ambiguous=ambiguous, filled=filled)
         units = [frame.voice_frames[i:i + 22] for i in range(0, len(frame.voice_frames), 22)]
         if not units or len(units[-1]) != 22:
             return no("the recording is not whole IMBE units")
@@ -314,9 +314,9 @@ class Dm32SerialBackend(RadioBackend):
         aired = r["units"] * .04
         if r["state"] == "done":
             return TxResult(True, t0, time.time(), aired, f"HD LIVE: {r['units']} units on air" + (f", {r['filled']} filled with silence" if r["filled"] else ""),
-                            simulated=self.device_simulated, evidence="radio_reported")
+                            simulated=self.device_simulated, evidence="radio_reported", filled=r["filled"])
         return no(f"{r['reason'] or r['state']}: HD LIVE {r['state']} by the radio after {aired:.1f} s" + (f" ({why})" if why.startswith("gate:") else ""),
-                  ambiguous=r["state"] == "aborted" and bool(r.get("on_air") or r["given"]), aired=aired)
+                  ambiguous=r["state"] == "aborted" and bool(r.get("on_air") or r["given"]), aired=aired, filled=r["filled"])
 
     def _voice_tx_modes(self) -> tuple[int, ...]:
         """Codec 2 modes this radio may be sent as a host stream: none unless ``radio.dm32.voice_tx`` and ``radio.tx_enabled`` are set

@@ -18,13 +18,14 @@ import { moduleAvailable, useFeatures } from '../features/hooks';
 /** The core menu and the features' entries, each with its text. Features go before "settings". */
 function useNavItems() {
   const { status } = useLive();
-  const { t, lang } = usePrefs();
+  const { t, lang, level } = usePrefs();
+  const daily = level === 'normal';
   const { features } = useFeatures();
   const sim = !!status?.radio.simulated;
-  const core = NAV.filter((n) => (!n.simOnly || sim) && (!n.hdOnly || !!status?.hddata?.enabled))
-    .map((n) => ({ to: n.to, icon: n.icon, simOnly: !!n.simOnly, text: t(n.label) }));
+  const core = NAV.filter((n) => (!n.simOnly || sim) && (!n.hdOnly || !!status?.hddata?.enabled) && (!daily || !!n.daily))
+    .map((n) => ({ to: n.to, icon: n.icon, simOnly: !!n.simOnly, text: t(daily ? n.daily! : n.label) }));
   const extra = FEATURES.filter((f) => moduleAvailable(features, f.requires)).flatMap((f) => (f.nav ?? [])
-    .filter((n) => !n.simOnly || sim)
+    .filter((n) => (!n.simOnly || sim) && (!daily || !!n.normal))
     .map((n) => ({ to: n.to, icon: n.icon, simOnly: !!n.simOnly, text: f.catalog[lang]?.[n.label] ?? f.catalog.he[n.label] })));
   const at = core.findIndex((n) => n.to === '/settings');
   return [...core.slice(0, at), ...extra, ...core.slice(at)];
@@ -75,13 +76,14 @@ function BottomNav() {
   const [more, setMore] = useState(false);
   const loc = useLocation();
   useEffect(() => setMore(false), [loc.pathname]);
-  const tabs = items.filter((n) => MOBILE_TABS.includes(n.to));
-  const rest = items.filter((n) => !MOBILE_TABS.includes(n.to));
+  const fits = items.length <= 5;
+  const tabs = fits ? items : items.filter((n) => MOBILE_TABS.includes(n.to));
+  const rest = fits ? [] : items.filter((n) => !MOBILE_TABS.includes(n.to));
   const moreActive = rest.some((n) => loc.pathname.startsWith(n.to));
   return (
     <>
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-[1100] border-t border-line bg-panel2/95 backdrop-blur md:hidden" aria-label={t('nav.main')} data-testid="bottom-nav">
-        <ul className="grid grid-cols-5">
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length + (fits ? 0 : 1)}, minmax(0, 1fr))` }}>
           {tabs.map((n) => (
             <li key={n.to}>
               <NavLink to={n.to} end={n.to === '/'} className={({ isActive }) => cls('flex h-14 flex-col items-center justify-center gap-0.5 text-[10.5px]',
@@ -91,13 +93,13 @@ function BottomNav() {
               </NavLink>
             </li>
           ))}
-          <li>
+          {!fits && <li>
             <button onClick={() => setMore(true)} data-testid="nav-more" aria-expanded={more}
               className={cls('flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[10.5px]', moreActive || more ? 'text-accent' : 'text-muted')}>
               <Icon name="more" size={20} strokeWidth={3} />
               <span>{t('nav.more')}</span>
             </button>
-          </li>
+          </li>}
         </ul>
       </nav>
       {more && (

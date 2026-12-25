@@ -214,6 +214,7 @@ class TxResult:
     ambiguous: bool = False     # the radio had the frame and the outcome is unknown: never repeat it automatically
     # the radio never put anything of it on air, and that is certain: "cancelled", "channel_busy", or why the gate was closed. Not an attempt
     withheld: str = ""
+    filled: int = 0             # HD LIVE: 40 ms units the radio replaced with silence because they did not reach it in time
 
 
 RxHandler = Callable[[RxFrame], Awaitable[None] | None]
