@@ -793,6 +793,7 @@ export const en = {
   'why.bad_callsign': 'choose a station',
   'why.busy': 'something else is being sent',
   'ptt.unavailableWhy': 'Record a voice message instead.',
+  'ptt.radioKey': 'PTT on the radio does not stop a transmission the computer started at once. After it ends you may have to release the key and press again.',
   'ptt.now': 'Pressing the key now would be refused:',
   'ptt.codec': 'Speech codec',
   'voice.sendAs': 'Send as',

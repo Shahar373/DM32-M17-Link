@@ -204,6 +204,7 @@ export function PttCard() {
               <button className="btn btn-sm btn-ghost" onClick={close}>{t('ptt.closeMic')}</button></div>
           </>}
         </>}
+        {p.available && <p className="text-[11px] text-faint" data-testid="ptt-radio-key">{t('ptt.radioKey')}</p>}
         {note && <p className={cls('text-xs', note.bad ? 'text-warn' : 'text-muted')} role="status" data-testid="ptt-note">{note.text}</p>}
       </div>
     </Card>

@@ -25,21 +25,21 @@ def role(gw) -> dict:
     live = b.state in LINKED
     a = getattr(b, "adapter", None)
     info = a.info if a is not None and getattr(a, "connected", False) else None
-    rec = None
+    rec = said = None
     if live and getattr(b, "device", None) and b.device.get("rec") is not None and b.device_fresh():
-        rec = b.device["rec"].to_view()
+        rec, said = b.device["rec"].to_view(), b.device.get("role")
     declared = bool(info is not None and info.host_role == 1)
     selected = str((rec or {}).get("role") or "").upper()
     effective = {"HANDHELD": "handheld", "GATEWAY": "gateway", "PC / TERMINAL": "terminal"}.get(selected, "unknown")
     own = str(getattr(info, "own_src", None) or "").strip().upper()
     return {"schema": "fp31.role", "version": 1,
-            "requested": "auto",                     # the gateway only ever asks through the host role, when it may
+            "requested": said.requested if said else "unknown",
             "effective": effective,
-            "source": "radio_key" if effective != "unknown" else "default",
+            "source": said.source if said else "unknown",
             "evidence": {"host_session": info is not None, "host_role_declared": declared,
                          # None: the radio did not say what its own callsign is
                          "callsign_match": own == gw.cfg.gateway.callsign.upper() if own else None,
-                         "host_heartbeat_age_s": None}}
+                         "host_heartbeat_age_s": said.heartbeat_age_s if said else None}}
 
 
 def link_mode(gw, now: float | None = None) -> dict:
