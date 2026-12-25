@@ -129,6 +129,25 @@ def settings_area(sec: bytes):
     return "valid", hdr, n, entries
 
 
+# Passwords outside the settings area (image offsets): the programming password at EE 0x0100 and the boot PIN at
+# EE 0x751C. Their lengths are not in this repository, so a whole 256-byte window around each is blanked; nothing this
+# program decodes lies inside either.
+PASSWORD_WINDOWS = ((0x0100, 0x0200), (0x7500, 0x7600))
+
+
+def redact_passwords(blocks: dict) -> tuple[dict, int]:
+    """(the blocks that changed, with the windows erased; how many windows held something)."""
+    out, held = {}, 0
+    for start, end in PASSWORD_WINDOWS:
+        base = start & ~0xFFF
+        block = out.get(base, blocks[base])
+        a, b = start - base, end - base
+        if block[a:b] != b"\xFF" * (b - a):
+            held += 1
+            out[base] = block[:a] + b"\xFF" * (b - a) + block[b:]
+    return out, held
+
+
 def redact_settings(sec: bytes) -> tuple[bytes, dict]:
     """The settings block without its secrets: secret values become zeros (the area's CRC follows), and so does
     anything left over behind the last entry. A block that cannot be parsed (damaged, newer) is not kept at all."""

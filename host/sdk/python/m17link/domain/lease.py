@@ -53,6 +53,8 @@ def _may_exist(path: str) -> bool:
         os.stat(path)
         return True                                        # not a folder: locking in it fails, which is also busy
     except FileNotFoundError:
+        if os.path.lexists(path):                          # a link that leads nowhere: something is meant to be there
+            raise LeaseError("lease_busy", f"cannot check the lock folder {path}: broken link") from None
         parent = os.path.dirname(path)
         while parent != os.path.dirname(parent) and not os.path.lexists(parent):
             parent = os.path.dirname(parent)

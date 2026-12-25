@@ -96,6 +96,10 @@ def read_snapshot(exchange, *, device: dict | None = None, progress=None, cancel
     if clean != blocks[SETTINGS_BLOCK]:
         blocks[SETTINGS_BLOCK] = clean
         del sums[SETTINGS_BLOCK]         # a CRC of a block with secrets in it says something about them
+    clean_blocks, redacted["passwords"] = N.redact_passwords(blocks)
+    for a, data in clean_blocks.items():
+        blocks[a] = data
+        del sums[a]
     when = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     snap = Snapshot(blocks, device={**(device or {}), "info": info}, created=when, redacted=redacted, sums=sums)
     return snap, {"info": info, "requests": r.requests, "wire_bytes": r.wire}

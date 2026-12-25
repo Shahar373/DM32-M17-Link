@@ -31,6 +31,9 @@ Any operation other than 0, 1, 2 cannot be built (`PermissionError`). There is n
 - Every byte of the 32 blocks, except in the settings block `0xE000`: secret values (keys `0x300`–`0x3FF`,
   `0x1900`–`0x1CFF`) become zeros and the area's CRC follows; bytes left behind the last entry are blanked; an area that
   is damaged or of a newer version is not kept at all. No CRC of a block that held secrets is stored.
+- The programming password (EE `0x0100`) and the boot PIN (EE `0x751C`): the 256-byte windows `0x0100`–`0x01FF` and
+  `0x7500`–`0x75FF` are erased, and the CRCs of those two blocks are not stored. A writer takes them from the radio.
+  **Not checked:** whether the upstream specification names further secrets; it is not in this repository.
 - So a backup **cannot restore keys**, and a future writer has to take block `0xE000` from the radio, not from a backup.
 - The DMR ID database, calibration and firmware are not read.
 

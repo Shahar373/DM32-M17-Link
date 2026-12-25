@@ -53,6 +53,8 @@ def convert(snapshot: Snapshot) -> tuple[Document, list]:
         note("settings_area_unreadable", state=state)        # M17 tags and the callsign cannot be known
     if snapshot.redacted.get("secrets"):
         note("secrets_removed", count=snapshot.redacted["secrets"])
+    if snapshot.redacted.get("passwords"):
+        note("passwords_removed", count=snapshot.redacted["passwords"])
     if snapshot.redacted.get("leftover"):
         note("leftover_removed")
     if cfg["callsign"] is None:

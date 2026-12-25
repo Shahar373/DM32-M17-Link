@@ -210,3 +210,37 @@ def test_the_browser_gets_a_private_file_not_the_token(tmp_path):
     assert "SECRET" in path.read_text()
     if os.name != "nt":
         assert path.stat().st_mode & 0o77 == 0
+
+
+def test_a_lock_folder_that_is_a_broken_link_is_busy(tmp_path, monkeypatch):
+    link = tmp_path / "run"
+    try:
+        link.symlink_to(tmp_path / "gone")
+    except OSError:
+        pytest.skip("this account cannot make links")
+    monkeypatch.setattr(L, "KNOWN_LOCK_DIRS", (str(link),))
+    with pytest.raises(L.LeaseError) as e:
+        L.lock_dirs()
+    assert e.value.code == "lease_busy"
+
+
+def test_passwords_outside_the_settings_area_never_reach_a_snapshot_or_its_backup():
+    import base64
+    import zlib
+
+    from m17link.domain import codeplug_import as I
+    from m17link.domain import codeplug_sim as S
+    from m17link.domain.codeplug_snapshot import Snapshot, read_snapshot
+
+    planted = {0x0100: b"PROGPASS-PLANTED", 0x751C: b"PIN-4711-PLANTED"}
+    memory = bytearray(S.demo_memory("N0CALL"))
+    for at, value in planted.items():
+        memory[at:at + len(value)] = value
+    snap, _ = read_snapshot(S.SimulatedCodeplugDevice(bytes(memory)))
+    text = snap.to_json()
+    kept = b"".join(zlib.decompress(base64.b64decode(v)) for v in json.loads(text)["blocks"].values())
+    for value in planted.values():
+        assert value not in kept and value not in snap.image
+    assert snap.redacted["passwords"] == 2 and 0x0000 not in snap.sums and 0x7000 not in snap.sums
+    assert Snapshot.from_json(text).blocks == snap.blocks
+    assert "passwords_removed" in [n["code"] for n in I.convert(snap)[1]]
