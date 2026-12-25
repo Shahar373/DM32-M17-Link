@@ -178,13 +178,16 @@ class WsClient(threading.Thread):
         self.reconnects = 0
         self.stop_flag = False
         self.last_seq = 0
+        self.last_type = ""
         self.gaps = 0
+        self.jumps: list[dict] = []      # each gap: the two numbers, their types, and whether a missing number came later
 
     def run(self) -> None:
         from websockets.sync.client import connect
         while not self.stop_flag:
             try:
                 with connect(f"ws://127.0.0.1:{self.port}/api/v1/ws?since={self.last_seq}", open_timeout=5) as ws:
+                    open_jumps: list[dict] = []      # of this connection only: a restarted gateway numbers from 1 again
                     while not self.stop_flag:
                         try:
                             raw = ws.recv(timeout=1)
@@ -197,6 +200,15 @@ class WsClient(threading.Thread):
                         seq = ev.get("seq", 0)
                         if self.last_seq and seq > self.last_seq + 1:
                             self.gaps += 1
+                            jump = {"after": self.last_seq, "got": seq, "after_type": self.last_type,
+                                    "got_type": ev.get("type", "?"), "came_later": []}
+                            open_jumps.append(jump)
+                            self.jumps.append(jump)
+                        for jump in open_jumps:
+                            if jump["after"] < seq < jump["got"]:
+                                jump["came_later"].append({"seq": seq, "type": ev.get("type", "?")})
+                        if seq >= self.last_seq:
+                            self.last_type = ev.get("type", "?")
                         self.last_seq = max(self.last_seq, seq)
                         self.events += 1
                         t = ev.get("type", "?")
@@ -377,8 +389,24 @@ def _main() -> int:
                 try:
                     queued.append(http(port, "POST", "/api/v1/messages",
                                        {"station": "4X1QRP", "text": f"before crash {k}"})["id"])
+                except urllib.error.HTTPError as e:
+                    try:
+                        code = json.loads(e.read() or b"{}").get("error", "?")
+                    except ValueError:
+                        code = "?"
+                    if (e.code, code) == (429, "queue_full"):      # the queue is at its limit: what waits there is watched
+                        refused["pre-crash:429:queue_full"] = refused.get("pre-crash:429:queue_full", 0) + 1
+                    else:
+                        errors.append(f"pre-crash send: {e.code} {code}")
                 except Exception as e:  # noqa: BLE001
                     errors.append(f"pre-crash send: {e!r}")
+            try:
+                waiting = http(port, "GET", "/api/v1/messages?direction=out&state=QUEUED&limit=500")
+                queued += [m["id"] for m in waiting if m["id"] not in queued]
+            except Exception as e:  # noqa: BLE001
+                errors.append(f"pre-crash list: {e!r}")
+            if not queued:
+                errors.append("pre-crash: nothing was queued, so nothing shows that nothing is sent by itself")
             pre_cpu = proc_sample(gw.p.pid)
             gw.kill9()
             report["cpu_before_crash"] = {"wall_s": round(time.monotonic() - wall0, 1),
@@ -460,6 +488,7 @@ def _main() -> int:
                                    "median": round(statistics.median(to_ack), 3) if to_ack else None,
                                    "p95": round(pct(to_ack, 0.95), 3) if to_ack else None},
         "ws": {"events": ws.events, "by_type": ws.by_type, "reconnects": ws.reconnects, "seq_gaps": ws.gaps,
+               "seq_jumps": ws.jumps[:50],
                "latency_ms": {"median": round(statistics.median(ws.latencies), 2) if ws.latencies else None,
                               "p95": round(pct(ws.latencies, 0.95), 2) if ws.latencies else None,
                               "p99": round(pct(ws.latencies, 0.99), 2) if ws.latencies else None,
