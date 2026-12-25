@@ -30,7 +30,7 @@ pf() { # exits 1 for a Lean-based image by design; the comparison below is the v
 pf m17link-lean --rxtx
 pf "$P" $mode
 case "$P" in
-m17link-dedicated|m17link-engineering) check=tools/fp3/check_fp31_preflight.py ;;	# broadcast FM is left out by design, and nothing else
+m17link-dedicated|m17link-engineering|m17link-dedicated-gate) check=tools/fp3/check_fp31_preflight.py ;;	# broadcast FM is left out by design, and nothing else
 *) check=tools/phase27a/check_preview_preflight.py ;;
 esac
 python3 "$ROOT/$check" "$OUT/pf-m17link-lean.json" "$OUT/pf-$P.json"

@@ -161,9 +161,15 @@ void m17r_svc_restore_role(uint8_t r)
 }
 #endif
 
+#include "sim/m17l_gate_sim.c"
+
 // returns true if the word was ours
 static bool rs_token(const char *t, const char *arg)
 {
+#if CONFIG_M17LINK_CPS_GATE
+	if (gate_token(t, arg))
+		return true;
+#endif
 	if (!rs_init)
 		rs_start();
 	if (strcmp(t, "roles") == 0) { m17r_open_role(); return true; }

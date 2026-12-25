@@ -16,6 +16,10 @@ the UI simulator. **HARDWARE: nothing. No radio was read, written or connected.*
    but has no staging area on this board. Giving it one costs no flash or RAM.
 5. **All writes wait for ST-02.**
 
+> **Since this audit (2026-12-25):** the gate exists as a prototype, [WRITE_GATE](WRITE_GATE.md), and costs more than estimated here. The staged
+> mode has five gaps, [STAGING](STAGING.md); "whole or nothing" below is true for loss of power only. This audit counted two ways to write over the
+> cable; there are six. `m17link.radio_config` **1 is frozen** as described in section 5: a field that changes meaning needs version 2.
+
 ## 1. Where the configuration is stored (SOURCE, HOST)
 
 Everything is in the data flash; nothing in the calibration area below `0x700000` is part of it. "EE" is `0x700000 + n`, "FL" is `0x720000 + n`.
@@ -157,7 +161,7 @@ the change counter and the encodings itself. **Hebrew support has to be announce
 | Power cut during several blocks, direct mode (**all the board has today**) | **a mixture**: some blocks new, some old. Seen in the test at every stage |
 | An M17 channel renamed in one half | receive only: it does not transmit by mistake, and does not work |
 | The same blocks sent again | completes the change; repeating is harmless |
-| Staged mode with the proposed area | about 400 cut points: always all old or all new |
+| Staged mode with the proposed area | power lost at any of 36,954 points: always all old or all new. Other faults: [STAGING](STAGING.md) |
 | Staged mode today | refused, "no staging area" |
 | The host goes silent | the session ends after 10 s. Until then no setting can be saved on the radio |
 

@@ -177,6 +177,7 @@
  "read_protocol": {
   "exists": true,
   "writes_gated_on_radio": false,
+  "write_gate": "prototype profile m17link-dedicated-gate only: refusal reason 11, docs/fp31/s3/WRITE_GATE.md",
   "hardware_tested": false,
   "see": "docs/fp31/s3/CPS_AUDIT.md"
  }

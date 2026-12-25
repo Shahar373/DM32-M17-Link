@@ -32,19 +32,23 @@ UHF = 433_475_000
 HEB = "בית"
 
 
-@pytest.fixture(scope="module")
-def lib(tmp_path_factory):
-    out, h, c = tmp_path_factory.mktemp("cps") / "cps.so", TREE / "tests/host", TREE / "core"
+def build(out, *flags, extra=()):
+    h, c = TREE / "tests/host", TREE / "core"
     src = ["cps/cps_fast", "cps/cps_lz4", "cps/cps_openfw", "codeplug/codeplug", "codeplug/codeplug_kv", "codeplug/codeplug_tag", "codeplug/codeplug_records",
-           "settings/settings", "storage/storage", "m17/m17_codeplug", "m17/m17_frame", "fec/conv", "fec/golay"]
+           "settings/settings", "storage/storage", "m17/m17_codeplug", "m17/m17_frame", "fec/conv", "fec/golay", *extra]
     r = subprocess.run([CC, "-shared", "-fPIC", "-std=gnu99", "-O1", "-g", "-U_FORTIFY_SOURCE", "-fgnu89-inline", "-D__attribute__(x)=", "-Wl,-z,defs", "-I", c, "-I", h,
-                        "-I", h / "out/gen", "-I", TREE / "hal", "-I", TREE / "drivers", "-DCONFIG_AIR=1", "-DCONFIG_M17=1", "-DCONFIG_TFTP=0", "-DCONFIG_TFTP_IDDB=0",
+                        "-I", h / "out/gen", "-I", TREE / "hal", "-I", TREE / "drivers", "-DCONFIG_AIR=1", "-DCONFIG_M17=1", "-DCONFIG_TFTP=0", "-DCONFIG_TFTP_IDDB=0", *flags,
                         "-o", out, ROOT / "tests/fp31_firmware/native/cps_core.c", h / "sim/sim_flash.c", *(c / f"{s}.c" for s in src)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-3000:]
     so = ctypes.CDLL(str(out))
     so.c_flash.restype = ctypes.c_void_p
     so.c_units.restype = ctypes.c_uint32
     return so
+
+
+@pytest.fixture(scope="module")
+def lib(tmp_path_factory):
+    return build(tmp_path_factory.mktemp("cps") / "cps.so")
 
 
 class Radio:
@@ -61,8 +65,9 @@ class Radio:
     def cmd(self, body):
         out = ctypes.create_string_buffer(1024)
         self.now += 5
+        self.so.c_clock(self.now & 0xFFFFFFFF)
         self.ops.append(body[0])
-        n = self.so.c_cmd(bytes(body), len(body), out, self.now)
+        n = self.so.c_cmd(bytes(body), len(body), out, self.now & 0xFFFFFFFF)
         return out.raw[:n]
 
     def exchange(self, q):
@@ -331,7 +336,7 @@ def changed(radio):
     return [(a, old[a:a + 4096], new[a:a + 4096]) for a in range(0, 0x10000, 4096) if old[a:a + 4096] != new[a:a + 4096]]
 
 
-def test_writes_are_open_today_and_there_is_no_staged_one(radio):
+def test_without_the_gate_writes_are_open_and_there_is_no_staged_one(radio):
     ch = changed(radio)
     assert rc.Reader(radio.exchange).info() == {"staging": False, "writable": True, "image_end": 0x800000, "stage_blocks": 0}
     assert radio.cmd(bytes([3, 1])) == b"\7\3"          # staged: refused, no staging area

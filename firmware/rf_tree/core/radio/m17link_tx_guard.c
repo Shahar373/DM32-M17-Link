@@ -13,6 +13,10 @@ static volatile bool allowed;
 static volatile uint32_t last_use_ms;
 static volatile uint32_t keys_ms, host_ms;	// when the radio's own keys, and the host, last gave input
 static m17l_tx_guard_stats_t st;
+#if CONFIG_M17LINK_CPS_GATE
+static volatile uint32_t host_n;	// injected inputs so far
+uint32_t m17link_host_input_count(void) { return host_n; }
+#endif
 
 static bool lapse(uint32_t now_ms)
 {
@@ -45,6 +49,9 @@ void m17link_input_seen(bool host, uint32_t now_ms)
 {
 	if (host) {
 		host_ms = now_ms;
+#if CONFIG_M17LINK_CPS_GATE
+		host_n = host_n + 1u;
+#endif
 	} else {
 		keys_ms = now_ms;
 	}

@@ -4,6 +4,7 @@
 // DM-32UV's map and five power levels, for test_cps.py. HOST: nothing here opens a port or knows a radio.
 #include <string.h>
 #include "cps/cps_fast.h"
+#include "cps/cps_openfw.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
 #include "codeplug/codeplug_tag.h"
@@ -32,23 +33,73 @@ static const hal_flash_map_t staged_map = {
 static band_t bands[] = { { 136000000, 174000000, true }, { 400000000, 480000000, true } };
 const board_t board = { .name = "test", .bands = bands, .band_count = 2, .power_count = 5, .power_default = 1, .flash = &sim_flash };
 
+static uint32_t clock_ms;
+uint32_t hal_millis(void) { return clock_ms; }
+void c_clock(uint32_t ms) { clock_ms = ms; }
+
+// The stock protocol (cps_openfw.c): bytes in, the reply's bytes out
+static uint8_t reply[40000];
+static size_t reply_n;
+static int reboots;
+static void io_write(const uint8_t *b, size_t n) { if (reply_n + n <= sizeof reply) { memcpy(reply + reply_n, b, n); reply_n += n; } }
+static void io_reboot(bool save) { (void)save; reboots++; }
+static const cps_io_t io = { .write = io_write, .reboot = io_reboot };
+int c_stock(const uint8_t *b, int n, uint8_t *out)
+{
+	reply_n = 0;
+	cps_feed(b, (size_t)n, clock_ms);
+	memcpy(out, reply, reply_n);
+	return (int)reply_n;
+}
+
+#ifdef GATE	// overlay 3400: the radio's own permission, with the real input guard. The keys are the test's
+#include "cps/cps_gate.c"	// here, so that a restart can clear its RAM
+#include "input/input.h"
+#include "radio/m17link_tx_guard.h"
+#include "debuglink/debuglink.h"
+static input_source_t source = INPUT_SRC_KEYS;
+static uint32_t held;
+input_source_t input_last_source(void) { return source; }
+uint32_t input_injected_keys(void) { return held; }
+void c_key(int host, int hold) { source = host ? INPUT_SRC_HOST : INPUT_SRC_KEYS; held = (uint32_t)hold; m17link_input_seen(host != 0, clock_ms); }
+void c_ask(void) { cps_gate_ask(); }
+int c_open(void) { return cps_gate_open(); }
+void c_close(void) { cps_gate_close(); }
+void c_gate(uint32_t v[5]) { cps_gate_view_t g; cps_gate_view(&g); v[0] = g.left_s; v[1] = g.wrote; v[2] = g.busy; v[3] = g.last; v[4] = g.refused; }
+int c_cpkv(const uint8_t *req, int n, uint8_t *out) { return (int)debuglink_cmd_cpkv(req, (uint16_t)n, out, DL_REPLY_MAX); }
+#endif
+
+// 0: a restart. 1, 2: a new flash without, with the staging area. 3: a restart into a firmware without it. 4: a restart whose power is cut again (c_cut).
+// 5: a restart back into a firmware with it
 void c_boot(int fresh)
 {
-	if (fresh) {
+	if (fresh == 1 || fresh == 2) {
 		sim_flash_free();
 		sim_flash_create(0x1000000u, fresh == 2 ? &staged_map : &map);
 	}
-	sim_flash_power_on();
+	if (fresh == 3) {
+		sim_flash.map = &map;	// the same flash under a firmware without a staging area
+	} else if (fresh == 5) {
+		sim_flash.map = &staged_map;	// and back
+	}
+	if (fresh != 4) {
+		sim_flash_power_on();
+	}
 	storage_buffer_release();	// RAM starts over
+#ifdef GATE
+	memset((void *)&g, 0, sizeof g);
+#endif
 	storage_init();
 	cps_fast_resume();
 	settings_init();
 	codeplug_init();
+	cps_init(&io);
 }
 
 uint8_t *c_flash(void) { return sim_flash_data; }
 uint32_t c_units(void) { return sim_flash_units(); }
-void c_cut(uint32_t units) { sim_flash_cut_after(units); }
+void c_cut(uint32_t units) { sim_flash_power_on(); sim_flash_cut_after(units); }
+void c_bad(uint32_t addr, uint32_t len, int reading) { (reading ? sim_flash_bad_read : sim_flash_bad_range)(addr, len); }
 int c_is_cut(void) { return sim_flash_is_cut(); }
 
 int c_cmd(const uint8_t *req, int len, uint8_t *out, uint32_t now) { return (int)cps_fast_cmd(req, (uint16_t)len, out, DL_REPLY_MAX, now); }

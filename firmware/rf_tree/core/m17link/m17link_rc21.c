@@ -32,6 +32,7 @@
 #include "../../m17link_apps/m17l_rf_apps.h"
 #include "m17link/m17link_devdiag_ui.h"
 #include "m17link/m17link_role_ui.h"
+#include "m17link/m17link_gate_ui.h"
 #include "m17link/m17link_rc21.h"
 #include "m17link/m17link_rc23_ui.h"
 #if CONFIG_M17LINK_NAV4
@@ -157,14 +158,22 @@ const ui_scr_def_t m17n_comm_screen = {
 };
 
 // ----------------------- Settings -----------------------
-enum { Y_RADIO, Y_INHIBIT, Y_ROLE, Y_TOOLS, Y_DIAG, Y_N };
+enum { Y_RADIO, Y_INHIBIT, Y_ROLE, Y_TOOLS, Y_DIAG,
+#if CONFIG_M17LINK_CPS_GATE
+       Y_GATE,	// last: the rows above keep their numbers
+#endif
+       Y_N };
 
 static uint16_t y_count(void) { return Y_N; }
 
 static void y_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t names[Y_N] = { TRN(M17N_ROW_RADIO_SET, "Radio settings"), TRN(M17L_ROW_INHIBIT, "TX inhibit"),
-		TRN(M17R_TITLE_ROLE, "Device role"), TRN(TITLE_TOOLS, "Tools"), TRN(M17N_ROW_DIAG, "Diagnostics and recovery") };
+		TRN(M17R_TITLE_ROLE, "Device role"), TRN(TITLE_TOOLS, "Tools"), TRN(M17N_ROW_DIAG, "Diagnostics and recovery"),
+#if CONFIG_M17LINK_CPS_GATE
+		TRN(M17W_TITLE, "Computer writing"),
+#endif
+	};
 	if (i >= Y_N)
 		return;
 	str_copy(it->label, sizeof it->label, tr(names[i]));
@@ -177,6 +186,11 @@ static void y_item(uint16_t i, ui_item_t *it)
 	} else if (i == Y_ROLE) {
 		m17r_role_value(it);
 	}
+#if CONFIG_M17LINK_CPS_GATE
+	else if (i == Y_GATE) {
+		m17w_value(it);
+	}
+#endif
 }
 
 static void y_select(uint16_t i, bool hold)
@@ -188,6 +202,9 @@ static void y_select(uint16_t i, bool hold)
 	case Y_ROLE: m17r_open_role(); return;
 	case Y_TOOLS: ui_push(SCR_TOOLS, 0); return;
 	case Y_DIAG: ui_push(SCR_M17X_DIAG, 0); return;
+#if CONFIG_M17LINK_CPS_GATE
+	case Y_GATE: m17w_open(); return;
+#endif
 	default: return;
 	}
 }
