@@ -46,6 +46,10 @@ log = logging.getLogger("m17link_vgw.autonomy")
 UP_STATES = ("connected", "rx", "tx")
 
 
+# how every heartbeat to the admins begins; the endurance harness counts them by it
+HEARTBEAT_PREFIX = "סשן אוטונומי: נותרו"
+
+
 class AutonomyError(Exception):
     def __init__(self, code: str, message: str, status: int = 409):
         super().__init__(message)
@@ -316,7 +320,7 @@ class AutonomyManager:
                + (f"; CPU {m['temp_c']:.0f} °C" if m.get("temp_c") is not None else "")
                + (" [SIMULATION]" if not self.gw.backend.physical else ""))
         self.counters["heartbeats"] += 1
-        self._notify(f"סשן אוטונומי: נותרו {left / 3600:.1f} שעות; {s['tx']} שידורים, {s['airtime_s']:.0f} שניות באוויר, "
+        self._notify(f"{HEARTBEAT_PREFIX} {left / 3600:.1f} שעות; {s['tx']} שידורים, {s['airtime_s']:.0f} שניות באוויר, "
                      f"{s['tx_failed']} כשלים; בתור {self.gw.messages.queue_depth()} טקסט, {self.gw.voice.queue_depth()} קול; "
                      f"רדיו {tg_he.radio_state(self.gw.backend.state)}" + (" [סימולציה]" if not self.gw.backend.physical else ""))
         self._publish("heartbeat", text=txt)

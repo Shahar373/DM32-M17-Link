@@ -134,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--autonomy", action="store_true",
                    help="SIMULATION of the G16 autonomous session: the simulator applies the arming rules "
                         "(simulation.enforce_arming) and [autonomy] is enabled")
+    s.add_argument("--autonomy-report-min", type=float, default=None, metavar="MINUTES",
+                   help="with --autonomy: the heartbeat interval of the SIMULATION (at least 1; the service's default is 60)")
     s.add_argument("--reliable", nargs="?", const="gateway", choices=["gateway", "none"], default=None,
                    help="SIMULATION of reliable messaging (messaging.reliable on; stations always answer a receipt "
                         "request, 2 s window). 'none' = a simulated backend that cannot carry the exchange")
@@ -181,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         if a.autonomy:
             over["simulation"]["enforce_arming"] = True
             over["autonomy"] = {"enabled": True}
+            if a.autonomy_report_min is not None:
+                over["autonomy"]["report_every_min"] = a.autonomy_report_min
             over["radio"] = {"tx_enabled": True}
         if a.reliable:
             over["messaging"] = {"ttl_s": 60, "reliable": {"enabled": True, "ack_timeout_s": 2.0}}
