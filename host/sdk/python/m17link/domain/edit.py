@@ -215,7 +215,7 @@ class EditSession:
                 copy = cps.Channel(**{**asdict(c), "name": _free_name(c.name, taken)})
                 taken.add(copy.name)
                 if c.name in d.channel_ext:
-                    d.channel_ext[copy.name] = dict(d.channel_ext[c.name])
+                    d.channel_ext[copy.name] = {k: v for k, v in d.channel_ext[c.name].items() if k != "native_number"}
                 out.append(copy)
         d.codeplug.channels = out
 

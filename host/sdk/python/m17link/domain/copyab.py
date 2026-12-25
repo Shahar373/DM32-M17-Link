@@ -27,7 +27,7 @@ def copy_config(source: Document, target: Document, *, names: list[str] | None =
             warnings.append({"code": "destination_is_target_station", "params": {"channel": c.name}})
 
     def ext_of(name):
-        return {k: v for k, v in src.channel_ext.get(name, {}).items() if k != "note"}
+        return {k: v for k, v in src.channel_ext.get(name, {}).items() if k not in ("note", "native_number", "native_power")}
 
     if names is None:
         out.codeplug.channels = picked
