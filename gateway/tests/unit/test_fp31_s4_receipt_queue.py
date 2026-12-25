@@ -46,7 +46,6 @@ async def answer(monkeypatch, rel):
     return rel.sent
 
 
-@pytest.mark.xfail(strict=True, reason="S4: the responder does not ask who owns the receipts again before it sends")
 async def test_a_waiting_receipt_is_dropped_when_the_radio_takes_over(monkeypatch):
     looks = []
 
@@ -60,11 +59,19 @@ async def test_a_waiting_receipt_is_dropped_when_the_radio_takes_over(monkeypatc
     assert await answer(monkeypatch, Rel(gate, lambda rel: ok)) == []
 
 
-@pytest.mark.xfail(strict=True, reason="S4: a refused receipt is tried again (up to 3 times in 12 s)")
 async def test_a_refused_receipt_is_not_tried_again(monkeypatch):
     def refuse(rel):
         raise TxRefused(SimpleNamespace(reason="local_ptt", detail="refusal 13", allowed=False))
     assert len(await answer(monkeypatch, Rel(lambda rel: OPEN, refuse))) == 1
+
+
+async def test_a_receipt_refused_because_the_role_is_withdrawn_is_dropped_and_another_refusal_is_tried_again(monkeypatch):
+    def refuse(reason):
+        def submit(rel):
+            raise TxRefused(SimpleNamespace(reason=reason, detail="", allowed=False))
+        return submit
+    assert len(await answer(monkeypatch, Rel(lambda rel: OPEN, refuse("role_withdrawn")))) == 1
+    assert len(await answer(monkeypatch, Rel(lambda rel: OPEN, refuse("not_armed")))) == R.ACK_TRIES
 
 
 async def test_an_uncertain_receipt_is_never_sent_again(monkeypatch):
