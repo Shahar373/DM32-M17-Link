@@ -16,9 +16,12 @@ from .. import cps
 
 # C10. "auto" is reserved: FP3.1 never selects a mode by itself.
 LINK_MODES = ("m17_3200", "m17_1600", "hd_live", "hd_data", "fm", "dmr", "text_only", "location_only", "unknown")
-CHANNEL_EXT_KEYS = ("link_mode", "profile", "note")
+CHANNEL_EXT_KEYS = ("link_mode", "profile", "note", "alias", "power_level", "dcs_tx", "dcs_rx", "device_name")
+# alias: a name kept on the computer only. power_level: position in the radio's own power table, lowest "1";
+# it is not derived from, or turned into, the v2 Low/Mid/High
 PROFILE_KEYS = ("name", "link_mode", "power", "can", "destination")
 MAX_NOTE = 200
+NAME_CHARS = 16
 
 
 class DocumentError(ValueError):
@@ -63,11 +66,63 @@ def _check_codeplug(cp: cps.Codeplug) -> None:
                     raise DocumentError("document_malformed", f"{kind}: channels must be a list of names")
 
 
+def unique_name(name: str, number: int, used: set) -> str:
+    """`name`, or `name~number` when it is empty or taken; at most 16 characters. Adds the result to `used`."""
+    if name and name not in used:
+        used.add(name)
+        return name
+    n = 0
+    while True:
+        suffix = f"~{number}" + (f".{n}" if n else "")
+        key = name[:NAME_CHARS - len(suffix)] + suffix
+        if key not in used:
+            used.add(key)
+            return key
+        n += 1
+
+
+def dedupe_names(doc: "Document") -> list[dict]:
+    """A radio allows equal names; the editor refers to entries by name. Every later entry of an equal name gets
+    `name~number` and keeps the stored one in `device_name`. Changes `doc`; returns one note per renamed entry.
+    References by name (zones, destinations) stay with the first entry: a file cannot say which one it meant."""
+    notes = []
+
+    def renamed(kind, number, old, new):
+        notes.append({"code": "name_renumbered", "params": {"object": kind, "number": number, "name": old,
+                                                            "shown": new}})
+
+    taken, used = set(doc.names()), set()
+    for i, c in enumerate(doc.codeplug.channels, 1):
+        old = c.name
+        if not old or old not in used:
+            used.add(old)
+            continue
+        c.name = unique_name(old, i, used | taken)
+        used.add(c.name)
+        doc.channel_ext[c.name] = {**doc.channel_ext.get(old, {}), "device_name": old}
+        renamed("channel", i, old, c.name)
+    cp = doc.codeplug
+    for kind, groups in (("contact", (cp.contacts, cp.talkgroups)), ("zone", (cp.zones,)),
+                         ("scan_list", (cp.scan_lists,))):
+        rows = [r for g in groups for r in g]
+        taken, used = {r["name"] for r in rows}, set()
+        for i, r in enumerate(rows, 1):
+            old = r["name"]
+            if old not in used:
+                used.add(old)
+                continue
+            r["name"] = unique_name(old, i, used | taken)
+            used.add(r["name"])
+            r["device_name"] = old
+            renamed(kind, i, old, r["name"])
+    return notes
+
+
 @dataclass
 class Document:
     """A codeplug and its extensions."""
     codeplug: cps.Codeplug = field(default_factory=cps.Codeplug)
-    channel_ext: dict = field(default_factory=dict)   # channel name -> {link_mode, profile, note}
+    channel_ext: dict = field(default_factory=dict)   # channel name -> {link_mode, profile, note, alias}
     profiles: list = field(default_factory=list)      # [{name, link_mode, power, can, destination}]
 
     def channel(self, name: str) -> cps.Channel | None:
@@ -116,7 +171,9 @@ class Document:
         for name, v in ext.get("channels", {}).items():
             if not isinstance(v, dict):
                 raise DocumentError("document_malformed", "channel extension must be an object")
-            kept = {k: v[k] for k in CHANNEL_EXT_KEYS if isinstance(v.get(k), str) and v[k]}   # unknown keys ignored
+            # known keys are text; a key from a newer version is kept as it is
+            kept = {k: x for k, x in v.items() if (isinstance(x, str) and x) or
+                    (k not in CHANNEL_EXT_KEYS and isinstance(x, (int, float, bool)))}
             if kept:
                 chans[name] = kept
         profiles = []

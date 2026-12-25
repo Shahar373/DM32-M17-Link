@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: MIT
+# Session 2: the CPS domain, Studio and Web CPS tests, and the Windows package. SYNTHETIC data only; no radio.
+name: fp31-s2-studio
+on:
+  push:
+    branches: ["**", "!validation/**"]
+    paths:
+      - "host/sdk/python/m17link/cps.py"
+      - "host/sdk/python/m17link/domain/**"
+      - "studio/m17link_studio/**"
+      - "gateway/frontend/src/features/cps/**"
+      - "gateway/vgw/m17link_vgw/api/routers/cps*.py"
+      - "tests/fp31_studio/**"
+      - "gateway/tests/**/test_fp31_s2_*"
+      - "tools/windows/studio/**"
+      - "tools/apps/**"
+      - "windows/studio/**"
+      - ".github/workflows/fp31-s2-studio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Packages
+        run: |
+          pip install -r tools/windows/studio/requirements.txt -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install -e host/sdk/python
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+          (cd gateway/frontend && npm ci)
+          sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+          pip install PySide6 pyserial
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+      - name: Typecheck and build the screens
+        run: |
+          (cd gateway/frontend && npm run typecheck && npx vite build --config src/features/cps/studio/vite.config.ts)
+      - name: Tests
+        run: |
+          python -m pytest -q -rs tests/fp31_studio
+          python -m pytest -q gateway/tests/integration/test_fp31_s2_cps_api.py
+      - name: End-to-end demonstration in a browser (simulated radios)
+        run: |
+          (cd gateway/frontend && npx playwright install --with-deps chromium)
+          NODE_PATH=gateway/frontend/node_modules node tools/apps/studio_demo.mjs "$RUNNER_TEMP/screens"
+          NODE_PATH=gateway/frontend/node_modules node tools/apps/owner_demo.mjs "$RUNNER_TEMP/screens/owner"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-screens
+          path: ${{ runner.temp }}/screens
+
+  integration-s4:
+    # S2 against Session 4's real gateway (merged, contract revision 2). Simulated radio only.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Native library and packages
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          pip install -e host/sdk/python
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+          (cd gateway/frontend && npm ci)
+      - name: Lease and CPS against the real gateway application
+        run: |
+          set -o pipefail
+          python -m pytest -q -rs gateway/tests/integration/test_fp31_s2_lease.py \
+            gateway/tests/integration/test_fp31_s2_cps_api.py gateway/tests/integration/test_fp31_s4_lease.py \
+            gateway/tests/integration/test_fp31_s4_extensions.py \
+            gateway/tests/integration/test_fp31_s7_lease_process.py | tee s4.log
+          ! grep -q "SKIPPED" s4.log
+      - name: The web application with the feature registry builds with the CPS page
+        run: cd gateway/frontend && npm run typecheck && npm run build && grep -l "תכנות מכשיר" dist/assets/*.js
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Packages
+        run: pip install -r tools/windows/studio/requirements.txt pytest httpx
+      - name: Build the self-contained program
+        run: python tools/windows/studio/build.py
+      - name: Tests on Windows
+        run: python -m pytest -q -rs tests/fp31_studio
+      - name: The packaged program starts and serves its screens without the repository's Python
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse build/studio-dist/M17LinkStudio "$env:RUNNER_TEMP/clean"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP/clean/M17LinkStudio.exe" -ArgumentList "--check","--demo","--data","$env:RUNNER_TEMP/data" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "exit code $($p.ExitCode)" }
+      - name: Installer, installed and started silently
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc windows\studio\M17LinkStudio.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          $s = Start-Process build\studio-dist\M17LinkStudio-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/DIR=$env:RUNNER_TEMP\installed" -PassThru -Wait
+          if ($s.ExitCode -ne 0) { throw "setup exit code $($s.ExitCode)" }
+          $p = Start-Process "$env:RUNNER_TEMP\installed\M17LinkStudio.exe" -ArgumentList "--check","--demo","--data","$env:RUNNER_TEMP\data2" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "installed program exit code $($p.ExitCode)" }
+          "{0:N1} MB installer" -f ((Get-Item build\studio-dist\M17LinkStudio-Setup.exe).Length / 1MB)
+      - name: Upgrade and uninstall on a path with spaces and Hebrew; the user's data stays
+        shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP\תוכניות שלי\M17Link Studio"
+          $data = "$env:RUNNER_TEMP\הנתונים שלי"
+          function Run($file, $argList) {
+            $p = Start-Process -FilePath $file -ArgumentList $argList -PassThru -Wait
+            if ($p.ExitCode -ne 0) { throw "$file exit code $($p.ExitCode)" }
+          }
+          function Install { Run build\studio-dist\M17LinkStudio-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES `"/DIR=$app`"" }
+          Install
+          Run "$app\M17LinkStudio.exe" "--check --demo --data `"$data`""
+          Set-Content "$data\mine.txt" "keep" -Encoding utf8
+          Set-Content "$app\_internal\left-over.pyd" "old"
+          Install
+          if (Test-Path "$app\_internal\left-over.pyd") { throw "the upgrade left an old library" }
+          Run "$app\M17LinkStudio.exe" "--check --demo --data `"$data`""
+          $p = Start-Process "$app\M17LinkStudio.exe" -ArgumentList "--window none --demo --data `"$data`"" -PassThru
+          Start-Sleep 8
+          $s = Start-Process build\studio-dist\M17LinkStudio-Setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES `"/DIR=$app`"" -PassThru -Wait
+          if ($s.ExitCode -eq 0) { throw "setup ran over a running Studio" }
+          Stop-Process -Id $p.Id
+          $p.WaitForExit()
+          Run "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES"
+          Start-Sleep 5
+          if (Test-Path "$app\M17LinkStudio.exe") { throw "the program is still there" }
+          if (-not (Test-Path "$data\mine.txt")) { throw "the user's data was removed" }
+      - name: SHA-256 sums
+        run: python tools/windows/studio/sha256sums.py build/studio-dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M17LinkStudio-windows-unsigned
+          retention-days: 14
+          path: |
+            build/studio-dist/M17LinkStudio-Setup.exe
+            build/studio-dist/M17LinkStudio-portable.zip
+            build/studio-dist/SHA256SUMS

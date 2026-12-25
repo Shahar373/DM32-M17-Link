@@ -13,12 +13,13 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from m17link import vdata as V
 from m17link.messenger import Conn, Messenger, MessengerError, State
-from m17link.ports import REGISTRY, PortBusy
+from m17link.ports import PortBusy
 
 from . import shared_link
 from m17link.transport import SerialTransport, TcpTransport
 
 from .panels import _banner
+from .port_guard import REGISTRY
 
 COLS = ["Time", "", "Station", "Message", "State", "Via"]
 ARROW = {"in": "←", "out": "→"}
