@@ -1,19 +1,19 @@
 <!-- SPDX-License-Identifier: MIT -->
 # State of the six sessions
 
-2026-12-25, 18:00 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The current candidate is `aa5aa223`: [CANDIDATE_2](CANDIDATE_2.md).
+2026-12-25, 19:30 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
+The current candidate is `f3a4cf64`: [CANDIDATE_2](CANDIDATE_2.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
 | Branch | `feature/fp31-quick-updater` | `feature/fp31-studio-cps` | `feature/fp31-firmware-experience` | `feature/fp31-gateway-operations` | `research/fp31-adaptive-link` | `feature/fp31-mapping-analytics` |
-| Merged | `c4346a12e11516f3843ec0cba192bcb84466b2ef` | `bab2d4afcc31e65cae8e49052938918a14b2ac32` | `6615e7d4d0b9063198555ca13d5d79aeab143d20` | `d5d06bb39ea7346cac39cb690ece30861fc74b28` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
-| Merge commit | `ca06be08` | `4ad1741c` | `8faf5c8f`; tests and documents after the candidate: `96ac0f48` | `423f492d` | – | `00cd4182` |
-| Latest seen | the same | `ebc65d65e76cac646daaaeb56e1950dc24d5b50e` | the same | the same | `da3c59d9` | the same |
-| Not merged | – | S2-18: reviewed, first merge after the candidate | – | – | all | – |
+| Merged | `c4346a12e11516f3843ec0cba192bcb84466b2ef` | `9872eea1446e89c8b55c823860da281aa13af023` | `6615e7d4d0b9063198555ca13d5d79aeab143d20` | `151c2aff6b5bd460a7aea1d1663a8d5b208d36b4` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
+| Merge commit | `ca06be08` | `f3a4cf64` | `96ac0f48` | `df859f2b` | – | `00cd4182` |
+| Latest seen | the same | the same | the same | the same | `da3c59d9` | the same |
+| Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | none | S2-18 until merged | S3-7: a held key after a computer's call, design note only | S4-14: no attach, so Automatic stays "עצמאי" (needs decision D-1); S4-15: a refused stream is written to its end; S4-16: a test that fails on a loaded computer | none known | **S6-7, 8, 11, before field use.** The session waits for its user's word |
+| Open findings | none | none | S3-7: a held key after a computer's call, design note only | S4-14: no attach, so Automatic stays "עצמאי" (decision D-1); S4-15: a refused stream is written to its end | none known | **S6-7, 8, 11, before field use.** The session waits for its user's word |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
@@ -30,17 +30,21 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `lease`, first local round at `4f96ed84` | S7's harness did not know `updater/`, so the updater against the gateway was skipped, and a skip is a failure | harness, fixed; the test is now a gate in `gateway-ci` too |
 | `ci`, S4 `9355b692` ([51800464662](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51800464662)) | a system test of S7 read the English word for a text that S4 had put into Hebrew | test, fixed (`76eb5a4d`) |
 | `ci`, S3 `3ae19d5c` and `6729c7ae` | that branch has the older closed test lists, without FP3.1's profiles and overlays | test baseline of the branch; green on the integration branch |
-| `gateway/tests`, local at `aa5aa223` | S4-16: one HD test on a loaded computer; the first candidate too | intermittent, existing; with S4 |
+| `gateway/tests`, local at `aa5aa223` | S4-16: one HD test on a loaded computer; the first candidate too | intermittent, existing; fixed `ec6c902e` |
+| `fp31-validation` 30 min, `gateway`, `aa5aa223` ([51820912715](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51820912715)) | S4-17: a service stop recorded as a disarm, when the watcher ticks in between. The wait that opened the gap came with the lease of the cable (`8dfc8063`) | product regression of FP3.1, minor, nothing on the air; fixed `90b34bf6` |
+| `fp31-validation` 2 h, `gateway`, `4f96ed84` ([51812876332](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51812876332)) | S4-19: the harness had filled the queue itself, so its kill check had nothing to watch | harness; fixed `151c2aff` |
+| `tests/integration`, `df859f2b` and S2 `ebc65d65` ([51821964954](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51821964954)) | a reworded message that a tool's test reads | test regression; fixed `808f3f34` |
+| `system-integration`, `df859f2b` ([51831319376](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51831319376)) | S7-3: the late receipt scenario restarted the gateway before it knew that its own transmission had ended (a gap of 6 to 16 ms); "unknown" is right there. It now starts from "sent" | intermittent test, existing; fixed after the candidate |
+| the same scenario, six processes started at once, local | S7-4: they compiled one library into one file and one loaded it half written. Now built aside and moved | harness, existing; fixed after the candidate, 36 of 36 |
 
 Nothing was reverted.
 
 ## Order from here
 
-1. After this candidate: S2 `ebc65d65` (S2-18), S4's correction of the test S4-16.
-2. S6: S6-7, 8, 11, G-16 and the help note.
-3. Session 8 reviews `aa5aa223` with the [REVIEW_PACKAGE](REVIEW_PACKAGE.md). Its findings go to the owners through S7.
-4. The coordinator's decision D-1 ([CANDIDATE_2](CANDIDATE_2.md#decisions-asked-for)); then S3 and S4 together.
-5. No write to a radio's data flash before ST-02, the write gate in a production image and the open gaps of [STAGING](s3/STAGING.md).
+1. S6: S6-7, 8, 11, G-16 and the help note.
+2. Session 8 reviews `f3a4cf64` with the [REVIEW_PACKAGE](REVIEW_PACKAGE.md). Its findings go to the owners through S7.
+3. The coordinator's decision D-1 ([CANDIDATE_2](CANDIDATE_2.md#decisions-asked-for)); then S3 and S4 together.
+4. No write to a radio's data flash before ST-02, the write gate in a production image and the open gaps of [STAGING](s3/STAGING.md).
 
 ## CI of the integration branch
 

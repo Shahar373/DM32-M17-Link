@@ -37,13 +37,15 @@ def load(reliable: bool):
     apps = tree() / "firmware/apps"
     tag = hashlib.sha1(f"{key}".encode()).hexdigest()[:8]
     out = pathlib.Path(tempfile.gettempdir()) / f"fwnode_{tag}.so"
+    part = out.with_name(f"{out.name}.{os.getpid()}")      # built aside, then moved in one step: test processes run side by side
     hdr = (apps / "m17l_msgr.h").read_text()
     host_owner = ["-DSI_HOST_OWNER=1"] if "ack_host_owned" in hdr and "host_owner" in hdr else []
     cmd = ["gcc", "-shared", "-fPIC", "-O1", "-std=gnu11", f"-DM17L_RELIABLE={int(reliable)}", *host_owner, "-I", str(apps),
-           str(HERE / "fwnode.c"), *[str(apps / s) for s in SRC], "-o", str(out)]
+           str(HERE / "fwnode.c"), *[str(apps / s) for s in SRC], "-o", str(part)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError("fwnode build failed:\n" + r.stderr[-1500:])
+    os.replace(part, out)
     lib = C.CDLL(str(out))
     lib.fw_new.restype = C.c_void_p
     lib.fw_new.argtypes = [C.c_uint64, C.c_int, C.c_int]

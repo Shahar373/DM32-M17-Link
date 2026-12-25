@@ -1,7 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1: second integrated host candidate
 
-2026-12-25. Owner: S7. **Source: `aa5aa223dcb06b06be005a89dc545f68541f6323`** on `integration/field-preview-3.1`. Commits after it change only documents and two test files of the radio simulation (`tests/fp3`, S3 `6615e7d4`).
+2026-12-25. Owner: S7. **Source: `f3a4cf64381a84a25b05e9013f70cfab3e51fae9`** on `integration/field-preview-3.1`. Commits after it change documents, one system scenario and the
+system suite's harness (S7-3, S7-4 in [COORDINATION](COORDINATION.md)); no product file.
+Two earlier tries, `aa5aa223` and `df859f2b`, were rejected by their own checks ([below](#rejected-tries)).
 The first one, `4f96ed84003a51c745efa3fafa8491527d93a10c`, stays as it was, with its own [report](CANDIDATE.md) and endurance runs. Neither replaces the other's evidence.
 
 **This is a candidate for tests on a computer. It is not a release, not approved for a radio, and nothing in it has run on a radio or a Raspberry Pi.**
@@ -18,7 +20,7 @@ The first one, `4f96ed84003a51c745efa3fafa8491527d93a10c`, stays as it was, with
 | **Radio's own receipt after the operator's PTT (S3-3)** | S3 `6729c7ae` | SIMULATION | two real radios |
 | **"עצמאי עד להפעלה מחדש" (S3-6)** | S3 `6729c7ae` | SIMULATION | the page on the real panel |
 | Automatic role on the radio | S3 | SIMULATION | **does not become Gateway with today's gateway** (below) |
-| Saved configurations are verified whole at every read (F1); DMR ID limit (F4) | S2 | HOST | – |
+| Saved configurations are verified whole at every read (F1); limits of DMR IDs (F4, S2-18) | S2 | HOST | – |
 | Codeplug reading | S2, S3 | HOST | a real radio |
 | RF lab: running totals (S6-5) and checked imports (S6-9) | S6 `bf31b844` | SYNTHETIC | field use: S6-7, 8, 11 are open |
 | Write gate: **prototype image only**, `m17link-dedicated-gate` | S3 `3ae19d5c` | HOST, SIMULATION | no production image has it; no image here may write on request |
@@ -39,11 +41,24 @@ Left out: the adaptive link (S5, research) and remote privileged configuration (
 | `944eac80` S4 `185962e9` | role from the radio's own record, text on the PTT, receipt tests (S4-12, S4-13) |
 | `423f492d` S4 `d5d06bb3` | four corrections of receipts and streams |
 | `8faf5c8f` S3 `6729c7ae` | S3-3 and S3-6 in the firmware |
-| `aa5aa223` S7 | S3's pages: the measured time instead of 0.7 s. **The candidate** |
+| `aa5aa223` S7 | S3's pages: the measured time instead of 0.7 s. First try |
+| `96ac0f48` S3 `6615e7d4` | tests and documents: a program that never attached; the held key as a design note |
+| `00eeb8c1` S2 `ebc65d65` | S2-18: station and private contact to 16,776,415, talkgroup to 16,777,214, all call only as its own type |
+| `f9d26ebf` S4 `ec6c902e` | S4-16, tests only |
+| `8ad3d2e9` S4 `90b34bf6` | S4-17: a service stop is recorded as one, not as a disarm |
+| `df859f2b` S4 `151c2aff` | S4-18: events are numbered in the order of delivery; S4-19: the endurance kill with a full queue. Second try |
+| `f3a4cf64` S2 `9872eea1` | the wording that a tool's test expects; S2-19, tests only. **The candidate** |
 
-Against `4f96ed84`: `git diff 4f96ed84 aa5aa223`, 171 files; in the products (firmware, gateway, SDK, Studio, SDR, maps) 69 files, +2,419 and -241 lines, tests in those folders included.
+Against `4f96ed84`: `git diff 4f96ed84 f3a4cf64`, 180 files; in the products (firmware, gateway, SDK, Studio, SDR, maps) 71 files, +2,444 and -252 lines, tests in those folders included.
 
-**Reviewed, but later than this source:** S2 `ebc65d65` (S2-18, limit of talkgroup IDs) and the test correction S4-16. They are the first merges after this candidate.
+### Rejected tries
+
+| Source | Rejected because | Now |
+|---|---|---|
+| `aa5aa223` | 30 minutes in CI ([51820912715](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51820912715)): `gateway` **failed**, the other four suites passed. While the service stopped, the watcher of the autonomous session saw the transmitter already disarmed and recorded "disarmed" instead of "service stopped". Nothing was sent; the record and the Telegram text were wrong. The first candidate has it too | S4-17 |
+| `df859f2b` | `tests/integration` failed: S2-18 had changed a message that a test of the command line tool reads. And `tests/fp31_studio` could not start beside a prepared firmware tree. S7 had not run these two on that merge before it was pushed | fixed in `f3a4cf64`; now every suite runs **before** the source is named |
+
+Their runs say nothing about this source and are not counted for it.
 
 Contracts: `fp31-contracts 5` ([SHARED_CONTRACTS](SHARED_CONTRACTS.md)), additive. Nothing on the wire changed; the gateway still reports `contracts.fp31 = 2`.
 
@@ -53,14 +68,14 @@ BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes. @@CIF
 
 | Profile | SHA-256 | Flash, of 901,120 | RAM, of 211,456 | Free stack: ui, input, host | Since the first candidate |
 |---|---|---|---|---|---|
-| `m17link-fp3-full` | `5a1430b1c97446af8842b94cce7a0a5e1fe5dd7909798ccbf8cdc17e51074901` | 764,152 (84.80 %) | 177,280 (83.84 %) | 636, 396, 1,252 | **same program** |
-| `m17link-dedicated` | `8f99dc69b1840d088ad341e66d3cc48c843127a2d65d53123d615cc8c06aeb5b` | 688,940 (76.45 %) | 170,736 (80.74 %) | 1,148, 396, 1,256 | +184 / +24 bytes, stack the same |
-| `m17link-engineering` | `cd8d6de4caf2f70e43d489ea8cae15f1da59c399ecf2cd7d192f136f203b2b4c` | 713,976 (79.23 %) | 172,224 (81.45 %) | 1,148, 396, 1,256 | +180 / +24 bytes, stack the same |
-| `m17link-fp3-base` | `491965dc2aa6f29826f376cf6c9c04b62d136adee747c26781402b9e33ec9576` | 710,828 (78.88 %) | 173,320 (81.97 %) | 640, 396, 1,252 | **same program** |
+| `m17link-fp3-full` | `6268fa69d61cbcdafacd64abc7a93e30ae38faff2ef825c7de3dd02556b147c7` | 764,152 (84.80 %) | 177,280 (83.84 %) | 636, 396, 1,252 | **same program** |
+| `m17link-dedicated` | `cded3bcf59dfbb03d7dc231ec9a0c9c55482d9c2a69c26f3a5f97fa2d2d8a984` | 688,940 (76.45 %) | 170,736 (80.74 %) | 1,148, 396, 1,256 | +184 / +24 bytes, stack the same |
+| `m17link-engineering` | `b3b5e6cd4fa85e3cee71a73bde69a99c90aeee59d37416ddf9f391644891bfe4` | 713,976 (79.23 %) | 172,224 (81.45 %) | 1,148, 396, 1,256 | +180 / +24 bytes, stack the same |
+| `m17link-fp3-base` | `0c9c1fc37583cc71ee4e1681b201ab122a228aa6ce87d6a447f061cd25bd364b` | 710,828 (78.88 %) | 173,320 (81.97 %) | 640, 396, 1,252 | **same program** |
 
 - The stack gate passes for the four. The numbers are static estimates.
 - "Same program": built with one fixed time stamp (1798155877), `full` (`51ced300…8d80`), `base` (`2d501647…d84e`) and `m17link-preview-reliable` (`48959bf0…7282`) have the bytes of the first
-  candidate; the real builds differ by the commit's time only. In CI, 39 of 41 profiles are compared byte for byte ([run](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51820746259), green).
+  candidate; the real builds differ by the commit's time only. In CI, 39 of 41 profiles are compared byte for byte ([run](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51820746259) at `aa5aa223`, green; no firmware file changed after it).
 - The prototype `m17link-dedicated-gate` has 691,508 bytes. It is not part of the candidate.
 
 ## Differences from the installed FP3
@@ -79,31 +94,30 @@ HOST, SIMULATION, SYNTHETIC. One container, Python 3.13; CI uses 3.11 and 3.12.
 
 | Suite | Passed | Skipped |
 |---|---|---|
-| `gateway/tests`, on a quiet computer · first run, with other suites beside it | 1,291 · 1,290 and **1 failed** (S4-16, below) | 1 (a) |
+| `gateway/tests` | 1,295 | 1 (a) |
 | `tests/sdk` · `tools` · `integration` | 558 · 175 · 168 | 0 · 0 · 3 (b) |
 | `tests/station_map` · `home_station` · `system` · `gateway` | 177 · 145 · 50 · 105 | 0 |
 | `tests/sdr` · `device_diagnostics` · `firmware_validation` | 175 · 83 · 34 | 1 (b) · 0 · 0 |
 | `tests/fp31_integration`: updater scenarios, one program at a time | 85 | **0** |
 | `tests/fp31_updater` | 233 | 1 (c) |
-| `tests/fp31` · `fp31_studio` | 66 · 155 | 0 · 3 (d) |
+| `tests/fp31` · `fp31_studio`, with a prepared firmware tree | 66 · 167 | 0 · 3 (d) |
 | `tests/fp31_firmware`, with a prepared firmware tree | 229 | **0** |
 | `tests/fp31_timing`, local PTT in time | 18 | **0** |
-| `tests/fp3`, a whole radio in one process: `dedicated` · `full` | 272 · 230 | 1 · 2 (b) |
-| `test_role_radio.py` after S3 `6615e7d4`, `dedicated` | 45 | **0** |
+| `tests/fp3`, a whole radio in one process: `dedicated` · `full` | 275 · 230 | 1 · 2 (b) |
 | `tests/hddata` | 311 | 2 (b) |
-| S7's own run of `mutate_receipts.py`: each of 17 receipt rules taken out | 17, each noticed by its test | – |
+| S7's own run of `mutate_receipts.py`: each of 17 receipt rules taken out | 17, each noticed by its test (at `aa5aa223`; the rules did not change after it) | – |
 | `tests/fp3_kit` · `preview`, with the pinned upstream | 168 · 192 | **0** |
 | `tests/system_integration`: gateway, updater, SDR and simulated radios together | 206, and 1 expected failure (e) | 2 (e) |
+| `tests/audio-lab`: 2 **failed** here, the Codec2 package is not installed in this container; that job of `ci` has it | 161 | 26 |
 | C tests (`ctest`) | 39 | 0 |
 
 - (a) An older receiver that this source no longer has. (b) The IMBE codec library is private and not here: **voice through the real codec was not run**; the others are for Windows or need a build that CI makes.
   (c) The test for a gateway without contracts 2. (d) Screens that CI builds. (e) A text without a message number that reaches the gateway by both of its inner routes is shown twice (G-5d): a known gap with its own strict test.
   The two skips need trees of older firmware. The suite's guard, which fails on an unexpected skip, passed. No mandatory case is left unrun.
-- **The failure (S4-16): test weakness on a loaded computer, no regression.** `test_an_hd_live_call_heard_by_both_is_one_recording` failed while S7 ran other suites beside it. Alone it passes 4 of 4. Under eight busy loops it
-  fails here and also at the first candidate (1 of 5). At the failure the HD receiver's counters show 497 dropped blocks and a full 4 s queue: it drops samples on purpose when the computer is too slow, and
-  counts them, and the test's source runs faster than real time. S4 has it. For the Pi it means: **HD through the SDR can miss calls on a loaded computer; the page shows the count.**
+- S4-16, found on the way: an HD test failed on a loaded computer, at the first candidate too. The HD receiver behind the SDR drops samples on purpose when the computer is too slow, and counts them
+  (497 blocks at the failure); the test's source ran faster than real time and now waits. For the Pi it means: **HD through the SDR can miss calls on a loaded computer; the page shows the count.**
 
-**CI on `aa5aa223`:** @@CI@@
+**CI on `f3a4cf64`:** @@CI@@
 
 ## Endurance
 
@@ -116,7 +130,7 @@ HOST, SIMULATION, SYNTHETIC. One container, Python 3.13; CI uses 3.11 and 3.12.
   end, and the key may have to be released and pressed again ([PTT_TIMING](PTT_TIMING.md)). **Not immediate.**
 - **M17 stream refused at its start:** the gateway still writes it to the end of its segment. Nothing of it goes on the air.
 - **HD LIVE:** a program that fills all 32 units of the radio's buffer gets no more news of its level and the call ends "too late" (S4-11). The gateway keeps 8 and does not reach it.
-- **Codeplug:** reading only. Before a write: S2-18 (the limit of talkgroup IDs is too strict), ST-02, the gate in a production image with the notice about qdmr, and the gaps of [STAGING](s3/STAGING.md).
+- **Codeplug:** reading only. The limits of IDs are those of the radio's menus; its storage takes more, so a writer must check them itself. Before a write: ST-02, the gate in a production image with the notice about qdmr, and the gaps of [STAGING](s3/STAGING.md).
 - **Updater, port, Pi:** as in the [first report](CANDIDATE.md#known-limits).
 - **RF lab:** S6-7 (clock comparison), S6-8 (narrow intervals for few calls), S6-11 (bad map files) are open. No field use before they are closed.
 - **Range, voice quality, battery, heat:** no statement.

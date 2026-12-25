@@ -8,14 +8,14 @@ Everything here is HOST, SIMULATION, SYNTHETIC or BUILD. **A successful host int
 
 | | |
 |---|---|
-| Source | `aa5aa223dcb06b06be005a89dc545f68541f6323`, branch `integration/field-preview-3.1` |
+| Source | `f3a4cf64381a84a25b05e9013f70cfab3e51fae9`, branch `integration/field-preview-3.1` |
 | Report | [CANDIDATE_2](CANDIDATE_2.md) |
 | Compared with | the first candidate `4f96ed84003a51c745efa3fafa8491527d93a10c` ([CANDIDATE](CANDIDATE.md)), kept as it was |
 | Installed on both radios (owner's report) | `m17link-fp3-full`, source `5ea1b0df090e7ae4c049b717ee045ec7cbd926d8`, SHA-256 `b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be` |
 | Pins | RadioFoundry `56417e3e` and its toolchain ([upstream.lock](../../firmware/upstream.lock)); flashing program `a8941a69` |
 
 ```bash
-git fetch origin integration/field-preview-3.1 && git checkout --detach aa5aa223dcb06b06be005a89dc545f68541f6323
+git fetch origin integration/field-preview-3.1 && git checkout --detach f3a4cf64381a84a25b05e9013f70cfab3e51fae9
 ```
 
 ## 2. Build it

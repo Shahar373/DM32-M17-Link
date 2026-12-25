@@ -69,6 +69,9 @@ async def test_late_ack_after_gateway_restart_is_never_a_second_presentation(tmp
         r.hold_field_tx = True                                                         # the handheld's ack stays in the handheld
         m = r.gw.messages.create(FW_CALL, "אישור מאוחר", origin="web")
         assert await until(lambda: len(vd_texts(r)) == 1 and r.field.inbox() != [], 20, 0.1)
+        # The handheld has the text some ms before the Gateway knows that its own transmission ended. A restart inside that gap is another
+        # case, DELIVERY_UNKNOWN by contract (gateway/tests: TRANSMITTING at a restart); this one starts from TRANSMITTED.
+        assert await until(lambda: r.gw.messages.get(m["id"])["state"] == "TRANSMITTED", 20, 0.01)
         await r.restart_gateway()
         r.gw.arm_tx("operator re-armed after restart")
         r.hold_field_tx = False                                                        # the late ack is released now
