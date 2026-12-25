@@ -1,6 +1,6 @@
 --- a/config/features.mk
 +++ b/config/features.mk
-@@ -1056,6 +1056,15 @@ ifeq ($(CONFIG_M17LINK_NAV4),y)
+@@ -1056,6 +1056,16 @@ ifeq ($(CONFIG_M17LINK_NAV4),y)
      $(error CONFIG_M17LINK_NAV4=y needs RC21, RC23_GWS1, RC23_TX, HD_TX and CHANNEL_LIST on)
    endif
  endif
@@ -8,6 +8,7 @@
 +# a computer has attached with this radio's callsign; the operator's PTT ends what the computer may send. Off: the role of overlay 1680
 +CONFIG_M17LINK_ROLE_AUTO ?= n
 +FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_ROLE_AUTO)),-DCONFIG_M17LINK_ROLE_AUTO=1)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_ROLE_AUTO)),-DM17L_RCPT_OWNER=1)
 +ifeq ($(CONFIG_M17LINK_ROLE_AUTO),y)
 +  ifneq ($(CONFIG_M17LINK_ROLE)$(CONFIG_M17LINK_NAV4),yy)
 +    $(error CONFIG_M17LINK_ROLE_AUTO=y needs ROLE and NAV4 on)
@@ -62,7 +63,7 @@
  			last_source = INPUT_SRC_KEYS; INPUT_TX_GUARD_SEEN(false, now);
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
-@@ -11825,3 +11825,83 @@ msgstr "שיוך לאזורים"
+@@ -11825,3 +11825,88 @@ msgstr "שיוך לאזורים"
  msgctxt "M17N_HINT_IN_ZONES"
  msgid "OK in/out  Back"
  msgstr "OK הוספה/הסרה  חזרה"
@@ -83,9 +84,14 @@
 +msgstr "עצמאי"
 +
 +#: core/m17link/m17link_role_ui.c
++msgctxt "M17N_ALONE_TEMP"
++msgid "Standalone for now"
++msgstr "עצמאי זמני"
++
++#: core/m17link/m17link_role_ui.c
 +msgctxt "M17N_ROLE_BODY"
-+msgid "Automatic: Gateway only while a gateway program is attached. A role never allows transmission. Standalone lasts until the radio is turned off."
-+msgstr "אוטומטי: שער רק כשתוכנת שער מצורפת. תפקיד אינו מתיר שידור. מצב עצמאי נשמר עד כיבוי המכשיר."
++msgid "Automatic: Gateway only while a gateway program is attached. A role never allows transmission. Standalone lasts until a restart."
++msgstr "אוטומטי: שער רק כשתוכנת שער מצורפת. תפקיד אינו מתיר שידור. מצב עצמאי נשמר עד להפעלה מחדש."
 +
 +#: core/m17link/m17link_role_ui.c
 +msgctxt "M17N_WHY_NONE"
@@ -143,9 +149,9 @@
 +msgstr "תפקיד: אוטומטי"
 +
 +#: core/m17link/m17link_role_ui.c
-+msgctxt "M17N_TOAST_ALONE"
-+msgid "Role: Standalone"
-+msgstr "תפקיד: עצמאי"
++msgctxt "M17N_ALONE_UNTIL"
++msgid "Standalone until restart"
++msgstr "עצמאי עד להפעלה מחדש"
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -3571,7 +3571,7 @@ run-m17l-fp2: uiSimRC23GW uiSimRC23GWHe

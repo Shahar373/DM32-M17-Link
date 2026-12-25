@@ -457,6 +457,13 @@ static void rel_poll(m17l_msgr_t *m)
         m17l_ack_t *a = &m->ackq[i];
         if (a->dst == 0 || (int32_t)(t - a->due_ms) < 0)
             continue;
+#if M17L_RCPT_OWNER
+        if ((uint32_t)(t - a->heard_ms) >= M17L_REL_ACK_HAND_MS) {
+            a->dst = 0;                     /* late: its sender asked again, or gave up */
+            m->rel.ack_dropped++;
+            continue;
+        }
+#endif
         m17l_vd_msg_t *msg = &m->tx.msg;
         uint8_t *buf = m->tx.buf;
         memset(msg, 0, sizeof *msg);
@@ -473,13 +480,16 @@ static void rel_poll(m17l_msgr_t *m)
             m->ack_cur = (uint8_t)i;
             return;
         }
+#if !M17L_RCPT_OWNER
         a->tries++;
         if (a->tries >= M17L_REL_ACK_TRIES) {
             if (vpush(m, msg, 0, 2))       /* last resort: with the operator's next voice transmission */
                 m->c.tx_acks_queued++;
             m->rel.ack_fallback++;
             a->dst = 0;
-        } else {
+        } else
+#endif
+        {
             a->due_ms = t + M17L_REL_DEFER_MS;
         }
         return;
@@ -501,6 +511,14 @@ static void rel_ack_result(m17l_msgr_t *m, bool sent, uint8_t why)
         a->dst = 0;
         return;
     }
+#if M17L_RCPT_OWNER
+    if (deferrable(why)) {                  /* a busy channel, the operator's own call: until it is late */
+        a->due_ms = t + M17L_REL_DEFER_MS;
+        return;
+    }
+    m->rel.ack_dropped++;                   /* TX inhibit, a receive-only channel ... : never later, in a call of the operator's */
+    a->dst = 0;
+#else
     a->tries++;
     if (a->tries < M17L_REL_ACK_TRIES && deferrable(why)) {
         a->due_ms = t + M17L_REL_DEFER_MS;
@@ -516,6 +534,7 @@ static void rel_ack_result(m17l_msgr_t *m, bool sent, uint8_t why)
         m->c.tx_acks_queued++;
     m->rel.ack_fallback++;
     a->dst = 0;
+#endif
 }
 
 /* The peer asked for an acknowledgement of message `id` that is addressed to us: schedule one (coalesced, bounded) */
@@ -528,6 +547,9 @@ static void rel_ack_schedule(m17l_msgr_t *m, uint64_t dst, uint16_t id, uint8_t 
         if (a->dst == dst && a->id == id) {
             if (result == M17L_VD_ACK_REJECT)
                 a->result = result;     /* a pending acknowledgement is sent once: the first due time stays */
+#if M17L_RCPT_OWNER
+            a->heard_ms = t;
+#endif
             return;
         }
         if (a->dst == 0 && free_slot == NULL)
@@ -541,10 +563,26 @@ static void rel_ack_schedule(m17l_msgr_t *m, uint64_t dst, uint16_t id, uint8_t 
     free_slot->id = id;
     free_slot->result = result;
     free_slot->tries = 0;
+#if M17L_RCPT_OWNER
+    free_slot->heard_ms = t;
+#endif
     free_slot->due_ms = t + M17L_REL_ACK_DELAY_MS + (uint32_t)(id & 3u) * 100u;
 }
 
 void m17l_msgr_set_host_owner(m17l_msgr_t *m, bool owned) { m->host_owner = owned; }
+
+#if M17L_RCPT_OWNER
+uint32_t m17l_msgr_acks_end(m17l_msgr_t *m)
+{
+    uint32_t tok = m->ack_tok;
+    for (unsigned i = 0; i < M17L_REL_ACKQ; i++) {
+        m->rel.ack_dropped += m->ackq[i].dst != 0;
+        m->ackq[i].dst = 0;
+    }
+    m->ack_tok = 0;
+    return tok;
+}
+#endif
 
 bool m17l_msgr_reliable_busy(const m17l_msgr_t *m)
 {

@@ -801,6 +801,9 @@ uint8_t m17l_port_host_role(const m17l_port_t *p) { return p->session ? p->tnc.h
 #if M17L_TX_WITHDRAW
 bool m17l_port_host_acks(const m17l_port_t *p)
 {
+#if M17L_ROLE_AUTO
+    if (p->ops.role_hold != NULL && p->ops.role_hold(p->ops.ctx)) return false;     /* after the operator's PTT it is refused (13): it cannot answer */
+#endif
     return m17l_port_host_role(p) == M17L_ROLE_GATEWAY && (uint32_t)(p->ops.now_ms(p->ops.ctx) - p->own_ms) <= M17L_OWNER_MS;
 }
 #endif

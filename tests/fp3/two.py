@@ -21,7 +21,7 @@ _n = 0
 
 
 class Radio:
-    def __init__(self, call, dst="ALL", fresh=False):
+    def __init__(self, call, dst="ALL", fresh=False, flash=b""):
         global _n
         _n += 1
         self.dir = tempfile.TemporaryDirectory()
@@ -31,6 +31,8 @@ class Radio:
         self.L.rc_get.restype, self.L.rc_text.restype = C.c_uint32, C.c_char_p
         self.sent, self.spk, self.mic, self.bursts = [], [], np.zeros(PCM, np.int16), []
         self.on, self.hook = 0, None
+        if flash:                           # the settings record an earlier start wrote
+            self.L.rc_flash(1, flash, len(flash))
         assert self.L.rc_open(call.encode(), dst.encode())
         if not fresh:                       # a new radio of this image starts with TX inhibit on (K19): its operator
             self.key(0)                     # switches it off at the radio's own keys
@@ -44,6 +46,11 @@ class Radio:
         v = self.L.rc_get(k.encode())
         assert v != 0xFFFFFFFF, k
         return v
+
+    def flash(self):
+        b = C.create_string_buffer(256)
+        n = self.L.rc_flash(0, b, 0)
+        return b.raw[:n]
 
     def text(self, k):
         return self.L.rc_text(k.encode()).decode()

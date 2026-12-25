@@ -9,12 +9,12 @@ Nothing here ran on a radio. Formats and numbers: [ENABLING.md](ENABLING.md) sec
 | Choice | Role in force | After a restart |
 |---|---|---|
 | **אוטומטי** (default) | עצמאי, and שער only while a gateway program proves itself | אוטומטי |
-| **עצמאי** | always עצמאי, whatever is connected | אוטומטי. The stored record has no value for it (below) |
+| **עצמאי עד להפעלה מחדש** | always עצמאי, whatever is connected | אוטומטי. It is for now only and is not stored (below) |
 | **שער** | always שער, as FP3's Gateway chosen by hand | שער |
 
 A radio that stored FP3's "PC / terminal" keeps it until another choice is made; the menu does not offer it any more.
 
-Settings and the Now page show both the choice and its result (`אוטו: שער`). **מצב השער** has a line that says why:
+Settings and the Now page show both the choice and its result (`אוטו: שער`), or `עצמאי זמני`. **מצב השער** has a line that says why:
 אין מחשב, המחשב לא הצטרף, אות קריאה שונה, המחשב השתתק, לחיצת PTT, בסוף השיחה and so on.
 
 ## What makes a Gateway
@@ -37,8 +37,36 @@ leave the radio עצמאי. The FP3-era gateway still works as it did, and the o
 
 Nothing is sent again by the radio after any of these. A computer starts over with new work only.
 
-**Receipts have one sender.** Who answers a message is still decided in one place (`m17l_port_host_acks`, FP3's rule: the computer
-while it declares the gateway role and was heard in the last 12 s, else the radio). The role does not add a second rule.
+## Receipts have one sender
+
+Who answers a message is decided in one place, `m17l_port_host_acks` in `m17link_port.c`. The computer answers while it declares the gateway role
+and was heard in the last 12 s, as in FP3. **After the operator's own PTT the radio answers**, until the computer attaches again with a new nonce:
+from that press on everything the computer sends is refused with 13, so it could not answer. `ack_owner` in GET_DEVICE says so to the program.
+
+A receipt belongs to who owns the receipts when it goes out, not only when the message came. The radio sends its own only if all of this holds:
+
+| Condition | Where the firmware enforces it | Before this change |
+|---|---|---|
+| The message is valid and for this radio | `m17l_vd_decode` (CRC), then `target == own(m)` in `handle()`, `m17l_msgr.c`. A broadcast is never answered | the same |
+| The radio owns the receipts now | `owner_look()` in `m17l_apps.c`, first thing in every poll, before that poll's messages | looked at only when the message was read, one poll old; what already waited went out all the same |
+| The computer gives no second one | the same rule read by the program (`ack_owner`); after a PTT refusal 13; a computer that takes over ends what waits in the queue and in the radio core (`g_withdraw`) | nobody answered after a PTT; a waiting receipt was not taken back |
+| The operator's key is up | `m17_msg_guard` in `radio_sm.c`, when a request comes and at every tick while it waits | the same, but three tries in about 6 s used the receipt up |
+| TX inhibit, receive-only, band, battery, temperature, clear channel, time-out | `tx_check`, `m17_msg_guard`, `m17_msg_sample`, `m17_msg_tick` in `radio_sm.c`: the path of every packet | the same |
+| It is not late | given to the radio core at most 13 s after the latest copy of the message (`M17L_REL_ACK_HAND_MS`), which waits for a free channel for 5 s at most: 18 s, the longest a sender waits (3 x 6 s) | no limit: after three tries it was kept for the operator's next 1600 call, however much later |
+| The message is not already answered | a copy that comes while a receipt waits asks for no second one (`rel_ack_schedule`). A copy that comes after it means that the receipt was lost: it is answered again and shown once | the same |
+| Nothing of the computer's comes back | the press ends the attach, the permission and what waits (`m17l_ar_poll`, `ptt_down`); nothing is sent again by the radio | the same |
+
+TX inhibit ends a receipt that waits in the radio core. DATA ONLY (the older transfer over standard M17) follows the same two new rules: it ends at a hand-over and after 13 s.
+**One thing is gone in FP3.1's two images**: a receipt that could not be sent as a packet no longer rides in the operator's next 1600 call. It was late by design.
+
+**Can both answer, or nobody?**
+
+| Moment | Who answers |
+|---|---|
+| The program went silent, less than 12 s ago | the computer's turn, so **nobody** if it is dead. The sender repeats after 6 s and again after 12 s more; the radio answers the first copy that comes after the 12 s. With one transmission only there is no receipt and the sender shows "unknown" |
+| After 12 s | the radio. An attached program has lost its attach and its permission, so it cannot answer as well. An FP3 program that never attached keeps its permission for 30 s: if it wakes up and answers an old message, the sender can get two receipts for two copies. The second changes nothing there |
+| PTT ended the attach, the FP3 declaration is still alive | the radio alone. The computer is refused with 13 |
+| The program attached again, the operator has not said yes yet | **nobody**: the computer owns the receipts and may not send. FP3's rule, not changed here. A decision is open: see [HANDOFF](HANDOFF.md) |
 
 ## Local PTT
 
@@ -60,7 +88,8 @@ The DM-32's PTT contact pulls the same line low that carries the cable's data to
 |---|---|---|
 | Radio idle or receiving, computer silent | yes, about 20 ms after the line goes low | code |
 | Computer sends requests now and then | yes, once no good byte arrived for 50 ms and the line was low for 20 ms | code |
-| Computer feeds a transmission, or the radio transmits | **no.** While the radio transmits, the driver accepts no new press, because its own RF can look like one | code |
+| Computer feeds a transmission, or the radio transmits | **no.** While the radio transmits, the driver accepts no new press (`shared_ptt.c:28`), because its own RF can look like one | code |
+| The transmission ends, the key is still down | about 20 ms later, **only if the radio said nothing on the cable since the key went down**. If it did, the line counts as latched: release, and press again | the driver's code, run in `test_role.py` |
 | What the operator gets then | the key corrupts the data; the call ends about 0.7 s later for lack of it | simulation, [R18](../../fp3/RISKS.md) |
 | Both sides send at once | the line can latch low until power is removed | reported on a similar radio, [R17](../../fp3/RISKS.md) |
 
@@ -80,7 +109,10 @@ firmware.
 
 The firmware uses what FP3 already has: the settings record's role field (0 handheld, 1 Gateway, 2 PC), written by the existing code. Its
 format is unchanged, so going back to FP3 reads it correctly. Only a choice made by hand is written; a Gateway that came by itself never
-is. The price is that עצמאי is not kept. A new stored value waits until the storage requirements of the hardware are settled.
+is. So עצמאי is for now only, as decided, and the screen says it. Choosing it from אוטומטי writes nothing. Choosing it after a stored שער writes
+the record once, because otherwise the radio would come back as שער. A restart allows nothing and sends nothing.
+
+![Choices](screens/15_role.png) ![Standalone chosen](screens/17_role_standalone.png) ![Settings](screens/18_settings_standalone.png)
 
 ## Cost (BUILD)
 
@@ -93,6 +125,16 @@ is. The price is that עצמאי is not kept. A new stored value waits until the
 | input task, stack free | 396 | 392 | −4 (floor 364) |
 | every other stack margin | | | no change |
 
+The receipt rules and the Standalone texts (S3-3, S3-6), against the images before them:
+
+| | before | after | |
+|---|---|---|---|
+| dedicated flash / RAM | 688,756 / 170,712 | 688,940 / 170,736 | +184 / +24 |
+| engineering flash / RAM | 713,796 / 172,200 | 713,976 / 172,224 | +180 / +24 |
+| stack free: host, UI, input, radio | 1256, 1148, 396, 816 (engineering 808) | the same | 0 |
+
+The other 39 images keep their bytes.
+
 ## Tests
 
 `tests/fp31_firmware/test_role.py` and `native/test_autorole.c`: every line of the tables above, 200,000 random steps, seven checks
@@ -102,6 +144,8 @@ SIMULATION: `tests/fp3/test_role_radio.py` runs the whole dedicated radio (its o
 next to a second one: attach, PTT, cable out, a new program, channel change, manual choice, a busy channel, one receipt, the raw HD port.
 The 175 two-radio tests of FP3 pass on the same dedicated radio. How to build it is at the top of that file. Its three `RADIO_EXTRA` switches
 are not in the image: RadioFoundry's fake board needs two of them and 64-bit pointers need a larger audio block.
+It also has who answers (a held PTT, both directions of the hand-over, cable out, a new attach, repeated copies, TX inhibit, a late receipt) and the
+count of settings writes. `tests/fp3/mutate_receipts.py` takes sixteen rules out one at a time and checks that a test fails each time.
 The PTT there is the input task's event. How the real key and the cable behave together is not shown (HW-R3 to HW-R5).
 
 **A limit the tests show**: the radio notices a missing computer after 12 s of silence, and a reception does not count as silence. A

@@ -500,10 +500,10 @@
  	return true;
 --- a/core/ui/lang/he.po
 +++ b/core/ui/lang/he.po
-@@ -11905,3 +11905,118 @@ msgstr "תפקיד: אוטומטי"
- msgctxt "M17N_TOAST_ALONE"
- msgid "Role: Standalone"
- msgstr "תפקיד: עצמאי"
+@@ -11910,3 +11910,118 @@ msgstr "תפקיד: אוטומטי"
+ msgctxt "M17N_ALONE_UNTIL"
+ msgid "Standalone until restart"
+ msgstr "עצמאי עד להפעלה מחדש"
 +
 +#: core/m17link/m17link_gate_ui.c
 +msgctxt "M17W_TITLE"
