@@ -31,7 +31,7 @@ m17link.cps (unchanged v2 codeplug), m17link.devlock
 
 | Works (offline) | Simulated only | Missing |
 |---|---|---|
-| channels: add, edit, duplicate, bulk delete, reorder; zones, contacts, talkgroups, scan lists, profiles | reading a radio's configuration | a reader for the firmware's `0x1C` read operation |
+| channels: add, edit, duplicate, bulk delete, reorder; zones, contacts, talkgroups, scan lists, profiles | reading a radio's configuration, also as native records ([CODEPLUG_READ](CODEPLUG_READ.md)) | reading a real radio (hardware tests CPS-H1 to H3, serial transport, approval) |
 | undo/redo, active-channel and last-channel guards, reference checks | writing it: preview, approval, backup, readback | a protocol to write it (contract C8) |
 | CSV (Hebrew) and JSON import/export, backups, history, diff | device identity and capabilities | `contracts.fp31 = 2` on the gateway (request 005) |
 | A↔B copy without identity or private data | the two revision 2 additions of the gateway (stand-in in tests) | S1's updater in this tree |

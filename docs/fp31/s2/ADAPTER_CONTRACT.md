@@ -3,7 +3,8 @@
 
 State: **the firmware can read and write the codeplug** (debug link command `0x1C`; S3 `CPS_AUDIT.md`, source and
 host evidence, not tried on a radio). An earlier version of this file said no such operation existed; that was wrong.
-**This program implements no reader or writer yet**, so `DM32Adapter` reports every step unavailable. Code:
+Phase 3 implements the reader for **simulated** radios ([CODEPLUG_READ](CODEPLUG_READ.md)); no writer exists, and
+`DM32Adapter` (a real radio) still reports every step unavailable. Code of the steps:
 `m17link/domain/adapters.py` (`STAGES`, `stages()`, `DeviceInfo`). A file of a kind no firmware has yet is never
 reported as a hardware success.
 

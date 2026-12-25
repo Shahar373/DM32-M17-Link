@@ -13,3 +13,11 @@
   [003](requests/003-s3-cps-questions.md) (S3), [004](requests/004-s1-s6-integration.md) (S1, S6),
   [005](requests/005-s4-lease-revision2.md) (lease revision 2).
 - Serial ports: [SERIAL_ACCESS.md](SERIAL_ACCESS.md). Hardware checks: [HARDWARE_PLAN.md](HARDWARE_PLAN.md).
+
+## Phase 3: reading the stored configuration (2026-12-25)
+
+[CODEPLUG_READ](CODEPLUG_READ.md). Read only, on synthetic memory; a real radio is refused (`read_not_validated`).
+Open: requests [006](requests/006-s3-radio-config-wire.md) (S3) and [007](requests/007-s7-read-reservations.md) (S7).
+Not merged: the integration branch after `60333a17` (contracts revision 3 concerns the updater).
+S1's request 007: `m17link_apps.py update`; it does nothing until the `updater/` folder is in the tree, and the
+packaged Windows program does not contain the updater.
