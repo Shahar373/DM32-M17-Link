@@ -415,6 +415,7 @@ class CpsService:
 
     @locked
     def write_preview(self, t: str, operator: str) -> dict:
+        self.store.head(self._target(t))          # a saved revision that does not verify: nothing is prepared
         doc = self._draft(t)["session"].doc
         info = self.adapters[t].info()
         if not info.can_write:
@@ -432,6 +433,7 @@ class CpsService:
     @locked
     def write(self, t: str, version: int, *, device_id: str, device_digest: str, token: str, operator: str) -> dict:
         d = self._check(t, version)
+        self.store.head(t)
         try:
             with self._lease(t) as lease:
                 result = A.write_configuration(self.adapters[t], d["session"].doc, device_id=device_id,
