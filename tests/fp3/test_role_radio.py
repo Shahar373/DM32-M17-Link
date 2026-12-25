@@ -481,3 +481,51 @@ def test_after_a_restart_automatic_still_needs_the_attach(pair):
     a.run(1)
     assert now(x)[:2] == (HANDHELD, AUTO)
     assert attach(p, 1)[0] == "ok" and now(x)[0] == GATEWAY and not p.status()["armed"]
+
+
+# --- a program that declared the gateway role and never attached (an FP3 gateway) -------------------------------------------------------------------
+
+@pytest.mark.parametrize("attached", [False, True])
+def test_the_side_that_owns_the_receipts_after_a_ptt_is_the_side_that_may_send(pair, attached):
+    """After the operator's PTT the radio's word on who answers and its word on the program's transmission agree, so exactly one side can answer.
+    Never attached: nothing changes, the permission stays, the program answers. Attached: refused with 13, the radio answers."""
+    a, x, y, z = three(pair)
+    p = Port(a, x)
+    p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    if attached:
+        assert attach(p, 1)[0] == "ok"
+    p.arm()
+    a.talk(x, pcm(.6))
+    a.run(1)
+    n = x.get("tx_calls")
+    owner = gwsession.parse_record(p.ask(kiss.OP_GET_DEVICE)[-1].args).ack_owner
+    assert (owner, p.status()["armed"]) == ((0, 0) if attached else (1, 1))
+    text_arrives(a, x, y)
+    a.run(4)
+    assert x.get("tx_calls") == n + attached                               # the radio's own receipt, or none
+    m = x.get("tx_calls")
+    send(a, p, b"the program's")
+    assert x.get("tx_calls") == m + (not attached)
+    if attached:
+        assert p.status()["last_refusal_code"] == 13
+
+
+def test_the_ptt_takes_back_a_waiting_packet_of_a_program_that_never_attached(pair):
+    a, x, y, z = three(pair)
+    p = Port(a, x)
+    p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    p.arm()
+    z.ptt(1)
+    a.run(.6)
+    p.ask(kiss.OP_GET_STATUS)
+    m17_packet(p, b"waits")
+    a.run(.3)
+    x.ptt(1)
+    a.run(1)
+    n = x.get("tx_calls")
+    m17_packet(p, b"while the key is held")
+    a.run(1)
+    x.ptt(0)
+    z.ptt(0)
+    a.run(12)
+    assert x.get("tx_calls") == n
