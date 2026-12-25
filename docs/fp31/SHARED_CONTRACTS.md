@@ -236,7 +236,8 @@ refused or removes the references explicitly and shows them; `scan_list.priority
 **Revision 4: what is reserved for C8 and C9, and not in use.** Debug link `0x1C` refusal reason 11 = "not authorized on the radio"; `0x1C` INFO from
 offset 26 = discovery record with its own marker, version and length; in it the name encoding (0 ASCII, 1 ISO 8859-8). Not the KISS refusal list, where
 11 is "stream queue full". Reading (`0x1C` operations 0, 1, 2) exists in the installed firmware by its source; every program of ours refuses to
-write. Names that were **read** from a radio may repeat; references to them are record numbers. All rules: [CPS_ARCHITECTURE](CPS_ARCHITECTURE.md).
+write. Its results are the formats `m17link.radio_config` 1 (S3) and `m17link.codeplug_backup` 1 (S2); neither holds a secret, so neither can restore one.
+Names that were **read** from a radio may repeat; references to them are record numbers. All rules: [CPS_ARCHITECTURE](CPS_ARCHITECTURE.md).
 
 ## C10. Link mode — `fp31.linkmode` v1
 

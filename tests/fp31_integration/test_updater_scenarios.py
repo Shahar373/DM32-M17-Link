@@ -317,6 +317,41 @@ def test_i16_recovery_required_is_said_and_ends_with_a_recovery(b):
     b.gateway_back()
 
 
+LINES = ["installation", "flash", "boot", "identity", "gateway"]
+
+
+@pytest.mark.parametrize("case,states,again", [
+    ("all well", ["installed", "verified", "confirmed", "verified", "restored"], None),
+    ("the gateway does not come back", ["installed", "verified", "confirmed", "verified", "not_restored"], False),
+    ("nobody knows whether it started", ["unknown", "verified", "unconfirmed", "unknown", "not_restored"], None),
+    ("the cable is lost while writing", ["unknown", "unknown", "unconfirmed", "unknown", "not_restored"], True)])
+def test_i17_five_lines_for_the_operator(b, monkeypatch, case, states, again):
+    """C7, revision 3: installation, read-back, start, identity and gateway are five lines, each with its own state and Hebrew text. After a
+    good installation nothing on the screen invites another write; after a lost cable the way to a recovery is open."""
+    ctl = b.ctl
+    if "come back" in case:
+        monkeypatch.setattr(lease, "RESTORE_WAIT_S", 3.0)
+        b.w.radio.on_request = lambda op, n: setattr(b.g, "mute", set(range(256))) if op == WRITE and n == 1 else None
+    elif "started" in case:
+        ctl = b.controller(restart_wait_s=0.5)
+    elif "lost" in case:
+        b.w.radio.fault = (WRITE, 2, "unplugged")
+    b.start(ctl=ctl)
+    b.finish(answer=None if "started" in case else True, ctl=ctl)
+    s = ctl.status()
+    job = s["job"]
+    assert [x["key"] for x in job["lines"]] == LINES
+    assert [x["state"] for x in job["lines"]] == states
+    assert all(x["label_he"].strip() and x["text_he"].strip() for x in job["lines"]) and len({x["label_he"] for x in job["lines"]}) == 5
+    assert bool(job["success_he"]) == (case == "all well") and job["firmware_installed"] == (states[0] == "installed")
+    if again is not None:
+        assert (s["offer_recovery"], s["needs_recovery"]) == (again, again)
+    if case == "the gateway does not come back":
+        assert job["installed_he"] and "לצרוב שוב" in job["gateway_next_he"] and s["can_give_back"]
+    if "started" in case:
+        assert s["can_check"] and not s["can_give_back"]
+
+
 def test_i14_the_router(b, tmp_path, monkeypatch):
     server = spool.Server(str(tmp_path / "spool"), b.ctl)
     server.step()
