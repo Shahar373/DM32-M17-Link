@@ -91,6 +91,7 @@ class Dm32SerialBackend(RadioBackend):
         self._role_soft_since: float | None = None
         self._rx_seen: dict[tuple[str, int], float] = {}      # receipts handed to the message table (live or recovered)
         self._to_all: dict[tuple[str, int], float] = {}
+        self._in_crc: dict[tuple[str, int], int] = {}
         self._seen_in: dict[tuple[str, int], float] = {}      # (peer, wire id) of a text already presented: one route only
         self._role_task: asyncio.Task | None = None
         self.device = {"rec": None, "wall": 0.0, "error": "", "supported": None, "polls": 0, "errors": 0, "refused": 0, "next": 0.0}
@@ -955,6 +956,12 @@ class Dm32SerialBackend(RadioBackend):
             return
         if d["broadcast"] and not d.get("dup"):                           # the SDK's message object, which follows, does not say whom it was sent to
             self._to_all[(str(d["peer"]).upper(), int(d["id"] or 0))] = time.monotonic()
+        if d.get("type") == 1 and d.get("crc") is not None:
+            # for the SDK's message object too (it carries no CRC): without the role it is the route that stores the text, and the
+            # same text repeated later must give the same duplicate key
+            if len(self._in_crc) >= 256:
+                self._in_crc.pop(next(iter(self._in_crc)))
+            self._in_crc[(str(d["peer"]).upper(), int(d["id"] or 0))] = d["crc"]
         if not self._gateway_role() or d.get("type") != 1 or not d.get("text"):     # V.TEXT == 1 (statuses are not delivered)
             return
         own = self.cfg.gateway.callsign
@@ -1095,6 +1102,7 @@ class Dm32SerialBackend(RadioBackend):
         to_all = bool(getattr(self.adapter.m, "text_to_all", False)) if hm.via == "sms" else \
             self._to_all.pop((str(hm.peer).upper(), int(hm.wire_id or 0)), None) is not None
         f = RxFrame("text", hm.peer, "@ALL" if to_all else self.cfg.gateway.callsign, text=hm.text, vd_id=hm.wire_id or None,
+                    text_crc=self._in_crc.pop((str(hm.peer).upper(), int(hm.wire_id or 0)), None),
                     signal=SignalReport(), rx_time=hm.created or time.time(), raw_id=f"dm32:{hm.local}",
                     simulated=self.device_simulated)
         if self._loop and not self._loop.is_closed():

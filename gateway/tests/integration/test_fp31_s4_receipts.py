@@ -57,7 +57,6 @@ async def test_receipts_move_to_the_radio_and_back_without_a_second_answer(make_
     assert answers == 1
 
 
-@pytest.mark.xfail(strict=True, reason="S4: a text first heard without the gateway role is not recognised when repeated: stored twice")
 async def test_the_repeat_of_a_text_heard_while_the_radio_owned_is_shown_once(make_cfg):
     _, shown = await owned_by_the_radio_then_repeated(make_cfg, "move_once")
     assert shown == ["while the radio owns"]
