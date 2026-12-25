@@ -5,7 +5,7 @@
 result. The lab mounts by itself once this branch and S4's extension loader are merged (checked in an isolated merge
 with S4 `bd4a6ab`); it is not in any released gateway.
 
-See also [FIELD_PROTOCOL.md](FIELD_PROTOCOL.md), [PI5_RESOURCES.md](PI5_RESOURCES.md) and [HANDOFF.md](HANDOFF.md).
+See also [PILOT_PROTOCOL.md](PILOT_PROTOCOL.md), [FIELD_PROTOCOL.md](FIELD_PROTOCOL.md), [PI5_RESOURCES.md](PI5_RESOURCES.md) and [HANDOFF.md](HANDOFF.md).
 
 ## Code
 
