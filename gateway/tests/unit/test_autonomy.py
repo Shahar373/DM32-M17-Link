@@ -19,7 +19,7 @@ import pytest
 from vgw_fakes import FakeRadio, text_rx_frame, wait_for
 
 from m17link_vgw.config import AutonomyCfg, Config, load
-from m17link_vgw.core.autonomy import AutonomyError
+from m17link_vgw.core.autonomy import HEARTBEAT_PREFIX, AutonomyError
 from m17link_vgw.core.gateway import Gateway
 from m17link_vgw.radio import txgate
 from m17link_vgw.radio.base import Identity, TxFrame, TxResult
@@ -393,7 +393,9 @@ async def test_heartbeat_reaches_the_admins(make_cfg):
         assert gw.autonomy.counters["heartbeats"] == 1
         texts = [r["text"] for r in gw.db.all("SELECT body AS text FROM tg_outbox WHERE chat_id=?", (ADMIN,))]
         assert any("הסשן האוטונומי התחיל" in t for t in texts)
-        assert any("נותרו" in t and "[סימולציה]" in t for t in texts)
+        beats = [t for t in texts if HEARTBEAT_PREFIX in t]           # the text the endurance harness counts
+        assert len(beats) == 1 and "[סימולציה]" in beats[0]
+        assert not any(HEARTBEAT_PREFIX in t for t in ("הסשן האוטונומי התחיל", "סשן אוטונומי פעיל [סימולציה]: נותרו 1.0 שעות"))
     finally:
         await gw.stop()
 

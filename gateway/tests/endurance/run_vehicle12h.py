@@ -473,7 +473,8 @@ class Run:
         voice_states = {r[0]: r[1] for r in con.execute("SELECT state, COUNT(*) FROM voice WHERE direction='out' "
                                                         "GROUP BY state")}
         tg_states = {r[0]: r[1] for r in con.execute("SELECT state, COUNT(*) FROM tg_outbox GROUP BY state")}
-        heartbeats = con.execute("SELECT COUNT(*) FROM tg_outbox WHERE body LIKE '%Autonomous session:%'").fetchone()[0]
+        from m17link_vgw.core.autonomy import HEARTBEAT_PREFIX     # what is really sent, not a copy of its wording
+        heartbeats = con.execute("SELECT COUNT(*) FROM tg_outbox WHERE body LIKE ?", (f"%{HEARTBEAT_PREFIX}%",)).fetchone()[0]
         received = con.execute("SELECT COUNT(*) FROM messages WHERE direction='in'").fetchone()[0]
         positions = con.execute("SELECT COUNT(*) FROM positions").fetchone()[0]
         con.close()
