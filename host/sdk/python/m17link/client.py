@@ -318,7 +318,7 @@ class KissClient:
         p = f.payload
         if f.port == K.PORT_STREAM:
             if len(p) == 0:
-                if self._streaming:                    # the radio stopped our stream: no more frames
+                if getattr(self, "_streaming", False):  # the radio stopped our stream: no more frames
                     self.stream_stopped_by_radio = True
                     self._cancel.set()
                 return self._put(RxLoss())
