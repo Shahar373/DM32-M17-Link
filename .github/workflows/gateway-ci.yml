@@ -102,7 +102,7 @@ jobs:
         run: python -m pytest -q tests/gateway
       - name: "FP3.1: one program at a time on the radio's port (real processes, a pseudo-terminal as the cable); a skip is a failure"
         env:
-          FP31_EXPECT: lease,phase10,diagnostics
+          FP31_EXPECT: lease,phase10,diagnostics,cps,studio
         run: |
           set -o pipefail
           pip install -q pyserial

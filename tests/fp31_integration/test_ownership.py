@@ -23,7 +23,7 @@ OPEN = {"data_only": ["-m", "m17link.data_only", "--port", "PORT", "--own", "SIM
 
 def test_everybody_who_is_expected_takes_part():
     """FP31_EXPECT names the programs that must be here (CI and the composite run set it): one that is missing is a failure, not a skip."""
-    want = os.environ.get("FP31_EXPECT", "lease,phase10,diagnostics").split(",")
+    want = os.environ.get("FP31_EXPECT", "lease,phase10,diagnostics,cps,studio").split(",")
     assert not set(want) - set(NAMES)
 
 

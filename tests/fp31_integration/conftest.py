@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+import os
 import sys
 from pathlib import Path
 
@@ -11,8 +12,11 @@ for p in ("host/sdk/python", "gateway/vgw", "gateway"):
 sys.path.insert(0, str(HERE))
 import rig  # noqa: E402
 
-# the 14 scenarios need the updater; test_updater_gate.py makes sure that they come with it
+# the scenarios need the updater; test_updater_gate.py makes sure that they come with it
 collect_ignore = [] if (ROOT / "updater/m17link_updater").is_dir() else ["test_updater_scenarios.py"]
+# this one needs a prepared firmware tree and a compiler; the ci job that has them runs it by name and refuses a skip
+if not (Path(os.environ.get("M17LINK_FW_TREE", ROOT / "firmware/_work/pr")) / "core/cps/cps_fast.c").is_file():
+    collect_ignore.append("test_cps_real_firmware.py")
 
 
 @pytest.fixture
