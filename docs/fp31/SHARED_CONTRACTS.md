@@ -300,6 +300,10 @@ When the computer becomes the owner again, a radio receipt that has not started 
 the sender asks again, and a missing receipt is `DELIVERY_UNKNOWN`, never a wrong `ACKNOWLEDGED`. The receipt is the radio's own; it gives the computer no
 permission. A repeated copy of a message may be answered again, by whoever owns the receipts then.
 
+**Automatic and today's gateway.** The gateway (`vgw`) declares its role but does not send HOST_ATTACH, so a radio in Automatic stays "עצמאי" with it; "שער" by hand works
+as before. The two rules do not meet yet: the attach needs a declared role and drops the permission, and the gateway declares its role only while it has the
+permission, so that receipts never go silent. A proposal, **not decided**: the radio owns the receipts whenever the program has no valid permission to transmit.
+
 ## C13. GPS validity, age and privacy
 
 **Exists:** `m17link.location.v1` ([schema](../../station_map/m17link_station_map/schema/m17link.location.v1.schema.json),
