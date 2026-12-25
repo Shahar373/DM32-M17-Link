@@ -22,6 +22,12 @@ const open = async (b, url, lang = 'en', opt = {}) => {
 };
 const until = (p, id, attr, want) => p.waitForFunction(([i, a, w]) => document.querySelector(`[data-testid="${i}"]`)?.getAttribute(a) === w, [id, attr, want], { timeout: 15000 })
   .catch(async (e) => { throw new Error(`${id} ${attr}=${want}: ${await p.getByTestId(id).innerText()}\n${e.message}`); });
+// a press is refused while anything is on the channel: wait for the state the radio page shows to be free
+const channelFree = async (p, base) => {
+  const busy = async () => (await apiCall(base, 'GET', '/radio')).health.channel_busy;
+  for (let i = 0; i < 150 && await busy() !== false; i++) await p.waitForTimeout(100);
+  assert.equal(await busy(), false, 'the channel is still busy');
+};
 
 let b = await startBackend({});
 try {
@@ -34,6 +40,8 @@ try {
   await apiCall(b.base, 'POST', '/sim', { action: 'voice', station: '4X1ABC', value: 2 });
   await p.waitForFunction(() => +document.querySelector('[data-testid="listen"]').dataset.units >= 45, null, { timeout: 15000 });
   console.log('ok  a call is heard while it is received');
+  await p.getByTestId('listen').getByText('Call ended').waitFor();
+  await channelFree(p, b.base);
 
   await p.getByTestId('ptt-dst').selectOption('4X1ABC');
   await p.getByTestId('ptt-mic').click();
@@ -52,6 +60,7 @@ try {
   console.log(`ok  push-to-talk: ${sent[0].duration_s} s spoken and sent (simulated)`);
   // the window loses the focus while the key is held: the transmission ends by itself
   await p.waitForTimeout(3500);
+  await channelFree(p, b.base);
   await p.mouse.down();
   await until(p, 'ptt', 'data-phase', 'air');
   await p.evaluate(() => window.dispatchEvent(new Event('blur')));
