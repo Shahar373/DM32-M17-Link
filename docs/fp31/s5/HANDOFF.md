@@ -22,3 +22,7 @@
 - Contracts: none changed. For C10: `voice` and `data` states as they are would carry service D; "nothing confirmed" is `data: unconfirmed`, not `lost`.
 - Requests: owner, the 10 to 15 minute pilot (`audiolab/START_AUDIO_LAB.bat`). Coordinator, ten listeners and four speakers if the pilot is encouraging.
 - Tests: `python -m pytest -q research/fp31-adaptive-link/tests`; workflows `fp31-s5-adaptive` and `fp31-s5-audiolab`.
+
+## Paused, 2026-12-25
+
+Phase B was accepted. Work is paused until the owner's listening results. Optional merge as isolated research: [S7_HANDOFF.md](S7_HANDOFF.md).

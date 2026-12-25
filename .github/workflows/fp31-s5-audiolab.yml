@@ -35,6 +35,21 @@ jobs:
           $env:M17LAB_HOME = "$env:RUNNER_TEMP\מעבדת שמע"
           cmd /c "research\fp31-adaptive-link\audiolab\START_AUDIO_LAB.bat --check"
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Only the files the owner's guide lists, in an empty folder with a new data folder
+        shell: pwsh
+        run: |
+          $files = Get-Content research/fp31-adaptive-link/audiolab/OWNER_FILES.txt
+          git archive --format=zip -o "$env:RUNNER_TEMP\lab.zip" HEAD $files
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Expand-Archive "$env:RUNNER_TEMP\lab.zip" "$env:RUNNER_TEMP\M17"
+          $env:M17LAB_HOME = "$env:RUNNER_TEMP\owner"
+          cd "$env:RUNNER_TEMP\M17\research\fp31-adaptive-link\audiolab"
+          cmd /c "START_AUDIO_LAB.bat --check"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:M17LAB_HOME\venv\Scripts\python.exe" -c "from s5lab import store; assert len(store.builtin()) == 8"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $mb = (Get-ChildItem "$env:M17LAB_HOME" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+          "data folder: $([math]::Round($mb)) MB"
       - name: Tests
         shell: pwsh
         run: |

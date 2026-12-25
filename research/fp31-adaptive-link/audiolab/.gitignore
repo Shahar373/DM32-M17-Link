@@ -4,3 +4,4 @@ __pycache__/
 *.so
 *.csv
 sealed.key
+audio-lab-*.json
