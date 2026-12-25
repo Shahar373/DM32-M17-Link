@@ -138,7 +138,8 @@ def test_the_updater_produces_this_outcome(case, tmp_path, rf_root, monkeypatch)
     x, job = scenario(case["case"], tmp_path, rf_root, monkeypatch)
     assert job.facts == case["facts"], job.error
     assert (job.state, job.next) == (case["state"], case["next"])
-    assert facts.success(job.state, job.facts) == case["success"]
+    said = facts.answers(job.state, job.facts)
+    assert said == {k: case[k] for k in ("success", "firmware_installed", "gateway_next")}
     if case["facts"]["gateway"] != "not_applicable" and case["case"] != "the gateway cannot be reached before the hand-over":
         # "the gateway went away" asks for the resume, which is all an automatic resume can do
         assert bool(x.resumed) == case["auto_resume"]

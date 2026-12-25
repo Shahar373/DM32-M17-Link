@@ -159,11 +159,13 @@ class UpdatePanel(QWidget):
         self.not_started.setVisible(bool(job and job["waiting_restart"]))
         self.working.setText("" if not d else d["working_he"])
         self.check.setVisible(bool(d and not v["busy"] and v["can_check"]))
-        self.give_back.setVisible(bool(d and not v["busy"] and v["gateway"]["held"]))
+        self.give_back.setVisible(bool(d and v["can_give_back"]))
         self.cancel.setVisible(bool(job and job["running"]))
         self.cancel.setEnabled(bool(job and job["can_cancel"]))
         self.error.setText(f"{job['error_he']}  ({ltr(job['error_code'])})" if job and job["error_code"] else "")
-        self.final.setText("" if not job else "\n".join(x for x in (job["success_he"], *job["facts_he"], job["gateway_he"]) if x))
+        self.final.setText("" if not job else "\n".join(x for x in (
+            job["success_he"], job["installed_he"], *(f"{n['label_he']}: {n['text_he']}" for n in job["lines"]),
+            job["gateway_next_he"]) if x))
         tool = v["tool"]["problem_he"]
         self.recovery.setText("\n".join(x for x in (tool, v["needs_recovery_he"], (job or {}).get("recovery_he")) if x))
         idle = not v["busy"] and bool(d)
@@ -177,6 +179,8 @@ class UpdatePanel(QWidget):
         self.previous.setEnabled(bool(ready and d["recovery_confirm"]))
         self.before.setEnabled(bool(ready and d["before_confirm"]))
         self.stock.setEnabled(bool(ready and d["stock_confirm"]))
+        for b in (self.recover, self.previous, self.before, self.stock):
+            b.setVisible(v["offer_recovery"])
 
     def _artifact(self):
         return next((a for a in (self.view or {}).get("artifacts", []) if a["sha256"] == self.target.currentData()), None)

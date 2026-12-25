@@ -52,6 +52,9 @@ class Journal:
         found = [self.summary(os.path.basename(p)[:-6]) for p in glob.glob(os.path.join(glob.escape(self.root), "*.jsonl"))]
         return sorted((s for s in found if "state" in s), key=lambda s: s["ts"])
 
+    def any_unresolved(self):
+        return next((s for s in map(self.unresolved, {j.get("device_id") for j in self.jobs()}) if s), None)
+
     def unresolved(self, device_id):
         """The job that says the newest thing about an installation of this radio, unless that is DONE: a write that
         reached the radio, or a check that settled one. Until then no other update starts (UPDATER_REVIEW S1-9)."""

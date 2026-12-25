@@ -8,13 +8,15 @@ export interface Artifact { sha256: string; confirm: string; name: string; commi
 export interface Device { device_id: string; label: string; callsign: string; current_he: string; backup_he: string; has_backup: boolean;
   current: { name: string | null; commit: string | null; seen: string | null };
   recovery_confirm: string | null; working_he: string; unconfirmed_he: string | null }
+export interface Line { key: string; label_he: string; state: string; tone: 'ok' | 'bad' | 'warn' | 'none'; text_he: string }
 export interface Job { job_id: string; kind_he: string; state_he: string; step_he: string | null; percent: number | null;
   action: string | null; action_he: string | null; running: boolean; can_cancel: boolean; waiting_restart: boolean;
   error_he: string | null; error_detail: string | null; recovery: string; recovery_he: string;
-  facts_he: string[]; success_he: string | null; gateway: string | null; gateway_he: string | null; sectors_written: number | null }
+  success_he: string | null; installed_he: string | null; lines: Line[]; gateway: string | null; gateway_next: string;
+  gateway_next_he: string | null; firmware_installed: boolean; sectors_written: number | null }
 export interface Status { installed: boolean; online: boolean; schema?: string; device?: Device | null; busy?: boolean;
   tool?: { available: boolean; problem_he: string | null }; artifacts?: Artifact[]; job?: Job | null;
-  needs_recovery?: boolean; needs_recovery_he?: string | null; gateway?: { managed: boolean; held: boolean; text_he: string | null }; can_check?: boolean }
+  needs_recovery?: boolean; needs_recovery_he?: string | null; gateway?: { managed: boolean; held: boolean; text_he: string | null }; can_check?: boolean; can_give_back?: boolean; offer_recovery?: boolean }
 export interface Answer { ok: boolean | null; job_id?: string }
 
 export type Kind = 'update' | 'recover' | 'check' | 'identify' | 'config_backup';

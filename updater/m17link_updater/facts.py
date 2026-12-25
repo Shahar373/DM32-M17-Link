@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""What an update may claim (SHARED_CONTRACTS C7, revision 2). Independent facts, each with its own evidence; the final
+"""What an update may claim (SHARED_CONTRACTS C7, revision 3). Independent facts, each with its own evidence; the final
 state, the next step and whether the gateway may be resumed follow from them by the first matching row, and from nothing
 else: not an exit code, not elapsed time.
 
@@ -52,3 +52,24 @@ def outcome(f):
 
 def success(state, f):
     return state == "DONE" and f["gateway"] in ("restored", "not_applicable")
+
+
+def firmware_installed(state, f):
+    """The installation by itself (revision 3): the gateway does not enter into it."""
+    return (state == "DONE" and f["flash"] == "verified" and f["boot"] == "confirmed"
+            and f["identity"] in ("verified", "not_applicable"))
+
+
+def gateway_next(state, f):
+    """What to do about the gateway, apart from what to do about the radio (``next``). Never a new write."""
+    if f["gateway"] in ("restored", "not_applicable"):
+        return "none"
+    if f["gateway"] == "unknown":
+        return "check_gateway"
+    return "resume" if firmware_installed(state, f) else "wait_for_radio"
+
+
+def answers(state, f):
+    """The fields a job and its events carry beside the facts."""
+    return {"success": success(state, f), "firmware_installed": firmware_installed(state, f),
+            "gateway_next": gateway_next(state, f)}

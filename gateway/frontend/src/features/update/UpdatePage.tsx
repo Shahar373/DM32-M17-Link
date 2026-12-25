@@ -107,25 +107,35 @@ export default function UpdatePage() {
                   {job.error_he && <p className="text-bad">{job.error_he}</p>}
                   {job.error_detail && <p className="text-faint"><Code>{job.error_detail}</Code></p>}
                   {job.success_he && <p className="font-semibold text-ok">{job.success_he}</p>}
-                  {job.facts_he.map((x) => <p key={x}>{x}</p>)}
-                  {job.gateway_he && <p className={job.gateway === 'restored' ? '' : 'font-semibold text-warn'}>{job.gateway_he}</p>}
+                  {job.installed_he && <p className="rounded border border-warn/45 bg-warn/10 px-2.5 py-2 text-[15px] font-semibold text-ok">{job.installed_he}</p>}
+                  {job.lines.length > 0 && (
+                    <dl className="grid grid-cols-[7rem_1fr] gap-y-1" data-testid="update-lines">
+                      {job.lines.map((l) => (
+                        <div key={l.key} className="contents" data-line={l.key} data-state={l.state}>
+                          <dt className="text-muted">{l.label_he}</dt>
+                          <dd className={{ ok: 'text-ok', bad: 'text-bad', warn: 'text-warn', none: '' }[l.tone]}>{l.text_he}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {job.gateway_next_he && <p className="font-semibold text-warn">{job.gateway_next_he}</p>}
+                </div>
+              )}
+              {s.can_give_back && (
+                <div className="mt-2 text-[13px]">
+                  {s.gateway?.text_he && <p className="mb-1 font-semibold text-warn">{s.gateway.text_he}</p>}
+                  <ActionButton className="btn-sm" onClick={() => act(() => updateApi.giveBack(d.device_id))}>החזרת הכבל ל־Gateway</ActionButton>
                 </div>
               )}
             </Card>
 
-            <Card title="שחזור" className="lg:col-span-2">
+            {s.offer_recovery !== false && <Card title="שחזור" className="lg:col-span-2">
               <div className="space-y-2 text-[13px]">
                 {s.needs_recovery && <p className="text-bad">{s.needs_recovery_he}</p>}
                 {job && job.recovery !== 'none' && <p>{job.recovery_he}</p>}
                 {s.can_check && !s.busy && (
                   <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.start('check', d.device_id))}>בדיקת ההתקנה</ActionButton>
                 )}{' '}
-                {s.gateway?.held && !s.busy && (
-                  <div>
-                    <p className="mb-1 font-semibold text-warn">{s.gateway.text_he}</p>
-                    <ActionButton className="btn-sm" onClick={() => act(() => updateApi.giveBack(d.device_id))}>החזרת הכבל ל־Gateway</ActionButton>
-                  </div>
-                )}
                 {d.recovery_confirm && (
                   <ActionButton className="btn-sm" disabled={!ready}
                     onClick={() => setAsk({ title: 'שחזור לגרסה האחרונה שעבדה', digits: d.recovery_confirm!, run: (c) => updateApi.start('recover', d.device_id, undefined, c) })}>שחזור לגרסה האחרונה שעבדה…</ActionButton>
@@ -133,7 +143,7 @@ export default function UpdatePage() {
                 <ActionButton className="btn-sm" disabled={!ready || !chosen || !chosen.compatible} onClick={() => write('recover', 'שחזור לגרסה שנבחרה')}>שחזור לגרסה שנבחרה…</ActionButton>
                 <p className="text-muted">חזרה לקושחת היצרן נעשית רק מהמחשב. זיכרון הנתונים אינו משוחזר בשום מסלול.</p>
               </div>
-            </Card>
+            </Card>}
           </div>
         )}
       <Modal open={starting} onClose={() => setStarting(false)} title="התחלת עדכון">

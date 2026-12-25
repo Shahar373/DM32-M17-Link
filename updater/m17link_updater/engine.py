@@ -49,7 +49,7 @@ class Job:
         return {"kind": self.kind, "device_id": self.device_id, "artifact_sha256": self.sha, "state": self.state,
                 "step": self.step, "done_bytes": self.done, "total_bytes": self.total, "user_action": self.user_action,
                 "verified": self.verified, "touched": self.touched, "error": self.error, "result": self.result or None,
-                "facts": dict(self.facts), "next": self.next, "success": facts.success(self.state, self.facts)}
+                "facts": dict(self.facts), "next": self.next, **facts.answers(self.state, self.facts)}
 
 
 class Engine:
@@ -144,7 +144,8 @@ class Engine:
                                     UNKNOWN if maybe_written else NOT_STARTED).as_dict()
                 self.journal.append(s["job_id"], "update.failed", {
                     "kind": s.get("kind"), "device_id": s.get("device_id"), "state": state, "error": error, "facts": f,
-                    "next": next_, "verified": s.get("verified", False), "touched": bool(maybe_written), "user_action": None})
+                    "next": next_, "verified": s.get("verified", False), "touched": bool(maybe_written), "user_action": None,
+                    **facts.answers(state, f)})
                 out.append(s["job_id"])
             return out
         finally:
@@ -226,6 +227,7 @@ class Engine:
 
     def _classify(self, job, e):
         """A job that stopped on an error: the facts it had reached say where that leaves the radio."""
+        job.facts["gateway"] = getattr(e, "gateway", job.facts["gateway"])     # a hand-over that was given back
         if job.kind == "check":
             job.error = e.as_dict()
             return "ABORTED"                # it wrote nothing and settled nothing

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
 """The controller under both UIs: one job at a time, in its own thread. Also the second confirmation (C15): a job that
 writes names the radio and the digest."""
+import contextlib
 import json
 import os
 import threading
 
-from . import library, releases, device as device_mod
+from . import facts, library, releases, device as device_mod
 from . import texts_he as he
 from . import view
 from .engine import WRITES, Engine
@@ -69,14 +70,21 @@ class Controller:
             latest = jobs[-1] if jobs else None
         stuck = rec and self.journal.unresolved(rec["device_id"])
         tool = self.tool.describe()
+        job, gateway = view.job(latest), view.gateway(self.engine.leases)
+        can_check = bool(stuck and (stuck.get("facts") or {}).get("flash") == "verified")
+        behind = bool(job and job["gateway_next"] != "none" and job["gateway"] in ("not_restored", "unknown"))
+        can_give_back = bool(rec and gateway["managed"] and not self.busy() and not self.journal.any_unresolved()
+                             and (gateway["held"] or behind))
         return {"schema": "fp31.update.view", "version": 1, "devices": [view.device(r) for r in records],
                 "device": view.device(rec), "port": self.port, "busy": self.busy(),
                 "tool": {"available": tool["available"], "commit": tool["commit"],
                          "problem_he": None if tool["available"] else he.error("tool_unavailable")},
                 "artifacts": [view.artifact(m, rec, self.store) for m in self.store.list()],
-                "job": view.job(latest), "needs_recovery": bool(stuck), "gateway": view.gateway(self.engine.leases),
-                "needs_recovery_he": he.error("unresolved_job") if stuck else None,
-                "can_check": bool(stuck and (stuck.get("facts") or {}).get("flash") == "verified")}
+                "job": job, "needs_recovery": bool(stuck), "gateway": gateway,
+                "needs_recovery_he": (he.UNCONFIRMED_BLOCKS if can_check else he.error("unresolved_job")) if stuck else None,
+                "can_check": can_check, "can_give_back": can_give_back,
+                # after a good installation whose gateway is behind, no screen offers another write
+                "offer_recovery": not (job and job["firmware_installed"] and job["gateway_next"] != "none" and not stuck)}
 
     def authorize(self, sha, device_id, confirm):
         self._record(device_id)
@@ -95,16 +103,34 @@ class Controller:
                 raise e from None
 
     def give_back(self, device_id):
-        """The operator returns a cable that a job kept. It confirms nothing about the radio (that is a ``check``), and is
-        refused while the flash is not verified."""
+        """The operator returns the cable, or asks whether the gateway has it. It confirms nothing about a radio and is
+        refused while any installation is unresolved (flash, start or identity): that needs a check or a recovery."""
         with self.lock:
             if self.busy():
                 raise UpdateError("updater_busy", "a job is running")
             self._record(device_id)
-            stuck = self.journal.unresolved(device_id)
-            if stuck and (stuck.get("facts") or {}).get("recovery_required", True):
-                raise UpdateError("recovery_required", "the radio may be half written: recover it first")
-            return {"gateway": self.engine.leases.restore()}
+            stuck = self.journal.any_unresolved()
+            if stuck:
+                half = (stuck.get("facts") or {}).get("recovery_required", True)
+                raise UpdateError("recovery_required" if half else "check_required",
+                                  f"job {stuck['job_id']} is not settled")
+            back = self.engine.leases.restore()
+            self._record_gateway(device_id, back)
+            return {"gateway": back}
+
+    def _record_gateway(self, device_id, back):
+        """The last job of this radio learns where the gateway is now. Nothing else of it changes."""
+        jobs = [j for j in self.journal.jobs() if j.get("device_id") == device_id]
+        if not jobs or (jobs[-1].get("facts") or {}).get("gateway") in (None, "not_applicable", back):
+            return
+        job = jobs[-1]
+        f = dict(job["facts"], gateway=back)
+        data = {"kind": job.get("kind"), "device_id": device_id, "state": job["state"], "facts": f,
+                **facts.answers(job["state"], f)}
+        self.journal.append(job["job_id"], "update.gateway", data)
+        if self.engine.emit_cb:
+            with contextlib.suppress(Exception):
+                self.engine.emit_cb("update.gateway", dict(data, job_id=job["job_id"]))
 
     def start(self, kind, device_id, sha=None, confirm=None, port=None):
         """Returns the job id. The job runs on; status() and the events tell the rest."""

@@ -2,7 +2,7 @@
 """What Studio and the web page show. One place chooses every Hebrew sentence; the two UIs only lay it out."""
 import time
 
-from . import library
+from . import facts, library
 from . import texts_he as he
 
 
@@ -39,16 +39,56 @@ def recovery(job):
     return "none"
 
 
+def _line(key, state, tone):
+    return {"key": key, "label_he": he.LINE_LABELS[key], "state": state, "tone": tone, "text_he": he.LINES[key][state]}
+
+
+def lines(state, f, running, pending):
+    """The five answers of an installation, each by itself (C7 revision 3)."""
+    wrote = f["flash"] != "not_written"
+    if running:
+        installation = ("running", "none")
+    elif facts.firmware_installed(state, f):
+        installation = ("installed", "ok")
+    elif not wrote:
+        installation = ("not_written", "none")
+    elif state == "FAILED" or f["flash"] == "mismatch" or f["boot"] == "failed":
+        installation = ("failed", "bad")
+    else:
+        installation = ("unknown", "warn")
+    tones = {"verified": "ok", "confirmed": "ok", "restored": "ok", "mismatch": "bad", "failed": "bad", "unknown": "warn",
+             "unconfirmed": "warn", "not_restored": "warn"}
+    flash, boot, identity, gateway = f["flash"], f["boot"], f["identity"], f["gateway"]
+    if running and flash != "verified":
+        flash = "pending"
+    if running and boot != "confirmed":
+        boot = "pending"
+    if running and identity != "verified":
+        identity = "pending"
+    elif identity == "not_applicable" and not wrote:
+        identity = "not_written"
+    if gateway != "not_applicable" and (running or pending):
+        gateway = "with_updater" if running else "pending"
+    return [_line("installation", *installation)] + [
+        _line(k, v, tones.get(v, "none")) for k, v in (("flash", flash), ("boot", boot), ("identity", identity), ("gateway", gateway))]
+
+
 def job(summary):
     if not summary:
         return None
     state, err = summary.get("state"), summary.get("error")
     done, total = summary.get("done_bytes"), summary.get("total_bytes")
-    result, f = summary.get("result") or {}, summary.get("facts") or {}
+    result, f = summary.get("result") or {}, summary.get("facts") or facts.initial(False)
     running = state not in ("DONE", "ABORTED", "FAILED", "UNKNOWN")
     firmware = summary.get("kind") in ("update", "recover", "restore_stock", "check")
     pending = bool(summary.get("busy")) and not running          # the gateway is still being asked
-    gw = None if running or pending else f.get("gateway")
+    installed = facts.firmware_installed(state, f)
+    after = "none" if running or pending else facts.gateway_next(state, f)
+    success = facts.success(state, f)
+    next_he = None
+    if after != "none":
+        key = after if after == "resume" else after + ("_installed" if installed else "_radio" if summary.get("next", "none") != "none" else "")
+        next_he = he.GATEWAY_NEXT.get(key) or he.GATEWAY_NEXT[after]
     return {"job_id": summary["job_id"], "kind": summary.get("kind"), "kind_he": he.KINDS.get(summary.get("kind"), ""),
             "state": state,
             "state_he": he.VERIFIED_UNCONFIRMED if state == "UNKNOWN" and f.get("flash") == "verified"
@@ -61,12 +101,11 @@ def job(summary):
             "waiting_restart": state == "WAIT_RESTART",
             "error_code": err and err["code"], "error_he": err and he.error(err["code"]), "error_detail": err and err["detail"],
             "recovery": recovery(summary), "recovery_he": he.RECOVERY[recovery(summary)],
-            "facts": f or None, "next": summary.get("next", "none"),
-            "success": bool(summary.get("success")),
-            "success_he": he.SUCCESS if summary.get("success") and firmware else None,
-            "facts_he": [he.CONFIRM[k][f[k]] for k in ("flash", "boot", "identity") if f.get(k) in he.CONFIRM[k]]
-            if firmware and not running else [],
-            "gateway": gw, "gateway_he": he.GATEWAY.get(gw),
+            "facts": f, "next": summary.get("next", "none"), "success": success, "firmware_installed": installed,
+            "success_he": he.SUCCESS if success and firmware else None,
+            "installed_he": he.INSTALLED_GATEWAY_BEHIND if installed and not success and not pending else None,
+            "lines": lines(state, f, running, pending) if firmware else [],
+            "gateway": None if running or pending else f.get("gateway"), "gateway_next": after, "gateway_next_he": next_he,
             "sectors_written": result.get("sectors_written")}
 
 
