@@ -17,12 +17,15 @@ The kernel releases a lock when its holder dies, so a stale file never blocks a 
 """
 from __future__ import annotations
 
+import logging
 import os
 from urllib.parse import urlparse
 
 from ..config import Config
 
 PHASE10_LOCK_DIR = "/var/lib/m17link-gateway/run"
+log = logging.getLogger("m17link_vgw")
+_reported: set[str] = set()                 # absent folders already logged: wanted() is asked again and again
 
 
 def shared_dir(cfg: Config) -> str:
@@ -55,6 +58,10 @@ def wanted(cfg: Config, monitor: bool = False) -> list[tuple[str, str]]:
     from m17link.portlock import present
     r = cfg.radio
     extra = [d for d in r.extra_lock_dirs if d and present(d)]
+    for d in r.extra_lock_dirs:
+        if d and d not in extra and d not in _reported:
+            _reported.add(d)
+            log.warning("lock folder %s does not exist, so the port is not locked there", d)
     if r.backend == "dm32" and not monitor:
         return [(d, key_for(r.dm32.port)) for d in extra
                 if os.path.realpath(d) != os.path.realpath(r.dm32.lock_dir or shared_dir(cfg))]
