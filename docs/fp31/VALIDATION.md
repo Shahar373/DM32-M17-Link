@@ -104,12 +104,31 @@ SIMULATION, GitHub runners; not Raspberry Pi numbers. The candidate has none of 
 The same in CI, 30 minutes, run [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200): **all five suites and the firmware builds green**. Two earlier CI runs of the day
 ([51787729104](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787729104), [51790232312](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51790232312)) are red in `lease` alone, for the harness error in the table.
 
-**Two hours, approved by the coordinator: not complete yet.**
+### Two hours, candidate `4f96ed84003a51c745efa3fafa8491527d93a10c`
 
-| Run | Result |
-|---|---|
-| in S7's container, from 14:07 UTC | SDR **pass** (7,200 s of signal, 3,411 of 3,411 texts, 593 of 593 voice, no false decode); lease **pass** (8 rounds, none skipped). `gateway` and `apps` have **no result**: S7's own two-hour limit for a background job stopped them just before their reports. Not a product failure, and not a pass |
-| CI [51812876332](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51812876332), from 16:14 UTC: `gateway`, `apps`, `lease`, `sdr` | running when this was written |
+Approved by the coordinator, 2026-12-25. SIMULATION and SYNTHETIC; not Raspberry Pi numbers. **Three suites passed; `gateway` did not**, in both runs, for one reason. It is not a pass, and it is not read as one.
+
+**Complete run 1: CI** [51812876332](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51812876332), 16:14 to 18:16 UTC. Harness: branch commit `4123f92b`. The jobs `firmware` and `independent-builds` were skipped by plan: the builds of this
+source had passed in [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200). `storage` was not asked for (it has no length; it passed there too).
+
+| Job | Conclusion | Artifact | Measured |
+|---|---|---|---|
+| `gateway` 160181817058 | **failure** | `fp31-gateway` 17864488105, `sha256:7a0ec250…3cae8` | vehicle half: 28 of 28 expectations in 7,201 s, now with the heartbeats; three kills and restarts, nothing sent by itself. Load half: 7,203 s, healthy 1.02 s after the kill, 3.3 MB/h, no event gap, 108 transmissions in an hour (limit 120). **Failed:** its own kill check did not run (below) |
+| `lease` 160181817091 | success | `fp31-lease` 17860122232, `sha256:9cb44575…4c69` | 8 rounds, none skipped |
+| `apps` 160181817118 | success | `fp31-apps` 17864214338, `sha256:720c4844…9337` | 120.01 min; gateway 0.3, map 0.0, home 0.0 MB/h; at most 3 more open files; no failed request |
+| `sdr` 160181817151 | success | `fp31-sdr` 17858774812, `sha256:c99c97cf…4158` | 7,200 s of signal; 3,411 of 3,411 texts, 593 of 593 voice, no false decode |
+
+GitHub keeps the artifacts until 2027-01-24.
+
+**Complete run 2: S7's container**, 16:14 to 18:14 UTC, `gateway` and `apps` only. `apps` **pass** (0.3, 0.5 and 0.2 MB/h). `gateway` **not passed**: the same kill check, and one jump in the event numbers.
+
+**Interrupted run: S7's container**, from 14:07 UTC. S7's own two-hour limit for a background job ended `gateway` and `apps` just before their reports: **no result**, neither pass nor failure.
+`sdr` and `lease` had finished and passed.
+
+| What was red | Cause | Class |
+|---|---|---|
+| "no error in the harness", and "nothing sent by itself after the kill" not checked | the harness sends 12 texts a minute, and the budget lets 108 out in an hour. After 60 minutes, when it kills the gateway, the queue has its 200 texts and the gateway refuses five more (429, as it should). The watched set was empty, so the check had nothing to look at. At 30 minutes the queue is not full and the check runs | harness, S4-19 |
+| one jump in 58,540 event numbers, run 2 only | an event published from another thread gets its number before it is delivered, and another can overtake it. S7 showed that order on purpose; which event it was here was not recorded, so this is the likely cause, not a proven one. A page that loses its line at that moment would miss one event | product, minor, old: S4-18 |
 
 ## Firmware builds
 

@@ -79,7 +79,7 @@ HOST, SIMULATION, SYNTHETIC. One container, Python 3.13; CI uses 3.11 and 3.12.
 
 | Suite | Passed | Skipped |
 |---|---|---|
-| `gateway/tests` | 1,290, **1 failed** (below) | 1 (a) |
+| `gateway/tests`, on a quiet computer · first run, with other suites beside it | 1,291 · 1,290 and **1 failed** (S4-16, below) | 1 (a) |
 | `tests/sdk` · `tools` · `integration` | 558 · 175 · 168 | 0 · 0 · 3 (b) |
 | `tests/station_map` · `home_station` · `system` · `gateway` | 177 · 145 · 50 · 105 | 0 |
 | `tests/sdr` · `device_diagnostics` · `firmware_validation` | 175 · 83 · 34 | 1 (b) · 0 · 0 |
@@ -90,12 +90,15 @@ HOST, SIMULATION, SYNTHETIC. One container, Python 3.13; CI uses 3.11 and 3.12.
 | `tests/fp31_timing`, local PTT in time | 18 | **0** |
 | `tests/fp3`, a whole radio in one process: `dedicated` · `full` | 272 · 230 | 1 · 2 (b) |
 | `test_role_radio.py` after S3 `6615e7d4`, `dedicated` | 45 | **0** |
+| `tests/hddata` | 311 | 2 (b) |
+| S7's own run of `mutate_receipts.py`: each of 17 receipt rules taken out | 17, each noticed by its test | – |
 | `tests/fp3_kit` · `preview`, with the pinned upstream | 168 · 192 | **0** |
-| `tests/system_integration`: gateway, updater, SDR and simulated radios together | @@SI@@ |
+| `tests/system_integration`: gateway, updater, SDR and simulated radios together | 206, and 1 expected failure (e) | 2 (e) |
 | C tests (`ctest`) | 39 | 0 |
 
 - (a) An older receiver that this source no longer has. (b) The IMBE codec library is private and not here: **voice through the real codec was not run**; the others are for Windows or need a build that CI makes.
-  (c) The test for a gateway without contracts 2. (d) Screens that CI builds. No mandatory case is left unrun.
+  (c) The test for a gateway without contracts 2. (d) Screens that CI builds. (e) A text without a message number that reaches the gateway by both of its inner routes is shown twice (G-5d): a known gap with its own strict test.
+  The two skips need trees of older firmware. The suite's guard, which fails on an unexpected skip, passed. No mandatory case is left unrun.
 - **The failure (S4-16): test weakness on a loaded computer, no regression.** `test_an_hd_live_call_heard_by_both_is_one_recording` failed while S7 ran other suites beside it. Alone it passes 4 of 4. Under eight busy loops it
   fails here and also at the first candidate (1 of 5). At the failure the HD receiver's counters show 497 dropped blocks and a full 4 s queue: it drops samples on purpose when the computer is too slow, and
   counts them, and the test's source runs faster than real time. S4 has it. For the Pi it means: **HD through the SDR can miss calls on a loaded computer; the page shows the count.**
