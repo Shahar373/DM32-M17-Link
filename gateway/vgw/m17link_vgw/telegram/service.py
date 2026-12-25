@@ -402,8 +402,9 @@ class TelegramService:
                 p = r["position"]
                 age = f"לפני {int(time.time() - r['last_seen'])} שניות" if r["last_seen"] else "אף פעם"
                 shared = self._shares_location(r["station_id"], chat)
+                distance = f"{p['distance_m'] / 1000:.1f} km" if p and p.get("distance_m") else ""
                 pos = "לא משותף" if not shared else he.POSITION.get(r["status"], r["status"]) + (
-                    f", {ltr(f'{p["distance_m"] / 1000:.1f} km')}" if p and p.get("distance_m") else "")
+                    f", {ltr(distance)}" if distance else "")
                 out.append(f"{ltr(r['callsign'])}: נשמעה {age}; מיקום {pos}")
             self.enqueue(chat, "text", "\n".join(out))
         elif cmd == "/location":
@@ -485,14 +486,14 @@ class TelegramService:
             self._autonomy_pending[chat] = (hours, code, time.monotonic())
             self.enqueue(chat, "text",
                          f"תנאי הסשן האוטונומי{' [סימולציה]' if t['simulated'] else ''}:\n"
-                         f"אות קריאה {ltr(t['callsign'])}, {ltr(f'{t["frequency_hz"] / 1e6:.4f} MHz')}, {ltr(t['backend'])}\n"
+                         f"אות קריאה {ltr(t['callsign'])}, {ltr(format(t['frequency_hz'] / 1e6, '.4f') + ' MHz')}, {ltr(t['backend'])}\n"
                          f"משך {hours:g} שעות (מקסימום {t['max_session_h']:g})\n"
                          f"מכסה לשעה: {t['max_tx_per_hour']} שידורים / {t['max_airtime_s_per_hour']:g} שניות; "
                          f"{t['max_airtime_s_per_session']:g} שניות לסשן; קול {t['max_voice_per_hour']} לשעה"
                          f"{' (מנהלים בלבד)' if t['voice_admin_only'] else ''}\n"
                          f"מסתיים כאשר: הרדיו לא זמין {t['radio_down_s']:g} שניות, {t['max_consecutive_tx_failures']} כשלים, "
                          f"שידור תקוע, חסימה, הפעלה מחדש, {t['max_temp_c']:g} °C\n"
-                         f"להתחלה, בתוך 2 דקות:\n{ltr(f'/autonomy confirm {code} {t["callsign"]}')}")
+                         f"להתחלה, בתוך 2 דקות:\n{ltr('/autonomy confirm ' + str(code) + ' ' + t['callsign'])}")
         elif sub == "confirm" and role == "admin":
             parts = rest.split()
             p = self._autonomy_pending.pop(chat, None)
