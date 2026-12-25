@@ -103,6 +103,8 @@ def test_a_received_call_is_kept_bit_exact_and_nothing_is_written_during_it(rig,
         assert row(c)["rx"] == {"state": "simulated", "why": ""}
         r, f = gw.backend.live_radio, units(60)
         r.drop_units = {7, 8}
+        # a late answer to a start-up request counts as the radio talking on its own; only writes from here on are the call's
+        before = gw.backend.watch.counters["writes_while_radio_sending"]
         r.hear(f, src="4X1ABC", dst="@ALL")
         wait_until(lambda: gw.backend.hdvoice.receiving, what="the call", timeout=5)
         assert gw.backend.line_decision().may_write is False
@@ -116,7 +118,7 @@ def test_a_received_call_is_kept_bit_exact_and_nothing_is_written_during_it(rig,
             got = h.read()
         assert got[:7 * 22] == f[:7 * 22] and got[9 * 22:] == f[9 * 22:] and got[7 * 22:9 * 22] == bytes(44)
         assert c.get(f"/api/v1/voice/{v['id']}/audio?format=wav").status_code == 200
-        assert r.stats["writes_while_handing_over"] == 0 and gw.backend.watch.counters["writes_while_radio_sending"] == 0
+        assert r.stats["writes_while_handing_over"] == 0 and gw.backend.watch.counters["writes_while_radio_sending"] - before == 0
         # the radio still holds the session, and the next call is heard as well
         r.drop_units = set()
         r.hear(units(30, 2))
