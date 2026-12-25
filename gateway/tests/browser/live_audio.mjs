@@ -40,6 +40,12 @@ try {
   await apiCall(b.base, 'POST', '/sim', { action: 'voice', station: '4X1ABC', value: 2 });
   await p.waitForFunction(() => +document.querySelector('[data-testid="listen"]').dataset.units >= 45, null, { timeout: 15000 });
   console.log('ok  a call is heard while it is received');
+  // S4-9: opened while the channel is busy, the radio page must show it free again by itself
+  const radio = await open(b, '/radio'), chip = radio.locator('[data-cap="channel_occupancy"]');
+  await chip.getByText('Busy', { exact: true }).waitFor();
+  await chip.getByText('Clear', { exact: true }).waitFor();
+  await radio.context().close();
+  console.log('ok  the radio page follows the channel from busy to free');
   await p.getByTestId('listen').getByText('Call ended').waitFor();
   await channelFree(p, b.base);
 

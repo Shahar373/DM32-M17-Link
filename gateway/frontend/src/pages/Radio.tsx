@@ -26,7 +26,8 @@ export default function Radio() {
   const { t, locale } = usePrefs();
   const lv = useLive();
   useTick(1000);
-  const r = useResource<R>('/radio', { events: ['radio.', 'status'], debounce: 600 });
+  // the interval: the channel clearing raises no event, and a short busy can fall between two status samples
+  const r = useResource<R>('/radio', { events: ['radio.', 'status'], debounce: 600, interval: 3000 });
   const [rx, setRx] = useState<Rx[]>([]);
   const [confirmArm, setConfirmArm] = useState(false);
   const run = useAction();
