@@ -6,7 +6,7 @@ import { lazy } from 'react';
 export default {
   id: 'cps',
   requires: 'cps',
-  catalog: { he: { nav: 'תכנות מכשיר' }, en: { nav: 'Radio CPS' } },
+  catalog: { he: { nav: 'תכנות מכשיר' }, en: { nav: 'CPS' } },
   routes: [{ path: '/cps', component: lazy(() => import('./GatewayCpsPage')) }],
   nav: [{ to: '/cps', icon: 'radio' as const, label: 'nav' }],
 };
