@@ -31,19 +31,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Packages
+        run: |
+          pip install -r tools/windows/studio/requirements.txt -r gateway/vgw/requirements.txt -r sdr/requirements.txt pytest pytest-asyncio httpx
+          pip install -e host/sdk/python
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+          sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+          pip install PySide6 pyserial
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
       - name: Pinned RadioFoundry tree and overlays (firmware/upstream.lock; nothing built or flashed)
         run: |
-          pip install pytest
           firmware/scripts/fetch_radiofoundry.sh
           firmware/scripts/build_profiles.sh --prepare
-      - name: Tests (a skip is a failure here)
+      - name: The whole folder with the tree (a skip for want of the tree is a failure here)
         env:
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
-          PYTHONPATH: ${{ github.workspace }}/host/sdk/python
         run: |
           set -o pipefail
-          python -m pytest -q -rs -p no:cacheprovider tests/fp31_studio/test_codeplug_real_firmware.py | tee fw.txt
-          if grep -q "skipped" fw.txt; then echo "::error::the firmware tree is here, yet a test was skipped"; exit 1; fi
+          python -m pytest -q -rs -p no:cacheprovider tests/fp31_studio | tee fw.txt
+          if grep -q "firmware tree" fw.txt; then echo "::error::the firmware tree is here, yet a test was skipped for it"; exit 1; fi
 
   linux:
     runs-on: ubuntu-24.04

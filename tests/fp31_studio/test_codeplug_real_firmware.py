@@ -2,11 +2,16 @@
 """DMR ID limits (S7's S2-18) on a codeplug written by the firmware's own code (S3's harness, simulated flash) and read
 by S2's reader. HOST: no port is opened and no radio is known. Skipped where no prepared firmware tree is here; the
 `firmware` job of fp31-s2-studio.yml has one and refuses a skip."""
+import importlib.util
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fp31_firmware"))
-import test_cps as s3  # noqa: E402
+# loaded by path under its own name: this folder has a test_cps.py too, and a bare `import test_cps` collides with it
+_spec = importlib.util.spec_from_file_location("s3_test_cps", Path(__file__).resolve().parents[1] / "fp31_firmware/test_cps.py")
+s3 = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = s3
+_spec.loader.exec_module(s3)            # skips this module where there is no prepared firmware tree
+
 from m17link.cps import DMR_ALL_CALL, DMR_GROUP_MAX, DMR_ID_MAX  # noqa: E402
 from m17link.domain import codeplug_import, codeplug_snapshot  # noqa: E402
 from m17link.domain.validate import errors, validate  # noqa: E402
