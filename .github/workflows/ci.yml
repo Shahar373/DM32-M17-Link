@@ -883,6 +883,15 @@ jobs:
           RADIO_PROFILE=m17link-dedicated RADIO_EXTRA="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192" sh tests/fp3/build_radio.sh "$PWD/dedicated-radio"
           M17LINK_RADIO_LIB="$PWD/dedicated-radio/libradio.so" python -m pytest -q -rs -p no:cacheprovider tests/fp3/test_role_radio.py | tee -a fp31-cps.txt
           if grep -q "skipped" fp31-cps.txt; then echo "::error::a test that needs the firmware tree was skipped although it is here"; exit 1; fi
+      - name: "FP3.1: what the operator's PTT does while a computer transmits, in time (docs/fp31/PTT_TIMING.md; host process, no radio)"
+        env:
+          M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
+          M17LINK_RADIO_LIB: ${{ github.workspace }}/research/m17link-hd-voice-data/_work/native/libradio.so
+          PTT_TIMING_SHOW: "1"
+        run: |
+          set -o pipefail
+          python -m pytest -q -s -rs -p no:cacheprovider tests/fp31_timing | tee fp31-timing.txt
+          if grep -q "skipped" fp31-timing.txt; then echo "::error::a test that needs the firmware tree was skipped although it is here"; exit 1; fi
       - name: Return telemetry and receive metadata through the firmware's own code (RC2.3 C4B / C5; host process, no radio)
         env:
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr

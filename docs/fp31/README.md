@@ -3,7 +3,7 @@
 
 Phases 0 to 3, 2026-12-25. Integration branch `integration/field-preview-3.1`, from `159827692c18191d291757773aa9d858cb6113c6`.
 Installed firmware: source `5ea1b0d`, application `b880de69…`. **No radio, Pi or installed service was changed.**
-Contracts: **`fp31-contracts 4`**. The first integrated host candidate: [CANDIDATE](CANDIDATE.md). State of every session: [COORDINATION](COORDINATION.md).
+Contracts: **`fp31-contracts 5`**. The first integrated host candidate: [CANDIDATE](CANDIDATE.md). State of every session: [COORDINATION](COORDINATION.md).
 
 | Document | What |
 |---|---|
