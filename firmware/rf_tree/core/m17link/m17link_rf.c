@@ -30,6 +30,10 @@
 #include "hostlink/hostlink.h"
 #include "debuglink/dl_fmt.h"
 #include "hal_time.h"
+#if CONFIG_M17LINK_ROLE_AUTO
+#include "board.h"
+#include "support/sha256.h"
+#endif
 #include "radio/radio.h"
 #include "radio/radio_m17.h"
 #if CONFIG_M17LINK_TX_GUARD
@@ -65,6 +69,15 @@ static uint8_t personality;
 // task asks for a change, the host link task applies it (it owns the port), as for Disarm above
 static m17l_role_t role;
 static volatile uint8_t ui_role_req = 0xFF;
+#endif
+#if CONFIG_M17LINK_ROLE_AUTO
+// The automatic role (overlay 3300): ui_role_req carries a policy (M17L_POLICY_*) here, ui_role_stored says that it was kept, not chosen
+static m17l_autorole_t autorole;
+static volatile bool ui_role_stored;
+static volatile bool ptt_down;		// the radio's own PTT key as the input task has it (m17link_local_ptt)
+static volatile uint16_t ptt_events;
+static bool cached_call;		// the radio core is in a call of its own, either way
+static uint8_t ident[M17L_IDENT_LEN];
 #endif
 static uint32_t last_poll;
 static uint32_t cached_generation;
@@ -121,6 +134,9 @@ static void station(void *ctx, uint64_t *own, uint8_t *can, uint32_t *generation
 
 	radio_get_settings(&set);
 	cached_inhibit = M17LINK_RF_OFF || set.tx_inhibit || v->ch.rx_only;
+#if CONFIG_M17LINK_ROLE_AUTO
+	cached_call = v->state == RS_TX;
+#endif
 #if M17L_GW_META
 	// F1: busy while the squelch is open or the M17 receiver is in a call; receiving while that call lasts
 	cached_rx = (v->m17.flags & RADIO_M17_RX) != 0;
@@ -310,13 +326,19 @@ static void stream_end(void *ctx, bool aborted)
 #endif
 }
 
+#if CONFIG_M17LINK_ROLE_AUTO
+#define HOST_HELD	m17l_ar_hold(&autorole)	// the operator pressed PTT since the computer attached
+#else
+#define HOST_HELD	false
+#endif
+
 #if CONFIG_M17LINK_HD_TX
 void m17hd_raw_env(m17hd_raw_env_t *e)
 {
 	radio_m17_hd_t h;
 
 	radio_m17_hd_get(&h);
-	*e = (m17hd_raw_env_t){ .armed = m17l_port_armed(&port), .asked = m17_tnc_asked(&port.tnc), .inhibit = cached_inhibit, .mode = h.want,
+	*e = (m17hd_raw_env_t){ .armed = m17l_port_armed(&port) && !HOST_HELD, .asked = m17_tnc_asked(&port.tnc), .inhibit = cached_inhibit, .mode = h.want,
 				.running = h.running == RADIO_M17_HD_DATA, .generation = cached_generation };
 	e->live = h.running == RADIO_M17_HD_VOICE;
 	e->own = port.tnc.cfg.own_src;
@@ -328,7 +350,7 @@ void m17hd_raw_env(m17hd_raw_env_t *e)
 // UI task: a computer has said that it answers HD DATA, may send, and is there: the radio leaves it to that one (HOST_CONTRACT.md)
 bool m17link_hd_host_answers(void)
 {
-	return m17l_port_armed(&port) && m17hd_raw_stats()->answers && m17_tnc_present(&port.tnc, M17_TNC_PRESENT_MS);
+	return m17l_port_armed(&port) && !HOST_HELD && m17hd_raw_stats()->answers && m17_tnc_present(&port.tnc, M17_TNC_PRESENT_MS);
 }
 
 // Radio task. A computer writes nothing while it is given a reception, so it could not take back what waits here meanwhile (HOST_CONTRACT.md).
@@ -435,6 +457,61 @@ void m17link_tap_end(void)
 }
 
 // ---- host link task -------------------------------------------------------------------------------------------------
+#if CONFIG_M17LINK_ROLE_AUTO
+static m17l_ar_env_t role_env(void)
+{
+	return (m17l_ar_env_t){ .ptt = ptt_down, .ptt_events = ptt_events, .busy = cached_busy || cached_call };
+}
+
+// Input task: the radio's own PTT key, not one injected over the link. On the DM-32 the key shares its line with the cable's data: a
+// press is seen only while the computer is not sending (ROLE.md, "The shared line")
+void m17link_local_ptt(bool down)
+{
+	if (down)
+		ptt_events++;
+	ptt_down = down;
+}
+
+static bool role_hold(void *ctx) { (void)ctx; return HOST_HELD; }
+
+static size_t role_op(void *ctx, uint8_t opcode, const uint8_t *args, const uint8_t **out)
+{
+	m17l_ar_env_t e = role_env();
+
+	(void)ctx;
+	if (opcode == M17L_OP_IDENT) {
+		*out = ident;
+		return sizeof ident;
+	}
+	return m17l_ar_op(&autorole, &role, &port, &e, opcode, args, out);
+}
+
+// The unit's identity (ENABLING.md 3): a digest of the data flash's own ID, never the ID itself. False: it was not read at the start
+static __attribute__((noinline)) bool read_ident(void)
+{
+	hal_chip_t c;
+	sha256_t s;
+	uint8_t id[12], sum[SHA256_LEN];
+
+	if (board.system == NULL || board.system->chip == NULL || !board.system->chip(&c))
+		return false;
+	for (unsigned i = 0; i < sizeof id; i++)
+		id[i] = (uint8_t)(c.uid[i / 4u] >> (8u * (i % 4u)));
+	sha256_init(&s);
+	sha256_update(&s, "M17L-UNIT-1", 11);
+	sha256_update(&s, id, sizeof id);
+	sha256_final(&s, sum);
+	uint32_t j = board.flash != NULL && board.flash->jedec != NULL ? board.flash->jedec() : 0;
+	ident[0] = M17L_IDENT_VERSION;
+	ident[1] = M17L_IDENT_DATA_FLASH_UID;
+	memcpy(ident + 2, sum, 8);
+	ident[10] = (uint8_t)(j >> 16);
+	ident[11] = (uint8_t)(j >> 8);
+	ident[12] = (uint8_t)j;
+	return true;
+}
+#endif
+
 static void poll(void)
 {
 	uint32_t t = hal_millis();
@@ -451,7 +528,12 @@ static void poll(void)
 	if (ui_role_req != 0xFF) {
 		uint8_t r = ui_role_req;
 		ui_role_req = 0xFF;
+#if CONFIG_M17LINK_ROLE_AUTO
+		m17l_ar_env_t e = role_env();
+		(void)m17l_ar_policy(&autorole, &role, &port, &e, r, ui_role_stored ? M17L_ROLESRC_STORED : M17L_ROLESRC_RADIO_KEY);
+#else
 		(void)m17l_role_set(&role, &port, r);	// drops host TX rights, a question and a stream; arms nothing
+#endif
 	}
 #endif
 	if (ui_deny) {
@@ -466,6 +548,10 @@ static void poll(void)
 		return;
 	last_poll = t;
 	m17l_port_poll(&port);
+#if CONFIG_M17LINK_ROLE_AUTO
+	m17l_ar_env_t e = role_env();
+	m17l_ar_poll(&autorole, &role, &port, &e);
+#endif
 }
 
 static bool tnc_claims(uint8_t b)
@@ -571,6 +657,9 @@ void m17link_host_start(void)
 #if CONFIG_M17LINK_HD_TX
 		.withdraw = withdraw, .packet_state = packet_state,
 #endif
+#if CONFIG_M17LINK_ROLE_AUTO
+		.role_op = role_op, .role_hold = role_hold,
+#endif
 	};
 	m17_tnc_config_t cfg = {
 		.own_src = 0, .can = 0, .capabilities = capabilities(), .max_tx_seconds = 10,
@@ -584,9 +673,17 @@ void m17link_host_start(void)
 #endif
 	};
 
+#if CONFIG_M17LINK_ROLE_AUTO
+	if (read_ident())
+		cfg.capabilities |= M17L_CAP_IDENT;
+#endif
 	m17l_port_init(&port, &ops, &cfg);
 #if CONFIG_M17LINK_ROLE
 	m17l_role_init(&role);
+#endif
+#if CONFIG_M17LINK_ROLE_AUTO
+	m17l_ar_env_t e = role_env();
+	m17l_ar_init(&autorole, &e);
 #endif
 	personality = M17LINK_PERSONALITY_M17;
 	hostlink_set_tnc(&tnc);
@@ -611,30 +708,47 @@ bool m17link_host_gateway(void)
 bool m17r_svc_status(m17l_gwstat_t *out)
 {
 	role_snapshot(out);
-	if (ui_role_req != 0xFF && ui_role_req < M17L_DEVROLE_COUNT)
+	if (!CONFIG_M17LINK_ROLE_AUTO && ui_role_req != 0xFF && ui_role_req < M17L_DEVROLE_COUNT)
 		out->role = ui_role_req;	// asked, not yet applied by the host link task: show the operator's choice
 	return true;
 }
 
 bool m17r_svc_set_role(uint8_t r)
 {
-	if (r >= M17L_DEVROLE_COUNT)
+	if (r >= (CONFIG_M17LINK_ROLE_AUTO ? M17L_POLICY_COUNT : M17L_DEVROLE_COUNT))
 		return false;
 #if CONFIG_M17LINK_TX_GUARD
 	if (!ui_svc_m17link_local())	// only the radio's own keys, as for arming (a key injected over the debug link says no)
 		return false;
 #endif
+#if CONFIG_M17LINK_ROLE_AUTO
+	ui_role_stored = false;
+#endif
 	ui_role_req = r;
 	return true;
 }
+
+#if CONFIG_M17LINK_ROLE_AUTO
+void m17r_svc_auto(m17r_auto_t *out)
+{
+	uint8_t asked = ui_role_req;	// not yet applied by the host link task: show the operator's choice
+
+	*out = (m17r_auto_t){ .policy = asked < M17L_POLICY_COUNT ? asked : autorole.policy, .why = autorole.why };
+}
+#endif
 
 #if CONFIG_M17LINK_FP21
 // The role kept from before the restart, applied as a chosen one is (m17l_role_set drops host TX rights and arms
 // nothing)
 void m17r_svc_restore_role(uint8_t r)
 {
-	if (r != M17L_DEVROLE_HANDHELD && r < M17L_DEVROLE_COUNT)
+	if (r != M17L_DEVROLE_HANDHELD && r < M17L_DEVROLE_COUNT) {
+#if CONFIG_M17LINK_ROLE_AUTO
+		ui_role_stored = true;
+		r = m17r_kept_policy(r);
+#endif
 		ui_role_req = r;
+	}
 }
 #endif
 #endif

@@ -64,3 +64,5 @@ node_modules/
 # Phase 25.1 probe binaries (built by research/audio-lab/phase25-1/build_*.sh)
 research/audio-lab/phase25-1/adiag_fuzz
 research/audio-lab/phase25-1/click_probe
+# firmware images and flash copies (codec material, private backups) are never committed
+*.bin

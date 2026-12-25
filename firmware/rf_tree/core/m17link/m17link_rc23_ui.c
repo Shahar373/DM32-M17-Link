@@ -35,6 +35,13 @@
 #include "m17/m17_contact.h"
 #endif
 #include "m17link/m17link_rc23_ui.h"
+#if CONFIG_M17LINK_NAV4
+#include "ui/m17l_e3_meter.h"
+#include "m17link/m17link_hd_ui.h"
+#include "m17link/m17link_role_ui.h"
+const char *ui_m17a_msg_status(const m17l_msg_t *m);	// core/m17link/m17link_ui.c: the words of Sent
+uint8_t ui_m17a_unread(void);
+#endif
 #if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS
 #include "m17link/m17link_rf.h"
 #endif
@@ -1460,6 +1467,257 @@ const ui_scr_def_t m17t_stats_screen = {
 	.hint = TRN(HINT_BACK, "Back"), .count = st_count, .item = st_item, .select = read_only, .body = st_body,
 };
 
+#if CONFIG_M17LINK_NAV4
+// ======================= Now (FP3.1) =======================
+// One read-only page with what decides whether the next call or message gets through. Every value is one the radio already
+// has: nothing is measured, asked or sent for it. A value that is unknown, or too old to speak for now, says so
+enum { N_CHANNEL, N_DEST, N_MODE, N_VOICE, N_TX, N_SIGNAL, N_LAST, N_PEER, N_GPS, N_BAT, N_MSG, N_GW, N_HOST, N_ROLE, N_N };
+
+static uint16_t n_count(void) { (void)refresh(); return N_N; }
+
+static bool gps_text(sbuf_t *b)
+{
+	ui_position_t p;
+	uint8_t pw = ui_svc_gps_power();
+	if (own_fresh()) {		// the fix a report from this radio would carry (the Location menu's source)
+		sb_str(b, TR(M17N_GPS_OK, "GPS valid"));
+		return true;
+	}
+	if (pw != UI_GPS_POWER_ON) {
+		sb_str(b, pw == UI_GPS_POWER_OFF ? TR(M17N_GPS_OFF, "GPS off") : TR(M17N_GPS_NONE, "No GPS"));
+		return false;
+	}
+	if (!ui_svc_position(&p) || !p.fix) {
+		sb_str(b, TR(M17N_GPS_WAIT, "No GPS fix"));
+		return false;
+	}
+	sb_str(b, TR(M17N_GPS_OK, "GPS valid"));
+	return true;
+}
+
+static __attribute__((noinline)) void n_radio(uint16_t i, ui_item_t *it, sbuf_t *b)
+{
+	const radio_view_t *v = ui_view();
+	bool m17 = v->ch.mode == RADIO_MODE_M17;
+	switch (i) {
+	case N_CHANNEL:
+		if (v->vfo || v->ch.name[0] == '\0') {
+			sb_freq(b, v->ch.rx_hz);
+			sb_str(b, " MHz");
+		} else {
+			sb_str(b, v->ch.name);
+		}
+		return;
+	case N_DEST:
+		if (m17 && v->m17.tx_dst[0] != '\0') {
+			sb_str(b, strcmp(v->m17.tx_dst, "ALL") == 0 ? TR(QUICK_VALUE_ALL, "All") : v->m17.tx_dst);
+		} else if (v->ch.mode == RADIO_MODE_DMR && v->dmr.target_id != 0) {
+			sb_str(b, v->dmr.target_private ? "" : "TG ");
+			sb_u32(b, v->dmr.target_id, 1);
+		} else {
+			sb_str(b, TR(M17N_DEST_CHANNEL, "All on the channel"));
+		}
+		return;
+	case N_MODE:
+		if (m17) {
+			m17hs_status_t s;
+			m17hs_status(&s);
+			sb_str(b, "M17");
+			if (s.running != M17HS_STANDARD) {
+				sb_str(b, ", ");
+				sb_str(b, m17hs_mode_word(s.running));
+			}
+		} else {
+			sb_str(b, v->bcast || v->ch.mode == RADIO_MODE_FM ? v->am ? "AM" : "FM" : "DMR");
+		}
+		return;
+	case N_VOICE:
+		sb_str(b, m17 ? m17hs_codec_word(m17hs_codec()) : v->ch.mode == RADIO_MODE_DMR ? "AMBE+2" :
+			TR(M17N_VOICE_ANALOG, "Analog"));
+		return;
+	case N_TX: {
+		// the reason, the operator's own setting first: it is the one that can be changed here
+		ui_m17link_t ml;
+		bool have = ui_svc_m17link(&ml) && (ml.tx_valid & UI_M17L_TXV_INHIBIT);
+		const char *w = m17link_inhibit_set() ? TR(M17N_TX_BLOCKED, "TX blocked") :
+			v->ch.rx_only || v->am || v->bcast ? TR(M17N_TX_RX_CHANNEL, "Receive-only channel") :
+			have && ml.tx_inhibit ? TR(M17N_TX_BLOCKED, "TX blocked") : TR(M17N_TX_ALLOWED, "Allowed");
+		sb_str(b, w);
+		if (m17link_inhibit_set() || v->ch.rx_only || v->am || v->bcast || (have && ml.tx_inhibit))
+			it->flags |= UI_ITEM_WARN;
+		return;
+	}
+	case N_SIGNAL: {
+		e3m_state_t st = e3m_state(v->rssi_dbm, v->state == RS_RX, v->state == RS_TX, v->rx_sleeping);
+		if (st != E3M_QUIET && st != E3M_SIGNAL) {
+			sb_str(b, "--");
+			it->flags |= UI_ITEM_DIM;
+			return;
+		}
+		sb_chr(b, '~');		// an estimate: the receiver's dBm scale is not calibrated on this radio
+		sb_i32(b, v->rssi_dbm);
+		sb_str(b, " dBm");
+		return;
+	}
+	default: return;
+	}
+}
+
+static __attribute__((noinline)) void n_last(ui_item_t *it, sbuf_t *b)
+{
+	const m17l_lq_t *q = m17l_rf_lq();
+	m17l_lq_station_t s;
+	if (q == NULL || !m17l_lq_heard(q, 0, &s) || !(s.last.flags & M17L_LQ_F_SRC)) {
+		sb_str(b, TR(M17X_H_NONE_YET, "none yet"));
+		it->flags |= UI_ITEM_DIM;
+		return;
+	}
+	call_text(s.last.src, b);
+	sb_str(b, "  ");
+	if (s.last.rssi_last != M17L_LQ_RSSI_NONE) {
+		sb_chr(b, '~');
+		sb_i32(b, s.last.rssi_last);
+		sb_str(b, " dBm  ");
+	}
+	sb_age(b, t.now_ms - s.heard_ms);
+}
+
+#define M17N_PEER_FRESH_S	120u	// this page's max_age_s (SHARED_CONTRACTS C11 names no number): a chosen value, not a measured one
+// How the chosen station hears this radio. Only its own fresh report counts: an old one, or one about another station,
+// says nothing about the link now
+static bool peer_fresh(void)
+{
+	return t.snap.have_dt1 && !t.snap.dt1_stale && t.snap.rssi_ours && t.snap.dt1.rssi_kind != M17L_DT1_RSSI_NONE &&
+	       t.snap.dt1.rssi_dbm != M17L_DT1_RSSI_UNKNOWN &&
+	       // the reading's own age as well: a new report may repeat a level measured long before it. An unknown age is no proof
+	       t.snap.dt1.rssi_age_s <= M17N_PEER_FRESH_S && t.snap.dt1_rx_age_s <= M17N_PEER_FRESH_S - t.snap.dt1.rssi_age_s;
+}
+
+static __attribute__((noinline)) void n_link(uint16_t i, ui_item_t *it, sbuf_t *b)
+{
+	const m17l_rcfg_t *c = cfg();
+	switch (i) {
+	case N_PEER:
+		if (!peer_fresh()) {
+			sb_str(b, TR(M17N_PEER_NONE, "No fresh feedback"));
+			it->flags |= UI_ITEM_DIM;
+			return;
+		}
+		r_rssi(R_RSSI_THERE, it, b);
+		return;
+	case N_MSG: {
+		uint8_t n = ui_m17a_unread();
+		if (n != 0) {
+			sb_u32(b, n, 1);
+			sb_str(b, TR(HUB_VALUE_NEW, " new"));
+			it->flags |= UI_ITEM_WARN;
+			return;
+		}
+		m17l_apps_t *a = app();
+		const m17l_msg_t *m = a != NULL ? m17l_msgr_sent_at(&a->msgr, 0) : NULL;
+		if (m != NULL)
+			sb_str(b, ui_m17a_msg_status(m));	// the latest one sent: what is known of its delivery
+		else
+			sb_str(b, TR(M17N_MSG_NONE_NEW, "None new"));
+		return;
+	}
+	case N_GW:
+		if (c == NULL || c->gateway == 0) {
+			sb_str(b, TR(M17T_NOT_SET, "Not set"));
+			it->flags |= UI_ITEM_DIM;
+			return;
+		}
+		(void)m17t_home_gateway(b);
+		return;
+	case N_HOST: {
+		ui_m17link_t ml;
+		if (!ui_svc_m17link(&ml))
+			unknown(it, b);
+		else
+			sb_str(b, ml.session ? TR(M17X_C_HOST_ON, "connected") : TR(M17X_H_NO_HOST, "not connected"));
+		return;
+	}
+	default: return;
+	}
+}
+
+static void n_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[N_N] = { TRN(M17X_H_CHANNEL, "Channel"), TRN(M17N_DEST, "Destination"),
+		TRN(M17N_MODE, "Mode"), TRN(M17HF_ROW_CODEC, "PTT voice"), TRN(M17N_TX, "Transmission"),
+		TRN(M17N_SIGNAL, "Signal here now"), TRN(M17N_LAST, "Last heard"), TRN(M17N_PEER, "Heard by the peer"),
+		TRN(M17N_GPS, "Position fix"), TRN(M17T_D_BAT, "Battery"), TRN(M17X_ROW_MESSAGES, "Messages"),
+		TRN(M17R_ROLE_GATEWAY, "Gateway"), TRN(M17N_HOST, "Computer"), TRN(M17R_TITLE_ROLE, "Device role") };
+	sbuf_t b;
+	if (i >= N_N)
+		return;
+	label(it, tr(names[i]));
+	sb_init(&b, it->value, sizeof it->value);
+	switch (i) {
+	case N_LAST: n_last(it, &b); return;
+	case N_GPS:
+		if (!gps_text(&b))
+			it->flags |= UI_ITEM_DIM;
+		return;
+	case N_BAT:
+		if (ui_st.no_battery) {
+			sb_str(&b, "--");
+			it->flags |= UI_ITEM_DIM;
+			return;
+		}
+		sb_u32(&b, ui_st.battery_pct, 1);
+		sb_chr(&b, '%');
+		if (ui_st.low_batt_pct != 0 && ui_st.battery_pct <= ui_st.low_batt_pct)
+			it->flags |= UI_ITEM_WARN;
+		return;
+	case N_ROLE: m17r_role_value(it); return;
+	case N_PEER:
+	case N_MSG:
+	case N_GW:
+	case N_HOST: n_link(i, it, &b); return;
+	default: n_radio(i, it, &b); return;
+	}
+}
+
+void m17n_home_row(unsigned i, ui_item_t *it)
+{
+	static const uint8_t rows[M17N_HOME_ROWS] = { N_TX, N_SIGNAL, N_GPS, N_GW };
+	if (i == 0)
+		(void)refresh();
+	if (i < M17N_HOME_ROWS)
+		n_item(rows[i], it);
+}
+
+const ui_scr_def_t m17n_now_screen = {
+	.name = "m17n-now", .flags = SF_LIST, .prefix = TRN(M17N_ROW_NOW, "Now"),
+	.hint = TRN(HINT_BACK, "Back"), .count = n_count, .item = n_item, .select = read_only,
+};
+
+bool m17t_home_gps(sbuf_t *b)
+{
+	(void)refresh();
+	return gps_text(b);
+}
+
+// "Connected  4X1ABC": the Gateway the operator chose and its computer link, as its own fresh status report says it (GWS1).
+// With no report or an old one: no information, never a guess that it is there or that it is not
+bool m17t_home_gateway(sbuf_t *b)
+{
+	const m17l_rcfg_t *c = cfg();
+	if (c == NULL || c->gateway == 0 || !refresh())
+		return false;
+	m17l_gws1_view_t w = t.snap.have_gws1 && t.snap.peer == c->gateway ?
+		m17l_gws1_view(&t.snap.gws1, 0, t.snap.gws1_rx_age_s) : M17L_GWS1_V_STALE;
+	sb_str(b, w == M17L_GWS1_V_CONNECTED ? TR(M17T_GWS_CONNECTED, "Connected") :
+	       w == M17L_GWS1_V_DEGRADED ? TR(M17T_GWS_DEGRADED, "Degraded") :
+	       w == M17L_GWS1_V_DISCONNECTED ? TR(M17T_GWS_DISCONNECTED, "Disconnected") :
+	       TR(M17N_GW_NO_INFO, "no information"));
+	sb_str(b, "  ");	// the word first: in a right-to-left line it is then beside the row's label
+	call_text(c->gateway, b);
+	return w == M17L_GWS1_V_CONNECTED;
+}
+#endif
+
 // ======================= main menu and home =======================
 void m17t_hub_value(ui_item_t *it)
 {
@@ -1478,7 +1736,11 @@ uint8_t m17t_home_status(sbuf_t *b, bool empty)
 #if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS
 	if (m17link_inhibit_set()) {	// FP2 (F-12): nothing goes out, whatever sharing says
 		sb_str(b, empty ? "" : "  ");
+#if CONFIG_M17LINK_NAV4
+		sb_str(b, TR(M17N_TX_BLOCKED, "TX blocked"));
+#else
 		sb_str(b, TR(M17L_ROW_INHIBIT, "TX inhibit"));
+#endif
 		empty = false;
 		col = 2;
 	}

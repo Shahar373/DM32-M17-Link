@@ -35,7 +35,7 @@ python tools/fp31/validate.py run lease --out results
 ## Unmerged commits together
 
 `tools/fp31/composite.py request BASE SHA [SHA…]` prints the push command for a branch `validation/composite-*`. There, [`fp31-composite.yml`](../../.github/workflows/fp31-composite.yml)
-merges the named commits in the runner and runs the 14 S1/S4 scenarios, S1's own suite and the port ownership tests. The merge is thrown away. Locally: `composite.py make`, with
+merges the named commits in the runner and runs the S1/S4 scenarios, S1's own suite and the port ownership tests. The merge is thrown away. Locally: `composite.py make`, with
 `M17LINK_RF_TOOL` set to the pinned flasher.
 
 ## Suites
@@ -78,6 +78,18 @@ The same three suites in CI, `60333a17`, 30 minutes, run [51683802685](https://g
 
 The red job failed one check alone, "clean end", because that branch had the older harness, which took -15 for an error (above). Its raw results were judged again with the current
 `validate.py`; it was not run again.
+
+**The clean run.** `1c8de324348cfca8ef98d4425190a84a61651487`, 30 minutes, today's harness, run
+[51773064329](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51773064329), 2026-12-25: **all five suites green**. It replaces the judgement of the red job above.
+SIMULATION, GitHub runners; not Raspberry Pi numbers. The candidate has none of the later merges, so it says nothing about them.
+
+| Suite | Result | Measured |
+|---|---|---|
+| gateway | pass | 1,803 s; killed and healthy after 0.72 s; nothing sent by itself afterwards; at most 108 transmissions in an hour (limit 120); no gap in the events; 3.5 MB/h. 27 of 28 expectations; the heartbeat to Telegram (mock) needs two hours and is **not checked** |
+| apps | pass | gateway 0.3, map 4.2, home 0.8 MB/h; at most 3 more open files and 1 more thread; no failed request |
+| lease | pass | 18 rounds, none skipped |
+| storage | pass | all campaigns, also with the address sanitizer |
+| SDR | pass | 839 of 839 texts, 154 of 154 voice, no false decode |
 
 ## Firmware builds
 

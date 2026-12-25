@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MIT
+# The FP3.1 firmware updater of radio B (gateway/deployment/updater/README_HE.md). Installed by install.sh, not
+# enabled by it. NOT tested on a Raspberry Pi or with a radio.
+[Unit]
+Description=M17Link firmware updater (radio B)
+After=m17link-vgw.service
+
+[Service]
+Type=simple
+# The gateway's user, so that both can use the device lock in /run/m17link and the request folder under it.
+User=m17gw
+Group=m17gw
+SupplementaryGroups=dialout
+UMask=0027
+Environment=PYTHONUNBUFFERED=1
+Environment=M17LINK_RUN_DIR=/run/m17link
+Environment=M17LINK_LIB=/opt/m17link-gateway/current/lib/libm17link.so
+# The mode is chosen here and never by what happens to answer. A Pi with no vehicle gateway: UPDATER_ARGS=--standalone
+Environment="UPDATER_ARGS=--gateway http://127.0.0.1:8480 --token-file /etc/m17link-updater/token"
+EnvironmentFile=-/etc/m17link-updater/agent.env
+ExecStart=/opt/m17link-updater/venv/bin/python -m m17link_updater --data /var/lib/m17link-updater \
+    --tool /opt/m17link-updater/tool agent --spool /run/m17link/update --inbox /var/lib/m17link-updater/inbox $UPDATER_ARGS
+# A write must never be killed: stop like Ctrl-C (the service waits for the job), and give it the time a job can take.
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=900
+Restart=on-failure
+RestartSec=10
+StateDirectory=m17link-updater
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+# the second one: a Phase 10 gateway's lock directory, locked too when it exists (C3)
+ReadWritePaths=/var/lib/m17link-updater /run/m17link -/var/lib/m17link-gateway/run
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

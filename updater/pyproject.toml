@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m17link-updater"
+version = "0.1.0"
+description = "M17Link FP3.1 firmware updater for the DM32UV"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = ["m17link", "pyserial>=3.5"]
+optional-dependencies = {gui = ["PySide6>=6.5"]}
+
+[tool.setuptools]
+packages = ["m17link_updater"]
+
+[tool.setuptools.package-data]
+m17link_updater = ["tool_pin.json"]

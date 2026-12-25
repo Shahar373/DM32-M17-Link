@@ -1,39 +1,30 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Updater and lease: findings between S1 and S4
 
-2026-12-24, last checked on 2026-12-25 against S1 `80938598` and S4 `ed4997a2`. Owner: S7. S4 `8dfc8063` is merged ([log](ENABLING_REVIEW.md#log)). S1 `68babbfc` was read and its lease client was run against the merged
-gateway over loopback HTTP; it is **not merged**. HOST / SIMULATION; no radio, no RF. The rules are C3 and C7 of
-[SHARED_CONTRACTS](SHARED_CONTRACTS.md), revision 3.
+2026-12-25. Owner: S7. HOST / SIMULATION; no radio, no RF, no Pi. The rules are C3 and C7 of [SHARED_CONTRACTS](SHARED_CONTRACTS.md).
 
-**State:** S1 answered all ten findings at `f094b9b6`. Its head `80938598` changes nothing about S1-11 and S1-12. S4-1 to S4-4 are fixed on S4's branch and **not merged**. **The updater is not merged.**
+**State:** S4's locking package `d933e808` and the updater, S1 `c4346a12`, are **merged**. No blocking finding is open. The updater has never written a real radio, and nothing here approves that.
 
 | Finding | S7's own check |
 |---|---|
-| S1-1, S1-2, S1-3 | read; the managed hand-over passes with real processes against S4 `0c8fda0c`: held, returned, updater killed, gateway killed (SIGKILL) and restarted, gateway gone |
-| S1-4, S1-6, S1-7 | read, and run by the scenarios below: right |
-| S1-8 | the router is mounted and guarded (I-14) |
-| S1-5, S1-9, S1-10 | read only, looks right |
-| **S1-11, new, blocking** | **shown by a test**: with one named folder that cannot be locked the updater still wrote the firmware and ended `DONE`. `lease.py`, `acquire`: a folder that the gateway names is left out when `os.path.isdir` says no. That is also the answer when the updater's user may not look into it, such as `/var/lib/m17link-gateway/run`. Then Phase 10 is **not locked out during a write**, and nobody is told. C3 rule 3: a folder that cannot be locked counts as held |
-| S1-12, new | contracts revision 3: `firmware_installed` and `gateway_next` in the job and in `update.gateway`. Today, when only the gateway did not come back, the screen gives no advice to flash again, which is right, but `success` is false and no line says that the installation succeeded |
+| S1-1 to S1-3 | the managed hand-over with real processes: held, returned, updater killed, gateway killed (SIGKILL) and restarted, gateway gone |
+| S1-4, S1-6, S1-7, S1-8 | read, and run by the scenarios |
+| S1-5, S1-9, S1-10 | read only |
+| **S1-11** a lock folder that cannot be used was left out | **closed**: I-15 is a permanent gate with ten kinds of unusable folder. Refused before the port is opened, nothing written |
+| **S1-12** revision 3 outcomes | **closed**: I-16 (recovery required) and I-17 (the five lines in four cases); a failed gateway recovery after a verified installation never advises to flash again |
+| S1-13, found when S1 and S4 were joined | **closed**: a folder without permission was reported as "another program has the port" |
+| S1-14, found by the review | **closed**: in direct mode a broken link to a known lock folder was skipped silently. S2 and S4 had the same (S2-11, S4-6), closed too |
+| S4-1 to S4-4, S4-6, OW-1 | **closed**, read in full, and run with held, unreadable, absent and broken folders and with dead holders |
 
-**The 14 scenarios** are written ([test_updater_scenarios.py](../../tests/fp31_integration/test_updater_scenarios.py)) and use S4's real revision 2, no stand-in.
-SIMULATION, CI run [51691675447](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51691675447): `92c007d9` with S4 `ed4997a2`, S2 `0afd59d5` and S1 `80938598`, merged in the runner only.
+**The 17 scenarios** ([test_updater_scenarios.py](../../tests/fp31_integration/test_updater_scenarios.py)) use S4's real gateway, no stand-in, and run in `gateway-ci` with the pinned flasher; a skip fails the job.
+On the merged tree: `tests/fp31_integration` 80 passed, none skipped; `tests/fp31_updater` 233 passed, 1 skipped (the test for an old gateway, which this one is not).
 
-| Part | Result |
-|---|---|
-| I-1 to I-14 | **all passed, none skipped** |
-| the test of S1-11, beside the 14 | **failed**, so the run is red, and rightly so |
-| port ownership and the other tests of `tests/fp31_integration` | passed |
-| S1's own suite, with the pinned flasher | 202 passed, 1 skipped (the test for an old gateway, which this one is not) |
-
-An earlier run, [51687807803](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51687807803), also failed I-10 (missing capability) and I-14. Both were defects of S7's new tests, not of the updater, and are corrected.
-
-**Limits:** the updater's radio, the gateway's radio and the answer to GET_INFO are three separate simulations. In these tests the gateway runs in a thread; the kill of a real gateway process is
-in `test_ownership.py`. The scenarios are not in the ordinary CI until the updater is merged; then they must get the flasher there, because they fail without it.
+**Limits:** the updater's radio, the gateway's radio and the answer to GET_INFO are three separate simulations. In the scenarios the gateway runs in a thread; the kill of a real gateway process is
+in `test_ownership.py`. Interrupting a real write stays deferred. The update page of the web application is built but has no menu entry yet: that comes with S4's web package.
 
 ## S1
 
-The findings at `68babbfc`; the table above says what became of them.
+The findings at `68babbfc`; all are settled, see the table above.
 
 | # | Finding | Seen | Wanted |
 |---|---|---|---|
@@ -57,9 +48,7 @@ package before the owner decides on distribution (ID-1).
 
 ## S4
 
-The enabling commit passes. These remain on the integration branch; all of them **fail safe today** (TX stays blocked, the lock still decides), and all are needed before the updater is merged.
-**Fixed on S4's branch:** S4-1 `aa29b92e`, S4-2 `f0a9cb11`, S4-3 `62e90616`; S4-4 has tests in `fb950234`. S7 read them, and checked S4-1 with real processes, Phase 10 and S2's client.
-S4-2 and S4-3 were only read. New: **S4-5**, a syntax error on Python 3.11 in S4's later work ([request 002](s7/requests/002-phase-2.md)).
+The findings of the enabling commit; all are settled, see the table above. **S4-5**, a syntax error on Python 3.11, was in S4's later work, which is not merged ([request 002](s7/requests/002-phase-2.md)); fixed there at `9a082514`.
 
 | # | Finding | Seen | Wanted |
 |---|---|---|---|

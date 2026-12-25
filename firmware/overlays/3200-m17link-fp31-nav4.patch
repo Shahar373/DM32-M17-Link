@@ -1,0 +1,648 @@
+--- a/Makefile
++++ b/Makefile
+@@ -476,7 +476,7 @@ $(shell python3 tools/gen_about.py AUTHORS platform/$(PLATFORM)/THIRD_PARTY $(BU
+ # language tables come after the compile (below)
+ # DM32-M17-Link: a key costs a byte in every table even where nothing uses it. The HD reception pages' keys exist only in a
+ # build that has them, so every other build's tables and key numbers are what they were without the pages
+-I18N_OMIT := $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),,--omit M17HS_)$(if $(filter y,$(CONFIG_M17LINK_HD_TX)),, --omit M17HF_)
++I18N_OMIT := $(if $(filter y,$(CONFIG_M17LINK_HD_DATA)),,--omit M17HS_)$(if $(filter y,$(CONFIG_M17LINK_HD_TX)),, --omit M17HF_)$(if $(filter y,$(CONFIG_M17LINK_NAV4)),, --omit M17N_)
+ ifneq ($(filter i18n-failed,$(shell python3 tools/i18n.py $(I18N_OMIT) --keys $(BUILD)/gen || echo i18n-failed)),)
+ $(error tools/i18n.py --keys failed (above))
+ endif
+@@ -561,7 +561,7 @@ $(TR_USED): $(BUILD)/%.tr: %.c
+ 		END { for (k in seen) print k }' > $@.tmp && mv $@.tmp $@ || { rm -f $@.tmp; exit 1; }
+ # The language tables (core/ui/lang/*.po) with the strings of the keys this build compiles. Written every time a source
+ # changed, so i18n.o, which includes them, follows. A failure stops the build
+-$(BUILD)/gen/lang_tables.h: $(TR_USED) $(wildcard core/ui/lang/*.po) tools/i18n.py
++$(BUILD)/gen/lang_tables.h: $(TR_USED) $(wildcard core/ui/lang/*.po core/m17link/he_only.po) tools/i18n.py
+ 	@python3 tools/i18n.py $(if $(filter y,$(CONFIG_M17LINK_HE_COMPACT)),--compact) $(if $(filter y,$(CONFIG_M17LINK_HEBREW_ONLY)),--hebrew-only) $(I18N_OMIT) --gen $@ --used $(TR_USED) > /dev/null && touch $@
+ $(BUILD)/core/ui/i18n.o: $(BUILD)/gen/lang_tables.h
+ # A third-party source missing here comes from RFOUNDRY_THIRD_PARTY through vpath (platform/third_party.mk)
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -1041,12 +1041,21 @@ endif
+ # DM32-M17-Link FP3.1 (overlay 3100, docs/fp31/s3/OPTIMIZATION.md). HEBREW_ONLY: one text table with the Hebrew, and the English only
+ # where a key has no Hebrew (names and acronyms). English cannot be selected, and tr_en() gives the same text as tr()
+ CONFIG_M17LINK_HEBREW_ONLY ?= n
+-FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HEBREW_ONLY)),-DCONFIG_M17LINK_HEBREW_ONLY=1)
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_HEBREW_ONLY)),-DCONFIG_M17LINK_HEBREW_ONLY=1 -DM17L_QUICK_HE=1)
+ ifeq ($(CONFIG_M17LINK_HEBREW_ONLY),y)
+   ifneq ($(CONFIG_LANG_HE)$(CONFIG_LANG_DEFAULT_HE)$(filter y,$(CONFIG_LANG_ES) $(CONFIG_LANG_IT) $(CONFIG_LANG_FR) $(CONFIG_LANG_ZH)),yy)
+     $(error CONFIG_M17LINK_HEBREW_ONLY=y needs LANG_HE and LANG_DEFAULT_HE on and every other language off)
+   endif
+ endif
++# NAV4 (overlay 3200, docs/fp31/s3/UX.md): the main menu's four daily rows (Communication, Messages, Location, Settings), the Now
++# page and Home's GPS and Gateway line. Every screen of the nine-row menu stays reachable below them
++CONFIG_M17LINK_NAV4 ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_NAV4)),-DCONFIG_M17LINK_NAV4=1)
++ifeq ($(CONFIG_M17LINK_NAV4),y)
++  ifneq ($(CONFIG_M17LINK_RC21)$(CONFIG_M17LINK_RC23_GWS1)$(CONFIG_M17LINK_RC23_TX)$(CONFIG_M17LINK_HD_TX)$(CONFIG_CHANNEL_LIST),yyyyy)
++    $(error CONFIG_M17LINK_NAV4=y needs RC21, RC23_GWS1, RC23_TX, HD_TX and CHANNEL_LIST on)
++  endif
++endif
+ # DMR_DATA_ALARM_ONLY: the DMR data service keeps the emergency alarm (sent and heard) and drops what only text, IP and presence need:
+ # the packet buffers, the inbox and the answers to data packets. The build stops when any feature that needs them is on
+ CONFIG_DMR_DATA_ALARM_ONLY ?= n
+--- a/core/config.h
++++ b/core/config.h
+@@ -591,6 +591,12 @@
+ #ifndef CONFIG_M17LINK_RC21
+ #define CONFIG_M17LINK_RC21		0	// DM32-M17-Link RC2.1 handheld experience (overlay 1690, experimental)
+ #endif
++#ifndef CONFIG_M17LINK_NAV4
++#define CONFIG_M17LINK_NAV4		0	// DM32-M17-Link FP3.1 (overlay 3200): the four-row main menu and the Now page
++#endif
++#if CONFIG_M17LINK_NAV4 && !(CONFIG_M17LINK_RC21 && CONFIG_M17LINK_RC23)
++#error "CONFIG_M17LINK_NAV4 needs CONFIG_M17LINK_RC21 and CONFIG_M17LINK_RC23"
++#endif
+ #if CONFIG_M17LINK_ROLE && !CONFIG_M17LINK_KISS
+ #error "CONFIG_M17LINK_ROLE needs CONFIG_M17LINK_KISS"
+ #endif
+--- a/core/ui/lang/he.po
++++ b/core/ui/lang/he.po
+@@ -11565,3 +11565,263 @@ msgstr "לא שלם"
+ msgctxt "M17HF_STATUS_BODY"
+ msgid "Delivered means the other station confirmed the whole message. Answers go out only with Send HD receipts on."
+ msgstr "נמסר פירושו שהתחנה אישרה את כל ההודעה. תשובות יוצאות רק כשאישורי HD פעילים."
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17N_ROW_COMM"
++msgid "Communication"
++msgstr "קשר"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17N_ROW_NOW"
++msgid "Now"
++msgstr "מצב עכשיו"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17N_ROW_M17"
++msgid "M17 modes"
++msgstr "מצבי M17"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17N_ROW_RADIO_SET"
++msgid "Radio settings"
++msgstr "הגדרות המכשיר"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17N_ROW_DIAG"
++msgid "Diagnostics and recovery"
++msgstr "אבחון ושחזור"
++
++#: core/m17link/m17link_rc21.c
++msgctxt "M17N_TX_BLOCKED"
++msgid "TX blocked"
++msgstr "השידור חסום"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_GPS_OFF"
++msgid "GPS off"
++msgstr "GPS כבוי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_GPS_NONE"
++msgid "No GPS"
++msgstr "אין GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_GPS_WAIT"
++msgid "No GPS fix"
++msgstr "אין קליטת GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_GPS_OK"
++msgid "GPS valid"
++msgstr "תקף"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_DEST_CHANNEL"
++msgid "All on the channel"
++msgstr "כל הערוץ"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_VOICE_ANALOG"
++msgid "Analog"
++msgstr "אנלוגי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_TX_RX_CHANNEL"
++msgid "Receive-only channel"
++msgstr "ערוץ קליטה בלבד"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_TX_ALLOWED"
++msgid "Allowed"
++msgstr "מותר"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_PEER_NONE"
++msgid "No fresh feedback"
++msgstr "אין משוב טרי"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_MSG_NONE_NEW"
++msgid "None new"
++msgstr "אין חדשות"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_GW_NO_INFO"
++msgid "no information"
++msgstr "אין מידע"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_DEST"
++msgid "Destination"
++msgstr "יעד"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_MODE"
++msgid "Mode"
++msgstr "מצב תקשורת"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_TX"
++msgid "Transmission"
++msgstr "שידור"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_SIGNAL"
++msgid "Signal here now"
++msgstr "אות כאן עכשיו"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_LAST"
++msgid "Last heard"
++msgstr "נשמעה לאחרונה"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_PEER"
++msgid "Heard by the peer"
++msgstr "קליטת העמית"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_GPS"
++msgid "Position fix"
++msgstr "מיקום GPS"
++
++#: core/m17link/m17link_rc23_ui.c
++msgctxt "M17N_HOST"
++msgid "Computer"
++msgstr "מחשב"
++
++#: core/ui/ui_menus.c
++msgctxt "M17N_HINT_1_4"
++msgid "1-4 open  Back"
++msgstr "1-4 פתיחה  חזרה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_BATT"
++msgid "Battery V"
++msgstr "סוללה, וולט"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_UPTIME"
++msgid "Uptime s"
++msgstr "זמן פעולה, שניות"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_MODE"
++msgid "Mode"
++msgstr "מצב"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_RSSI"
++msgid "RSSI dBm"
++msgstr "RSSI dBm"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_HOST"
++msgid "Host link"
++msgstr "קישור מחשב"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_LATE"
++msgid "1600 late"
++msgstr "1600 באיחור"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_DEC"
++msgid "Decode us"
++msgstr "פענוח, מיקרו-שנייה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_ENC"
++msgid "Encode us"
++msgstr "קידוד, מיקרו-שנייה"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_UNDER"
++msgid "Underruns"
++msgstr "חוסר בשמע"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_OVER"
++msgid "Overruns"
++msgstr "עודף בשמע"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_STACK"
++msgid "Stack min free"
++msgstr "מחסנית, מינימום"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_HEAP"
++msgid "Heap min free"
++msgstr "ערמה, מינימום"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_WDOG"
++msgid "Watchdog gap ms"
++msgstr "מרווח WDT, ms"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_REMOTE"
++msgid "Remote TX"
++msgstr "שידור מרחוק"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_VD"
++msgid "VD messages in"
++msgstr "הודעות VD שנקלטו"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_CRC"
++msgid "VD CRC errors"
++msgstr "שגיאות CRC"
++
++#: core/m17link/m17link_ui.c
++msgctxt "M17N_H_DROP"
++msgid "Packets dropped"
++msgstr "מנות שנזנחו"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17N_RST_UNKNOWN"
++msgid "unknown"
++msgstr "לא ידוע"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17N_RST_POWER"
++msgid "power"
++msgstr "הפעלה רגילה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17N_RST_SOFTWARE"
++msgid "software"
++msgstr "תוכנה"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17N_RST_WATCHDOG"
++msgid "watchdog"
++msgstr "Watchdog"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17N_RST_BROWNOUT"
++msgid "brownout"
++msgstr "מתח נמוך"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17N_RST_PIN"
++msgid "pin"
++msgstr "כפתור איפוס"
++
++#: core/m17link/m17link_devdiag_ui.c
++msgctxt "M17N_RST_WARM"
++msgid "warm"
++msgstr "הפעלה חמה"
++
++#: core/ui/ui_menus.c
++msgctxt "M17N_IN_ZONES"
++msgid "In Zones"
++msgstr "שיוך לאזורים"
++
++#: core/ui/ui_menus.c
++msgctxt "M17N_HINT_IN_ZONES"
++msgid "OK in/out  Back"
++msgstr "OK הוספה/הסרה  חזרה"
+--- a/core/ui/ui_menus.c
++++ b/core/ui/ui_menus.c
+@@ -247,7 +247,9 @@ static void hub_select(uint16_t i, bool hold)
+ }
+ 
+ static const ui_scr_def_t hub_screen = {
+-#if CONFIG_M17LINK_RC21
++#if CONFIG_M17LINK_NAV4
++	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(M17N_HINT_1_4, "1-4 open  Back"),
++#elif CONFIG_M17LINK_RC21
+ 	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_9_OPEN_BACK, "1-9 open  Back"),
+ #elif HUB_M17_ROW
+ 	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_8_OPEN_BACK, "1-8 open  Back"),
+@@ -5618,8 +5620,13 @@ static void chz_select(uint16_t i, bool hold)
+ }
+ 
+ static const ui_scr_def_t chz_screen = {
++#if CONFIG_M17LINK_NAV4
++	.name = "chzones", .flags = SF_LIST, .prefix = TRN(M17N_IN_ZONES, "In Zones"),
++	.hint = TRN(M17N_HINT_IN_ZONES, "OK in/out  Back"),
++#else
+ 	.name = "chzones", .flags = SF_LIST, .prefix = TRX(ZONE_TITLE_IN_ZONES, "In Zones"),
+ 	.hint = TRX(ZONE_HINT_IN_ZONES, "OK in/out  Back"),
++#endif
+ 	.empty = TRN(ZONE_EMPTY_NO_ZONES, "No zones"),
+ 	.count = chz_count, .item = chz_item, .select = chz_select,
+ };
+@@ -8099,6 +8106,10 @@ static bool tool_shown(uint16_t i)
+ 	// overlay 0501 (m17link-lean): without roaming, its screen holds only rows that say "not in this build"
+ 	if (i == T_ROAM && !CONFIG_DMR_ROAMING)
+ 		return false;
++#endif
++#if CONFIG_M17LINK_NAV4
++	if (i == T_APRS && !CONFIG_APRS)	// overlay 3200: the same for APRS
++		return false;
+ #endif
+ 	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE);
+ }
+@@ -8586,9 +8597,11 @@ static const set_item_t s_display[] = {
+ 	TOGGLE(TRN(SET_LABEL_TG_NAME_FIRST, "Talkgroup name first"), "talk line label TG number Home",
+ 		UI_SET_LABEL_FIRST),
+ #endif
++#if !CONFIG_M17LINK_HEBREW_ONLY	// DM32-M17-Link (overlay 3200): one language, nothing to choose
+ 	// Last, so the rows above keep their places; its search words are "language" in other languages, for a user who
+ 	// can't read the English
+ 	ACTION(TRN(SET_LABEL_LANGUAGE, "Language"), "idioma langue sprache lingua taal jezyk", SA_LANGUAGE),
++#endif
+ };
+ static const set_item_t s_talk[] = {
+ 	NUMBER(TRN(SET_LABEL_REPLY_WINDOW, "Reply window"), NULL, UI_SET_REPLY_S, 0, 30, 1, " s"),
+@@ -8920,7 +8933,11 @@ static void settings_select(uint16_t i, bool hold)
+ }
+ 
+ static const ui_scr_def_t settings_screen = {
++#if CONFIG_M17LINK_NAV4	// overlay 3200: "Settings" is the main menu's fourth row; this is its first
++	.name = "settings", .flags = SF_LIST | SF_NUMBERED, .prefix = TRN(M17N_ROW_RADIO_SET, "Radio settings"),
++#else
+ 	.name = "settings", .flags = SF_LIST | SF_NUMBERED, .prefix = TRN(TITLE_SETTINGS, "Settings"),
++#endif
+ 	.hint = TRN(HINT_0_9_OPEN_BACK, "0-9 open  Back"),
+ 	.count = settings_count, .item = settings_item, .select = settings_select,
+ };
+@@ -10536,7 +10553,12 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+ 	[SCR_M17L_DEVDIAG] = &m17l_devdiag_screen,	// core/m17link/m17link_devdiag_ui.c (overlay 1400; outside CONFIG_THERMAL)
+ #endif
+ #if CONFIG_M17LINK_RC21
+-	[SCR_M17X_RADIO] = &m17x_radio_screen, [SCR_M17X_DIAG] = &m17x_diag_screen,	// m17link_rc21.c (overlay 1690)
++#if CONFIG_M17LINK_NAV4	// overlay 3200: Radio's rows are Communication's
++	[SCR_M17N_COMM] = &m17n_comm_screen, [SCR_M17N_SYS] = &m17n_sys_screen, [SCR_M17N_NOW] = &m17n_now_screen,
++#else
++	[SCR_M17X_RADIO] = &m17x_radio_screen,
++#endif
++	[SCR_M17X_DIAG] = &m17x_diag_screen,	// m17link_rc21.c (overlay 1690)
+ 	[SCR_M17X_COUNTERS] = &m17x_counters_screen,
+ #endif
+ #if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
+--- a/core/ui/ui_nav.h
++++ b/core/ui/ui_nav.h
+@@ -126,6 +126,11 @@ typedef enum {
+ 	SCR_M17X_DIAG,			// RC2.1 Diagnostics: Device info, counters, Audio Test, M17 Apps & Link (overlay 1690)
+ 	SCR_M17X_COUNTERS,		// RC2.1 radio and link counters, read only (overlay 1690)
+ #endif
++#if CONFIG_M17LINK_NAV4
++	SCR_M17N_COMM,			// FP3.1 main menu's Communication (overlay 3200)
++	SCR_M17N_SYS,			// FP3.1 main menu's Settings: radio settings, TX inhibit, role, tools, diagnostics
++	SCR_M17N_NOW,			// FP3.1 Now: channel, destination, permission, reception, peer, GPS ..., read only
++#endif
+ #if CONFIG_M17LINK_RC23 && CONFIG_M17LINK_RC21
+ 	SCR_M17T_LOC,			// RC2.3 Location menu by task (overlay 1696, core/m17link/m17link_rc23_ui.c)
+ 	SCR_M17T_GW,			// RC2.3 Gateway: contact, typed callsign or recent station (RAM only)
+--- a/core/ui/ui_screens.c
++++ b/core/ui/ui_screens.c
+@@ -25,6 +25,10 @@
+ #if CONFIG_M17LINK_HOME == 6
+ #include "m17l_home_e3.h"	// design E.3 above the M17 call lines (Phase 25A, overlay 1100)
+ #endif
++#if CONFIG_M17LINK_NAV4
++#include "ui_nav.h"
++#include "m17link/m17link_rc23_ui.h"	// m17n_home_row
++#endif
+ #endif
+ #if CONFIG_DMR_TRUNK
+ #include "dmr/trunk/t3_ms.h"	// the engine's states, for the trunked status words
+@@ -2617,6 +2621,30 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
+ 	}
+ }
+ 
++#if CONFIG_M17LINK_NAV4
++// DM32-M17-Link FP3.1 (docs/fp31/s3/UX.md): what decides whether the next call gets through, in the part of the quiet Home
++// that RadioFoundry's lines leave empty. Only in a room that holds every row under the activity line; nothing moves for them
++static __attribute__((noinline)) void draw_link_rows(const radio_view_t *v, const ui_state_t *s)
++{
++	const ui_layout_t *L = &ui_layout;
++	const font_t *f = L->small;
++	int w = gfx_width(), y = L->hint_y - 2 - (int)M17N_HOME_ROWS * f->h;
++	if (v->state != RS_IDLE || v->monitor || v->scan != 0 || v->hotspot || s->entry ||
++	    y < L->activity_y + (L->activity_h + f->h) / 2)
++		return;
++	for (unsigned i = 0; i < M17N_HOME_ROWS; i++, y += f->h) {
++		ui_item_t it;
++		char fit[sizeof it.value];
++		memset(&it, 0, sizeof it);
++		m17n_home_row(i, &it);
++		int lw = gfx_text_width(f, it.label);
++		gfx_text(f, w - lw, y, it.label, ui_col.dim);
++		gfx_text_fit(f, it.value, w - lw - f->w, fit, sizeof fit);
++		gfx_text(f, 0, y, fit, (it.flags & UI_ITEM_WARN) ? ui_col.warn : (it.flags & UI_ITEM_DIM) ? ui_col.dim : ui_col.fg);
++	}
++}
++#endif
++
+ static const char *home_hint(const radio_view_t *v, const ui_state_t *s)
+ {
+ 	if (v->state == RS_TX_DENIED)
+@@ -2777,6 +2805,9 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
+ 		if (ui_layout.sep_y >= 0)
+ 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
+ 		draw_activity(v, s);
++#if CONFIG_M17LINK_NAV4
++		draw_link_rows(v, s);	// overlay 3200
++#endif
+ 	}
+ 	ui_draw_banner(s);
+ 	ui_draw_bottom(s, home_hint(v, s));
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -3567,3 +3567,22 @@ run-m17l-fp2: uiSimRC23GW uiSimRC23GWHe
+ 	./uiSimRC23GWHe --geom 240x320 --map D --out out/m17f/he_banner2.png --script "m17 m17contacts m17apps:gps,32.7940,34.9890 m17apps:gpsx,250,4,90,9,3 m17apps:rgw,4X1ABC m17apps:msg,N0PEER,שלום_ABC_12 wait:300 expect:shows=ABC" > out/m17f/last.txt || { cat out/m17f/last.txt; exit 1; }
+ 	@echo "m17l-fp2: 21 checked English scenes and 6 Hebrew renders, all expectations met"
+ .PHONY: run-m17l-fp2
++
++# FP3.1 (overlay 3200): the four-row menu as the Hebrew-only images build it: their one text table (--hebrew-only, with
++# core/m17link/he_only.po), one-byte Hebrew letters, no English to choose. SIMULATION, SYNTHETIC
++FP31_GEN := out/gen-fp31
++FP31_FLAGS = -iquote $(FP31_GEN) -DCONFIG_M17LINK_HEBREW_ONLY=1 -DM17L_QUICK_HE=1 -DCONFIG_M17LINK_NAV4=1 -DCONFIG_GPS_SKY=0 \
++		$(if $(filter 1,$(HE_COMPACT)),,-DCONFIG_M17LINK_HE_COMPACT=1)
++$(FP31_GEN)/lang_tables.h: $(wildcard $(CORE)/ui/lang/*.po $(CORE)/m17link/*.po) $(ROOT)/tools/i18n.py $(LANG_H)
++	mkdir -p $(FP31_GEN)
++	python3 $(ROOT)/tools/i18n.py --compact --hebrew-only --gen $@
++uiSimFp31: M17L_PREVIEW_MENU = 1
++uiSimFp31: M17L_MSG_V2 = 1
++uiSimFp31: M17L_SPLASH_MIN = 1
++uiSimFp31: M17L_BOOT = 1
++uiSimFp31: ATEST_LEVEL = 3
++uiSimFp31: M17L_CONTACTS = 1
++uiSimFp31: $(FP21_SRC)
++uiSimFp31: $(FP31_GEN)/lang_tables.h $(RC23_SIM_DEPS) $(FP3HD_SRC) $(CORE)/m17link/m17link_hd_ui.h sim/m17l_hd_sim.c
++	$(M17L_SIM) -DCONFIG_M17LINK_HOME=6 $(M17L_DM32) $(M17L_PREVIEW_DEFS) $(ATEST_SIM_FLAGS) $(ATEST_SIM_SRC) $(RC1_SIM_FLAGS) \
++		-DCONFIG_M17LINK_OWN_M17_INBOX=1 -DCONFIG_M17LINK_GW_META=1 -DCONFIG_M17LINK_ROLE=1 $(RC21_FLAGS) $(RC23GW_FLAGS) $(FP21_FLAGS) $(FP3FULL_FLAGS) -DCONFIG_LANG_HE=1 -DCONFIG_LANG_DEFAULT_HE=1 $(FP31_FLAGS) $(DEVDIAG_UI) $(ROLE_SRC) $(RC21_SRC) $(RC23_SRC) $(FP21_SRC) $(FP3HD_SRC) -lm
+--- a/tests/host/sim/ui_sim.c
++++ b/tests/host/sim/ui_sim.c
+@@ -88,6 +88,7 @@
+ //   splash              draw the boot screen (put it last: nothing redraws over it)
+ //   splash:loader       the same splash as the stub entry draws it, while the flashing tools have the radio
+ //   shot:<name>         save the screen (sim_set_shot_dir)
++//   texts               print the screen: its name, its texts with their boxes, those shortened, layout problems
+ //   expect:<key>=<value>   check (see check()); value "*" = anything; shows=<text> / hides=<text>: a drawn
+ //                          text contains it / none does; markafter=<text> / nomarkafter=<text>: a mark is drawn just right of it / none is;
+ //                          centered=<text>: a text that contains it is centered on the screen, to a character cell
+@@ -148,9 +149,11 @@ void sim_set_fit_hook(void (*hook)(const char *src, const char *out))
+ 	fit_hook = hook;
+ }
+ 
++static void fit_note(const char *src, const char *out);
+ void gfx_fit_trace(const char *src, const char *out)
+ {
+ 	sim_rec.shortened++;
++	fit_note(src, out);
+ 	if (fit_hook != NULL)
+ 		fit_hook(src, out);
+ }
+@@ -198,15 +201,35 @@ static bool full_solid;
+ static bool full_channels;	// channels:full: every channel number used, but every third past 40
+ 
+ #define LIVE_MAX	160
+-static struct { int x0, y0, x1, y1; char s[40]; } live[LIVE_MAX];
++static struct { int x0, y0, x1, y1; char s[96]; } live[LIVE_MAX];
+ static int live_n;
++static struct { char src[96], out[96]; } fits[LIVE_MAX];	// texts this frame had to shorten (DM32-M17-Link, "texts")
++static int fit_n;
+ static char issues[SIM_LAYOUT_MAX][160];
+ static int issue_n;
+ 
++static void fit_note(const char *src, const char *out)
++{
++	if (fit_n >= LIVE_MAX)
++		return;
++	snprintf(fits[fit_n].src, sizeof fits[0].src, "%s", src);
++	snprintf(fits[fit_n].out, sizeof fits[0].out, "%s", out);
++	two_byte_letters(fits[fit_n].src, sizeof fits[0].src);
++	two_byte_letters(fits[fit_n].out, sizeof fits[0].out);
++	for (unsigned i = 0; i < sizeof fits[0].src; i++) {	// one line each
++		if (fits[fit_n].src[i] == '\n' || fits[fit_n].src[i] == '\t')
++			fits[fit_n].src[i] = '|';
++		if (fits[fit_n].out[i] == '\n' || fits[fit_n].out[i] == '\t')
++			fits[fit_n].out[i] = '|';
++	}
++	fit_n++;
++}
++
+ static void layout_reset(void)
+ {
+ 	live_n = 0;
+ 	issue_n = 0;
++	fit_n = 0;
+ }
+ 
+ static void issue(const char *what, const char *s, int x, int y, int w, int h, const char *other)
+@@ -3997,7 +4020,7 @@ static bool check(const char *kv, char *err, size_t len)
+ 		snprintf(got, sizeof got, "%s", want);
+ 		for (int i = 0; i < live_n; i++)
+ 			if (strstr(live[i].s, want) != NULL)
+-				snprintf(got, sizeof got, "shown in \"%s\"", live[i].s);
++				snprintf(got, sizeof got, "shown in \"%.48s\"", live[i].s);
+ 	}
+ 	else if (strcmp(key, "volbar_at") == 0) snprintf(got, sizeof got, "%s", s.volbar_top ? "top" : "bottom");
+ 	else if (strcmp(key, "volbar") == 0) snprintf(got, sizeof got, "%d", s.volbar);	// the knob's bar, -1 = none
+@@ -5211,6 +5234,20 @@ static bool run_token(char *t, char *err, size_t len)
+ 		advance(1100);
+ 		return true;
+ 	}
++	if (strcmp(t, "texts") == 0) {	// what the screen shows, one line each, for a script that walks the menus
++		ui_app_status_t st;
++		advance(TICK_MS);
++		ui_app_draw();
++		ui_app_status(&st);
++		printf("S\t%s\t%u\t%u\t%u\n", st.screen, st.depth, st.focus, st.count);
++		for (int i = 0; i < live_n; i++)
++			printf("T\t%d\t%d\t%d\t%d\t%s\n", live[i].x0, live[i].y0, live[i].x1, live[i].y1, live[i].s);
++		for (int i = 0; i < fit_n; i++)
++			printf("F\t%s\t%s\n", fits[i].src, fits[i].out);
++		for (int i = 0; i < issue_n; i++)
++			printf("I\t%s\n", issues[i]);
++		return true;
++	}
+ 	if (strcmp(t, "shot") == 0 && arg != NULL) {
+ 		if (shot_dir != NULL) {
+ 			char path[512];
+--- a/tools/i18n.py
++++ b/tools/i18n.py
+@@ -823,6 +823,27 @@ def key_numbers(source, trx):
+     return {k: i for i, k in enumerate(order) if k is not None}, len(source) + 1
+ 
+ 
++
++def hebrew_only_body(body):
++    """DM32-M17-Link, --hebrew-only: the Hebrew catalog with the words of core/m17link/he_only.po in place of its own.
++    That file holds what only the Hebrew-only images say differently, so every other image keeps its text. Each of its
++    entries must be a key of the catalog and carry the same English"""
++    path = os.path.join(ROOT, "core", "m17link", "he_only.po")
++    if not os.path.exists(path):
++        return body
++    instead = {key: (msgid, msgstr) for key, msgid, msgstr, _ in read_po(path)[1]}
++    out = []
++    for key, msgid, msgstr, fz in body:
++        if key in instead:
++            en, msgstr = instead.pop(key)
++            if en != msgid:
++                raise I18nError("he_only.po: %s is not in step with he.po" % key)
++        out.append((key, msgid, msgstr, fz))
++    if instead:
++        raise I18nError("he_only.po: not in he.po: %s" % ", ".join(sorted(instead)))
++    return out
++
++
+ def tables(found=None, used=None):
+     """What core/ui/i18n.c reads. The English table has each key's text; each language the translated keys', ""
+     where it has none (or the English itself). used: the keys the build compiles (None: all); any other key's text is
+@@ -843,6 +864,8 @@ def tables(found=None, used=None):
+     for code, path in catalogs().items():
+         headers, body = read_po(path)
+         name = headers.get("X-Language-Name", code)
++        if hebrew_only and code == "he":
++            body = hebrew_only_body(body)
+         kind = headers.get(WIDE_HEADER)
+         wide = kind == "utf8"
+         wide_name = glyph_bytes(name, code, kind)
+@@ -861,6 +884,9 @@ def tables(found=None, used=None):
+                 continue
+             if used is not None and key not in used:
+                 continue    # not in this build
++            if hebrew_only and kind == HEBREW_GLYPHS and (english[key] != msgid or check_translation(msgid, msgstr, where, kind)):
++                raise I18nError("--hebrew-only: %s would show its English: %s" % (key, "; ".join(
++                    check_translation(msgid, msgstr, where, kind)) or "the English changed"))
+             if english[key] != msgid:
+                 continue    # the catalog is not synced with this English (--check fails); the build shows the English
+             if check_translation(msgid, msgstr, where, kind or False):
+@@ -1025,10 +1051,10 @@ def generate(out_path, found=None, used=None):
+ def main():
+     global hebrew_compact, hebrew_only, omitted
+     args = sys.argv[1:]
+-    if args[:1] == ["--compact"] and "--gen" in args[:6]:
+-        hebrew_compact, args = True, args[1:]
+-    if args[:1] == ["--hebrew-only"] and "--gen" in args[:6]:
+-        hebrew_only, args = True, args[1:]
++    # --compact and --hebrew-only go with --gen, before it, whatever number of --omit stands between
++    before = args[:args.index("--gen")] if "--gen" in args else []
++    hebrew_compact, hebrew_only = "--compact" in before, "--hebrew-only" in before
++    args = [a for a in before if a not in ("--compact", "--hebrew-only")] + args[len(before):]
+     while args[:1] == ["--omit"]:
+         omitted, args = omitted + (args[1],), args[2:]
+     try:

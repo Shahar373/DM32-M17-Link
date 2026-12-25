@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1 shared interface contracts
 
-**Revision `fp31-contracts 3`**, 2026-12-24. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
+**Revision `fp31-contracts 4`**, 2026-12-25. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
 [`tests/fp31`](../../tests/fp31/test_contracts.py).
 
 Implemented so far: C3 on the gateway side. Each contract says what **exists** (with its path) and what FP3.1 **adds**.
@@ -233,6 +233,12 @@ As `cps.py` v2 has them today: zones and scan lists hold **channel names**; a ch
 refused or removes the references explicitly and shows them; `scan_list.priority` is one of its channels or `null`. Radio limits
 (counts, name bytes, Hebrew bytes) come from a per-device limits table that S2 extracts from the firmware with S3; no limit is guessed.
 
+**Revision 4: what is reserved for C8 and C9, and not in use.** Debug link `0x1C` refusal reason 11 = "not authorized on the radio"; `0x1C` INFO from
+offset 26 = discovery record with its own marker, version and length; in it the name encoding (0 ASCII, 1 ISO 8859-8). Not the KISS refusal list, where
+11 is "stream queue full". Reading (`0x1C` operations 0, 1, 2) exists in the installed firmware by its source; every program of ours refuses to
+write. Its results are the formats `m17link.radio_config` 1 (S3) and `m17link.codeplug_backup` 1 (S2); neither holds a secret, so neither can restore one.
+Names that were **read** from a radio may repeat; references to them are record numbers. All rules: [CPS_ARCHITECTURE](CPS_ARCHITECTURE.md).
+
 ## C10. Link mode — `fp31.linkmode` v1
 
 One enum for every UI and API (today there is none):
@@ -312,3 +318,5 @@ A new TOML section is refused by older programs: state it in the upgrade notes.
 |---|---|---|
 | 1 | 2026-12-24 | first |
 | 2 | 2026-12-24 | C3: wire form of the lease, `extra_lock_dirs`, fail-closed rules for a requester. C7: `facts`, final states, `check` job, `update.gateway`. C15: form of the confirmation. All additions |
+| 3 | 2026-12-24 | C7: `firmware_installed` and `gateway_next`, five status lines. Additions; the managed minimum stays `contracts.fp31 >= 2` |
+| 4 | 2026-12-25 | C8, C9: reservations for the CPS and the round-trip rule for equal names. Nothing on the wire is in use; no program has to report 4 |

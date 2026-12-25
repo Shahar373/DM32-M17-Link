@@ -63,6 +63,7 @@ class MBTilesSource:
     bounds: list[float] | None = None  # west, south, east, north
     center: list[float] | None = None
     attribution: str = ""
+    license: str = ""                # MBTiles metadata "license"/"licence", when the package states one
     description: str = ""
     scheme: str = "tms"
     tile_count: int = 0
@@ -76,7 +77,7 @@ class MBTilesSource:
     def info(self) -> dict:
         return {"id": self.id, "name": self.name or self.id, "format": self.format, "minzoom": self.minzoom,
                 "maxzoom": self.maxzoom, "bounds": self.bounds, "center": self.center,
-                "attribution": self.attribution, "description": self.description, "scheme": self.scheme,
+                "attribution": self.attribution, "license": self.license, "description": self.description, "scheme": self.scheme,
                 "tile_count": self.tile_count, "full_zoom": self.full_zoom, "available": self.available, "reason": self.reason,
                 "bundled": self.bundled, "file": self.path.name, "size_bytes": _size(self.path)}
 
@@ -152,6 +153,7 @@ def open_source(path: Path, source_id: str | None = None, bundled: bool = False)
         src.format = "jpg" if fmt == "jpeg" else fmt
         src.name = meta.get("name", "")[:128]
         src.attribution = meta.get("attribution", "")[:512]
+        src.license = (meta.get("license") or meta.get("licence") or "")[:512]
         src.description = meta.get("description", "")[:512]
         src.scheme = "xyz" if meta.get("scheme", "").lower() == "xyz" else "tms"
         src.bounds = _parse_floats(meta.get("bounds"), 4)
@@ -283,6 +285,69 @@ class MapRegistry:
             data = src.tile(z, x, y)
             self.cache.put(key, data)
         return data, RASTER_FORMATS.get(src.format, "application/octet-stream")
+
+
+MAX_EXPECTED = 2_000_000       # tiles: beyond this a coverage count is not worth a Pi's time
+
+
+def verify(path: Path) -> dict:
+    """A full check of one package, for an operator or a status page: it reads the whole file, so it is not done on
+    every start. ``expected``/``missing`` count the tiles inside the declared bounds and zooms that are absent."""
+    path = Path(path)
+    src = open_source(path)
+    out = {"file": path.name, "size_bytes": _size(path), "available": src.available, "problems": [],
+           "tiles": src.tile_count, "full_zoom": src.full_zoom, "expected": None, "missing": None, "bad_tiles": 0}
+    if not src.available:
+        out["problems"].append(src.reason)
+        return out
+    conn = src._conn
+    try:
+        check = conn.execute("PRAGMA quick_check").fetchone()[0]
+        if check != "ok":
+            out["problems"].append(f"database damaged: {str(check)[:200]}")
+        bad = 0
+        for (head,) in conn.execute("SELECT substr(tile_data, 1, 16) FROM tiles"):
+            fmt = sniff_format(bytes(head)) if head else None
+            bad += fmt != src.format
+        out["bad_tiles"] = bad
+        if bad:
+            out["problems"].append(f"{bad} tiles are empty or not {src.format}")
+        if src.bounds:
+            out["expected"], out["missing"] = _coverage(conn, src)
+    except sqlite3.Error as e:
+        out["problems"].append(f"cannot read: {e.__class__.__name__}: {e}"[:200])
+    finally:
+        src.close()
+    if not src.attribution:
+        out["problems"].append("no attribution stated")
+    if not src.license:
+        out["problems"].append("no licence stated")
+    return out
+
+
+def _coverage(conn: sqlite3.Connection, src: MBTilesSource) -> tuple[int | None, int | None]:
+    import math
+    w, s, e, n = src.bounds
+    expected = present = 0
+    for z in range(max(0, src.minzoom), min(MAX_ZOOM, src.maxzoom) + 1):
+        size = 1 << z
+
+        def tx(lon: float) -> int:
+            return min(size - 1, max(0, int((lon + 180) / 360 * size)))
+
+        def ty(lat: float) -> int:
+            r = math.radians(min(85.0511, max(-85.0511, lat)))
+            return min(size - 1, max(0, int((1 - math.asinh(math.tan(r)) / math.pi) / 2 * size)))
+
+        x0, x1 = tx(w), tx(e - 1e-9)
+        y0, y1 = ty(n - 1e-9), ty(s + 1e-9)
+        expected += max(0, x1 - x0 + 1) * max(0, y1 - y0 + 1)
+        if expected > MAX_EXPECTED:
+            return None, None
+        r0, r1 = (y0, y1) if src.scheme == "xyz" else (size - 1 - y1, size - 1 - y0)
+        present += conn.execute("SELECT COUNT(*) FROM tiles WHERE zoom_level=? AND tile_column BETWEEN ? AND ?"
+                                " AND tile_row BETWEEN ? AND ?", (z, x0, x1, r0, r1)).fetchone()[0]
+    return expected, max(0, expected - present)
 
 
 def import_file(src_path: Path, map_dir: Path, name: str | None = None) -> MBTilesSource:

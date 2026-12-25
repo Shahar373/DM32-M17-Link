@@ -253,6 +253,9 @@ static bool tx_allowed(m17_tnc_t *t, tx_kind_t kind, uint32_t cap, uint32_t dura
 {
     m17_tnc_radio_t r;
     radio_get(t, &r);
+#if M17L_ROLE_AUTO
+    if (t->hal.role_hold && t->hal.role_hold(t->hal.ctx)) { refuse(t, kind, M17_TNC_REFUSE_LOCAL_PTT); return false; }
+#endif
     if (!t->armed || !(t->cfg.capabilities & cap) || t->cfg.own_src == 0) {
         refuse(t, kind, !(t->cfg.capabilities & cap) ? M17_TNC_REFUSE_NO_TX_PROFILE :
                   t->cfg.own_src == 0 ? M17_TNC_REFUSE_NOT_M17 : M17_TNC_REFUSE_NOT_ARMED);
@@ -404,8 +407,13 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
     t->ctl_seq = r->seq;
     if (step == 1)
         proved(t);
-    else if (step > M17_TNC_SEQ_LOST || (step == 0 ? r->opcode == M17L_OP_GET_INFO : !m17_tnc_present(t, M17_TNC_QUIET_MS)))
+    else if (step > M17_TNC_SEQ_LOST || (step == 0 ? r->opcode == M17L_OP_GET_INFO : !m17_tnc_present(t, M17_TNC_QUIET_MS))) {
+#if M17L_ROLE_AUTO
+        t->breaks++;
+        t->declared = false;
+#endif
         m17_tnc_disarm(t);                   /* 2 to 8 further: some were lost. That costs nothing, and proves nothing */
+    }
 #endif
 #if M17L_RX_EVENT
     uint8_t a[68];               /* GET_INFO with both names at 24 bytes and the features byte */
@@ -444,6 +452,9 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
                 if (r->args_len >= 1 && !(ask && r->args[0] == M17L_ROLE_KEEP)) t->host_role = r->args[0];
 #else
                 if (r->args_len >= 1) t->host_role = r->args[0];
+#endif
+#if M17L_ROLE_AUTO
+                if (r->args_len >= 1 && r->args[0] != M17L_ROLE_KEEP) t->declared = r->args[0] == M17L_ROLE_GATEWAY;
 #endif
                 a[k++] = M17L_GW_EXT_VERSION;
                 a[k++] = t->host_role;
@@ -544,6 +555,18 @@ static void on_control(m17_tnc_t *t, const m17l_ctl_t *r)
         ctl_reply(t, r, d, n);
         return;
     }
+#if M17L_ROLE_AUTO
+    case M17L_OP_ROLE_GET: case M17L_OP_HOST_ATTACH: case M17L_OP_HOST_DETACH: case M17L_OP_IDENT: {
+        const uint8_t *d = NULL;
+        size_t n = r->opcode == M17L_OP_HOST_ATTACH ? M17L_ATTACH_LEN : r->opcode == M17L_OP_HOST_DETACH ? 4u : 0u;
+        if (!(t->cfg.capabilities & (r->opcode == M17L_OP_IDENT ? M17L_CAP_IDENT : M17L_CAP_ROLE_AUTO)) || !t->hal.role_op) break;
+        if (r->args_len != n) { ctl_error(t, r, M17L_ERR_BAD_LENGTH); return; }
+        n = t->hal.role_op(t->hal.ctx, r->opcode, r->args, &d);
+        if (n == 0 || d == NULL) { ctl_error(t, r, M17L_ERR_BUSY); return; }
+        ctl_reply(t, r, d, n);
+        return;
+    }
+#endif
     case M17L_OP_QR_SET: {
         /* checked whole before anything is queued; a refused record changes nothing. Status 0 means accepted for
          * applying, not applied: the host reads QR_GET until set_seq matches and set_status says what happened */

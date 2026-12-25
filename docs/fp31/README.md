@@ -3,7 +3,7 @@
 
 Phases 0 to 2, 2026-12-24. Integration branch `integration/field-preview-3.1`, from `159827692c18191d291757773aa9d858cb6113c6`.
 Installed firmware: source `5ea1b0d`, application `b880de69…`. **No radio, Pi or installed service was changed.**
-Contracts: **`fp31-contracts 3`**. The enabling commits of S4, S3 and S2 are merged; S1 is not. State of every session: [COORDINATION](COORDINATION.md).
+Contracts: **`fp31-contracts 4`**. The enabling commits of S4, S3 and S2 are merged; S1 is not. State of every session: [COORDINATION](COORDINATION.md).
 
 | Document | What |
 |---|---|
@@ -21,6 +21,7 @@ Contracts: **`fp31-contracts 3`**. The enabling commits of S4, S3 and S2 are mer
 | [TEST_MATRIX](TEST_MATRIX.md) | evidence categories, baseline results, regression |
 | [RESOURCE_BUDGET](RESOURCE_BUDGET.md) | flash, RAM, stack, removable components, profiles |
 | [UPDATE_ARCHITECTURE](UPDATE_ARCHITECTURE.md) | firmware distribution and update |
+| [CPS_ARCHITECTURE](CPS_ARCHITECTURE.md) | radio configuration: reading, round trip, authorization on the radio, reserved identifiers, staged-write study |
 | [UPDATER_REVIEW](UPDATER_REVIEW.md) | open findings for S1 and S4 before the updater merge |
 | [RF_LAB_ARCHITECTURE](RF_LAB_ARCHITECTURE.md) | measurements and the SDR provider |
 | [ADAPTIVE_RESEARCH](ADAPTIVE_RESEARCH.md) | constraints and acceptance criteria |

@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The DM32-M17-Link Authors
+#
+# FP3.1: what the Hebrew-only images (CONFIG_M17LINK_HEBREW_ONLY) say instead of core/ui/lang/he.po, and the Hebrew he.po
+# lacks (tools/i18n.py --hebrew-only). Every other image keeps its own text. docs/fp31/s3/UX.md
+msgid ""
+msgstr ""
+"Language: he\n"
+"X-Glyphs: hebrew\n"
+
+msgctxt "WHY_ROAMING_NOT_IN_BUILD"
+msgid "Roaming: not in this build"
+msgstr "נדידה: לא בגרסה הזו"
+
+msgctxt "M17R_OWN_HOST"
+msgid "Host (gateway)"
+msgstr "המחשב (שער)"
+
+msgctxt "M17T_CONFIRM_BODY"
+msgid "Use this station as the Gateway?"
+msgstr "להשתמש בתחנה זו כשער?"
+
+msgctxt "M17T_CONFIRM_YES"
+msgid "Use as Gateway"
+msgstr "קבע כשער"
+
+msgctxt "M17T_GW_BODY"
+msgid "The station this radio reports to and shows on Peer information. The radio never picks a Gateway by itself. Not kept after a restart."
+msgstr "התחנה שהמכשיר מדווח אליה ומוצגת במידע על העמית. המכשיר לעולם לא בוחר שער בעצמו. לא נשמר אחרי הפעלה מחדש."
+
+msgctxt "M17T_GW_CLEAR"
+msgid "Clear the Gateway"
+msgstr "מחק את השער"
+
+msgctxt "M17T_ROW_GATEWAY"
+msgid "Gateway"
+msgstr "שער"
+
+msgctxt "M17T_SHARE_DIRECTED_LONG"
+msgid "Directed to the Gateway"
+msgstr "מכוון לשער"
+
+msgctxt "M17T_TOAST_GW_CLEARED"
+msgid "Gateway cleared"
+msgstr "השער נמחק"
+
+msgctxt "M17T_TOAST_GW_SET"
+msgid "Gateway set"
+msgstr "השער נקבע"
+
+msgctxt "M17T_TOAST_NEED_GW"
+msgid "Choose a Gateway first"
+msgstr "בחר תחילה שער"
+
+msgctxt "M17T_DEV_BODY_TX"
+msgid "Measured by this radio. Sent to the Gateway only while Location sharing is Directed and Device telemetry is on."
+msgstr "נמדד על ידי מכשיר זה. נשלח לשער רק כששיתוף המיקום מכוון אליו וטלמטריית המכשיר פועלת."
+
+msgctxt "M17T_GW_BODY_KEPT"
+msgid "The station this radio reports to and shows on Peer information. The radio never picks a Gateway by itself. Kept after a restart; location sharing is not."
+msgstr "התחנה שהמכשיר מדווח אליה ומוצגת במידע על העמית. המכשיר לעולם לא בוחר שער בעצמו. נשמר אחרי הפעלה מחדש; שיתוף המיקום לא."
+
+msgctxt "M17HF_NO_STATION"
+msgid "Choose one station first: Location > Gateway"
+msgstr "בחר תחנה אחת קודם: מיקום > שער"
+
+msgctxt "M17A_IN_LABEL_SEARCH"
+msgid "Search the messages for"
+msgstr "חיפוש בהודעות את"
+
+msgctxt "M17T_DEG_TRUE"
+msgid " deg T"
+msgstr " מעלות"
+
+msgctxt "M17HF_SET_BODY_FP3"
+msgid "Send receipts: the radio answers messages sent to it, by itself. x3: a message is sent up to 3 times until its receipt comes. Battery goes with your own 1600 voice transmissions. Off at power-up: receipts, battery, location sharing."
+msgstr "אישורים: מענה אוטומטי להודעות. x3: עד 3 שליחות עד לאישור. סוללה: עם קול 1600. כבויים בהדלקה: אישורים, סוללה, מיקום."
+
+msgctxt "M17T_D_SENT"
+msgid "Reports sent"
+msgstr "יצאו"
+
+msgctxt "M17A_SET_SEND"
+msgid "Send my location now"
+msgstr "שלח מיקום"
+
+msgctxt "M17L_TX_LAST"
+msgid "Last host TX: "
+msgstr "מחשב אחרון: "
+
+msgctxt "M17A_ROW_SCOPE"
+msgid "Band scope (RX only)"
+msgstr "סורק (RX)"
+
+msgctxt "M17D_ROW_HEAP_MIN"
+msgid "Heap lowest"
+msgstr "זיכרון, מינימום"
+
+msgctxt "M17D_ROW_STACK_MIN"
+msgid "Stack lowest"
+msgstr "מחסנית"
+
+msgctxt "M17R_TITLE_ROLE"
+msgid "Device role"
+msgstr "תפקיד"
+
+msgctxt "M17R_ROW_AUTH"
+msgid "Host TX"
+msgstr "שידור"
+
+msgctxt "M17X_C_HOST"
+msgid "Host link"
+msgstr "מחשב"
+
+msgctxt "M17X_C_NOT_ON_RADIO"
+msgid "not measured on this radio"
+msgstr "לא נמדד"
+
+msgctxt "M17T_D_PWR"
+msgid "TX power (set)"
+msgstr "הספק שהוגדר"
+
+msgctxt "M17T_ROW_STATS"
+msgid "Reporting statistics"
+msgstr "סטטיסטיקה"
+
+msgctxt "M17T_S_NEXT_POS"
+msgid "Next position in"
+msgstr "המיקום הבא"
+
+msgctxt "M17T_S_NEXT_TEL"
+msgid "Next telemetry in"
+msgstr "טלמטריה הבאה"
+
+msgctxt "M17T_S_POS_HOUR"
+msgid "Positions, last hour"
+msgstr "מיקומים בשעה"
+
+msgctxt "M17T_S_TEL_HOUR"
+msgid "Telemetry, last hour"
+msgstr "טלמטריה בשעה"
+
+msgctxt "M17T_S_RECS"
+msgid "Recommended"
+msgstr "מומלץ"
+
+msgctxt "M17T_S_LAST_OK"
+msgid "Last report sent"
+msgstr "דיווח אחרון"
+
+msgctxt "M17T_D_LAST"
+msgid "Last report sent"
+msgstr "דיווח אחרון"
+
+msgctxt "M17L_VALUE_VOICE_DATA"
+msgid "Voice + data 1600"
+msgstr "קול+נתונים"
+
+msgctxt "SIG_ROW_DMR_START_TONE"
+msgid "DMR start tone"
+msgstr "פתיחה DMR"
+
+msgctxt "SIG_ROW_DMR_IDLE_TONE"
+msgid "DMR idle tone"
+msgstr "המתנה DMR"
+
+msgctxt "SET_LABEL_TFTP_CODEPLUG_WRITE"
+msgid "TFTP codeplug write"
+msgstr "כתיבה ב-TFTP"
+
+msgctxt "M17L_BODY_TX_NEVER"
+msgid "Host TX: never (RX-only build)"
+msgstr "שידור מחשב: אף פעם"
+
+msgctxt "M17L_BODY_TX_ARMED"
+msgid "Host TX: ARMED"
+msgstr "שידור מחשב: חמוש"
+
+msgctxt "M17L_BODY_TX_ASKED"
+msgid "Host TX: asked, waiting for you"
+msgstr "שידור מחשב: ממתין לאישור"
+
+msgctxt "M17L_BODY_TX_OFF"
+msgid "Host TX: off"
+msgstr "שידור מחשב: כבוי"
+
+msgctxt "M17L_ROW_REMOTE"
+msgid "Remote TX"
+msgstr "שידור מרחוק"
+
+msgctxt "M17L_TOAST_REMOTE_OFF"
+msgid "Remote TX off"
+msgstr "שידור מרחוק כבוי"
+
+msgctxt "M17L_TOAST_DISARMED"
+msgid "Host TX disarmed"
+msgstr "שידור מחשב נוטרל"
+
+msgctxt "M17L_TOAST_ARMED"
+msgid "Host TX armed"
+msgstr "שידור מחשב חמוש"
+
+msgctxt "M17L_TOAST_REFUSED"
+msgid "Host TX refused"
+msgstr "שידור מחשב נדחה"
+
+msgctxt "M17L_ASK_TITLE"
+msgid "Host TX?"
+msgstr "שידור מהמחשב?"
+
+msgctxt "M17L_TOAST_REMOTE_ON"
+msgid "Remote TX allowed"
+msgstr "שידור מרחוק מותר"
+
+msgctxt "M17L_TOAST_REMOTE_NO"
+msgid "Remote TX stays off"
+msgstr "שידור מרחוק נשאר כבוי"
+
+msgctxt "M17L_REMOTE_TITLE"
+msgid "Remote TX?"
+msgstr "שידור מרחוק?"
+
+msgctxt "M17H_HOME_HOST_TX"
+msgid "Host TX armed"
+msgstr "שידור מחשב חמוש"
+
+msgctxt "M17L_BODY_RX"
+msgid "RX "
+msgstr "קליטה: "
+
+msgctxt "M17HF_ONE"
+msgid "HD DATA goes to one station, not to Everyone"
+msgstr "הודעת HD DATA נשלחת לתחנה אחת, לא לכולם"
+
+msgctxt "M17HF_TOAST_STD"
+msgid "Standard M17: voice and messages"
+msgstr "מצב M17 רגיל: קול והודעות"
+
+msgctxt "M17HF_TOAST_LIVE"
+msgid "HD LIVE: PTT sends HD voice"
+msgstr "מצב HD LIVE: שידור קול HD"
+
+msgctxt "M17HF_TOAST_DATA"
+msgid "HD DATA: confirmed HD messages"
+msgstr "מצב HD DATA: הודעות HD מאושרות"
+
+msgctxt "M17A_IN_UNIT_LEFT"
+msgid " left  "
+msgstr " פנוי  "
+
+msgctxt "M17A_IN_UNIT_LINES"
+msgid " lines"
+msgstr " שו'"
+
+msgctxt "M17AT_KIND_ALAW"
+msgid "Original (A-law, 8 bit)"
+msgstr "מקורי (A-law)"
+
+msgctxt "M17L_BODY_HOST_OFF"
+msgid "Host: none in the last 30 s"
+msgstr "מחשב: אין (30 ש')"
+
+msgctxt "M17L_BODY_TX"
+msgid "TX "
+msgstr "שידור: "
+
+msgctxt "HOME_HINT_UNSAVED"
+msgid "Back undo  Hold OK save"
+msgstr "חזרה ביטול  OK ארוך שמור"
+
+msgctxt "M17A_V2_UNREAD_N"
+msgid ", unread "
+msgstr ", חדשות "
+
+msgctxt "M17R_WHY_MISMATCH"
+msgid "role mismatch"
+msgstr "תפקיד שונה"

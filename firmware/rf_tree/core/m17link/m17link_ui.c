@@ -3190,6 +3190,16 @@ static const char *const h_show[][2] = {
 	{"apps.rx_vd", "VD messages in"}, {"apps.vd_crc_fail", "VD CRC errors"}, {"apps.pkts_dropped", "Packets dropped"},
 };
 #define H_ROWS (sizeof h_show / sizeof h_show[0])
+#if CONFIG_M17LINK_NAV4
+static const tr_id_t h_names[H_ROWS] = {	// FP3.1: the same rows in the language's words
+	TRN(M17N_H_BATT, "Battery V"), TRN(M17N_H_UPTIME, "Uptime s"), TRN(M17N_H_MODE, "Mode"),
+	TRN(M17N_H_RSSI, "RSSI dBm"), TRN(M17N_H_HOST, "Host link"), TRN(M17N_H_LATE, "1600 late"),
+	TRN(M17N_H_DEC, "Decode us"), TRN(M17N_H_ENC, "Encode us"), TRN(M17N_H_UNDER, "Underruns"),
+	TRN(M17N_H_OVER, "Overruns"), TRN(M17N_H_STACK, "Stack min free"), TRN(M17N_H_HEAP, "Heap min free"),
+	TRN(M17N_H_WDOG, "Watchdog gap ms"), TRN(M17N_H_REMOTE, "Remote TX"), TRN(M17N_H_VD, "VD messages in"),
+	TRN(M17N_H_CRC, "VD CRC errors"), TRN(M17N_H_DROP, "Packets dropped"),
+};
+#endif
 static char h_val[H_ROWS][12];
 
 static void h_kv(void *ctx, const char *k, const char *v)
@@ -3214,7 +3224,11 @@ static void he_item(uint16_t i, ui_item_t *it)
 {
 	if (i >= H_ROWS)
 		return;
+#if CONFIG_M17LINK_NAV4
+	str_copy(it->label, sizeof it->label, tr(h_names[i]));
+#else
 	str_copy(it->label, sizeof it->label, h_show[i][1]);
+#endif
 	str_copy(it->value, sizeof it->value, h_val[i]);
 	if (h_val[i][0] == '-' && h_val[i][1] == '\0')
 		it->flags |= UI_ITEM_DIM;

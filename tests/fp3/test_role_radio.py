@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: MIT
+"""SIMULATION: the automatic role (docs/fp31/s3/ROLE.md) in a whole FP3.1 radio: the image's own radio core, messenger, serial port and
+m17link_rf.c, with a second radio that hears it. The PTT here is the input task's event: how the real key and cable behave together is not shown.
+
+    M17LINK_FW_TREE=<tree> RADIO_PROFILE=m17link-dedicated RADIO_EXTRA="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192" \\
+        sh tests/fp3/build_radio.sh OUT
+    M17LINK_RADIO_LIB=OUT/libradio.so python -m pytest tests/fp3"""
+import ctypes
+
+import pytest
+import two
+
+if not two.LIB.exists():
+    pytest.skip("run tests/fp3/build_radio.sh with a prepared RadioFoundry tree", allow_module_level=True)
+if not hasattr(ctypes.CDLL(str(two.LIB)), "m17l_ar_op"):
+    pytest.skip("this radio has no automatic role: build it with RADIO_PROFILE=m17link-dedicated", allow_module_level=True)
+
+from m17link import kiss  # noqa: E402
+from test_two_radios import DATA, ID, PACKET, A, B, Port, host, m17_packet, pair, pcm  # noqa: E402, F401
+
+HANDHELD, GATEWAY = 0, 1
+AUTO, ALONE, BY_HAND = 0, 1, 2
+
+
+def now(r):
+    v = r.role_now()
+    return v & 15, v >> 4 & 15, v >> 8          # role in force, policy, why
+
+
+def attach(p, nonce, call=A, declare=True, caps=kiss.HOSTCAP_REQUIRED):
+    if declare:
+        p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    return kiss.parse_attach(p.ask(kiss.OP_HOST_ATTACH, kiss.attach_args(ID[call], nonce, caps))[-1].args)
+
+
+def ready(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    said, rec = attach(p, 1)
+    assert said == "ok" and rec.effective == "gateway" and now(x)[0] == GATEWAY
+    assert not p.status()["armed"]              # attached is not allowed
+    p.arm()
+    assert p.status()["armed"]
+    return a, x, y, p
+
+
+def send(a, p, text):
+    p.ask(kiss.OP_GET_STATUS)
+    m17_packet(p, text)
+    a.run(4)
+
+
+def test_the_radio_offers_the_role_and_says_its_identity_only_if_it_has_one(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    caps = kiss.TncInfo.unpack(p.ask(kiss.OP_GET_INFO)[0].args).capabilities
+    assert caps & kiss.CAP_ROLE_AUTO and not caps & kiss.CAP_LINK_REPORT
+    if not caps & kiss.CAP_IDENT:               # this fake board has no chip to read: nothing is made up
+        assert p.ask(kiss.OP_IDENT)[-1].opcode & 0x7F == kiss.OP_ERROR
+
+
+def test_an_attached_computer_sends_once_and_only_after_the_operators_yes(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    attach(p, 1)
+    n = x.get("tx_calls")
+    send(a, p, b"no")
+    assert x.get("tx_calls") == n and p.status()["last_refusal_code"] == 1
+    p.arm()
+    send(a, p, b"yes")
+    assert x.get("tx_calls") == n + 1
+
+
+def test_an_fp3_gateway_works_as_before_and_does_not_take_the_role(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    p.arm()
+    n = x.get("tx_calls")
+    send(a, p, b"fp3")
+    assert x.get("tx_calls") == n + 1 and now(x)[:2] == (HANDHELD, AUTO)
+
+
+@pytest.mark.parametrize("how", ["other callsign", "no promises", "not declared", "used nonce"])
+def test_a_wrong_attach_gives_nothing(pair, how):
+    a, x, y = pair()
+    p = Port(a, x)
+    if how == "used nonce":
+        attach(p, 9, call=B)
+    said, rec = attach(p, 9, call=B if how == "other callsign" else A, declare=how != "not declared", caps=3 if how == "no promises" else 7)
+    assert said != "ok" and rec.effective == "handheld" and not rec.attached and now(x)[0] == HANDHELD
+
+
+def test_the_operators_ptt_takes_back_what_waits_and_refuses_what_follows(pair):
+    a, x, y, p = ready(pair)
+    y.ptt(1)                                    # the channel is busy: the computer's packet waits
+    a.run(.6)
+    n = x.get("tx_calls")
+    p.ask(kiss.OP_GET_STATUS)
+    m17_packet(p, b"waits")
+    a.run(.3)
+    x.ptt(1)
+    a.run(.3)
+    y.ptt(0)
+    x.ptt(0)
+    a.run(1)
+    own = x.get("tx_calls") - n                 # the operator's own call, if the busy channel let it out
+    assert now(x)[0] == HANDHELD and not p.status()["armed"] and own <= 1
+    a.run(8)
+    assert x.get("tx_calls") == n + own         # it never goes out later
+    send(a, p, b"again")
+    assert x.get("tx_calls") == n + own and p.status()["last_refusal_code"] == 13
+    assert attach(p, 1)[0] != "ok"
+    said, rec = attach(p, 2)
+    assert said == "ok" and rec.effective == "gateway" and rec.ptt_events == 1 and rec.losses == 1
+    send(a, p, b"not yet")
+    assert x.get("tx_calls") == n + own and p.status()["last_refusal_code"] == 1
+    p.arm()
+    send(a, p, b"new")
+    assert x.get("tx_calls") == n + own + 1
+
+
+def test_the_operators_call_goes_out_while_a_computer_is_attached(pair):
+    a, x, y, p = ready(pair)
+    n = x.get("tx_calls")
+    a.talk(x, pcm(1.0))
+    assert x.get("tx_calls") == n + 1 and now(x)[0] == HANDHELD
+
+
+@pytest.mark.parametrize("how", ["cable out", "new program", "channel", "undeclared", "detach", "by hand"])
+def test_what_ends_the_role_ends_the_permission_and_nothing_is_sent_later(pair, how):
+    a, x, y, p = ready(pair)
+    y.ptt(1)
+    a.run(.6)
+    n = x.get("tx_calls")
+    p.ask(kiss.OP_GET_STATUS)
+    m17_packet(p, b"waits")
+    a.run(.2)
+    if how == "cable out":
+        p.up = False
+        a.run(6)                                # the call goes on: a waiting packet is given up after 5 s of a busy channel
+    elif how == "new program":
+        p.seq = 100
+        p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    elif how == "channel":
+        x.channel(3)
+    elif how == "undeclared":
+        p.ask(kiss.OP_GET_INFO, bytes([0]))
+    elif how == "detach":
+        p.ask(kiss.OP_HOST_DETACH, (1).to_bytes(4, "big"))
+    else:
+        x.key(0)
+        assert x.policy(ALONE)
+    a.run(.3)
+    y.ptt(0)
+    if how == "cable out":                      # a computer is silent while it is given a call (HOST_CONTRACT.md): the silence counts from its end
+        a.run(13)
+    assert now(x)[0] == HANDHELD
+    a.run(8)
+    assert x.get("tx_calls") == n
+    if how == "cable out":
+        p.up = True
+        assert not p.status()["armed"]
+        a.run(3)
+        assert now(x)[0] == HANDHELD and x.get("tx_calls") == n
+
+
+def test_the_role_waits_for_the_end_of_a_call(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    y.ptt(1)
+    a.run(1)
+    said, rec = attach(p, 1)
+    assert said == "ok" and rec.deferred and rec.effective == "handheld"
+    a.run(1)
+    assert now(x)[0] == HANDHELD
+    y.ptt(0)
+    a.run(1)
+    assert now(x)[0] == GATEWAY
+
+
+def test_an_injected_key_cannot_choose_and_a_computer_cannot_change_a_manual_choice(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    x.key(1)                                    # a key the computer pressed
+    assert not x.policy(BY_HAND)
+    x.key(0)
+    assert x.policy(ALONE)
+    a.run(.1)
+    said, rec = attach(p, 1)
+    assert said == "ok" and rec.requested == "handheld" and rec.effective == "handheld" and now(x)[:2] == (HANDHELD, ALONE)
+    assert x.policy(BY_HAND)
+    a.run(.1)
+    assert now(x)[:2] == (GATEWAY, BY_HAND) and not p.status()["armed"]
+
+
+def test_one_receipt_whoever_is_attached(pair):
+    """A message to this radio is answered by the radio, or left to the gateway program, never both: also across the attach and its loss."""
+    a, x, y = pair()
+    p = Port(a, x)
+
+    def answered(text):
+        n = x.get("tx_calls")
+        y.send(PACKET, A, text)
+        a.run(5)
+        return x.get("tx_calls") - n
+    assert answered("one") == 1
+    attach(p, 1)
+    assert answered("two") == 0                 # the program's to answer; this one does not
+    a.run(13)                                   # it fell silent
+    y.attempts(1)
+    assert now(x)[0] == HANDHELD and answered("three") == 1
+
+
+def test_the_raw_port_is_refused_after_a_local_ptt(pair):
+    a, x, y = pair(DATA)
+    p, h, log, _ = host(a, x)
+    assert attach(p, 1)[0] == "ok"
+    p.arm()
+    x.ptt(1)
+    a.run(.3)
+    x.ptt(0)
+    a.run(1)
+    n = x.get("tx_calls")
+    p.arm()                                     # even with a yes: the program has to attach again first
+    from test_two_radios import burst
+    h.transmit(burst())
+    a.run(4)
+    assert x.get("tx_calls") == n
+
+
+@pytest.mark.parametrize("call", [1, 3])
+def test_a_packet_asked_for_before_the_cable_goes_lives_a_few_seconds_at_most(pair, call):
+    """The limit of what the radio can know: a computer that is silent during a reception may be there or not. What it asked for, with a permission,
+    may still go out right after a short call; it never waits longer than the busy channel's 5 s."""
+    a, x, y, p = ready(pair)
+    y.ptt(1)
+    a.run(.6)
+    n, t = x.get("tx_calls"), a.t
+    p.ask(kiss.OP_GET_STATUS)
+    m17_packet(p, b"waits")
+    a.run(.2)
+    p.up = False
+    a.run(call)
+    y.ptt(0)
+    if a.run(30, until=lambda: x.get("tx_calls") > n):
+        assert a.t - t < 7
+    a.run(20)
+    assert x.get("tx_calls") <= n + 1 and now(x)[0] == HANDHELD
