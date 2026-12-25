@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import pathlib
 import secrets
 import shutil
 import socket
@@ -93,6 +94,17 @@ def open_app_window(browser: str, url: str, profile: str) -> subprocess.Popen | 
         return None
 
 
+def handoff(data: str, url: str) -> str:
+    """A file only this user can read, which sends the browser on to `url`. A command line is visible to other
+    users of the computer, and the address holds the token."""
+    path = os.path.join(data, "open.html")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write('<!doctype html><meta charset="utf-8"><title>M17Link Studio</title>'
+                f"<script>location.replace({json.dumps(url)})</script>")
+    return pathlib.Path(path).resolve().as_uri()
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -122,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     except devlock.DeviceBusy:
         try:
             with open(instance, encoding="utf-8") as f:
-                webbrowser.open(json.load(f)["url"])     # already running: show it
+                webbrowser.open(handoff(data, json.load(f)["url"]))     # already running: show it
             return 0
         except (OSError, ValueError, KeyError):
             return 1
@@ -159,14 +171,14 @@ def main(argv: list[str] | None = None) -> int:
             pass
         else:
             browser = find_app_browser() if a.window == "auto" else None
-            proc = open_app_window(browser, url, os.path.join(data, "window-profile")) if browser else None
+            proc = open_app_window(browser, handoff(data, url), os.path.join(data, "window-profile")) if browser else None
             if proc:
                 while proc.poll() is None and not stop.wait(0.5):
                     pass
                 if proc.poll() is None:                    # "exit" was pressed: do not leave the window behind
                     proc.terminate()
             else:
-                webbrowser.open(url)
+                webbrowser.open(handoff(data, url))
                 while not stop.wait(5):
                     seen = app.state.last_seen
                     if seen is not None and time.monotonic() - seen > IDLE_EXIT_S:
@@ -177,10 +189,11 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         server.should_exit = True
         thread.join(5)
-        try:
-            os.remove(instance)
-        except OSError:
-            pass
+        for leftover in (instance, os.path.join(data, "open.html")):
+            try:
+                os.remove(leftover)
+            except OSError:
+                pass
         lock.release()
 
 
