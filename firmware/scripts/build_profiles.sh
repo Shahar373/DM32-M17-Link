@@ -206,7 +206,8 @@ CONFIG_BCAST_FM=n CONFIG_SIG_TONES=n CONFIG_CRASH_REPORT=n CONFIG_DMR_DATA_ALARM
 # M17Link commit's time instead, and name this repository as the build's source ("fork", as RadioFoundry's own
 # tools/build_source.py calls any build outside its repository), so CI and local builds of one commit are identical.
 ROOT=$(cd "$HERE/.." && pwd)
-GIT_TIME=$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo 0)
+# M17LINK_FW_TIME: a fixed time instead, to compare images of two commits (tools/fwmatrix/frozen_images.sh); never for an image to install
+GIT_TIME=${M17LINK_FW_TIME:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo 0)}
 IDV="RFOUNDRY_GIT_TIME=$GIT_TIME BUILD_SOURCE=fork BUILD_SOURCE_REPO=Shahar373/DM32-M17-Link"
 # --vars PROFILE: print the profile's make variables, with the identity above, and stop (for make stack-check and
 # other targets by hand). Without the identity, a later make relinks the image with another stamp and it no longer
