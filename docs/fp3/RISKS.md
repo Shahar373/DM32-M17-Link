@@ -48,4 +48,4 @@
 | R15 | Full image: an unwanted transmission. The rules are tested in simulation only | M, with a high cost | stage 1, dummy load, RSP1B |
 | R16 | Full image: the time from receiving to answering is a guess of the simulation | M | 4.2 |
 | R17 | Full image: the DM-32's serial data line is also its PTT line. Writing in both directions at once latched it on a similar radio until power was removed | **H** for HD LIVE over the cable | the rule "one direction at a time" in the [contract](HD_VOICE_SERIAL.md); [two radios](TWO_RADIO_PLAN.md) 5.6 to 5.8 |
-| R18 | Full image: while a computer transmits, the radio does not see its operator's PTT. A held PTT only interrupts the computer's data, and the call ends about 0.7 s later | M | 5.7. TX inhibit works at once |
+| R18 | Full image: while a computer transmits, the radio does not see its operator's PTT. A held PTT only interrupts the computer's data, and the call ends for lack of it: 0.9 to 1.1 s in simulation, not 0.7 s as first written ([PTT_TIMING](../fp31/PTT_TIMING.md)) | M | 5.7. TX inhibit works at once |

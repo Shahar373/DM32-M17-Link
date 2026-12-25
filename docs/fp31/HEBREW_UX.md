@@ -22,6 +22,8 @@
 3. Callsigns, frequencies, units, acronyms (M17, HD LIVE, GPS, TX, RX), paths and hashes are isolated as LTR runs (`<bdi>` or `dir="ltr"` on the web, `U+2066…U+2069` where Qt or Telegram need it). Commands are shown in their own LTR block.
 4. One term per concept. S4 keeps the shared glossary from the existing `he.ts`; the daily menu is **קשר, הודעות, מיקום, הגדרות**.
 5. Safety and recovery texts are reviewed by the owner before release.
+6. **Standalone is temporary and says so** (decision S3-6): "עצמאי עד להפעלה מחדש", or "עצמאי זמני" where the room is short. This is the operator's *choice*;
+   the role in force stays "עצמאי", because Automatic without a gateway is also עצמאי. No text says that the choice is saved.
 
 ## Acceptance criteria
 

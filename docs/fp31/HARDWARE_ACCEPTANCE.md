@@ -54,7 +54,7 @@ Every step needs radio B, the Pi, a dummy load and a hand on the plug. Stages wi
 | HW-G1 | Open and close the port 50 times; reboot the Pi with the cable in | never keys |
 | HW-G2 | Which of DTR, RTS, TXD move PTT on **this** cable (measure; a three-wire adapter is the alternative) | recorded, not assumed |
 | HW-G3 | Operator PTT while idle and while a burst waits | local call wins; burst refused (reason 7) |
-| HW-G4 | Operator PTT **during** a host transmission: time to unkey or hand over; does the line latch? | measured; no latch. Failure here means PD-40 cannot be met for that case |
+| HW-G4 | Operator PTT **during** a host transmission: time to unkey or hand over; does the line latch? Steps PT-1 to PT-8 in [PTT_TIMING](PTT_TIMING.md) | measured; no latch. Failure here means PD-40 cannot be met for that case |
 | HW-G5 | After release: the interrupted job | never resumes; state interrupted or unknown |
 | HW-G6 | Pull the USB cable while idle, receiving, waiting, transmitting | radio unkeys by itself; gateway shows lost |
 | HW-G7 | Reconnect | no transmission without a new action; TX_DISARM and GET_INFO first |
