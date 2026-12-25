@@ -10,7 +10,7 @@ from .. import cps
 from . import codeplug_native as N
 from . import limits as L
 from .codeplug_snapshot import Snapshot
-from .model import Document
+from .model import Document, unique_name
 from .validate import issue_dict, validate
 
 # channel settings that live on the computer only: changing one is not a change to the radio
@@ -24,21 +24,6 @@ class NotSerializable(RuntimeError):
     def __init__(self, changes: list):
         super().__init__("the configuration differs from the snapshot; writing is not enabled")
         self.changes = changes
-
-
-def _unique(name: str, number, used: set) -> str:
-    """At most 16 characters, not yet used."""
-    if name and name not in used:
-        used.add(name)
-        return name
-    n = 0
-    while True:
-        suffix = f"~{number}" + (f".{n}" if n else "")
-        key = name[:16 - len(suffix)] + suffix
-        if key not in used:
-            used.add(key)
-            return key
-        n += 1
 
 
 def _mode(c: dict) -> str:
@@ -81,7 +66,7 @@ def convert(snapshot: Snapshot) -> tuple[Document, list]:
         if kind is None:
             note("contact_kind_unsupported", index=c["index"], name=c["name"])
             continue
-        key = _unique(c["name"], c["index"], used)
+        key = unique_name(c["name"], c["index"], used)
         contact_key[c["index"]] = key
         if key != c["name"]:
             note("name_renumbered", object="contact", number=c["index"], name=c["name"], shown=key)
@@ -100,7 +85,7 @@ def convert(snapshot: Snapshot) -> tuple[Document, list]:
         if c["mode"] == "other":
             note("channel_kind_unsupported", number=number, name=c["name"], kind=c.get("kind"))
             continue
-        key = _unique(c["name"], number, used)
+        key = unique_name(c["name"], number, used)
         channel_key[number] = key
         e = {"native_number": str(number)}
         if key != c["name"]:
@@ -123,7 +108,8 @@ def convert(snapshot: Snapshot) -> tuple[Document, list]:
             e["power_level"] = str(c["power_level"] + 1)
         if c["power_stored"] not in N.POWER_BYTES:
             e["native_power"] = str(c["power_stored"])
-            note("power_byte_unusual", number=number, name=key, stored=c["power_stored"])
+            note("power_byte_full" if c["power_stored"] > max(N.POWER_BYTES) else "power_byte_unusual",
+                 number=number, name=key, stored=c["power_stored"])
         contact, can = None, None
         if mode == "M17":
             can = c["can"]
@@ -143,7 +129,7 @@ def convert(snapshot: Snapshot) -> tuple[Document, list]:
 
     zones, used = [], set()
     for z in cfg["zones"]:
-        key = _unique(z["name"], z["slot"] + 1, used)
+        key = unique_name(z["name"], z["slot"] + 1, used)
         if key != z["name"]:
             note("name_renumbered", object="zone", number=z["slot"] + 1, name=z["name"], shown=key)
         if z["missing"]:
@@ -168,7 +154,7 @@ def report(snapshot: Snapshot) -> dict:
     """What a person reads after a read: counts, what was special, and the validation against the radio's limits."""
     cfg, (doc, notes) = snapshot.config, convert(snapshot)
     issues = validate(doc, limits=limits_for(snapshot))
-    return {"digest": cfg["digest"], "fingerprint": snapshot.fingerprint, "created": snapshot.created,
+    return {"digest": cfg["digest"], "bytes_sha256": snapshot.sha256, "created": snapshot.created,
             "counts": {k: len(cfg[k]) for k in ("channels", "zones", "contacts", "rx_lists")},
             "m17_channels": sum(1 for c in cfg["channels"] if c["mode"] == "m17"),
             "callsign": cfg["callsign"], "radio_name": cfg["radio_name"], "dmr_id": cfg["dmr_id"],

@@ -89,3 +89,124 @@ def test_a_damaged_draft_affects_only_its_radio_and_can_be_kept_aside(tmp_path):
     after = s.discard("a", 0)
     assert [c["name"] for c in after["codeplug"]["channels"]] == ["One"]
     assert len(list((tmp_path / "a").glob("draft.json.damaged-*"))) == 1
+
+
+FM = {"mode": "FM", "rx_hz": 145500000, "tx_hz": 145500000}
+
+
+def _csv(s, t, text):
+    d = s.draft(t)
+    return s.import_text(t, d["version"], "csv", text, apply=True)
+
+
+def _op(s, t, op, **args):
+    return s.apply(t, s.draft(t)["version"], op, args)
+
+
+def test_equal_names_are_all_kept_and_edited_one_at_a_time(tmp_path):
+    s = CpsService(str(tmp_path), simulated=True)
+    out = _csv(s, "a", "name,mode,rx_hz,tx_hz\nA,FM,145500000,145500000\nA,FM,145600000,145600000\n")
+    names = [c["name"] for c in out["draft"]["codeplug"]["channels"]]
+    assert names == ["A", "A~2"] and out["draft"]["ext"]["channels"]["A~2"]["device_name"] == "A"
+    d = _op(s, "a", "update_channel", name="A~2", changes={"rx_hz": 145700000})
+    assert [c["rx_hz"] for c in d["codeplug"]["channels"]] == [145500000, 145700000]
+    d = _op(s, "a", "delete_channels", names=["A"])
+    assert [c["name"] for c in d["codeplug"]["channels"]] == ["A~2"]
+    d = _op(s, "a", "update_channel", name="A~2", changes={"name": "B"})
+    assert "device_name" not in d["ext"]["channels"].get("B", {})
+
+
+def test_dcs_survives_csv_and_a_partial_table_deletes_nothing(tmp_path):
+    s, d = _service(tmp_path)
+    _op(s, "a", "update_channel", name="One", changes={},
+        ext={"dcs_tx": "D023N", "dcs_rx": "D023I", "note": "mine", "power_level": "3"})
+    text = s.export_text("a", "csv")[0]
+    other = CpsService(str(tmp_path / "x"), simulated=True)
+    ext = _csv(other, "a", text)["draft"]["ext"]["channels"]["One"]
+    assert (ext["dcs_tx"], ext["dcs_rx"], ext["note"], ext["power_level"]) == ("D023N", "D023I", "mine", "3")
+    ext = _csv(s, "a", "name,mode,rx_hz,tx_hz,alias\nOne,FM,145500000,145500000,x\n")["draft"]["ext"]["channels"]["One"]
+    assert (ext["dcs_tx"], ext["note"], ext["power_level"], ext["alias"]) == ("D023N", "mine", "3", "x")
+
+
+def test_copy_keeps_the_targets_contacts_and_never_redirects_a_channel(tmp_path):
+    s = CpsService(str(tmp_path), simulated=True)
+    for t, tg_id, contact in (("a", 100, "Src"), ("b", 200, "Mine")):
+        _op(s, t, "put_contact", kind="talkgroups", item={"name": "TG", "id": tg_id})
+        _op(s, t, "put_contact", item={"name": contact, "kind": "M17", "address": "N0CALL"})
+        _op(s, t, "add_channel", channel={"name": f"ch-{t}", **FM, "mode": "DMR", "color_code": 1, "timeslot": 1,
+                                          "contact": "TG" if t == "a" else "Mine"})
+    _op(s, "a", "put_profile", profile={"name": "P", "destination": "Src"})
+    d = s.draft("b")
+    out = s.copy_from("b", d["version"], "a", names=["ch-a"], apply=True)["draft"]["codeplug"]
+    assert sorted(t["id"] for t in out["talkgroups"]) == [100, 200]
+    assert next(t["id"] for t in out["talkgroups"] if t["name"] == "TG") == 200
+    copied = next(c for c in out["channels"] if c["name"] == "ch-a")
+    assert next(t["id"] for t in out["talkgroups"] if t["name"] == copied["contact"]) == 100
+    assert [c["name"] for c in out["contacts"]] == ["Mine"]
+    d = s.draft("b")
+    after = s.copy_from("b", d["version"], "a", include_contacts=True, apply=True)["draft"]
+    assert {c["name"] for c in after["codeplug"]["contacts"]} == {"Mine", "Src"}
+    d = s.draft("b")
+    s.discard("b", d["version"])
+
+
+def test_copy_without_contacts_does_not_carry_their_names_in_profiles(tmp_path):
+    s = CpsService(str(tmp_path), simulated=True)
+    _op(s, "a", "put_contact", item={"name": "Secret", "kind": "M17", "address": "N0CALL"})
+    _op(s, "a", "add_channel", channel={"name": "c", **FM})
+    _op(s, "a", "put_profile", profile={"name": "P", "destination": "Secret"})
+    out = s.copy_from("b", s.draft("b")["version"], "a", apply=True)
+    assert "destination" not in out["draft"]["ext"]["profiles"][0]
+    assert "profile_destination_not_copied" in [w["code"] for w in out["warnings"]]
+
+
+def test_a_contact_rename_or_delete_reaches_the_profiles(tmp_path):
+    s, _ = _service(tmp_path)
+    _op(s, "a", "put_contact", item={"name": "X", "kind": "M17", "address": "N0CALL"})
+    _op(s, "a", "put_profile", profile={"name": "P", "destination": "X"})
+    d = _op(s, "a", "put_contact", item={"name": "Y"}, old_name="X")
+    assert d["ext"]["profiles"][0]["destination"] == "Y"
+    with pytest.raises(Exception) as e:
+        _op(s, "a", "delete_contact", name="Y")
+    assert e.value.code == "referenced"
+    assert "destination" not in _op(s, "a", "delete_contact", name="Y", remove_refs=True)["ext"]["profiles"][0]
+
+
+def test_a_stop_between_saving_a_revision_and_the_draft_is_recovered(tmp_path):
+    s, d = _service(tmp_path)
+    s.save("a", d["version"])
+    d = _op(s, "a", "add_channel", channel={"name": "Two", **FM})
+    s.store.commit("a", s._draft("a")["session"].doc, parent_id=d["base_revision_id"], origin="edited")
+    again = CpsService(str(tmp_path), simulated=True)
+    d = again.draft("a")
+    assert not d["dirty"] and d["base_revision_id"] == d["head_revision_id"]
+    d = _op(again, "a", "add_channel", channel={"name": "Three", **FM})
+    again.save("a", d["version"])
+
+
+def test_a_callsign_alone_keeps_the_dmr_id(tmp_path):
+    s, _ = _service(tmp_path)
+    _op(s, "a", "set_station", callsign="N0CALL", dmr_id=1234567)
+    assert _op(s, "a", "set_station", callsign="N1CALL")["codeplug"]["dmr_id"] == 1234567
+    assert _op(s, "a", "set_station", dmr_id=None)["codeplug"]["dmr_id"] is None
+
+
+def test_a_power_byte_above_ten_is_full_power_and_says_so(tmp_path):
+    from m17link.domain import codeplug_native as N
+    assert N.power_level(11) == N.power_level(255) == 4
+    s, _ = _service(tmp_path)
+    d = s._draft("a")["session"]
+    d.doc.channel_ext["One"] = {"power_level": "5", "native_power": "200"}
+    assert "power_byte_full" in [i["code"] for i in s.draft("a")["issues"]]
+    assert "native_power" not in _op(s, "a", "update_channel", name="One", changes={},
+                                     ext={"power_level": "2"})["ext"]["channels"]["One"]
+
+
+def test_the_browser_gets_a_private_file_not_the_token(tmp_path):
+    from m17link_studio.manager.__main__ import handoff
+    url = handoff(str(tmp_path), "http://127.0.0.1:1/#t=SECRET")
+    assert url.startswith("file:") and "SECRET" not in url
+    path = tmp_path / "open.html"
+    assert "SECRET" in path.read_text()
+    if os.name != "nt":
+        assert path.stat().st_mode & 0o77 == 0

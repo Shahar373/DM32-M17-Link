@@ -92,7 +92,7 @@ class CodeplugReads:
         path = os.path.join(self._dir(t), name)
         _atomic(path, snap.to_json())
         try:
-            if self.load(t, name).fingerprint != snap.fingerprint:
+            if self.load(t, name).sha256 != snap.sha256:
                 raise ReadError("backup_corrupt")
         except ReadError:
             os.unlink(path)

@@ -23,7 +23,7 @@ from .copyab import copy_config
 from .diff import diff
 from .edit import EditSession, OpError
 from .lease import LeaseError, SerialLease
-from .model import Document, DocumentError, make_backup
+from .model import Document, DocumentError, dedupe_names, make_backup
 from .revision import Conflict, RevisionStore, _atomic
 from .validate import errors, issue_dict, validate
 
@@ -117,6 +117,10 @@ class CpsService:
                 d = {"session": EditSession(Document.from_dict(s), s.get("active_channel")),
                      "base": s["base_revision_id"], "version": int(s["version"]), "origin": s["origin"]}
                 self._drafts[t] = d
+                head = self.store.head(t)
+                if head and d["base"] != head["revision_id"] and \
+                        Document.from_dict(head).to_dict() == d["session"].doc.to_dict():
+                    d["base"], d["origin"] = head["revision_id"], "edited"   # saved, then stopped before this file was
                 _serializable(self.draft(t))                  # a file that loads but cannot be shown is damaged
             except FileNotFoundError:
                 head = self.store.head(t)
@@ -295,18 +299,17 @@ class CpsService:
         warnings: list[dict] = []
         if fmt == "csv":
             new = d["session"].doc.copy()
-            chans, ext, row_errors = csvio.parse_channels(text)
+            chans, ext, row_errors = csvio.parse_channels(text, warnings)
             new.codeplug.channels = chans
             names = {c.name for c in chans}
-            header = text.lstrip("\ufeff").split("\n", 1)[0].replace('"', "").strip().split(",")
-            if not set(csvio.EXT_COLUMNS) & set(header):       # a plain channel table keeps the host's settings
-                ext = {n: v for n, v in new.channel_ext.items() if n in names}
-            else:                                              # keys this version does not know have no column
-                for n, v in new.channel_ext.items():
-                    unknown = {k: x for k, x in v.items() if k not in csvio.EXT_COLUMNS}
-                    if unknown and n in names:
-                        ext[n] = {**unknown, **ext.get(n, {})}
-            new.channel_ext = ext
+            header = {h.strip() for h in text.lstrip("\ufeff").split("\n", 1)[0].replace('"', "").split(",")}
+            # only the columns the file has are replaced; everything else the computer knows about a channel stays
+            merged = {}
+            for n in (c.name for c in chans):
+                kept = {k: x for k, x in new.channel_ext.get(n, {}).items() if k not in header}
+                if kept or ext.get(n):
+                    merged[n] = {**kept, **ext.get(n, {})}
+            new.channel_ext = merged
             # a channel list carries no zones: references to channels it dropped are removed, and shown
             for r in new.codeplug.zones + new.codeplug.scan_lists:
                 gone = [n for n in r.get("channels", []) if n not in names]
@@ -317,6 +320,7 @@ class CpsService:
                     warnings.append({"code": "refs_removed", "params": {"name": r["name"], "channels": gone}})
         elif fmt == "json":
             new = Document.from_text(text)
+            warnings.extend(dedupe_names(new))
         else:
             raise OpError("bad_request", format=fmt)
         if not apply or (row_errors and not accept_errors):

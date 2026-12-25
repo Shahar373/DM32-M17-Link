@@ -102,7 +102,8 @@ def test_native_values_survive_the_model():
     assert doc.channel_ext["Simplex~7"] == {"native_number": "7", "device_name": "Simplex", "power_level": "2"}
     assert doc.codeplug.zones[0]["channels"] == ["M17 Home", "M17 All", "Local FM", "Repeater"]
     assert by["DMR TG 425"].contact == "Israel" and by["M17 Home"].contact == "N0CALL" and by["M17 All"].contact == "@ALL"
-    assert I.report(snap)["issues"] == []
+    issues = I.report(snap)["issues"]
+    assert [(i["level"], i["code"], i["params"]["name"]) for i in issues] == [("warning", "power_byte_full", "Simplex")]
 
 
 def test_duplicate_and_empty_names_keep_numbers_apart():
@@ -179,7 +180,7 @@ def test_round_trip_of_an_unchanged_configuration_is_byte_identical():
     doc, _ = I.convert(snap)
     assert I.serialize(snap, doc) == snap.blocks
     again = P.Snapshot.from_json(snap.to_json())
-    assert again.blocks == snap.blocks and again.fingerprint == snap.fingerprint
+    assert again.blocks == snap.blocks and again.sha256 == snap.sha256
     assert I.serialize(again, I.convert(again)[0]) == snap.blocks
     assert [a for a in W.BLOCKS if snap.blocks[a] != memory[a:a + W.BLOCK]] == [W.SETTINGS_BLOCK]     # the secret
     host_only = doc.copy()

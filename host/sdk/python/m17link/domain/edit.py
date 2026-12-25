@@ -20,6 +20,7 @@ BULK_FIELDS = ("mode", "power", "bandwidth_khz", "can", "contact")
 LIST_KEYS = {"contacts": ("name", "kind", "address"), "talkgroups": ("name", "id", "timeslot")}
 UNDO_LEVELS = 100
 UNDO_BYTES = 64 * 1024 * 1024
+_KEEP = object()
 
 
 class OpError(ValueError):
@@ -64,6 +65,8 @@ def _new_name(name, taken) -> str:
 def _set_ext(doc: Document, name: str, ext: dict) -> None:
     cur = dict(doc.channel_ext.get(name, {}))
     for k, v in ext.items():
+        if k == "power_level" and str(v or "") != cur.get(k, ""):
+            cur.pop("native_power", None)                 # a chosen level replaces the radio's unusual byte
         if k not in CHANNEL_EXT_KEYS:
             raise OpError("bad_request", field=k)
         if v in (None, ""):
@@ -156,10 +159,11 @@ class EditSession:
             raise OpError("active_channel", name=active)
 
     # ---- station and channels --------------------------------------------------------------------------------
-    def _op_set_station(self, d: Document, callsign: str | None = None, dmr_id: int | None = None):
+    def _op_set_station(self, d: Document, callsign: str | None = None, dmr_id: int | None = _KEEP):
         if callsign is not None:
             d.codeplug.callsign = callsign.strip().upper()
-        d.codeplug.dmr_id = dmr_id
+        if dmr_id is not _KEEP:                            # null clears it; not sent keeps it
+            d.codeplug.dmr_id = dmr_id
 
     def _op_add_channel(self, d: Document, channel: dict, ext: dict | None = None, zone: str | None = None):
         if set(channel) - set(CHANNEL_FIELDS):
@@ -187,6 +191,7 @@ class EditSession:
                     r["priority"] = new
             if name in d.channel_ext:
                 d.channel_ext[new] = d.channel_ext.pop(name)
+                d.channel_ext[new].pop("device_name", None)     # the new name is the one to store
         if ext:
             _set_ext(d, new, ext)
         return {name: new}
@@ -215,7 +220,8 @@ class EditSession:
                 copy = cps.Channel(**{**asdict(c), "name": _free_name(c.name, taken)})
                 taken.add(copy.name)
                 if c.name in d.channel_ext:
-                    d.channel_ext[copy.name] = {k: v for k, v in d.channel_ext[c.name].items() if k != "native_number"}
+                    d.channel_ext[copy.name] = {k: v for k, v in d.channel_ext[c.name].items()
+                                                if k not in ("native_number", "device_name")}
                 out.append(copy)
         d.codeplug.channels = out
 
@@ -296,19 +302,27 @@ class EditSession:
         else:
             cur.update(row)
             if name != old_name:
+                cur.pop("device_name", None)
                 for c in d.codeplug.channels:
                     if c.contact == old_name:
                         c.contact = name
+                for p in d.profiles:
+                    if p.get("destination") == old_name:
+                        p["destination"] = name
 
     def _op_delete_contact(self, d: Document, name: str, kind: str = "contacts", remove_refs: bool = False):
         if kind not in LIST_KEYS:
             raise OpError("bad_request", field="kind")
         rows = getattr(d.codeplug, kind)
         row = _find(rows, name)
-        users = [c.name for c in d.codeplug.channels if c.contact == name]
+        users = [{"object": "channel", "name": c.name} for c in d.codeplug.channels if c.contact == name]
+        users += [{"object": "profile", "name": p["name"]} for p in d.profiles if p.get("destination") == name]
         if users and not remove_refs:
-            raise OpError("referenced", refs=[{"object": "channel", "name": n} for n in users])
+            raise OpError("referenced", refs=users)
         rows.remove(row)
+        for p in d.profiles:
+            if p.get("destination") == name:
+                del p["destination"]
         for c in d.codeplug.channels:
             if c.contact == name:
                 c.contact = None

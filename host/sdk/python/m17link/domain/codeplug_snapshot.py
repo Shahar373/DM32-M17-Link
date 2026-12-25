@@ -38,8 +38,8 @@ class Snapshot:
         return self._config
 
     @property
-    def fingerprint(self) -> str:
-        """SHA-256 over the kept bytes. `config['digest']` covers only what the editor shows."""
+    def sha256(self) -> str:
+        """Integrity of the saved bytes. The configuration's fingerprint is `config['digest']` (Session 3's), only."""
         h = hashlib.sha256()
         for a in BLOCKS:
             h.update(a.to_bytes(4, "little") + self.blocks[a])
@@ -55,7 +55,7 @@ class Snapshot:
         blocks = {f"{a:06x}": base64.b64encode(zlib.compress(self.blocks[a], 9)).decode() for a in BLOCKS}
         return json.dumps({"schema": SCHEMA, "version": SCHEMA_VERSION, "created": self.created, "device": self.device,
                            "redacted": self.redacted, "sums": {f"{a:06x}": v for a, v in sorted(self.sums.items())},
-                           "sha256": self.fingerprint, "config_digest": self.config["digest"], "blocks": blocks},
+                           "sha256": self.sha256, "config_digest": self.config["digest"], "blocks": blocks},
                           ensure_ascii=False)
 
     @classmethod
@@ -76,7 +76,7 @@ class Snapshot:
                 blocks[a] = data
             sums = {int(k, 16): int(v) for k, v in d["sums"].items()}
             s = cls(blocks, device=d["device"], created=str(d["created"]), redacted=d["redacted"], sums=sums)
-            if s.fingerprint != d["sha256"] or any(zlib.crc32(blocks[a]) != v for a, v in sums.items() if a in blocks) \
+            if s.sha256 != d["sha256"] or any(zlib.crc32(blocks[a]) != v for a, v in sums.items() if a in blocks) \
                     or s.config["digest"] != d["config_digest"]:
                 raise ReadError("backup_corrupt", "digest")
             return s

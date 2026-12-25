@@ -3,6 +3,8 @@
 extensions, limits and capabilities. Every issue has a stable code; Hebrew comes from `he.py`."""
 from __future__ import annotations
 
+import re
+
 from .. import cps
 from . import limits as L
 from .model import LINK_MODES, MAX_NOTE, Document
@@ -10,6 +12,9 @@ from .model import LINK_MODES, MAX_NOTE, Document
 _MODE_FOR_LINK = {"m17_3200": "M17", "m17_1600": "M17", "hd_live": "M17", "hd_data": "M17", "text_only": "M17",
                   "location_only": "M17", "fm": "FM", "dmr": "DMR"}
 _LIMIT_KINDS = (("channels", "channels_max"), ("zones", "zones_max"), ("talkgroups", "talkgroups_max"), ("scan_lists", "scan_lists_max"))
+
+
+DCS = re.compile(r"D[0-7]{3}[NI]")
 
 
 def _issue(level, code, message, kind="", name=None, **params) -> cps.Issue:
@@ -110,6 +115,16 @@ def validate(doc: Document, *, capabilities: set[int] | None = None,
         if ext.get("profile") and ext["profile"] not in profile_names:
             out.append(_issue("error", "unknown_profile", "unknown communication profile", "channel", name,
                               profile=ext["profile"]))
+        stored = ext.get("native_power")
+        if stored and stored.isdigit() and int(stored) > 10:
+            out.append(_issue("warning", "power_byte_full", "a power byte above 10 is full power", "channel", name,
+                              stored=stored))
+        for side in ("tx", "rx"):
+            dcs = ext.get(f"dcs_{side}")
+            if dcs and not DCS.fullmatch(dcs):
+                out.append(_issue("error", "dcs_invalid", "DCS is D, three octal digits, N or I", "channel", name))
+            if dcs and getattr(by_name[name], f"ctcss_{side}") is not None:
+                out.append(_issue("error", "tone_conflict", "one side has both CTCSS and DCS", "channel", name))
         level = ext.get("power_level")
         if level:
             c = by_name[name]
