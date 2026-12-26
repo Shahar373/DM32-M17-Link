@@ -118,12 +118,13 @@ class Dm32SerialBackend(RadioBackend):
             self.hdvoice = self.hdlink.voice = HdVoice(self._voice_rx_deliver, lambda kind, **k: self.live_rx(kind, **k), simulated=device_simulated,
                                                        transmit=cfg.hdlive.transmit and cfg.radio.tx_enabled, real=cfg.hdlive.real_transmit,
                                                        max_s=cfg.radio.max_voice_tx_seconds)
-            self.hdvoice.on_late = lambda: self._call(lambda why: self.on_permission_ended(why), "audio_too_late")
+            self.hdvoice.on_late = self._audio_was_late
             self.hdvoice.on_unclean = self._ended_unclean
         self.stops = RadioStop()                 # what the radio was told to stop, and whether it said so (stop.py)
         # (monotonic time, why, the status that was the newest then): a transmission of ours ended without a clean "sent".
         # "Newer" is another status, not a later stamp: the computer's clock may be set back in between
         self._unclean: tuple[float, str, dict | None] | None = None
+        self._permission_gone = False            # the radio ended the permission; the gateway has not disarmed yet
         self._closing = False                    # an orderly stop is under way
         self.on_taken_back = lambda ref, why: None      # (event loop) a message reported as handed over did not go out after all
         self.hd_sending = lambda: False          # set by core.hddata: one of our HD bursts is at the radio
@@ -713,6 +714,8 @@ class Dm32SerialBackend(RadioBackend):
         now = time.monotonic() if now is None else now
         w = self.watch
         st = self.adapter.state.status if self.adapter else {}
+        if self._permission_gone:                  # what was handed over during the call must not be written now (S4-22)
+            return LineDecision(QUIET, False, float("inf"), "the radio ended the permission to send")
         if self.hdvoice and self.hdvoice.receiving:
             return LineDecision(QUIET, False, float("inf"), "an HD LIVE call is being handed over: nothing is written until its end")
         if self.hdvoice and self.hdvoice.sending:
@@ -939,6 +942,8 @@ class Dm32SerialBackend(RadioBackend):
         now = time.monotonic() if now is None else now
         if a is None:
             return False, "the DM32 is not connected"
+        if self._permission_gone:
+            return False, "the radio ended the permission to send"
         if self.stops.owed == "disarm":
             return False, "the radio was told to stop and has not confirmed it yet"
         wrong = self.identity_problem()
@@ -952,6 +957,18 @@ class Dm32SerialBackend(RadioBackend):
         in_call = False if ignore_call else self.session.in_call(now, w.last_unsolicited if w else None, quiet)
         return self.session.armed(now, connected=a.connected, status_armed=bool((a.state.status or {}).get("armed")),
                                   status_at=self._status_mono(now), in_call=in_call)
+
+    def _audio_was_late(self) -> None:
+        """Pump thread, before the call is marked as over. From this moment nothing is written: the event loop disarms
+        and holds what waits a little later, and on a slow computer what waited would go out in between (S4-22)."""
+        self._permission_gone = True
+
+        def tell() -> None:
+            try:
+                self.on_permission_ended("audio_too_late")
+            finally:
+                self._permission_gone = False
+        self._call(tell)
 
     def _call(self, fn, *a) -> None:
         if self._loop and not self._loop.is_closed():
@@ -1174,7 +1191,7 @@ class Dm32SerialBackend(RadioBackend):
         if ok:
             return True, ""
         now = time.monotonic()
-        if self.stops.owed or not self.may_go_on()[0] or self._unclean:
+        if self.stops.owed or not self.may_go_on()[0] or self._unclean or self._permission_gone:
             return False, why                              # the operator is asked only for a Gateway that may transmit
         # the arm request is a write like any other: it waits while the radio is sending to us (line rule 1)
         if now - self._last_arm_req > ARM_REQUEST_EVERY_S and self.line_decision(now).may_write:
@@ -1232,7 +1249,7 @@ class Dm32SerialBackend(RadioBackend):
             with self._lock:
                 if frame.stopped:
                     return withheld("cancelled")
-                if self.stops.owed == "disarm" or not self.may_go_on()[0]:
+                if self.stops.owed == "disarm" or self._permission_gone or not self.may_go_on()[0]:
                     return withheld("not_armed")
                 if frame.kind == "telemetry":
                     from ..modem import telemetry_vd
