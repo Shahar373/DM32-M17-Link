@@ -14,7 +14,7 @@ Three groups, approved separately. None has been run.
 | U-2 | Keep two copies of the kit backup; `register`; `identify` B | right radio; nothing written |
 | U-3 | `identify` with radio A on the cable for a job of B | refused `wrong_radio` |
 | U-4 | Add the installed version's package; identify | current version recognised |
-| U-7 | Start an update, cancel while waiting for power | radio starts unchanged |
+| U-7 | Start an update; cancel once at "is the radio off", once while waiting for power | radio starts unchanged; no port opened before the confirmation |
 | U-11 | Data-flash backup, twice; record time | equal reads |
 
 **B. Writing firmware (own approval, after group A and HARDWARE_ACCEPTANCE stage 1)**

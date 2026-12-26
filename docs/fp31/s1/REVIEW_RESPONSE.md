@@ -91,3 +91,29 @@ naming the radio at start, both server checks kept).
 
 Two judgements to check: a job stopped before the lease reports `gateway: unknown` (request 006); and an operator may
 still hand a kept cable back explicitly ("give back") when the flash is verified. It confirms nothing about the radio.
+
+## Session 8's findings (2026-12-26)
+
+HOST or SIMULATION unless said otherwise. Nothing here was tried on a radio or a Raspberry Pi.
+
+| Finding | What changed | Commit |
+|---|---|---|
+| S8-41 | the port is opened only after "radio off" is confirmed | `5fbd162` |
+| S8-42, 43 | jobs are ordered by a rising number; an unreadable journal file is an open installation | `78ff09a` |
+| S8-44 (warning) | an installed program this computer does not know is said, and does not replace the way back | `78ff09a` |
+| S8-45 | the port and lease are given back when recording fails; room is checked first | `78ff09a` |
+| S8-50 | a saved image is read back before it is announced | `78ff09a` |
+| S8-47, 48 | every manifest field is validated; the FP3.1 profiles are built with their capability bits and exported | `ee5a3a9` |
+| S8-49, 51, 52, 57 | window close refused while busy; approval covers the manifest; texts say only what was asked | `ee5a3a9` |
+| S8-37 (folder, user) | `install.sh RADIOFOUNDRY USER`; tested with stubbed system commands, not on a Pi | `1c0d1d5` |
+| S8-32 d | the flasher's port was already exclusive; now tested on a pseudo terminal | `aa07151` |
+| S8-46 | a test for each of S8's eleven mutations (each caught singly, control green), and for those of S1's own sweep | `15261d5`, `249c60d` |
+| S1-15 | a later restart is credited only to the image that job wrote | `249c60d` |
+
+Known limits:
+
+- S8-44: the rule "one updating computer per radio" is text; nothing enforces it.
+- S8-48: the capability bits follow the build flags; bit 20 (`IDENT`) is not named, because it depends on more than a flag.
+  Nothing was compared with a radio's answer.
+- S8-51: approvals made before this change are asked again.
+- S8-41: DTR and RTS at opening are left as the pinned loader opens them (HW-G2 measures).
