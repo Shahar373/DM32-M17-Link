@@ -116,6 +116,8 @@ Added after S2's review (`0afd59d5`); still version 1, because no reader existed
 - **`mode`:** `fm`, `dmr`, `m17` or `other`. AM and broadcast FM are **not stored**: such a channel reads `fm`, and the radio chooses the receiver by
   frequency. `other` is a tagged channel of a kind these images do not run (`kind`: 1 DMR Tier III, 2 and 3 P25, 4 NXDN, 5 DMR AES). Keep it, do not
   offer it for editing.
+- **A damaged tag** (S8-16) is read as the radio reads it: a tag that announces a fallback channel (flag bit 2) but is shorter than 9 bytes is no tag.
+  The stored channel record then counts, with its own mode and receive-only bit. The reference had this wrong until 2026-12-26.
 - **`digest`:** SHA-256 over channels, zones, contacts, lists, callsign, radio name and DMR ID. The live VFO and other settings do not change it.
 - **References are numbers.** The radio accepts equal names in channels, zones and contacts.
 - **`callsign` is `null`** when no M17 callsign is stored. That is a state of its own; the host must ask, not invent one.
@@ -134,7 +136,7 @@ the change counter and the encodings itself. **Hebrew support has to be announce
 |---|---|
 | Gate on the radio | A write session is refused unless the user opened a window with the radio's own keys. It lives in RAM, closes after 5 minutes or a restart, and covers both existing write protocols. Reading is not affected |
 | Whole or nothing | The existing staged mode, with 256 KB of the unused 1 MB "native" area as its staging area: 63 blocks, all applied or none |
-| Before | a complete stage R backup, read back and stored by the host |
+| Before | a complete stage R backup, read back and stored by the host. **Not enough to go back** as it is today: it has no secrets (section 7) |
 | After | SUMS and a full read; a difference is `failed`, silence is `unknown`, never `done` |
 | Limits | only blocks of section 1; power bytes only from the table; base record and tag in the same session |
 
@@ -167,6 +169,9 @@ the change counter and the encodings itself. **Hebrew support has to be announce
 
 - **There is no rollback on the radio in either mode.** Going back means writing the host's backup, which is another write. Without a backup
   nothing can be restored.
+- **Today's backup is not a way back** (S8-14). The host leaves the traffic keys and the programming password out of it, so writing it as it is would erase
+  them on the radio. A writer must first take the secrets from the radio itself, at the time of the write, and must refuse a backup that is marked as
+  redacted. None of this exists.
 - **ST-02** ([state](../ST02_CURRENT_STATE.md)): every write, also a staged one, uses the shared buffer in the modem's memory. With this radio's
   codec nobody has measured whether the modem writes there. Software compares each block after writing and reports an error, but cannot
   prevent the damage. **No write, staged or not, before ST-02 passes on both radios.** Reading does not depend on it.
