@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # State of the six sessions
 
-2026-12-26, 01:00 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
+2026-12-26, 10:30 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
 The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
@@ -13,7 +13,7 @@ The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md).
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | none | none | S3-7: a held key after a computer's call, design note only | S4-14: no attach, so Automatic stays "עצמאי" (decision D-1); S4-15: a refused stream is written to its end | none known | **S6-7, 8, 11, before field use.** The session waits for its user's word |
+| Open findings | none | none | S3-7: a held key after a computer's call, design note only | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end | none known | **S6-7, 8, 11, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
@@ -43,9 +43,9 @@ Nothing was reverted.
 ## Order from here
 
 1. S6: S6-7, 8, 11, G-16 and the help note.
-2. Session 8 reviews `08b38923` with the [REVIEW_PACKAGE](REVIEW_PACKAGE.md). Its findings go to the owners through S7.
-3. The coordinator's decision D-1 ([CANDIDATE_2](CANDIDATE_2.md#decisions-asked-for)); then S3 and S4 together.
-4. No write to a radio's data flash before ST-02, the write gate in a production image and the open gaps of [STAGING](s3/STAGING.md).
+2. Session 8 is reviewing `08b38923` (started 2026-12-26) with the [REVIEW_PACKAGE](REVIEW_PACKAGE.md). What goes into the next candidate: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md). Its findings go to the owners through S7.
+3. D-1 ([D1_DIRECTION](D1_DIRECTION.md)): only after Session 8's findings and the coordinator's go; then S3 and S4 together.
+4. No write to a radio's data flash before ST-02, the write gate in a production image and the open gaps of [STAGING](s3/STAGING.md); all of them classified in [CPS_WRITE_STATUS](CPS_WRITE_STATUS.md).
 
 ## CI of the integration branch
 

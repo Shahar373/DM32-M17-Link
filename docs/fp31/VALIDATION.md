@@ -153,6 +153,7 @@ Hebrew, the check counted "Gateway restarted during an autonomous session: …",
 ### The second candidate `08b38923`
 
 `08b389239e9d8e097c8372f0bfbeaf17540edb17`, 2026-12-25, 22:52 UTC. New runs; every verdict was read in its artifact, not only in the job's colour. No check was left out.
+The original artifacts are kept in [evidence/08b38923](evidence/README.md); GitHub deletes its copies on 2027-01-25.
 
 | Run | Job, conclusion | Artifact | Measured |
 |---|---|---|---|

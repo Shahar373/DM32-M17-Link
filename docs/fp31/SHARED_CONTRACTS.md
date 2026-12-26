@@ -310,7 +310,8 @@ PTT and goes on answering, as in FP3: owner and permission still agree, and one 
 
 **Automatic and today's gateway.** The gateway (`vgw`) declares its role but does not send HOST_ATTACH, so a radio in Automatic stays "עצמאי" with it; "שער" by hand works
 as before. The two rules do not meet yet: the attach needs a declared role and drops the permission, and the gateway declares its role only while it has the
-permission, so that receipts never go silent. A proposal, **not decided**: the radio owns the receipts whenever the program has no valid permission to transmit.
+permission, so that receipts never go silent. A direction, **approved in principle and not implemented** (D-1): the radio owns the receipts whenever the program has no
+valid permission to transmit. It waits for Session 8 and will be a revision of its own: [D1_DIRECTION](D1_DIRECTION.md).
 
 ## C13. GPS validity, age and privacy
 

@@ -153,3 +153,5 @@ What hardware must still show: the list in the [first report](CANDIDATE.md#still
 | | Question | S7 recommends |
 |---|---|---|
 | D-1 | May the radio own the receipts whenever the program has no permission to transmit? Then the gateway can attach while it is not armed, and Automatic can work with it. Needs S3 and S4 | yes, after Session 8 has looked at it |
+
+**2026-12-26:** approved by the coordinator as a direction, pending Session 8. Not implemented, not part of this candidate: [D1_DIRECTION](D1_DIRECTION.md).

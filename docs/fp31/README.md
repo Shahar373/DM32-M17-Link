@@ -8,6 +8,10 @@ Contracts: **`fp31-contracts 5`**. The current integrated host candidate: [CANDI
 | Document | What |
 |---|---|
 | **[CANDIDATE_2](CANDIDATE_2.md)** | the current integrated host candidate: contents, builds, tests, limits, changes since the first |
+| [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md) | what may go into the next candidate, how Session 8's findings are handled, and the checklist |
+| [D1_DIRECTION](D1_DIRECTION.md) | attached without permission to transmit: approved direction, open questions, **not implemented** |
+| [CPS_WRITE_STATUS](CPS_WRITE_STATUS.md) | writing the codeplug is disabled; its limits classified |
+| [evidence](evidence/README.md) | the original files of candidate 2's endurance runs |
 | [CANDIDATE](CANDIDATE.md) | the first one, kept as it was, and what hardware must still show |
 | **[REVIEW_PACKAGE](REVIEW_PACKAGE.md)** | evidence package for the independent review (Session 8) |
 | [PTT_TIMING](PTT_TIMING.md) | local PTT while a computer transmits, in time |
