@@ -401,16 +401,17 @@ class TelegramService:
             if not rows:
                 self.enqueue(chat, "text", "עוד לא נשמעה אף תחנה.")
                 return
-            out = []
+            out, about = [], []
             for r in rows[:20]:
                 p = r["position"]
                 age = f"לפני {int(time.time() - r['last_seen'])} שניות" if r["last_seen"] else "אף פעם"
                 shared = self._shares_location(r["station_id"], chat)
+                about += [("location", r["station_id"])] if shared else []
                 distance = f"{p['distance_m'] / 1000:.1f} km" if p and p.get("distance_m") else ""
                 pos = "לא משותף" if not shared else he.POSITION.get(r["status"], r["status"]) + (
                     f", {ltr(distance)}" if distance else "")
                 out.append(f"{ltr(r['callsign'])}: נשמעה {age}; מיקום {pos}")
-            self.enqueue(chat, "text", "\n".join(out))
+            self.enqueue(chat, "text", "\n".join(out), about=about)
         elif cmd == "/location":
             await self._cmd_location(chat, arg)
         elif cmd == "/map":
@@ -547,11 +548,12 @@ class TelegramService:
         self.db.execute("UPDATE tg_outbox SET state=?, updated_at=?, error='superseded by a newer position' "
                         "WHERE chat_id=? AND kind='location' AND ref=? AND state=?",
                         (EXPIRED, time.time(), chat, r["station_id"], QUEUED))
+        about = [("location", r["station_id"])]
         age = "גיל המיקום לא ידוע" if p["age_s"] is None else f"המיקום בן {'לפחות ' if p['age_at_least'] else ''}{int(p['age_s'])} שניות"
         note = "" if p["fix_known"] else " (הרדיו לא שלח את זמן המדידה; הגיל לפי זמן הקליטה)"
-        self.enqueue(chat, "text", f"{ltr(r['callsign'])}: מיקום {he.POSITION.get(p['status'], p['status'])}, {age}{note}", ttl_s=ttl)
+        self.enqueue(chat, "text", f"{ltr(r['callsign'])}: מיקום {he.POSITION.get(p['status'], p['status'])}, {age}{note}", ttl_s=ttl, about=about)
         self.enqueue(chat, "location", json.dumps({"lat": p["lat"], "lon": p["lon"]}), ref=r["station_id"],
-                     ttl_s=ttl)
+                     ttl_s=ttl, about=about)
 
     # ---- outbound (radio -> Telegram) ---------------------------------------------------------------------------
     def forward_message(self, m: dict) -> None:
@@ -565,7 +567,8 @@ class TelegramService:
         name = st["display_name"] if st and st["display_name"] else m["station_id"]
         sim = " [SIM]" if m["simulated"] else ""
         for chat in self.chats_for_station(m["station_id"], "text"):
-            self.enqueue(chat, "text", f"📻 {name} ({m['station_id']}){sim}:\n{m['text']}", ref=m["id"])
+            self.enqueue(chat, "text", f"📻 {name} ({m['station_id']}){sim}:\n{m['text']}", ref=m["id"],
+                         about=[("telegram", m["station_id"])])
 
     def forward_voice(self, v: dict) -> None:
         if v["origin"] != "radio" or (self.cfg.rx_only and not self.cfg.radio.rsp1b.voice_telegram) or self._filtered(v):
@@ -574,7 +577,7 @@ class TelegramService:
         if st and not st["allow_telegram"]:
             return
         for chat in self.chats_for_station(v["station_id"], "voice"):
-            self.enqueue(chat, "voice", v["id"], ref=v["id"])
+            self.enqueue(chat, "voice", v["id"], ref=v["id"], about=[("telegram", v["station_id"])])
 
     # ---- HD DATA and telemetry (each off until configured) ------------------------------------------------------------
     def _soon(self, fn, *a) -> None:
@@ -596,9 +599,9 @@ class TelegramService:
         head = f"📦 HD DATA {(st or {}).get('display_name') or r['from']} ({r['from']}){' [SIM]' if r['simulated'] else ''}"
         for chat in self.chats_for_station(r["from"], what):
             if what == "text":
-                self.enqueue(chat, "text", f"{head}:\n{r['value']['text']}")
+                self.enqueue(chat, "text", f"{head}:\n{r['value']['text']}", about=[("telegram", r["from"])])
             else:
-                self.enqueue(chat, "hd_file", json.dumps({"id": r["id"], "caption": head}))
+                self.enqueue(chat, "hd_file", json.dumps({"id": r["id"], "caption": head}), about=[("telegram", r["from"])])
 
     def hd_outcome(self, t: dict) -> None:
         """What became of a file that somebody sent from Telegram."""
@@ -626,7 +629,8 @@ class TelegramService:
             now, every = time.monotonic(), (self.route_for(chat) or TelegramRoute()).telemetry_interval_s
             if now - self._summaries.get((chat, src), -1e9) >= every:
                 self._summaries[chat, src] = now
-                self.enqueue(chat, "text", f"🔋 {(st or {}).get('display_name') or src} ({src}){' [SIM]' if simulated else ''}: {text}", ttl_s=every)
+                self.enqueue(chat, "text", f"🔋 {(st or {}).get('display_name') or src} ({src}){' [SIM]' if simulated else ''}: {text}", ttl_s=every,
+                             about=[("telegram", src)])
 
     def notify(self, text: str) -> None:
         if not self.tcfg.status_notifications:
@@ -654,7 +658,9 @@ class TelegramService:
             self.enqueue(m["tg_chat_id"], "text", f"{ltr(m['station_id'])}: {w}", reply_to=m.get("tg_message_id"))
 
     def enqueue(self, chat_id: int, kind: str, body: str, *, ref: str | None = None,
-                reply_to: int | None = None, ttl_s: float | None = None) -> str | None:
+                reply_to: int | None = None, ttl_s: float | None = None,
+                about: "list[tuple[str, str]] | None" = None) -> str | None:
+        """``about``: (switch, station) pairs, "telegram" or "location", that must still allow it when it is sent."""
         n = self.db.scalar("SELECT COUNT(*) FROM tg_outbox WHERE state IN (?,?)", (QUEUED, SENDING))
         if n >= self.tcfg.max_outbox:
             self.counters["outbox_full"] += 1
@@ -664,7 +670,8 @@ class TelegramService:
         b = body if kind != "text" or reply_to is None else json.dumps({"text": body, "reply_to": reply_to})
         self.db.insert("tg_outbox", {"id": oid, "chat_id": chat_id, "kind": kind if reply_to is None or kind != "text"
                                      else "reply", "body": b, "ref": ref, "state": QUEUED, "created_at": now,
-                                     "updated_at": now, "expires_at": now + (ttl_s or OUTBOX_TTL_S)})
+                                     "updated_at": now, "expires_at": now + (ttl_s or OUTBOX_TTL_S),
+                                     "about": ",".join(f"{k}:{s}" for k, s in about or ())})
         self._wake.set()
         return oid
 
@@ -699,7 +706,24 @@ class TelegramService:
                 break                    # keep order per outage; try again later
         return sent
 
+    def _withdrawn(self, r: dict) -> bool:
+        for part in filter(None, r["about"].split(",")):
+            switch, _, sid = part.partition(":")
+            if switch == "location":
+                if not self._shares_location(sid, r["chat_id"]):
+                    return True
+            else:
+                st = self.gw.stations.get(sid)
+                if st and not st["allow_telegram"]:
+                    return True
+        return False
+
     async def _send_one(self, r: dict) -> bool:
+        if self._withdrawn(r):
+            self.db.update("tg_outbox", "id", r["id"], {"state": EXPIRED, "error": "consent was taken back: not sent",
+                                                        "updated_at": time.time()})
+            self.counters["consent_withdrawn"] += 1
+            return True
         self.db.update("tg_outbox", "id", r["id"], {"state": SENDING, "attempts": r["attempts"] + 1,
                                                     "updated_at": time.time()})
         try:
