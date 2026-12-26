@@ -27,7 +27,7 @@ class Authorize(_Body):
 class Start(_Body):
     kind: str = Field(pattern=r"^(update|recover|check|identify|config_backup)$")
     device_id: str = Field(pattern=ID)
-    sha256: str | None = Field(default=None, pattern=HEX64)
+    sha256: str | None = Field(default=None, pattern=r"^([0-9a-f]{64}|saved)$")    # "saved": the unknown program kept
     confirm: str | None = Field(default=None, max_length=16)
 
 

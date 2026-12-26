@@ -326,6 +326,9 @@ class Engine:
         if job.sha == "before":                         # recover: back to what was there before the last write
             job.sha = None
             return None, self._recovery_image(record, (record.get("previous_app") or {}).get("sha256"))
+        if job.sha == "saved":                          # recover: the program nobody here knew, asked for by that name
+            job.sha = None
+            return None, self._recovery_image(record, (record.get("saved_unknown") or {}).get("sha256"))
         man, app = self.store.load(job.sha)
         self._state(job, "FETCHED")
         comp = man["compatible"]
@@ -396,6 +399,7 @@ class Engine:
         last = library.of(record)["installed"]
         if unknown:         # another computer may have left it half written: it is kept, and said (S8-44)
             job.result["unknown_program"] = True
+            record["saved_unknown"] = {"sha256": sha, "at": time.time()}    # offered only under its own name (S8-60)
         # "what to go back to": never a program that nobody here knows, with or without an earlier way back (S8-44), and
         # not one that was never seen to start in place of an earlier one
         if not unknown and not (record.get("previous_app") and last and last["image"] == sha and not library.works(last)):

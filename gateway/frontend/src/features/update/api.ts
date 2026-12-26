@@ -7,7 +7,7 @@ export interface Artifact { sha256: string; confirm: string; name: string; commi
   compatible: boolean; compatibility_he: string; authorized: boolean; no_answer_he: string | null; previous: boolean }
 export interface Device { device_id: string; label: string; callsign: string; current_he: string; backup_he: string; has_backup: boolean;
   current: { name: string | null; commit: string | null; seen: string | null };
-  recovery_confirm: string | null; working_he: string; unconfirmed_he: string | null }
+  recovery_confirm: string | null; saved_confirm: string | null; saved_warning_he: string | null; first_update_he: string | null; working_he: string; unconfirmed_he: string | null }
 export interface Line { key: string; label_he: string; state: string; tone: 'ok' | 'bad' | 'warn' | 'none'; text_he: string }
 export interface Job { job_id: string; kind_he: string; state_he: string; step_he: string | null; percent: number | null;
   action: string | null; action_he: string | null; running: boolean; can_cancel: boolean; waiting_restart: boolean; waiting_off: boolean; warning_he: string | null;

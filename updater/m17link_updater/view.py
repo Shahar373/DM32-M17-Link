@@ -131,7 +131,10 @@ def device(record):
         return None
     seen, backup = record.get("last_seen") or {}, record.get("data_backup")
     lib = record.get("library") or {"installed": None, "confirmed": None}
+    saved = (record.get("saved_unknown") or {}).get("sha256")
     return {"device_id": record["device_id"], "label": record["label"], "callsign": record["callsign"],
+            "saved_confirm": saved[-8:] if saved else None, "saved_warning_he": he.SAVED_WARNING if saved else None,
+            "first_update_he": None if lib.get("installed") else he.FIRST_UPDATE,
             "current": {"name": seen.get("name"), "commit": seen.get("commit"), "sha256": seen.get("sha256"),
                         "seen": date(seen.get("at"))},
             "current_he": (seen.get("name") or ("קושחת היצרן" if seen.get("stock") else "לא מזוהה" if seen.get("at") else "עוד לא נקרא מהמכשיר")),

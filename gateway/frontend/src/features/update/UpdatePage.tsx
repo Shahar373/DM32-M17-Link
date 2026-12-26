@@ -146,6 +146,11 @@ export default function UpdatePage() {
                   <ActionButton className="btn-sm" disabled={!ready}
                     onClick={() => setAsk({ title: 'שחזור לגרסה האחרונה שעבדה', digits: d.recovery_confirm!, run: (c) => updateApi.start('recover', d.device_id, undefined, c) })}>שחזור לגרסה האחרונה שעבדה…</ActionButton>
                 )}{' '}
+                {d.saved_confirm && (<>
+                  <ActionButton className="btn-sm" disabled={!ready}
+                    onClick={() => setAsk({ title: 'שחזור לתוכנה שהייתה במכשיר לפני העדכון', digits: d.saved_confirm!, run: (c) => updateApi.start('recover', d.device_id, 'saved', c) })}>שחזור לתוכנה שהייתה במכשיר לפני העדכון…</ActionButton>
+                  <p className="text-warn">{d.saved_warning_he}</p>
+                </>)}
                 <ActionButton className="btn-sm" disabled={!ready || !chosen || !chosen.compatible} onClick={() => write('recover', 'שחזור לגרסה שנבחרה')}>שחזור לגרסה שנבחרה…</ActionButton>
                 <p className="text-muted">חזרה לקושחת היצרן נעשית רק מהמחשב. זיכרון הנתונים אינו משוחזר בשום מסלול.</p>
               </div>
@@ -162,6 +167,7 @@ export default function UpdatePage() {
               <dt className="text-muted">SHA-256</dt><dd className="break-all"><Code>{chosen.sha256}</Code></dd>
             </dl>
             <p className="font-semibold text-warn">המכשיר לא יעבוד בזמן העדכון.</p>
+            {d.first_update_he && <p className="text-warn">{d.first_update_he}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" className="btn" onClick={() => setStarting(false)}>ביטול</button>
               <button type="button" className="btn btn-primary" disabled={!ready}

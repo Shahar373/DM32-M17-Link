@@ -148,7 +148,8 @@ class Controller:
                 raise UpdateError("bad_request", "no serial port chosen")
             if kind in WRITES:
                 digest = (record.get("stock_app_sha256") if kind == "restore_stock" else library.recovery_image(record)
-                          if sha is None else (record.get("previous_app") or {}).get("sha256") if sha == "before" else sha)
+                          if sha is None else (record.get("previous_app") or {}).get("sha256") if sha == "before"
+                          else (record.get("saved_unknown") or {}).get("sha256") if sha == "saved" else sha)
                 if not digest or (confirm or "").strip().lower() != digest[-8:]:
                     raise UpdateError("confirmation_mismatch", "type the last 8 digits of the SHA-256 that will be written")
             job = self.engine.create(kind, device_id, port, sha)
