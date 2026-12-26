@@ -71,18 +71,18 @@ def test_the_contact_timeslot_is_read_as_the_firmware_wrote_it(tmp_path):
     at = codeplug_native.CONTACTS_AT
     raw = [snap.image[at + 24 * i:at + 24 * i + 24].hex() for i in range(2)]
     assert [t["timeslot"] for t in doc.codeplug.talkgroups] == [1, 2], raw
-    # diagnostics: what the firmware's decoder says, unpoked, and where the record lies
-    info = [("unpoked", so.s2_contact_ts(1), so.s2_contact_ts(2))]
-    for i in (0, 1):
-        stored, flash, at, found = bytes.fromhex(raw[i]), radio.flash(), 0, []
-        while (at := flash.find(stored, at)) >= 0:
-            found.append(hex(at))
-            at += 1
-        info.append((i + 1, found))
-    where = radio.flash().find(bytes.fromhex(raw[0]))
-    for value in (0x00, 0x01, 0x02, 0x03, 0x40, 0xFF):
-        radio.poke(where + 0x17, [value])
+    assert (so.s2_contact_ts(1), so.s2_contact_ts(2)) == (1, 2)
+    # and for every other stored value: this reader against the firmware's own decoder of the same bytes. The record
+    # is in flash twice (the storage journal keeps a copy), so every copy is changed
+    stored, flash, at, copies = bytes.fromhex(raw[0]), radio.flash(), 0, []
+    while (at := flash.find(stored, at)) >= 0:
+        copies.append(at)
+        at += 1
+    table = []
+    for value in (0x00, 0x01, 0x02, 0x03, 0x04, 0x40, 0xFD, 0xFF):
+        for where in copies:
+            radio.poke(where + 0x17, [value])
         so.c_boot(0)
-        info.append((value, so.s2_contact_ts(1)))
-    print("S2DIAG", info)
-    raise AssertionError("S2DIAG " + " ".join(map(str, info)))
+        rec = stored[:0x17] + bytes([value])
+        table.append((value, so.s2_contact_ts(1), codeplug_native.contact_timeslot(rec)))
+    assert all(theirs == ours for _, theirs, ours in table), " ".join(map(str, table))
