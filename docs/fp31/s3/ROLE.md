@@ -37,6 +37,26 @@ leave the radio עצמאי. The FP3-era gateway still works as it did, and the o
 
 Nothing is sent again by the radio after any of these. A computer starts over with new work only.
 
+### The operator breaks into a computer's transmission (S8-01)
+
+The radio reads no press while it transmits. All it sees of an operator who holds PTT is that the computer's data stops: the key grounds that wire. A call that
+ends for this reason is now taken as a local press. The attach ends, the permission is dropped, and what the computer sends next is refused.
+
+| The call that starved | How the radio knows | The computer is told |
+|---|---|---|
+| HD LIVE | 10 units (400 ms) missing; or the 30 s limit was reached while the computer had been silent for 200 ms and had not ended the call | aborted, HD reason 13 (or 11, time-out) |
+| M17 stream, 1600 or 3200 | no frame for 80 ms | stream result "underrun" |
+
+| The program afterwards | Permission | Its next transmission | What it needs |
+|---|---|---|---|
+| attached | dropped | refused, 13 | a new attach, then the operator's yes |
+| never attached (FP3's gateway, and today's) | dropped | refused, 1 "not armed" | the operator's yes |
+
+- **It is not faster.** The call still ends after the 0.9 to 1.1 s above, and a held key may still have to be released and pressed again.
+- **A pulled cable, a program that stalls and a lost end-of-call look the same** and also end the permission. That is the safe side. A shorter gap costs nothing.
+- The press is not counted in `local PTT events`, because the radio saw none. The reason shown is the one of a press, "לחיצת PTT", also when the cable was the cause.
+- **Not covered:** a key held during a computer's packet or HD DATA burst, or after the last frame of a stream was handed over. Nothing starves there, so nothing tells the radio.
+
 ### A key held through the end of the computer's call (S3-7, design note, nothing changed)
 
 The driver marks a low line on which the radio itself has just spoken (`after_send` in `shared_ptt.c`), and accepts no press until the line was high again. When
@@ -158,7 +178,7 @@ next to a second one: attach, PTT, cable out, a new program, channel change, man
 The 175 two-radio tests of FP3 pass on the same dedicated radio. How to build it is at the top of that file. Its three `RADIO_EXTRA` switches
 are not in the image: RadioFoundry's fake board needs two of them and 64-bit pointers need a larger audio block.
 It also has who answers (a held PTT, both directions of the hand-over, cable out, a new attach, repeated copies, TX inhibit, a late receipt) and the
-count of settings writes. `tests/fp3/mutate_receipts.py` takes seventeen rules out one at a time and checks that a test fails each time.
+count of settings writes. `tests/fp3/mutate_receipts.py` takes twenty-four rules out one at a time and checks that a test fails each time.
 The PTT there is the input task's event. How the real key and the cable behave together is not shown (HW-R3 to HW-R5).
 
 **A limit the tests show**: the radio notices a missing computer after 12 s of silence, and a reception does not count as silence. A

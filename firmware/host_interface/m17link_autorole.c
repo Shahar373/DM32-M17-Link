@@ -25,6 +25,7 @@ void m17l_ar_init(m17l_autorole_t *a, const m17l_ar_env_t *env)
     memset(a, 0, sizeof *a);
     a->attach_result = M17L_ATTACH_NEVER;
     a->ptt_seen = env->ptt_events;
+    a->starved_seen = env->starved;
 }
 
 bool m17l_ar_hold(const m17l_autorole_t *a) { return a->hold; }
@@ -86,7 +87,10 @@ void m17l_ar_poll(m17l_autorole_t *a, m17l_role_t *r, m17l_port_t *port, const m
 {
     uint16_t pressed = (uint16_t)(env->ptt_events - a->ptt_seen);
 
+    bool starved = env->starved != a->starved_seen;
+
     a->ptt_seen = env->ptt_events;
+    a->starved_seen = env->starved;
     a->ptt_count = (uint16_t)(a->ptt_count + pressed);
     if (a->hold && (!m17l_port_session(port) || port->tnc.breaks != a->breaks)) a->hold = false;     /* that program is gone, and its permission */
     if (a->attached) {
@@ -94,7 +98,7 @@ void m17l_ar_poll(m17l_autorole_t *a, m17l_role_t *r, m17l_port_t *port, const m
         if (why != M17L_ROLEWHY_NONE) {
             drop(a, why);
             m17l_port_disarm(port);
-        } else if (pressed != 0 || env->ptt) {       /* the operator first: nothing of the computer's goes out behind this call */
+        } else if (pressed != 0 || env->ptt || starved) {       /* the operator first: nothing of the computer's goes out behind this call */
             drop(a, M17L_ROLEWHY_LOCAL_PTT);
             a->hold = true;
             m17l_port_disarm(port);
@@ -136,7 +140,7 @@ static uint8_t attach(m17l_autorole_t *a, m17l_port_t *port, const m17l_ar_env_t
     if ((get_u32(q + 8) & M17L_HOSTCAP_REQUIRED) != M17L_HOSTCAP_REQUIRED) return M17L_ATTACH_CAPS;
     if (again || !m17_tnc_asked(&port->tnc)) return M17L_ATTACH_STALE;     /* or a request out of its sequence */
     if (!port->tnc.declared) return M17L_ATTACH_NOT_DECLARED;
-    if (env->ptt || env->ptt_events != a->ptt_seen) return M17L_ATTACH_LOCAL_PTT;
+    if (env->ptt || env->ptt_events != a->ptt_seen || env->starved != a->starved_seen) return M17L_ATTACH_LOCAL_PTT;
     m17l_port_disarm(port);              /* a permission given before the attach was given to something else */
     a->attached = true;
     a->hold = false;

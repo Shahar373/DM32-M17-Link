@@ -189,6 +189,21 @@ static void local_ptt(void)
     lsf[13] = 0x05; uint16_t c = m17kiss_crc16(lsf, 28); lsf[28] = (uint8_t)(c >> 8); lsf[29] = (uint8_t)c;
     status(); host(M17KISS_PORT_STREAM, lsf, 30, KISS_CMD_DATA); CHECK(P.tnc.state == M17_TNC_STREAM);
     press(); CHECK(P.tnc.state == M17_TNC_IDLE && R.aborts == 1 && P.tnc.stream_result == M17_TNC_RESULT_ABORTED);
+    release();
+
+    /* the operator breaks into a transmission: the wire is grounded, so the data stops and no press is seen (S8-01). E.starved is the binding's sum */
+    gateway(62); allow();
+    status(); host(M17KISS_PORT_STREAM, lsf, 30, KISS_CMD_DATA); CHECK(P.tnc.state == M17_TNC_STREAM);
+    R.now += 100; m17l_port_poll(&P);
+    CHECK(P.tnc.stream_result == M17_TNC_RESULT_UNDERRUN && !m17l_port_armed(&P));                      /* at once, not at the role's next look */
+    E.starved++;
+    poll(); CHECK(!A.attached && m17l_ar_hold(&A) && ROLE.role == M17L_DEVROLE_HANDHELD && A.why == M17L_ROLEWHY_LOCAL_PTT);
+    uint16_t seen = A.ptt_count; int was = R.submits;
+    packet(); CHECK(R.submits == was && P.tnc.last_refusal == M17_TNC_REFUSE_LOCAL_PTT);
+    wait_(1000); CHECK(m17l_ar_hold(&A) && A.ptt_count == seen);                                       /* once; and it is not counted as a press */
+    CHECK(attach(64) == M17L_ATTACH_OK && !m17l_port_armed(&P));
+    E.starved++;                                                                                       /* an attach cannot slip in before the role has looked */
+    CHECK(attach(65) == M17L_ATTACH_LOCAL_PTT && !A.attached); poll(); CHECK(!m17l_port_armed(&P) && ROLE.role == M17L_DEVROLE_HANDHELD);
 }
 
 static void manual(void)

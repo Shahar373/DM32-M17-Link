@@ -30,6 +30,9 @@ extern "C" {
 typedef struct {
     bool ptt;                    /* the operator holds PTT now, as far as the radio can see the key */
     uint16_t ptt_events;         /* presses since power-up (wraps) */
+    uint16_t starved;            /* the computer's transmissions that ended because its data stopped coming (wraps). The key and the data share a
+                                  * wire and the radio reads no press while it transmits: this is all it sees of an operator who breaks in.
+                                  * A pulled cable or a slow program looks the same and is treated the same */
     bool busy;                   /* receiving, transmitting, or a call is open: no moment to take a role */
 } m17l_ar_env_t;
 
@@ -43,7 +46,7 @@ typedef struct {
     uint64_t call;
     uint32_t generation;
     uint16_t breaks;
-    uint16_t ptt_seen, ptt_count, losses;
+    uint16_t ptt_seen, ptt_count, losses, starved_seen;
     uint8_t rec[1 + M17L_ROLEREC_LEN];   /* the answer being sent */
 } m17l_autorole_t;
 
@@ -55,7 +58,7 @@ void m17l_ar_poll(m17l_autorole_t *a, m17l_role_t *r, m17l_port_t *port, const m
 /* ROLE_GET, HOST_ATTACH, HOST_DETACH with arguments of the right length (m17_tnc.c checks): the answer, its length */
 size_t m17l_ar_op(m17l_autorole_t *a, m17l_role_t *r, m17l_port_t *port, const m17l_ar_env_t *env, uint8_t opcode,
                   const uint8_t *args, const uint8_t **out);
-/* The operator pressed PTT since the computer attached: its transmissions are refused (M17_TNC_REFUSE_LOCAL_PTT) */
+/* The operator pressed PTT, or broke into its transmission, since the computer attached: its transmissions are refused (M17_TNC_REFUSE_LOCAL_PTT) */
 bool m17l_ar_hold(const m17l_autorole_t *a);
 
 #endif /* M17L_ROLE_AUTO */

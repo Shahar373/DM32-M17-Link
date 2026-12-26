@@ -79,6 +79,8 @@ Accept longer bodies: later revisions append. Addresses are M17's 48-bit callsig
 arrives, and the call ends when the units the radio holds are used up and 400 ms more: **about 0.9 s** if 7 to 8 units are held, up to 1.8 s with a full buffer, with the modem's queue ([PTT_TIMING](../fp31/PTT_TIMING.md)). Therefore do not run far ahead, and
 after reason 13 do not begin again by yourself. The operator can also end it at once in the menu (Disarm, TX inhibit). The same is true for raw bursts (2.6 s at most) and M17 host streams (10 s).
 
+In FP3.1's two images a call that ends with reason 13 also ends the computer's permission ([ROLE](../fp31/s3/ROLE.md)).
+
 **The operator's PTT while a call is handed over.** A press that falls within 20 ms after the radio's own writing is not taken until the key is released and pressed again. That is about one press in four during a received call, none after it.
 
 The radio writes its own callsign on air. Send zero, or the radio's callsign; anything else is refused with reason 14.
