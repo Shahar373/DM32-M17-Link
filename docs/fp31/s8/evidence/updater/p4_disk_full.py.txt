@@ -1,0 +1,19 @@
+"""ENOSPC from the job journal: is the lock/lease freed, and what does the screen say?"""
+from common import *
+import errno
+from m17link import devlock
+def run(at):
+    w = W(); c = ctl(w); dev = w.record["device_id"]
+    real = c.journal.append; full = []
+    def append(jid, t, data):
+        if data["state"] == at: full.append(1)
+        if full: raise OSError(errno.ENOSPC, "No space left on device")
+        return real(jid, t, data)
+    c.journal.append = append
+    threading.excepthook = lambda a: print("   thread died:", a.exc_type.__name__, a.exc_value)
+    c.start("update", dev, w.sha2, w.sha2[-8:]); s = finish(c); j = s["job"]
+    print(f"journal fails from {at}: busy={s['busy']} shown state={j['state']} running={j['running']} step/he={j['state_he']} sectors written to radio={w.radio.counts.get(WRITE,0)}")
+    c.journal.append = real                          # space is back
+    print("   port lock still held by:", devlock.holder(devlock.lock_path(str(w.tmp/'run'), devlock.key_for('COM4'))))
+    c.start("recover" if w.radio.counts.get(WRITE) else "update", dev, w.sha2, w.sha2[-8:]); s = finish(c); print("   next job in the same process:", s["job"]["kind"], s["job"]["state"], s["job"]["error_code"], s["job"]["error_detail"])
+run("WAIT_POWER"); run("WRITING"); run("VERIFYING"); run("DONE")

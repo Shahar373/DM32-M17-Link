@@ -1,0 +1,21 @@
+import sys,sqlite3,pathlib,tempfile,time,traceback
+B="S8_COPY/"
+sys.path[:0]=[B+"station_map"]
+from m17link_station_map import mbtiles as T
+PNG=b"\x89PNG\r\n\x1a\n"+b"0"*20
+def mk(name,meta,tiles,d):
+    p=pathlib.Path(d)/(name+".mbtiles"); c=sqlite3.connect(p); c.executescript("CREATE TABLE metadata(name,value);CREATE TABLE tiles(zoom_level,tile_column,tile_row,tile_data);")
+    c.executemany("INSERT INTO metadata VALUES(?,?)",meta.items()); c.executemany("INSERT INTO tiles VALUES(?,?,?,?)",tiles); c.commit(); c.close(); return p
+cases={"nan":({"bounds":"nan,nan,nan,nan","format":"png"},[(0,0,0,PNG)]),
+"inf":({"bounds":"-inf,-90,inf,90","format":"png"},[(0,0,0,PNG)]),
+"hugezoom":({"format":"png"},[(5000,0,0,PNG)]),
+"textzoom":({"format":"png"},[("abc",0,0,PNG)]),
+"maxzoomtext":({"format":"png","maxzoom":"zzz"},[(0,0,0,PNG)]),
+"inttile":({},[(0,0,0,5)]),"texttile":({"format":"png"},[(0,0,0,"hello")]),
+"negzoom":({"format":"png"},[(-3,0,0,PNG)])}
+for n,(m,t) in cases.items():
+    d=tempfile.mkdtemp(dir="."); p=mk(n,m,t,d)
+    for what,fn in (("rescan",lambda:[(x['available'],x['reason'][:50]) for x in T.MapRegistry([d]).list()]),("tile",lambda:T.MapRegistry([d]).tile(n,0,0,0)[0]),("verify",lambda:T.verify(p)["problems"][:2])):
+        try: r=str(fn())[:90]
+        except BaseException as e: r="RAISES "+type(e).__name__+": "+str(e)[:60]
+        print(f"{n:12s} {what:7s} {r}")

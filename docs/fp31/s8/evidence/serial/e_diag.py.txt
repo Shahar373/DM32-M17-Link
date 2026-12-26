@@ -1,0 +1,25 @@
+"""Diagnostic front ends while another program (the updater's lease) holds the port. The client is a stand-in for
+RadioFoundry's rfoundry_debug.py: like the real one it opens --port with pyserial and sends a request."""
+import os, subprocess, sys, pathlib
+from lib import Cable, P
+ENV = {"M17LINK_RUN_DIR": "/run/m17link"}; os.makedirs("/run/m17link", exist_ok=True)
+C = os.environ["C"]; fake = pathlib.Path("/tmp/fc/tools/rfoundry_debug.py"); fake.parent.mkdir(parents=True)
+real = "--real" in sys.argv
+fake.write_text("import serial,sys\ns=serial.Serial(sys.argv[sys.argv.index('--port')+1],115200,timeout=.2);s.write(b'DEBUG-REQUEST ');print('version: x')\n")
+client = "/mnt/rf/tools/rfoundry_debug.py" if real else str(fake)
+import re
+for name, cmd in {
+ "fw_identify.py": ["tools/diagnostics/fw_identify.py", "identify", "--port", "PORT", "--client", client],
+ "fwval.py stack": ["tools/firmware-validation/fwval.py", "stack", "--port", "PORT", "--client", client, "--out", "/tmp/o1"],
+ "m17_packet_report.py": ["tools/diagnostics/m17_packet_report.py", "--port", "PORT", "--client", client],
+ "devdiag.py collect": ["tools/device-diagnostics/devdiag.py", "collect", "--port", "PORT", "--client", client, "--yes"],
+}.items():
+    # the tools' name filter wants /dev/tty...: a link of that form to the pty
+    c = Cable(); link = "/dev/ttyREV0"
+    if os.path.lexists(link): os.remove(link)
+    os.symlink(c.port, link)
+    h = P("sdk", c.port, env=ENV)
+    r = subprocess.run([sys.executable, os.path.join(C, cmd[0]), *[link if x == "PORT" else x for x in cmd[1:]]], cwd="/tmp", env=dict(os.environ, **ENV), input="y\nyes\nYES\nREAD\n", capture_output=True, text=True, timeout=60)
+    got = c.got()
+    print(f"{name}: rc {r.returncode}, bytes put on the held port: {len(got)} {got[:48]!r}", "" if got else (r.stdout + r.stderr)[-250:]); h.kill()
+os.remove(link)

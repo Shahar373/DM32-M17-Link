@@ -1,0 +1,9 @@
+"""interrupted by the Windows PC, then a routine update from the Pi (another data folder)"""
+from common import *
+import shutil
+w = W(); pi = T()/"pi"; shutil.copytree(w.data, pi)
+w.radio.fault = (WRITE, 2, "power"); j = w.run(); print("PC:", j.state, j.next, "unresolved", bool(w.journal.unresolved(w.record["device_id"])))
+w.radio.fault = None; w.data = pi
+from m17link_updater import store, device
+w.store, w.registry, w.journal = store.Store(pi), device.Registry(pi), journal.Journal(pi); w.engine = w.new_engine()
+j = w.run(sha="v1"); print("Pi routine update over the half-written radio:", j.state, "current", j.result["current"], "previous_app artifact", w.registry.get(w.record["device_id"])["previous_app"]["artifact"])

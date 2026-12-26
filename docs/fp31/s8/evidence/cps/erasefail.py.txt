@@ -1,0 +1,10 @@
+from h import *
+so=lib("gate",True); import test_staged_recovery as Q
+r=G.Radio(so,staged=True); r.ch3=G.changed(r); r.start=Q.save(r)
+assert r.allow() and {x[0] for x in G.fast(r,G.new(r.ch3),1)}=={0}
+rec=r.flash(Q.STAGE,4096)
+for _ in range(5): r.so.c_tick(r.now)
+r.poke(Q.STAGE,rec)  # the erase did not take (simulator has no erase fault)
+print("state",r.state(),"(4=finished,5=failed) all new",G.is_new(r,r.ch3),"last",r.gate().last,"record still there:",r.flash(Q.STAGE,4)!=b"\xff"*4)
+assert r.ch(5,"By hand"); print("operator's later edit:",r.get(5)[0])
+r.so.c_boot(0); print("after next restart ch5:",r.get(5),"all new again",G.is_new(r,r.ch3))

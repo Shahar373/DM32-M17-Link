@@ -1,0 +1,21 @@
+import sys, os, pathlib, tempfile, time, json, threading
+sys.dont_write_bytecode = True
+C = os.environ.get("UTREE", "S8_BASE/cand")
+sys.path[:0] = [C + "/updater", C + "/host/sdk/python", C + "/tests/fp31_updater"]
+RF = "S8_BASE/rf"
+from world import World
+from m17link_updater import layout, sim, journal, service, view, texts_he as he, library, lease, facts, manifest
+from m17link_updater.errors import UpdateError
+WRITE, READ, CRC = 0x0E, 0x09, 0x07
+def T(): return pathlib.Path(tempfile.mkdtemp(prefix="poc-", dir="S8_BASE/r-updater"))
+def W(**kw): return World(T(), RF, **kw)
+def ctl(w, **kw):
+    kw.setdefault("restart_wait_s", 5)
+    return service.Controller(str(w.data), tool=w.tool, port="COM4", port_factory=w.radio.port, leases=w.leases, post_check=w.answer, power_wait_s=10, **kw)
+def finish(c, works=True):
+    while c.busy():
+        if c.current_job.state == "WAIT_RESTART" and not c.current_job.restarted.is_set() and works is not None:
+            try: c.restarted(c.current_job.id, works)
+            except UpdateError: pass
+        c.thread.join(0.02)
+    return c.status()

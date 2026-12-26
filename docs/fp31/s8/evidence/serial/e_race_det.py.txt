@@ -1,0 +1,16 @@
+"""Deterministic: B is stopped between flock() and writing its record (a preempted process); A opened the port before."""
+import os, subprocess, sys, signal, time
+from lib import Cable
+os.environ["M17LINK_RUN_DIR"] = "/tmp/rd"
+from m17link.transport import SerialTransport
+c = Cable(); t = SerialTransport(c.port); t.open(); t.close()       # A: opened and closed once: its record stays in the file
+B = """import os,signal,sys;from m17link import devlock as d
+w=d._write
+def slow(fd,t): os.kill(os.getpid(),signal.SIGSTOP); w(fd,t)      # preempted here
+d._write=slow
+d.DeviceLock('/tmp/rd',d.key_for(sys.argv[1]),'m17link-updater').acquire();print('B has the lock',flush=True);sys.stdin.read()"""
+p = subprocess.Popen([sys.executable, "-c", B, c.port], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+os.waitpid(p.pid, os.WUNTRACED)
+t.open(); print("A re-opened the port; locks A took:", t._locked)
+os.kill(p.pid, signal.SIGCONT); print(p.stdout.readline().strip(), "-> file says:", open("/tmp/rd/" + os.listdir("/tmp/rd")[0]).read().strip(), "| A still open:", t.is_open)
+p.kill()

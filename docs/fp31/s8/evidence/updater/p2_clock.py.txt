@@ -1,0 +1,19 @@
+"""the clock is behind after a restart (Pi without RTC battery): interrupted write looks older than the last DONE"""
+from common import *
+w = W(); dev = w.record["device_id"]
+print("1 DONE          :", w.run().state)
+real = time.time
+class Clk:  # wall clock of journal.py only, 1 h behind
+    def __getattr__(s, n): return getattr(time, n)
+    def time(s): return real() - 3600
+    def time_ns(s): return int(s.time() * 1e9)
+journal.time = Clk()
+w.radio.fault = (WRITE, 1, "power")
+j = w.run(sha="v1"); print("2 interrupted   :", j.state, j.next, j.facts["flash"], "recovery_required", j.facts["recovery_required"])
+print("  radio is v1/v2:", w.app_region() in (layout.pad_app(w.v1), layout.pad_app(w.v2)))
+print("  unresolved()  :", w.journal.unresolved(dev), " any_unresolved:", w.journal.any_unresolved())
+w.radio.fault = None
+c = ctl(w); s = c.status(); print("  screen        : needs_recovery", s["needs_recovery"], "| job shown:", s["job"]["state"], s["job"]["state_he"], s["job"]["success_he"])
+j = w.run(sha="v1"); print("3 routine update:", j.state, "backed up as previous_app:", (w.registry.get(dev)["previous_app"] or {}).get("artifact"))
+rec = w.registry.get(dev); img = library.read(str(w.data), rec, rec["previous_app"]["sha256"])
+print("  previous_app is a whole version:", img in (layout.pad_app(w.v1), layout.pad_app(w.v2)))

@@ -1,0 +1,20 @@
+"""real outbox loop + real NetworkMonitor logic: Telegram refused, second probe target OK (Telegram-only outage). localhost only"""
+import asyncio, os
+from vgw_fakes import text_rx_frame
+from m17link_vgw.core.gateway import Gateway
+from m17link_vgw.services import system
+from test_r_telegram import cfg, live, closed
+async def test_loop(make_cfg,tmp_path,monkeypatch):
+    for k in list(os.environ):
+        if k.lower().endswith("_proxy"): monkeypatch.delenv(k)
+    async def probe(h,p,timeout=3.0): return (h!="api.telegram.org"),1.0,"x"
+    monkeypatch.setattr(system,"tcp_probe",probe)
+    g=Gateway(cfg(make_cfg,sub="loop"),telegram_transport=live(tmp_path,closed()))
+    g.backend.auto_traffic=False
+    await g.start()
+    try:
+        g.network.world=None; await g.network.check()
+        for i in range(12): g.messages.inbound(text_rx_frame("4X1ABC",f"help {i}"))
+        await asyncio.sleep(15)
+        c=g.telegram.outbox_counts(); print("internet_ok",g.network.internet_ok,"state",g.telegram.state,"outbox after 15 s",c,"alerts",[a["text"] for a in g.alerts() if "elegram" in a["text"]])
+    finally: await g.stop()

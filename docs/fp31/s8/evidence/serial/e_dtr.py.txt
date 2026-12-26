@@ -1,0 +1,24 @@
+"""E1: exact modem-line ioctls at open, gateway transport vs SDK transport vs flasher open_port. pty; ioctl results faked OK."""
+import fcntl, os, pty, tempfile, termios, tty, struct, sys, serial, serial.serialposix as sp
+m, s = pty.openpty(); tty.setraw(s); port = os.ttyname(s); log = []
+names = {termios.TIOCMBIS: "SET", termios.TIOCMBIC: "CLEAR", termios.TIOCMGET: "GET"}
+def bits(b):
+    v = struct.unpack("I", b)[0]; return "+".join(n for n, x in (("DTR", termios.TIOCM_DTR), ("RTS", termios.TIOCM_RTS)) if v & x)
+real, ropen = fcntl.ioctl, os.open
+def fake(fd, req, arg=0, *a):
+    if req in names:
+        log.append(f"{names[req]} {bits(arg) if isinstance(arg, bytes) else ''}"); return arg if isinstance(arg, bytes) else 0
+    return real(fd, req, arg, *a)
+fcntl.ioctl = fake
+def o(p, *a, **k):
+    if p == port: log.append("os.open(port)")
+    return ropen(p, *a, **k)
+os.open = o
+os.environ["M17LINK_RUN_DIR"] = tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(__file__)))
+from m17link_gateway.radio import ExclusiveSerialTransport
+from m17link.transport import SerialTransport
+from m17link_updater.tool import FlashTool
+t = ExclusiveSerialTransport(port, lock_dir=os.environ["M17LINK_RUN_DIR"]); t.open(); t.close()
+print("gateway ExclusiveSerialTransport:", log); log.clear()
+t = SerialTransport(port); t.open(); t.close(); print("SDK SerialTransport            :", log); log.clear()
+p = FlashTool(os.environ["M17LINK_RF_TOOL"]).serial_port(port); print("updater flasher open_port      :", log, "dtr", p.dtr, "rts", p.rts); p.close()

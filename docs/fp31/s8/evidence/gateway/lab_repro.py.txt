@@ -1,0 +1,42 @@
+import sys,os,time,types,tempfile,json
+B="S8_COPY/"
+sys.path[:0]=[B+"gateway/vgw",B+"host/sdk/python"]
+import m17link_vgw
+from m17link_vgw.lab import LabService,LabStore
+from m17link_vgw.lab.recorder import Recorder
+from m17link_vgw.lab import service as S
+from m17link.telemetry import measure as M, labstats as L
+d=tempfile.mkdtemp(dir=".")
+st=LabStore(d+"/lab.sqlite3",min_free_bytes=0); sv=LabService(st)
+def ev(type,seq,**data): return types.SimpleNamespace(type=type,seq=seq,ts=1.7e9+seq,data=data)
+def voice(i,exp="big",obs="B",src="vgw-events",cat="HARDWARE",span=100,ok=95,utc=None,call=None):
+    return M.Record(event_id=f"{exp}:{obs}:{i}",experiment_id=exp,type="voice",utc=utc or 1.7e9+i,observer=obs,link=M.A_TO_B,source=src,category=cat,callsign=call,
+      metrics=(M.metric("frames_expected",span,source=src,kind=M.DERIVED),M.metric("frames_received",ok,source=src)))
+# 1. VIEW_LIMIT
+sv.create({"name":"big","category":"HARDWARE"}) if False else None
+st.create("big",time.time(),{"name":"big","category":"HARDWARE"})
+bad=[voice(i,ok=0) for i in range(1000)]           # first 1000 calls: nothing heard
+good=[voice(i,ok=100) for i in range(1000,1000+S.VIEW_LIMIT)]
+t=time.time()
+for a in range(0,len(bad+good),5000): st.add((bad+good)[a:a+5000])
+print("stored",st.count("big"),"VIEW_LIMIT",S.VIEW_LIMIT,"t=%.1f"%(time.time()-t))
+t=time.time(); s=sv.summary("big"); print("summary: records",s["records"],"frames",s["links"]["a_to_b"]["frames"],"keys",list(s), "%.1fs"%(time.time()-t))
+t=time.time(); csv,_=sv.export("big","csv",False); print("csv data rows",csv.count("\n")-2, "header:",csv.split("\n")[0][:120], "%.1fs"%(time.time()-t))
+p=sv.export_preview("big",False); print("preview",p)
+t=time.time(); r=sv.replay("big",limit=200); print("one replay page %.2fs"%(time.time()-t))
+print("report warnings",sv.report("big")["warnings"][:1])
+# 2. GPX
+d1=sv.demo(1,"fixed"); g,_=sv.export(d1["id"],"gpx",True); print("GPX of SYNTHETIC demo mentions synthetic/simul:", any(w in g.lower() for w in("synth","simul")), g[:330].replace("\n"," "))
+# 3. two observers of one call
+st.create("dup",1.7e9,{"name":"dup"})
+st.add([voice(i,exp="dup",obs="B",ok=60,utc=1.7e9+60*i) for i in range(30)]+[voice(i,exp="dup",obs="SDR",src="sdr",ok=99,utc=1.7e9+60*i+.1) for i in range(30)])
+s=sv.summary("dup"); print("B heard 60%, SDR (beside B) 99%: A->B frames",s["links"]["a_to_b"]["frames"])
+print("report voice frames",sv.report("dup")["voice"]["a_to_b"]["frames"], "compare", sv.compare(["dup"])["rows"])
+# 4 recorder no_fix from simulated
+st.create("rec",1.7e9,{"name":"rec"}); rc=Recorder(st,callsigns={"B":"GW"},category="HARDWARE"); rc.start("rec")
+rc.on_event(ev("position.new",1,station_id="N0FIELD",no_fix=True,rx_time=1.7e9)); 
+rc.on_event(ev("radio.rx",2,src="N0FIELD",signal={},simulated=True)); rc.flush()
+print("recorder:",[(r.type,r.category) for r in st.records("rec")]); rc.close()
+# 5. ingest claims hardware
+st.create("syn",1.7e9,{"name":"syn","category":"SYNTHETIC"})
+print(sv.ingest("syn",[voice(1,exp="syn").to_dict()]), sv.ranges("syn")["field_evidence"], sv.summary("syn")["categories"])

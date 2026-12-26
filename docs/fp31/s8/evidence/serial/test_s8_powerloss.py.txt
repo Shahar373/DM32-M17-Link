@@ -1,0 +1,18 @@
+import os, time, shutil, rig
+def test_power_loss_after_release(gateway, program, cable):
+    gateway.start().connected()
+    g0 = gateway.lease()["generation"]
+    # what a power cut can keep: everything that SQLite had synced. Snapshot of the main file (checkpointed at the last start).
+    gateway.p.terminate(); gateway.p.wait(30)
+    gateway.start().connected()
+    db = next(p for p in gateway.data.rglob("*.sqlite3")); synced = db.read_bytes()
+    code, s = gateway.call("POST", "/radio/lease/release", {"owner": "updater", "purpose": "firmware update"})
+    assert code == 200
+    h = program("lease"); assert h.held; gateway.lease("held")
+    print("\nbefore the cut: held, generation", s["generation"], "wal bytes", os.path.getsize(str(db) + "-wal"), "main unchanged:", db.read_bytes() == synced)
+    h.kill(); gateway.kill()                                    # the power goes: updater and gateway die
+    os.remove(str(db) + "-wal"); os.path.exists(str(db) + "-shm") and os.remove(str(db) + "-shm")     # commits that were never synced
+    before = cable.written
+    gateway.start(); time.sleep(4)
+    l = gateway.lease(); print("after the reboot: state", l["state"], "generation", l["generation"], "bytes written to the radio", cable.written - before, "radio", gateway.get("/status")["radio"]["state"])
+    assert l["state"] != "gateway"

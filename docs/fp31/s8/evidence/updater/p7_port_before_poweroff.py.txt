@@ -1,0 +1,36 @@
+"""order: is anything sent on the port before the operator has been told to switch the radio off?"""
+from common import *
+from m17link_updater.tool import _Port
+sys.path.append("pylib"); import serial
+ev = []
+w = W()
+class P:
+    def __init__(s, path): ev.append("PORT OPENED"); s.i = w.radio.port(path)
+    def __getattr__(s, n): return getattr(s.i, n)
+    def write(s, b): ev.append(f"TX {bytes(b)[:4].hex()}"); return s.i.write(b)
+w.engine.port_factory = P
+orig = w.engine.emit_cb
+def emit(t, d):
+    ev.append(f"{d['state']} action={d['user_action']}"); orig(t, d)
+w.engine.emit_cb = emit
+j = w.run("identify")
+i = ev.index("PORT OPENED"); print(ev[i-1:i+5])
+# what the pinned open_port asks pyserial for
+import pty, os
+m, s = pty.openpty(); st, _ = w.tool.modules(); p = st.open_port(serial, os.ttyname(s)); print("pinned open_port: dtr", p.dtr, "rts", p.rts); p.close()
+print("doc of wait_for_radio(slow=True):", " ".join(st.Radio.wait_for_radio.__doc__.split())[330:480])
+# a radio left on: how much is sent before the timeout
+class Mute:
+    n = 0; timeout = 0.1; baudrate = 115200
+    def write(s, b): Mute.n += len(b); Mute.k = getattr(Mute, "k", 0) + 1; return len(b)
+    def read(s, n): return b""
+    def reset_input_buffer(s): pass
+r = st.Radio(Mute(), log=lambda *a: None)
+class VT:
+    t = 0.0
+    def __getattr__(s, n): return getattr(time, n)
+    def monotonic(s): VT.t += 0.005; return VT.t
+    def sleep(s, x): VT.t += x
+st.time = VT()
+try: r.start(120, None, st.LOAD_ADDR, slow=True, board="dm32")
+except st.DumpError as e: print("radio stays on:", Mute.k, "writes,", Mute.n, "bytes in 120 s;", str(e)[:90])

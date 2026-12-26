@@ -1,0 +1,13 @@
+"""the write is verified but filing it fails (record not writable once); then a check says 'started'"""
+from common import *
+import errno
+w = W(restart="no"); dev = w.record["device_id"]
+j = w.run(); print("A) v2 written, does not start:", j.state, j.error["code"])
+w.engine = w.new_engine("yes"); real = w.registry.save; n = []
+def save(rec):
+    if list(w.engine.jobs.values())[-1].state == "VERIFYING" and not n: n.append(1); raise OSError(errno.EIO, "I/O error")
+    return real(rec)
+w.registry.save = save
+j = w.run("recover", "v1"); print("B) recover to v1:", j.state, j.next, j.facts["flash"], j.error["detail"]); print("   radio holds v1:", w.app_region() == layout.pad_app(w.v1))
+j = w.run("check"); print("C) check:", j.state); lib = w.registry.get(dev)["library"]
+print("   'confirmed' (last version that worked) is v2, which never started:", lib["confirmed"] and lib["confirmed"]["artifact"] == w.sha2, "| recovery_image == v2:", library.recovery_image(w.registry.get(dev)) == layout.sha256(layout.pad_app(w.v2)))
