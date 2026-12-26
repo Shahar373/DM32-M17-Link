@@ -824,7 +824,11 @@ class TelegramService:
 
     def requeue(self, oid: str) -> bool:
         return bool(self.db.execute("UPDATE tg_outbox SET state=?, next_attempt_at=NULL, attempts=0 WHERE id=? "
-                                    "AND state IN (?,?)", (QUEUED, oid, UNCERTAIN, FAILED)).rowcount)
+                                    "AND state IN (?,?) AND (expires_at IS NULL OR expires_at >= ?)",
+                                    (QUEUED, oid, UNCERTAIN, FAILED, time.time())).rowcount)
+
+    def expired(self, oid: str) -> bool:
+        return bool(self.db.scalar("SELECT COUNT(*) FROM tg_outbox WHERE id=? AND expires_at < ?", (oid, time.time())))
 
     def dismiss(self, oid: str) -> bool:
         return bool(self.db.execute("UPDATE tg_outbox SET state=? WHERE id=? AND state IN (?,?,?)",

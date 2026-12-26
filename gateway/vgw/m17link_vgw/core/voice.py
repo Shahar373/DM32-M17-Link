@@ -210,8 +210,8 @@ class VoiceService:
         for fn in self.inbound_hooks:
             try:
                 fn(v)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
         return v
 
     def ogg_bytes(self, vid: str) -> bytes | None:
@@ -359,8 +359,8 @@ class VoiceService:
             for fn in self.inbound_hooks:
                 try:
                     fn(v)
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                    self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
             return v
         try:
             pcm = self.codec.decode(f.voice_frames, mode)
@@ -387,8 +387,8 @@ class VoiceService:
         for fn in self.inbound_hooks:
             try:
                 fn(v)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
         return v
 
     # ---- outbound -------------------------------------------------------------------------------------------

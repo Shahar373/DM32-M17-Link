@@ -633,7 +633,7 @@ class Gateway:
         self.db.execute("DELETE FROM metrics WHERE at < ?", (now - 7 * day,))
         self.db.execute("DELETE FROM connectivity WHERE at < ?", (now - 7 * day,))
         self.db.execute("DELETE FROM tx_log WHERE at < ?", (now - 2 * day,))
-        self.db.execute("DELETE FROM tg_outbox WHERE updated_at < ? AND state IN ('SENT','FAILED','EXPIRED')",
+        self.db.execute("DELETE FROM tg_outbox WHERE updated_at < ? AND state IN ('SENT','FAILED','UNCERTAIN','EXPIRED')",
                         (now - 7 * day,))
         old = self.db.all("SELECT id, ogg_path, c2_path FROM voice WHERE created_at < ? AND state NOT IN "
                           "('QUEUED','TRANSMITTING','CONVERTING')", (now - r.voice_days * day,))
