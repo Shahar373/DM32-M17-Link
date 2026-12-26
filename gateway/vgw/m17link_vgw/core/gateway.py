@@ -94,6 +94,7 @@ class Gateway:
                 (self.gate.armed or self.gate.autonomous, "TX was disarmed")
         self.gate.on_close = self.backend.request_stop       # closing the gate is not enough: the radio itself has to be told (GW-13)
         self.backend.on_stop = self._radio_stop
+        self.backend.on_permission_ended = self._permission_ended
         self._stop_told = 0                                  # the request whose missing confirmation Telegram was told of
         self.scheduler = RadioScheduler(self.backend, self.gate, self.bus, max_tx_seconds=cfg.radio.max_tx_seconds,
                                         max_voice_seconds=cfg.radio.max_voice_tx_seconds,
@@ -425,6 +426,18 @@ class Gateway:
             self.telegram.notify(words[1])          # the good news after "not confirmed"
         if not ok:
             self._stop_told = r["id"]
+
+    def _permission_ended(self, why: str) -> None:
+        """The radio ended a call whose data stopped, and the permission to send with it (S8-01). Disarmed here as well,
+        so nothing asks for the permission again; what waits is held, so a new arming does not send it by itself."""
+        if self.db.closed:
+            return
+        self.log("warning", "tx", f"the radio ended the permission to send ({why}): arm again when it is wanted")
+        self.hold_queued()
+        # also what is being handed over this moment: the stop takes it back, and it must not come back ready to go
+        for table in ("messages", "voice"):
+            self.db.execute(f"UPDATE {table} SET held=1 WHERE state='TRANSMITTING' AND direction='out'")
+        self.disarm_tx("the radio")
 
     async def stop_report(self, timeout: float = 2.0) -> dict | None:
         """The radio's word on the stop that was just asked for. ``state`` is "confirmed" only when the radio said so."""

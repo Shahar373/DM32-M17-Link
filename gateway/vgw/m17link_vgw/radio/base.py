@@ -245,6 +245,7 @@ class RadioBackend(abc.ABC):
         self._state_listeners: list[Callable[[str, str], None]] = []
         self.config_values: dict = {}
         self.on_stop = lambda rec: None              # what the radio said to a stop request (event loop)
+        self.on_permission_ended = lambda why: None  # (event loop) the radio ended a call and the permission to send with it
         self.live_wanted = lambda: False             # does anybody listen? (only the simulator asks)
         self.live_rx = lambda kind, **k: None        # audio while it is received (core/live.py): start, frame, end; any thread
 
