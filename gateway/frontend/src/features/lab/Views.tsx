@@ -70,7 +70,6 @@ export function Compare({ experiments, exp, tick }: { experiments: Experiment[];
                 <li key={v.link + v.metric}>{t(`link.${v.link}`)} · {v.metric === 'frames' ? t('frames') : t('messages')}: <b>{t(`verdict.${v.verdict}`)}</b>{v.policy ? <> – {policy(v.policy)}</> : null}</li>
               ))}
             </ul>
-            {data.truncated && <p className="text-warn" role="alert">{t('exportCut')} <Ltr>{data.records} / {data.stored}</Ltr></p>}
           </div>
         )}
       </section>
@@ -116,6 +115,7 @@ export function ExportDialog({ exp, fmt, onClose }: { exp: string; fmt: 'csv' | 
               <li>{t('coordsWithheld')}: <Ltr>{data.coordinates_withheld}</Ltr></li>
               <li>{t('callsigns')}: <Ltr>{data.callsigns.join(', ') || '—'}</Ltr></li>
             </ul>
+            {data.truncated && <p className="text-warn" role="alert">{t('exportCut')} <Ltr>{data.records} / {data.stored}</Ltr></p>}
           </div>
         )}
         <label className="flex items-center gap-2"><input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} />{t('includePositions')}</label>
