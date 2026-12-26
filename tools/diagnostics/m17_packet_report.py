@@ -32,6 +32,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from port_lock import PortHeld, hold  # noqa: E402
+
 HERE = pathlib.Path(__file__).resolve().parent
 PORT_RE = re.compile(r"^(COM[1-9][0-9]{0,2}|/dev/tty[A-Za-z0-9._-]{1,32})$")
 KV_RE = re.compile(r"^\s*([A-Za-z_][\w.\-]*)\s*=\s*(.*?)\s*$")
@@ -239,12 +242,17 @@ def main(argv=None) -> int:
             print(f"bad input: --client {a.client!r}: the path of RadioFoundry's tools/rfoundry_debug.py",
                   file=sys.stderr)
             return 2
-        for name, cmd in REQUESTS + ([HASH_REQUEST] if a.hash else []):
-            text, code = run_client(client, a.port, cmd, a.timeout)
-            texts[name] = text
-            failed += code != 0
-            reqlog.append({"file": name, "request": cmd, "exit": code,
-                           "sha256": hashlib.sha256(text.encode()).hexdigest()})
+        try:
+            with hold(a.port, "m17_packet_report"):
+                for name, cmd in REQUESTS + ([HASH_REQUEST] if a.hash else []):
+                    text, code = run_client(client, a.port, cmd, a.timeout)
+                    texts[name] = text
+                    failed += code != 0
+                    reqlog.append({"file": name, "request": cmd, "exit": code,
+                                   "sha256": hashlib.sha256(text.encode()).hexdigest()})
+        except PortHeld as e:
+            print(f"not read: {e}", file=sys.stderr)
+            return 2
         source = f"radio on {a.port}"
     rec = analyse(kv(texts.get("m17_csma.txt", "")), kv(texts.get("m17link.txt", "")),
                   {k: v for k, v in kv(texts.get("version.txt", "")).items() if not k.startswith(("m17_csma.", "m17link."))},

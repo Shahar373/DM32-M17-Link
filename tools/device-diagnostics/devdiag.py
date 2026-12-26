@@ -681,6 +681,19 @@ def load_snapshot(p: pathlib.Path) -> dict:
 
 # ---- the radio (collect) ---------------------------------------------------------------------------------------------
 
+def hold(port: str, purpose: str):
+    """The port, held against the other programs of this computer (contract C3) while the client has it. Imported only here: everything
+    offline works from a copy of this folder, and a copy without the lock opens no port."""
+    sys.path.insert(0, str(ROOT / "tools/diagnostics"))
+    try:
+        import port_lock
+    except ImportError:
+        raise RuntimeError(f"{port} was not opened: tools/diagnostics and the SDK are not beside this tool") from None
+    finally:
+        sys.path.pop(0)
+    return port_lock.hold(port, purpose)
+
+
 def run_client(client: pathlib.Path, port: str, req: tuple, timeout: float) -> tuple[int, str]:
     if tuple(req) not in ALLOWED_REQUESTS:
         raise SystemExit(f"refused: {' '.join(req)} is not a read request this tool may send")
@@ -795,9 +808,14 @@ def cmd_collect(a) -> int:
     if not confirm(a.port, a.yes):
         print("collect: stopped before connecting (nothing was sent)")
         return 2
-    d = out_dir("collect", a.out)
     t0 = time.monotonic()
-    s = collect(a.port, client, timeout=a.timeout, label=a.label)
+    try:
+        with hold(a.port, "devdiag collect"):
+            s = collect(a.port, client, timeout=a.timeout, label=a.label)
+    except RuntimeError as e:
+        print(f"collect: BLOCKED: {e}")
+        return 2
+    d = out_dir("collect", a.out)
     s["collect_seconds"] = round(time.monotonic() - t0, 2)
     write_snapshot(d, s)
     print(summary_text(s))

@@ -18,6 +18,7 @@ OPERATOR_VALIDATION.md, gate HW2).
 Exit code: 0 GO, 1 NO-GO, 2 usage error.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -441,6 +442,21 @@ def check_docs(rep, release, kit, release_only=False):
 
 
 # ---- Optional read-only ID stage -------------------------------------------------------------------
+def port_guard(port):
+    """Holds the port against the other programs of this computer (contract C3) around a client that knows no lock. This file also runs
+    alone, without the SDK: a COM port is still safe, Windows opens it for one program only. Elsewhere nothing is opened."""
+    sdk = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "host", "sdk", "python")
+    if os.path.isdir(sdk) and sdk not in sys.path:
+        sys.path.append(sdk)
+    try:
+        from m17link.lease import hold_port
+    except ImportError:
+        if re.fullmatch(r"COM[0-9]{1,3}", port):
+            return contextlib.nullcontext()
+        raise OSError(f"{port} was not opened: without the M17Link SDK beside this tool nobody can tell whether another program has it") from None
+    return hold_port(port, "diagnostics", os.path.basename(__file__))
+
+
 def read_only_id(rep, a):
     tool = a.rfoundry_debug
     if not a.approve_read_only_id:
@@ -457,13 +473,20 @@ def read_only_id(rep, a):
         rep.add("device", "FAIL", f"rfoundry_debug.py not found: {tool}")
         return
     out = {}
-    for cmd in READ_ONLY_COMMANDS:
-        assert cmd in READ_ONLY_COMMANDS
-        try:
-            p = subprocess.run([sys.executable, tool, "--port", a.port, cmd], capture_output=True, text=True, timeout=20)
-            out[cmd] = (p.returncode, (p.stdout + p.stderr).strip())
-        except subprocess.TimeoutExpired:
-            out[cmd] = (124, "timed out")
+    held = contextlib.ExitStack()
+    try:
+        held.enter_context(port_guard(a.port))
+    except Exception as e:                       # another program has it, or nobody can tell
+        rep.add("device", "FAIL", f"nothing was sent: {e}")
+        return
+    with held:
+        for cmd in READ_ONLY_COMMANDS:
+            assert cmd in READ_ONLY_COMMANDS
+            try:
+                p = subprocess.run([sys.executable, tool, "--port", a.port, cmd], capture_output=True, text=True, timeout=20)
+                out[cmd] = (p.returncode, (p.stdout + p.stderr).strip())
+            except subprocess.TimeoutExpired:
+                out[cmd] = (124, "timed out")
     rc, ver = out["version"]
     if rc != 0:
         rep.add("device", "WARN", "the radio did not answer on the debug link (stock firmware, wrong port, or cable)", False)

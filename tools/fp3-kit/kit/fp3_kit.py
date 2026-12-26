@@ -35,6 +35,7 @@ Each radio has one folder: A C:\\dm32, B C:\\dm32-b. Every file of a radio is un
 Exit code: 0 pass, 1 fail / NO-GO / not installation-ready, 2 usage or a missing file.
 """
 import argparse
+import contextlib
 import datetime
 import glob
 import importlib.util
@@ -411,6 +412,21 @@ def start_tool(tool, args):
     yield p.wait()
 
 
+def port_guard(port):
+    """Holds the port against the other programs of this computer (contract C3) around a client that knows no lock. This file also runs
+    alone, without the SDK: a COM port is still safe, Windows opens it for one program only. Elsewhere nothing is opened."""
+    sdk = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "host", "sdk", "python")
+    if os.path.isdir(sdk) and sdk not in sys.path:
+        sys.path.append(sdk)
+    try:
+        from m17link.lease import hold_port
+    except ImportError:
+        if re.fullmatch(r"COM[0-9]{1,3}", port):
+            return contextlib.nullcontext()
+        raise OSError(f"{port} was not opened: without the M17Link SDK beside this tool nobody can tell whether another program has it") from None
+    return hold_port(port, "diagnostics", os.path.basename(__file__))
+
+
 def cmd_read(a):
     print("Read one radio (READ ONLY: the tool gets no write option)\n")
     r, _ = radios(a)
@@ -436,18 +452,24 @@ def cmd_read(a):
     sys.stdout.flush()
     if sys.stdin.readline().strip() != f"READ {r.name}":
         die("not confirmed; nothing was started", 1)
+    held = contextlib.ExitStack()
+    try:
+        held.enter_context(port_guard(a.port))
+    except Exception as e:                      # another program has it, or nobody can tell
+        die(f"nothing was started: {e}", 1)
     if os.path.exists(part):                    # a cut read is kept aside, never taken for a whole one
         os.replace(part, part + "-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
     os.makedirs(part)
     started, lines = stamp(), []
     print("Started. The tool says when to switch the radio on.", flush=True)
-    for t in start_tool(tool, args):
-        if isinstance(t, int):
-            rc = t
-            break
-        lines.append(t)
-        sys.stdout.write(t)
-        sys.stdout.flush()
+    with held:
+        for t in start_tool(tool, args):
+            if isinstance(t, int):
+                rc = t
+                break
+            lines.append(t)
+            sys.stdout.write(t)
+            sys.stdout.flush()
     text = re.sub(r"[^\n]*\r(?!\n)", "", "".join(lines)).replace("\r\n", "\n")      # without the progress lines
     if rc:
         die(f"the read stopped (code {rc}); what arrived is in {part} and is not used", 1)

@@ -30,6 +30,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from port_lock import PortHeld, hold  # noqa: E402
+
 HERE = pathlib.Path(__file__).resolve().parent
 KNOWN = HERE / "known_images.json"
 PORT_RE = re.compile(r"^(COM[1-9][0-9]{0,2}|/dev/tty[A-Za-z0-9._-]{1,32})$")
@@ -111,14 +114,20 @@ def identify(a) -> int:
            "python": sys.version.split()[0], "requests": []}
     failed = 0
     texts = {}
-    for name, cmd in REQUESTS:
-        print(f"[identify] {' '.join(cmd)} -> {name}", flush=True)
-        text, code = run_client(pathlib.Path(a.client), a.port, cmd, a.timeout)
-        (out / name).write_text(text, encoding="utf-8")
-        texts[name] = text
-        failed += code != 0
-        rec["requests"].append({"file": name, "request": cmd, "exit": code,
-                                "sha256": hashlib.sha256(text.encode()).hexdigest()})
+    try:
+        with hold(a.port, "fw_identify"):
+            for name, cmd in REQUESTS:
+                print(f"[identify] {' '.join(cmd)} -> {name}", flush=True)
+                text, code = run_client(pathlib.Path(a.client), a.port, cmd, a.timeout)
+                (out / name).write_text(text, encoding="utf-8")
+                texts[name] = text
+                failed += code != 0
+                rec["requests"].append({"file": name, "request": cmd, "exit": code,
+                                        "sha256": hashlib.sha256(text.encode()).hexdigest()})
+    except PortHeld as e:
+        print(f"not read: {e}", file=sys.stderr)
+        out.rmdir()
+        return 2
     if a.kiss:
         print("[identify] KISS GET_INFO, GET_STATUS -> tnc.txt", flush=True)
         text, code = run_kiss(a.port, a.timeout)

@@ -29,6 +29,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from port_lock import PortHeld, hold  # noqa: E402
+
 HERE = pathlib.Path(__file__).resolve().parent
 VIEW_SECTIONS = ("tasks", "tasks_cpu", "watchdog", "m17link", "m17_c16", "m17_cal", "air")
 FORBIDDEN_WORDS = {"--dangerous", "ptt", "key", "reset", "reboot", "radio", "mem", "pin", "reg", "hwopt", "write",
@@ -128,24 +131,30 @@ def collect(a) -> int:
                 "reps": a.reps, "interval_s": a.interval, "started": dt.datetime.now().isoformat(timespec="seconds"),
                 "python": sys.version.split()[0], "requests": []}
     failed = 0
-    for name, cmd, wait in plan(a.reps, a.interval):
-        if not allowed(cmd) or FORBIDDEN_WORDS & set(cmd):
-            raise SystemExit(f"refused request {cmd}")      # unreachable: plan() is fixed and checked
-        argv = [sys.executable, str(pathlib.Path(a.client)), "--port", a.port, *cmd]
-        print(f"[{a.label}] {' '.join(cmd)} -> {name}", flush=True)
-        t0 = time.monotonic()
-        try:
-            p = subprocess.run(argv, capture_output=True, text=True, timeout=a.timeout)
-            text, code = p.stdout + (("\n# stderr\n" + p.stderr) if p.stderr.strip() else ""), p.returncode
-        except subprocess.TimeoutExpired:
-            text, code = f"# timed out after {a.timeout} s\n", -1
-        (out / name).write_text(text, encoding="utf-8")
-        failed += code != 0
-        manifest["requests"].append({"file": name, "request": cmd, "exit": code,
-                                     "seconds": round(time.monotonic() - t0, 2),
-                                     "sha256": hashlib.sha256(text.encode()).hexdigest()})
-        if wait:
-            time.sleep(wait)
+    try:
+        with hold(a.port, "hw_collect"):
+            for name, cmd, wait in plan(a.reps, a.interval):
+                if not allowed(cmd) or FORBIDDEN_WORDS & set(cmd):
+                    raise SystemExit(f"refused request {cmd}")      # unreachable: plan() is fixed and checked
+                argv = [sys.executable, str(pathlib.Path(a.client)), "--port", a.port, *cmd]
+                print(f"[{a.label}] {' '.join(cmd)} -> {name}", flush=True)
+                t0 = time.monotonic()
+                try:
+                    p = subprocess.run(argv, capture_output=True, text=True, timeout=a.timeout)
+                    text, code = p.stdout + (("\n# stderr\n" + p.stderr) if p.stderr.strip() else ""), p.returncode
+                except subprocess.TimeoutExpired:
+                    text, code = f"# timed out after {a.timeout} s\n", -1
+                (out / name).write_text(text, encoding="utf-8")
+                failed += code != 0
+                manifest["requests"].append({"file": name, "request": cmd, "exit": code,
+                                             "seconds": round(time.monotonic() - t0, 2),
+                                             "sha256": hashlib.sha256(text.encode()).hexdigest()})
+                if wait:
+                    time.sleep(wait)
+    except PortHeld as e:
+        print(f"not read: {e}", file=sys.stderr)
+        out.rmdir()
+        return 2
     manifest["finished"] = dt.datetime.now().isoformat(timespec="seconds")
     manifest["failed_requests"] = failed
     (out / "collect.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

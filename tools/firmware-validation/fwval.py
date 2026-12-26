@@ -311,6 +311,19 @@ def cmd_verify_image(a) -> int:
     return 0 if res["state"] == PASS else 1
 
 
+def hold(port: str, purpose: str):
+    """The port, held against the other programs of this computer (contract C3) while the client has it. Imported only here: everything
+    offline works from a copy of this folder, and a copy without the lock opens no port."""
+    sys.path.insert(0, str(ROOT / "tools/diagnostics"))
+    try:
+        import port_lock
+    except ImportError:
+        raise RuntimeError(f"{port} was not opened: tools/diagnostics and the SDK are not beside this tool") from None
+    finally:
+        sys.path.pop(0)
+    return port_lock.hold(port, purpose)
+
+
 def run_client(client: pathlib.Path, port: str, req: tuple, timeout: float) -> tuple[int, str]:
     if tuple(req) not in ALLOWED_REQUESTS:
         raise SystemExit(f"refused: {' '.join(req)} is not a read-only request this tool may send")
@@ -348,6 +361,11 @@ def cmd_identify(a) -> int:
     r = subprocess.run([sys.executable, str(FW_IDENTIFY), "identify", "--port", a.port, "--client", str(client),
                         "--out", str(d / "fw_identify")], capture_output=True, text=True)
     (d / "fw_identify.txt").write_text(r.stdout + r.stderr, encoding="utf-8")
+    if r.returncode == 2:                       # refused before anything was sent: the port is held, or bad input
+        note = r.stderr.strip() or "fw_identify refused"
+        write_result(d, "identify", {"command": "identify", "state": BLOCKED, "note": note, "kind": "HARDWARE"})
+        print(f"identify: BLOCKED: {note}")
+        return 2
     ident = load_json(d / "fw_identify" / "identify.json", {})
     state = PASS if r.returncode == 0 else FAIL
     write_result(d, "identify", {"command": "identify", "state": state, "kind": "HARDWARE", "fw_identify": ident})
@@ -376,10 +394,16 @@ def cmd_stack(a) -> int:
         return 2
     client = pathlib.Path(a.client) if a.client else DEFAULT_CLIENT
     texts = {}
-    for fname, req in (("m17_stack.txt", ("view", "--section", "m17_stack")), ("tasks.txt", ("view", "--section", "tasks"))):
-        rc, txt = run_client(client, a.port, req, a.timeout)
-        (d / fname).write_text(txt, encoding="utf-8")
-        texts[fname] = txt if rc == 0 else None
+    try:
+        with hold(a.port, "fwval stack"):
+            for fname, req in (("m17_stack.txt", ("view", "--section", "m17_stack")), ("tasks.txt", ("view", "--section", "tasks"))):
+                rc, txt = run_client(client, a.port, req, a.timeout)
+                (d / fname).write_text(txt, encoding="utf-8")
+                texts[fname] = txt if rc == 0 else None
+    except RuntimeError as e:
+        write_result(d, "stack", {"command": "stack", "state": BLOCKED, "note": str(e), "kind": "HARDWARE"})
+        print(f"stack: BLOCKED: {e}")
+        return 2
     j = stack_from_texts(texts["m17_stack.txt"], texts["tasks.txt"], a.profile)
     res = {"command": "stack", "kind": "HARDWARE", "profile": a.profile, **j}
     write_result(d, "stack", res)
