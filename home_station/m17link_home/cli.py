@@ -304,11 +304,17 @@ def cmd_token(a) -> int:
 
 
 def cmd_backup(a) -> int:
-    from . import backup
+    from . import backup, positions
     cfg = _load(a)
     db = _db(cfg)
     try:
-        info = backup.create(db, cfg, a.dir or cfg.backup_dir(), tag=a.tag or "")
+        # a folder of its own choosing is a copy to take away: without positions, unless switched on AND asked for
+        away = bool(a.dir) and os.path.realpath(a.dir) != os.path.realpath(cfg.backup_dir())
+        if a.include_locations and away and not positions.policy(cfg).export_coordinates:
+            print("NOT created: location_export_off: coordinates in files are switched off (Settings, location)", file=sys.stderr)
+            return 1
+        info = backup.create(db, cfg, a.dir or cfg.backup_dir(), tag=a.tag or "",
+                             whole=not away or a.include_locations or a.whole_local)
         gone = backup.rotate(a.dir or cfg.backup_dir(), cfg.backup.keep) if not a.no_rotate else []
         db.set_setting("backup.last_at", __import__("m17link_home.db", fromlist=["utcnow"]).utcnow())
     finally:
@@ -325,7 +331,8 @@ def cmd_verify(a) -> int:
     except backup.BackupError as e:
         print(f"BACKUP INVALID: {e}")
         return 1
-    print(f"backup OK: schema {m['schema']}, {m['counts']}, software {m['software']}, created {m['created']}")
+    print(f"backup OK: schema {m['schema']}, {m['counts']}, software {m['software']}, created {m['created']}, "
+          f"stored positions: { {True: 'yes', False: 'no'}.get(m.get('contains_coordinates'), 'not known (older than the location switches)')}")
     return 0
 
 
@@ -333,6 +340,12 @@ def cmd_restore(a) -> int:
     from . import backup
     cfg = _load(a)
     if not a.yes:
+        try:
+            has = backup.verify(a.file).get("contains_coordinates")
+            print({True: "this backup has stored positions", False: "this backup has NO stored positions: after restoring it the history of "
+                   "positions is only in the kept copy"}.get(has, "this backup is older than the location switches: it may have positions"))
+        except backup.BackupError as e:
+            print(f"BACKUP INVALID: {e}", file=sys.stderr)
         print("restore replaces the database (the current one is kept beside it). Stop the service first, then "
               "run again with --yes.", file=sys.stderr)
         return 2
@@ -416,6 +429,8 @@ def main(argv=None) -> int:
     p.add_argument("--dir")
     p.add_argument("--tag")
     p.add_argument("--no-rotate", action="store_true")
+    p.add_argument("--include-locations", action="store_true", help="with --dir: stored positions too (needs the export switch)")
+    p.add_argument("--whole-local", action="store_true", help="for scripts: --dir is on this computer and the copy stays here (update, removal)")
     p.set_defaults(fn=cmd_backup)
     p = sub.add_parser("verify-backup")
     p.add_argument("file")

@@ -445,10 +445,13 @@
       $("#sexp").onclick = async () => {
         // positions leave the station only after an explicit confirmation (Phase 16)
         let q = "";
-        if (S.st.locOn && await confirmDlg(t("export_json"), `<p class="bidi">${esc(t("export_loc_q"))}</p>`, t("export_loc_yes")))
+        const P = await api("/api/v1/location-policy");
+        if (P.export_coordinates && await confirmDlg(t("export_json"), `<p class="bidi">${esc(t("export_loc_q"))}</p>`, t("export_loc_yes")))
           q = "?include_locations=true";
         const r = await api("/api/v1/stations-export" + q, { raw: true });
-        const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = "m17link-stations.json"; a.click();
+        const blob = await r.blob(), kept = q ? 0 : JSON.parse(await blob.text()).positions_withheld;
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "m17link-stations.json"; a.click();
+        if (kept) toast(`${t("loc_not_in_file")}: ${num(kept)}`);
       };
       if ($("#simp")) $("#simp").onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
@@ -462,7 +465,10 @@
       const L = r.location || {};
       S.st.locOn = !!L.enabled;
       const mapHref = L.map_url ? `${L.map_url}?lang=${encodeURIComponent(S.lang || "en")}&home=${encodeURIComponent(location.origin + "/#/stations")}` : "";
-      $("#mapcard").innerHTML = L.enabled
+      $("#mapcard").innerHTML = !L.enabled
+        ? `<div class="card section placeholder"><h2>${esc(t("location"))} · ${pill("neutral", t("loc_hidden"))}</h2>
+           <p class="muted small bidi">${esc(t("loc_hidden_text"))}</p></div>`
+        : L.map_url
         ? `<div class="card section"><h2>${esc(t("map_title"))} · ${pill("good", t("enabled"))}</h2>
            <p class="muted small bidi">${esc(t("map_on_text"))}</p><p><a class="btn" href="${esc(mapHref)}" rel="noopener noreferrer">${esc(t("open_map"))}</a>
            <code class="ltr small">m17link.location.v1</code></p></div>`
@@ -471,6 +477,7 @@
       const locCell = (s) => {
         const l = s.location;
         if (!l) return "—";
+        if (l.position_withheld) return pill("neutral", t("loc_hidden"));
         const tag = !l.fix_valid ? pill("warning", t(l.position_source === "fixed" ? "loc_typed" : "loc_nofix"))
           : l.fresh ? pill("good", t("loc_fresh")) : pill("neutral", t("loc_stale"));
         return `<span class="ltr small">${num(l.latitude, 5)}, ${num(l.longitude, 5)}</span> ${tag}
@@ -643,9 +650,26 @@
     },
   };
 
+  // the four location switches (docs/fp31/LOCATION_POLICY.md): independent; the last three need a person's word
+  const LOC_SWITCHES = ["local_display", "store_history", "external_sharing", "export_coordinates"];
+  function locationCard(P) {
+    const row = (k) => {
+      const used = k !== "external_sharing" || P.sends_positions_outside;
+      const button = `<button class="btn small" data-locsw="${k}" data-on="${P[k] ? 0 : 1}">${esc(t(P[k] ? "switch_off" : "switch_on"))}</button>`;
+      return `<tr><td class="bidi"><b>${esc(t(`locsw_${k}`))}</b><div class="small muted bidi">${esc(t(used ? `locsw_${k}_what` : "locsw_unused"))}</div></td>
+        <td>${pill(P[k] ? "good" : "neutral", t(P[k] ? "enabled" : "disabled"))}</td><td>${isAdmin() ? button : ""}</td></tr>`;
+    };
+    const stored = P.stored_points
+      ? `<p class="small bidi">${esc(t(P.store_history ? "loc_stored" : "loc_stored_off"))}: ${num(P.stored_points)}, ${esc(t("loc_until"))} ${when(P.stored_until)}</p>` : "";
+    return `<div class="card section" id="loccard"><h2>${esc(t("loc_title"))}</h2>
+      ${P.notice ? `<p class="bidi">${pill("warning", t("loc_new"))} ${esc(t("loc_notice"))}</p>` : ""}
+      <div class="table-wrap"><table><tbody>${LOC_SWITCHES.map(row).join("")}</tbody></table></div>${stored}
+      <p class="small muted bidi">${esc(t("loc_keep").replace("{n}", P.retention_days))}</p></div>`;
+  }
+
   VIEWS.settings = {
     async load() {
-      const s = await api("/api/v1/settings");
+      const [s, P] = await Promise.all([api("/api/v1/settings"), api("/api/v1/location-policy")]);
       $("#content").innerHTML = `<div class="grid g2"><div class="card"><h2>${esc(t("language"))} · ${esc(t("theme"))}</h2>
         <div class="row"><span class="seg"><button data-setlang="en" class="${S.lang === "en" ? "on" : ""}">English</button>
         <button data-setlang="he" class="${S.lang === "he" ? "on" : ""}">עברית</button></span>
@@ -662,9 +686,17 @@
           <td>${esc(k.role)}</td><td>${pill(k.state === "active" ? "good" : "neutral", k.state)}</td><td>${when(k.expires_at)}</td>
           <td>${k.state === "active" ? `<button class="btn small danger" data-revoke="${esc(k.prefix)}">${esc(t("revoke"))}</button>` : ""}</td></tr>`).join("")}
           </tbody></table></div></div>` : ""}</div>
+        ${locationCard(P)}
         <div class="card section"><h2>${esc(t("config"))}</h2><pre class="mono small ltr">${esc(JSON.stringify(s.config, null, 2))}</pre></div>`;
       $$("[data-setlang]").forEach((b) => { b.onclick = () => { S.lang = b.dataset.setlang; localStorage.setItem("m17hs.lang", S.lang); applyLang(); route(); }; });
       $$("[data-settheme]").forEach((b) => { b.onclick = () => { S.theme = b.dataset.settheme; localStorage.setItem("m17hs.theme", S.theme); applyTheme(); route(); }; });
+      $$("[data-locsw]").forEach((b) => { b.onclick = async () => {
+        const name = b.dataset.locsw, on = b.dataset.on === "1";
+        if (!(await confirmDlg(t(`locsw_${name}`), `<p class="bidi">${esc(t(`locsw_${name}_${on ? "on" : "off"}`))}</p>`, t(on ? "switch_on" : "switch_off")))) return;
+        try {
+          await api("/api/v1/location-policy", { method: "POST", body: JSON.stringify({ switch: name, on, confirm: true }) });
+          toast(t("saved")); load(false);
+        } catch (e) { toast(`${t("error")}: ${e.message}`); } }; });
       if ($("#reload")) $("#reload").onclick = async () => { try { const r = await api("/api/v1/admin/reload-config", { method: "POST" });
         toast(`${t("saved")}: ${r.applied.length} / restart: ${r.needs_restart.length}`); } catch (e) { toast(e.message); } };
       if ($("#tnew")) $("#tnew").onclick = async () => {

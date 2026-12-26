@@ -133,6 +133,10 @@ def test_api_and_export_need_explicit_confirmation(hs_loc):
     assert c.get("/api/v1/stations/SIM8/locations", headers=H).json()["items"][0]["position_source"] == "gps"
     plain = c.get("/api/v1/stations-export", headers=H).json()
     assert all("location" not in s for s in plain["stations"])
+    # S8-22: asking is not enough, the station's own switch must be on too (the coordinator's decision, 2026-12-26)
+    r = c.get("/api/v1/stations-export?include_locations=true", headers=H)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "location_export_off"
+    hs.set_location_switch("export_coordinates", True, "test")
     full = c.get("/api/v1/stations-export?include_locations=true", headers=H).json()
     assert [s["location"]["latitude"] for s in full["stations"] if s["callsign"] == "SIM8"] == [31.0]
     acts = [a["action"] for a in hs.db.query("SELECT action FROM audit ORDER BY id")]

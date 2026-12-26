@@ -79,6 +79,7 @@ def save(folder: str, policy: LocationPolicy) -> None:
             json.dump(policy.to_dict(), f)
             f.flush()
             os.fsync(f.fileno())
+        os.chmod(tmp, 0o640)            # the receiver worker reads it too
         os.replace(tmp, os.path.join(folder, FILE))
     except BaseException:
         os.unlink(tmp)

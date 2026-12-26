@@ -54,3 +54,12 @@ No database migration: `policy_since` goes into the existing `kv` table, the swi
 3. Upgrade from candidate 2 with stored points: the same number of points after a start, a retention run, all 16 combinations and a restart.
 4. Session 8's `test_r_consent`: with the switch off, 0 rows and no coordinate in any answer.
 5. A backup with all opt-ins on, restored on a fresh gateway: all three stay off.
+
+## Home Station and HD DATA store (S7, done; HOST and SIMULATION)
+
+- Page: Settings, "מיקום". API: `GET/POST /api/v1/location-policy`; switching on the last three needs an admin and `confirm: true`.
+- **Display starts as `[integrations] station_map` says**, which is off without configuration. It was off before, and an upgrade does not show positions to viewers who did not see them. One click on the page switches it on.
+- The Home Station sends no position outside. Its third switch is there and kept, and the page says that nothing uses it yet.
+- The receiver worker writes its log to disk, so with storing off the coordinate is not in the log. It goes to the page through the heartbeat file, and only when that is on a file system in memory (`/run` on the Raspberry Pi). Elsewhere there is no live position with storing off, and the heartbeat says why.
+- `backup` in the station's own folder is whole. `backup --dir` elsewhere is without coordinates; `--include-locations` needs the fourth switch; `--whole-local` is for scripts.
+- HD DATA with storing off: a position is in memory until a restart, sent or received. The note that one was here stays, so a repeat is not shown as new. An unfinished transfer of up to 200 bytes is not kept over a restart, because nobody knows yet whether it is a position; it is then sent again.

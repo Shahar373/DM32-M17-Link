@@ -102,6 +102,8 @@ class SdrSessionAdapter(Adapter):
                 pass
         return t
 
+    live = None                                # the simulator's Gate.live, in this process
+
     def poll(self) -> tuple[list[dict], dict]:
         self.last_poll = time.time()
         hb = self.heartbeat() or {}
@@ -156,6 +158,10 @@ class SdrSessionAdapter(Adapter):
                     records.append({"type": "session_interrupted", "source": self.source,
                                     "session": os.path.basename(d)})
                 self._reported_interrupted.add(d)
+        # storing off: positions that are not in the log (positions.py); from the simulator directly, from the worker by its heartbeat
+        for ev in self.live() if self.live else hb.get("live_locations") or []:
+            if isinstance(ev, dict):
+                records.extend(r | {"live": True} for r in self._map(ev, str(ev.get("session", ""))) if r["type"] == "location")
         return records, cursor
 
     def _ends_cleanly(self, path: str, size: int) -> bool:

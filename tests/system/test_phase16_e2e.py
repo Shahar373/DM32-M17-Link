@@ -397,7 +397,13 @@ def test_s22_consent_disabled(make_map, make_home):
     from m17link_home.web.app import create_app
     tok, _ = hs.tokens.create("v", "viewer", created_by="t")
     c = TestClient(create_app(hs), base_url=BASE)
-    assert c.get("/api/v1/stations/SIM1/locations", headers={"Authorization": f"Bearer {tok}"}).status_code == 404
+    from m17link_home import store
+    with hs.db.tx() as tx:                              # one that is stored: the answer says "withheld", never where (S8-22)
+        store.apply(tx, [{"type": "location", "source": "sdr", "ext_id": "x", "callsign": "SIM1", "latitude": 31.951234, "longitude": 35.054321,
+                          "received_at": "2026-06-01T12:00:00.000Z"}])
+    r = c.get("/api/v1/stations/SIM1/locations", headers={"Authorization": f"Bearer {tok}"})
+    assert r.json()["position_withheld"] is True and len(r.json()["items"]) == 1
+    assert "31.95" not in r.text and "35.05" not in r.text
     c.close()
 
 
