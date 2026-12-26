@@ -3,7 +3,7 @@
 embed it (docs/fp31/s1/requests). It chooses no sentence itself: they come from view.py and texts_he.py."""
 import sys
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QInputDialog,
                                QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
@@ -194,10 +194,22 @@ class UpdatePanel(QWidget):
 
     def _target_changed(self):
         a = self._artifact()
-        self.compat.setText(a["compatibility_he"] if a else "")
+        self.compat.setText(" ".join(x for x in (a["compatibility_he"], a["no_answer_he"]) if x) if a else "")
         self.approval.setText("" if not a else (f"אושרה להתקנה · {ltr(a['confirm'])}" if a["authorized"] else "עדיין לא אושרה"))
 
     # ---- actions ---------------------------------------------------------------------------------------
+    # ---- closing the window (S8-49) -------------------------------------------------------------------
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.window().installEventFilter(self)          # alone or embedded: the window that holds the panel
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Close and obj is self.window() and self.ctl.busy():
+            event.ignore()
+            QMessageBox.warning(self, "פעולה בעיצומה", he.BUSY_DO_NOT_CLOSE)
+            return True
+        return super().eventFilter(obj, event)
+
     def _guard(self, fn):
         try:
             fn()

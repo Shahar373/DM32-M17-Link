@@ -539,6 +539,7 @@ class Engine:
         job.result["radio_reports"] = info
         f.update(boot="confirmed", boot_evidence="get_info")
         f["identity"], why = postcheck.judge(info, record, man)
+        job.result["capabilities_compared"] = len((man or {}).get("capabilities") or [])
         return why
 
 

@@ -26,6 +26,7 @@ def artifact(man, record, store):
             "label_he": he.LABELS[man["label"]], "reproduced": man["reproduced"], "size": man["application"]["size"],
             "compatible": code == "ok", "compatibility_he": he.COMPAT[code],
             "authorized": bool(record) and store.authorized(sha, record["device_id"]),
+            "no_answer_he": he.NO_ANSWER_ASKED if man.get("get_info") is False else None,
             "previous": bool(record) and sha in store.installed_versions(record["device_id"])}
 
 
@@ -50,7 +51,7 @@ def _line(key, state, tone):
     return {"key": key, "label_he": he.LINE_LABELS[key], "state": state, "tone": tone, "text_he": he.LINES[key][state]}
 
 
-def lines(state, f, running, pending):
+def lines(state, f, running, pending, compared=0):
     """The five answers of an installation, each by itself (C7 revision 3)."""
     wrote = f["flash"] != "not_written"
     if running:
@@ -76,8 +77,11 @@ def lines(state, f, running, pending):
         identity = "not_written"
     if gateway != "not_applicable" and (running or pending):
         gateway = "with_updater" if running else "pending"
-    return [_line("installation", *installation)] + [
+    out = [_line("installation", *installation)] + [
         _line(k, v, tones.get(v, "none")) for k, v in (("flash", flash), ("boot", boot), ("identity", identity), ("gateway", gateway))]
+    if identity == "verified" and not compared:
+        out[3]["text_he"] = he.CALLSIGN_ONLY
+    return out
 
 
 def job(summary, unresolved=None):
@@ -100,7 +104,8 @@ def job(summary, unresolved=None):
         next_he = he.GATEWAY_NEXT.get(key) or he.GATEWAY_NEXT[after]
     return {"job_id": summary["job_id"], "kind": summary.get("kind"), "kind_he": he.KINDS.get(summary.get("kind"), ""),
             "state": state,
-            "state_he": he.VERIFIED_UNCONFIRMED if state == "UNKNOWN" and f.get("flash") == "verified"
+            "state_he": (he.STARTED_UNIDENTIFIED if f.get("boot") == "confirmed" else he.VERIFIED_UNCONFIRMED)
+            if state == "UNKNOWN" and f.get("flash") == "verified"
             else he.STATES.get(state, state),
             "step_he": he.STEPS.get(summary.get("step")) if running else None,
             "percent": int(100 * done / total) if running and total else None,
@@ -112,9 +117,10 @@ def job(summary, unresolved=None):
             "error_code": err and err["code"], "error_he": err and he.error(err["code"]), "error_detail": err and err["detail"],
             "recovery": advice, "recovery_he": he.RECOVERY[advice],
             "facts": f, "next": summary.get("next", "none"), "success": success, "firmware_installed": installed,
-            "success_he": he.SUCCESS if success and firmware else None,
+            "success_he": (he.SUCCESS_UNASKED if f.get("identity") == "not_applicable" else he.SUCCESS)
+            if success and firmware else None,
             "installed_he": he.INSTALLED_GATEWAY_BEHIND if installed and not success and not pending else None,
-            "lines": lines(state, f, running, pending) if firmware else [],
+            "lines": lines(state, f, running, pending, result.get("capabilities_compared")) if firmware else [],
             "gateway": None if running or pending else f.get("gateway"), "gateway_next": after, "gateway_next_he": next_he,
             "warning_he": he.UNKNOWN_PROGRAM if result.get("unknown_program") else None,
             "sectors_written": result.get("sectors_written")}

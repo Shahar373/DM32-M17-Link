@@ -4,7 +4,7 @@
 import { api } from '../../api/client';
 
 export interface Artifact { sha256: string; confirm: string; name: string; commit: string; label_he: string; reproduced: boolean;
-  compatible: boolean; compatibility_he: string; authorized: boolean; previous: boolean }
+  compatible: boolean; compatibility_he: string; authorized: boolean; no_answer_he: string | null; previous: boolean }
 export interface Device { device_id: string; label: string; callsign: string; current_he: string; backup_he: string; has_backup: boolean;
   current: { name: string | null; commit: string | null; seen: string | null };
   recovery_confirm: string | null; working_he: string; unconfirmed_he: string | null }

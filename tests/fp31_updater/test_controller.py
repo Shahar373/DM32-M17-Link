@@ -172,8 +172,9 @@ def test_build_pins_the_commit_and_labels_experimental(w, tmp_path):
         calls.append(args)
         if args[1] == "rev-parse":
             return commit + "\n"
+        if "--vars" in args:
+            return "CONFIG_M17LINK_KISS=y CONFIG_M17LINK_APPS=y M17LINK_PROFILE=m17link-fp3-full\n"
         if args[0] == "sh":
-            d = os.path.join(args[2], "1", "pr", "build", "m17link-m17link-fp3-full")
             d = os.path.join(args[2], "1", "pr", "build", "m17link-" + args[3])
             os.makedirs(d)
             open(os.path.join(d, "rfoundry_dm32.bin"), "wb").write(app)

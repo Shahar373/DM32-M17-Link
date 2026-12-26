@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Local artifacts, the owner's approvals, and which versions were installed. Everything stays on this machine."""
+import io
 import json
 import os
 import re
@@ -32,6 +33,16 @@ class Store:
         layout.write_atomic(p, manifest.dumps(man))
         return man["application"]["sha256"]
 
+    def export(self, sha, path):
+        """One package as ``add_package`` reads it, to carry to another computer. Its approval does not go with it."""
+        man, app = self.load(sha)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("manifest.json", manifest.dumps(man))
+            z.writestr("app.bin", app)
+        layout.write_atomic(os.path.abspath(path), buf.getvalue())
+        return os.path.abspath(path)
+
     def add_package(self, path):
         """A local package: a folder or a zip holding manifest.json and app.bin, and nothing that is read besides."""
         try:
@@ -45,7 +56,7 @@ class Store:
                             manifest.bad(f"{n} is too large")
                         parts[n] = z.read(n)
             man = json.loads(parts["manifest.json"].decode("utf-8"))
-        except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile, RecursionError, RuntimeError, NotImplementedError) as e:
             raise UpdateError("package_corrupt", f"{type(e).__name__}: {e}")
         return self.add(man, parts["app.bin"])
 
@@ -58,7 +69,7 @@ class Store:
             with open(os.path.join(d, "manifest.json"), "rb") as f:
                 man = json.load(f)
             app = _read_limited(os.path.join(d, "app.bin"))
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, RecursionError) as e:
             raise UpdateError("package_corrupt", str(e))
         manifest.validate(man, app)
         if man["application"]["sha256"] != sha:
@@ -97,14 +108,22 @@ class Store:
         return out
 
     def authorize(self, sha, device_id, confirm, by="owner"):
-        """The owner's approval of one image for one radio. ``confirm`` is the last 8 digits of the SHA-256, typed."""
-        self.load(sha)
+        """The owner's approval of one image, as its manifest describes it, for one radio. ``confirm`` is the last 8 digits
+        of the SHA-256, typed."""
+        man = self.load(sha)[0]
         if (confirm or "").strip().lower() != sha[-8:]:
             raise UpdateError("confirmation_mismatch", "the typed digits are not the end of this SHA-256")
-        self._append("approvals.jsonl", {"sha256": sha, "device_id": device_id, "scope": "install", "by": by, "at": time.time()})
+        self._append("approvals.jsonl", {"sha256": sha, "manifest": layout.sha256(manifest.dumps(man)), "device_id": device_id,
+                                         "scope": "install", "by": by, "at": time.time()})
 
     def authorized(self, sha, device_id):
-        return any(a.get("sha256") == sha and a.get("device_id") == device_id for a in self._lines("approvals.jsonl"))
+        """False once the manifest is not the one that was approved (S8-51)."""
+        try:
+            now = layout.sha256(manifest.dumps(self.load(sha)[0]))
+        except UpdateError:
+            return False
+        return any(a.get("sha256") == sha and a.get("device_id") == device_id and a.get("manifest") == now
+                   for a in self._lines("approvals.jsonl"))
 
     def record_install(self, sha, device_id, job_id, **outcome):
         """Every verified write, with what was learnt after the restart."""

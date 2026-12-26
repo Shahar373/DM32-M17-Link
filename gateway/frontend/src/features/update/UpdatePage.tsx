@@ -79,6 +79,7 @@ export default function UpdatePage() {
                   <p>קומיט <Code>{chosen.commit.slice(0, 8)}</Code> · <Code>{`SHA-256 …${chosen.confirm}`}</Code></p>
                   <p><Chip tone={chosen.compatible ? 'ok' : 'bad'}>{chosen.compatibility_he}</Chip>{' '}
                     <Chip tone={chosen.authorized ? 'ok' : 'warn'}>{chosen.authorized ? 'אושרה להתקנה' : 'עוד לא אושרה'}</Chip></p>
+                  {chosen.no_answer_he && <p className="font-semibold text-warn">{chosen.no_answer_he}</p>}
                   <div className="flex flex-wrap gap-1.5">
                     <ActionButton className="btn-sm" disabled={!ready || chosen.authorized || !chosen.compatible}
                       onClick={() => setAsk({ title: 'אישור הגרסה', digits: chosen.confirm, run: (c) => updateApi.authorize(d.device_id, chosen.sha256, c) })}>אישור הגרסה…</ActionButton>
