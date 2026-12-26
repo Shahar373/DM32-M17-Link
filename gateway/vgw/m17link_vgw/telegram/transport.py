@@ -270,6 +270,8 @@ class BotApiTransport(Transport):  # tested against a local server only: no real
         try:
             with _open(req, timeout, connected) as r:
                 d = json.loads(r.read().decode("utf-8"))
+            if not isinstance(d, dict) or (d.get("ok") and "result" not in d):
+                raise ValueError("not a Bot API answer")
         except urllib.error.HTTPError as e:
             try:
                 d = json.loads(e.read().decode("utf-8"))
@@ -280,6 +282,9 @@ class BotApiTransport(Transport):  # tested against a local server only: no real
             reason = type(getattr(e, "reason", e)).__name__
             raise TelegramError(f"network error ({reason})", network=True, maybe_sent=bool(connected) and method != "getUpdates")\
                 from None
+        except (http.client.HTTPException, ValueError) as e:       # an answer cut short, or not one at all
+            raise TelegramError(f"damaged answer ({type(e).__name__})",
+                                maybe_sent=bool(connected) and method != "getUpdates") from None
         if not d.get("ok"):
             ra = (d.get("parameters") or {}).get("retry_after")
             raise TelegramError(str(d.get("description", "error"))[:200], int(d.get("error_code", 0)), retry_after=ra)

@@ -155,6 +155,28 @@ async def test_what_may_have_left_is_uncertain_and_not_repeated(live, mode):
     assert rows(g)[0]["state"] == "UNCERTAIN" and server.texts == ["once"]
 
 
+@pytest.mark.parametrize("mode", ["bad", "short", "no_result", "no_object"])
+async def test_a_damaged_answer_is_uncertain_and_not_repeated(live, mode):
+    g, api = live
+    port = free_port()
+    server = Server(port, mode)
+    api.BASE = f"http://127.0.0.1:{port}"
+    g.telegram.enqueue(CHAT, "text", "once")
+    for _ in range(3):
+        await g.telegram.flush()                                      # nothing is raised out of it
+    assert rows(g)[0]["state"] == "UNCERTAIN" and server.texts == ["once"]
+    assert rows(g)[0]["error"].startswith("damaged answer")
+
+
+async def test_no_error_leaves_a_row_sending(gw):  # noqa: F811
+    async def broken(*a, **k):
+        raise RuntimeError("anything")
+    gw.api.send_message = broken
+    gw.telegram.enqueue(CHAT, "text", "x")
+    await gw.telegram.flush()
+    assert rows(gw)[0]["state"] == "UNCERTAIN" and "RuntimeError" in rows(gw)[0]["error"]
+
+
 async def test_waiting_takes_nothing_from_the_tries_for_an_answered_error(live, monkeypatch):
     g, api = live
     api.BASE = f"http://127.0.0.1:{free_port()}"

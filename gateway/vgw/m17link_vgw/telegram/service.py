@@ -771,7 +771,14 @@ class TelegramService:
                 return True
             self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": e.description})
             return True
-        self.db.update("tg_outbox", "id", r["id"], {"state": SENT, "tg_message_id": res.get("message_id"),
+        except Exception as e:  # noqa: BLE001 - whatever it was, the row does not stay SENDING; when in doubt, UNCERTAIN
+            self.counters["send_errors"] += 1
+            why = f"unexpected error during the send ({type(e).__name__})"
+            self.db.update("tg_outbox", "id", r["id"], {"state": UNCERTAIN, "error": why, "updated_at": time.time()})
+            self._set("degraded", why)
+            return False
+        mid = res.get("message_id") if isinstance(res, dict) else None
+        self.db.update("tg_outbox", "id", r["id"], {"state": SENT, "tg_message_id": mid,
                                                     "updated_at": time.time(), "error": r["error"] if r["kind"] == "voice_file" else ""})
         self.counters["sent"] += 1
         self.last_ok = time.time()
