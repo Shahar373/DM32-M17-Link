@@ -25,9 +25,10 @@ from fastapi import Depends, FastAPI, Query, Request, WebSocket, WebSocketDiscon
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from m17link.location_policy import EXPORT, REFUSED, withhold
 from m17link_gateway import events as EV
 from m17link_gateway.web.server import BodyLimit as _GatewayBodyLimit  # reused
 from m17link_gateway.web.server import Limiter  # reused
@@ -84,6 +85,12 @@ class ExportIn(BaseModel):
     label: str = Field("", max_length=12)
     fwd: str = Field("", max_length=200)
     limit: int = Field(10000, ge=1, le=100000)
+
+
+class SwitchIn(BaseModel):
+    switch: str = Field(..., pattern="^(local_display|store_history|external_sharing|export_coordinates)$")
+    on: StrictBool
+    confirm: StrictBool = False
 
 
 class ConfirmIn(BaseModel):
@@ -245,17 +252,30 @@ def create_app(hs) -> FastAPI:
     @app.get("/api/v1/stations")
     def stations(q: str = Query("", max_length=64), favorites: bool = False, label: str = Query("", max_length=12),
                  u: dict = Depends(viewer)):
-        ig = hs.cfg.integrations
-        return _json({"items": hs.stations(q=q, favorites=favorites, label=label, include_location=ig.station_map),
-                      "location": {"enabled": ig.station_map, "contract": "m17link.location.v1",
+        ig, shown = hs.cfg.integrations, hs.location_policy.local_display
+        return _json({"items": hs.stations(q=q, favorites=favorites, label=label, include_location=True if shown else "withheld"),
+                      "location": {"enabled": shown, **({} if shown else {"position_withheld": True}), "contract": "m17link.location.v1",
                                    "map_url": ig.station_map_url if ig.station_map else None,
                                    "fresh_s": ig.location_fresh_s}})
 
     @app.get("/api/v1/stations/{callsign}/locations")
     def station_locations(callsign: str, limit: int = Query(100, ge=1, le=1000), u: dict = Depends(viewer)):
-        if not hs.cfg.integrations.station_map:
-            raise ApiError(404, "not_found", "locations are off ([integrations] station_map = false)")
-        return {"items": hs.location_history(callsign, limit)}
+        items = hs.location_history(callsign, limit)
+        return {"items": items} if hs.location_policy.local_display else {"items": withhold(items), "position_withheld": True}
+
+    @app.get("/api/v1/location-policy")
+    def location_policy(u: dict = Depends(viewer)):
+        return hs.location_state()
+
+    @app.post("/api/v1/location-policy")
+    def set_location_policy(body: SwitchIn, u: dict = Depends(admin)):
+        """One switch at a time. Switching on storing, sharing or export needs confirm: true; a person agreed to exactly that."""
+        if body.on and body.switch != "local_display" and not body.confirm:
+            raise ApiError(409, "confirm_required", "switching this on needs the operator's confirmation (confirm: true)")
+        try:
+            return hs.set_location_switch(body.switch, body.on, f"api:{u['name']}")
+        except OSError as e:
+            raise ApiError(507, "not_changed", f"the switch could not be kept, so nothing changed: {e.strerror}") from None
 
     @app.patch("/api/v1/stations/{callsign}")
     def patch_station(callsign: str, body: StationPatch, u: dict = Depends(admin)):
@@ -267,9 +287,13 @@ def create_app(hs) -> FastAPI:
     @app.get("/api/v1/stations-export")
     def stations_export(include_locations: bool = False, u: dict = Depends(viewer)):
         # positions leave the station only on an explicit request (the dashboard asks the operator to confirm)
+        if include_locations and not hs.location_policy.export_coordinates:
+            raise ApiError(409, REFUSED[EXPORT], "coordinates in files are switched off (Settings, location)")
+        items = hs.stations()
+        withheld = sum(bool(s.pop("location")) for s in items) if not include_locations else 0
         hs.db.audit(f"api:{u['name']}", "stations.export.locations" if include_locations else "stations.export", "")
         return JSONResponse({"format": "m17link-home-stations/1", "exported": hs_now(),
-                             "stations": hs.stations(include_location=include_locations)},
+                             "positions_withheld": withheld, "stations": items},
                             headers={"Content-Disposition": 'attachment; filename="m17link-stations.json"'})
 
     @app.post("/api/v1/stations/import")
