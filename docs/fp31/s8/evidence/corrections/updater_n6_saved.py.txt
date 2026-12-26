@@ -1,0 +1,16 @@
+"""the saved unknown program: by its name, damaged, interrupted, after later updates; and the step of the instructions"""
+from common import *
+import shutil
+def show(t, s):
+    d = s["device"]; print(f"{t}: {s['job']['state']} {s['job']['error_code']} | works {d['recovery_confirm']} before {d['before_confirm']} saved {d['saved_confirm']} first {bool(d['first_update_he'])}")
+w = W(); dev = w.record["device_id"]; shutil.move(w.data/"artifacts"/w.sha1, w.tmp/"v1"); c = ctl(w); was = layout.sha256(bytes(w.app_region())); print("unknown program", was[-8:])
+c.start("update", dev, w.sha2, w.sha2[-8:]); show("A first update, does not start", finish(c, False))
+f = w.data/"images"/dev/(was+".app-region.bin"); good = f.read_bytes(); f.write_bytes(good[:-4]+b"\0\0\0\0"[:4] if good[-4:] != b"\0"*4 else good[:-1]+b"\1")
+c.start("recover", dev, "saved", was[-8:]); show("B saved file damaged", finish(c)); f.write_bytes(good)
+w.radio.fault = (WRITE, 1, "power"); c.start("recover", dev, "saved", was[-8:]); show("C recovery interrupted", finish(c)); w.radio.fault = None
+c.start("recover", dev, "saved", was[-8:]); show("D recovery again", finish(c)); print("   radio holds it:", layout.sha256(bytes(w.app_region())) == was)
+c.start("update", dev, w.sha2, w.sha2[-8:]); show("E later update, starts", finish(c))
+shutil.move(w.tmp/"v1", w.data/"artifacts"/w.sha1)
+c.start("recover", dev, w.sha2, w.sha2[-8:]); finish(c); c.start("update", dev, w.sha1, w.sha1[-8:]); show("F one more", finish(c))
+w = W(); dev = w.record["device_id"]; c = ctl(w); c.start("update", dev, w.sha2, w.sha2[-8:]); show("G running version added first, new one does not start", finish(c, False))
+c.start("recover", dev, "before", w.registry.get(dev)["previous_app"]["sha256"][-8:]); show("  back", finish(c)); print("   radio holds v1:", w.app_region() == layout.pad_app(w.v1))

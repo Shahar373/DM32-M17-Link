@@ -22,7 +22,7 @@ Session 8, 2026-12-26. **Reviewed: the updater at `9b35bd87fccf8dc517574dddfb898
 | **S8-46** tests | P2 | **CLOSED** at `c2225e1a`: my eleven mutations one at a time, each caught by a test about it | `updater_eleven` |
 | **S1-15** | P3 | **CLOSED** at `c2225e1a` | `p11` |
 
-**The verdicts do not change.** The first install stays NO-GO: S8-44 (closed since, S8-60 in its place: [third look](#third-look-a520601b)), ST-02 and the measurement HW-G2.
+**The verdicts do not change.** The first install stays NO-GO: ST-02 and the measurement HW-G2. (S8-44 and S8-60 stood here too; both are closed since, see the [third](#third-look-a520601b) and [fourth look](#fourth-look-9b044443).)
 
 **What S8-41 now allows:** the software reason against opening a port through the updater is gone. The port still opens with DTR and RTS raised, with the radio off by the operator's word. **What these lines do on this cable is not
 measured**, so HW-G2 on a dummy load comes first. This page authorises no test.
@@ -89,6 +89,26 @@ Agreed, P3. My script `p11` showed it and my report did not name it; that was my
 - **Impact:** the radio stays out of use until someone brings the old package. Nothing is lost, and the cable way in stays.
 - **Correction:** say it **before** the write and let the operator stop, or offer the saved program by its own name with the warning; and a step in the instructions: add and approve the running version first.
 - **Regression test:** `evidence/corrections/updater_n5_first_update.py.txt`. **Blocks:** **first install with this updater: yes**, at least the step in the instructions.
+
+## Fourth look: `9b044443`
+
+2026-12-26, S1's correction of S8-60 at `9b04444399504b2e2711529553622ddeff8758f6`, only its updater part. SIMULATION.
+
+**S8-60: CLOSED.**
+
+- **Before the write** both screens say to add and approve the running version first, and the instructions have the step with its commands. With the step done, a new version that does not start leaves "before" as the way
+  back, and it works.
+- **Without the step** the saved program is offered by its own name, with a warning, and never as "the last that worked". A damaged file is refused and nothing is written. A recovery with it that was interrupted can be repeated.
+- `tests/fp31_updater` and `tests/fp31`: 428 passed, 1 skipped. Mutations: 5 and a control, all 5 caught; one of them left the test run hanging, and I saw its test fail in a run of its own. CI had not finished and is not
+  counted. Scripts: `updater_n6_saved`, `updater_mut_first`.
+
+### S8-61
+
+**P3. The saved program keeps its first name and its warning for ever.** `engine.py`, `view.py` `saved_confirm`, session S1.
+
+- Recovered with it and seen to start → it is "the last that worked", and beside it the same program is still offered with "this computer does not know it, it may be partial". Two updates later it is still called "the program
+  that was in the radio before the update", and it is not that any more.
+- **Impact:** confusing; the digits are the right ones and nothing wrong is written. **Correction:** drop the offer once the program is known to work or a later version works; or show its date. **Blocks:** no.
 
 ## Tests on `9b35bd87`
 
