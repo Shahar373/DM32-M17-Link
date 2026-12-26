@@ -113,3 +113,14 @@ def test_update_through_the_web(tmp_path, rf_root):
     finally:
         stop.set()
         t.join()
+
+
+def test_the_web_api_takes_the_saved_program_by_its_name_and_nothing_else_by_a_name():
+    """S8-60: the page asks for the unknown program that was kept."""
+    from pydantic import ValidationError
+
+    from m17link_vgw.api.routers.update import Start
+    assert Start(kind="recover", device_id="d" * 8, sha256="saved", confirm="0" * 8).sha256 == "saved"
+    for bad in ("before", "saved ", "x" * 64, "a" * 64 + "saved"):
+        with pytest.raises(ValidationError):
+            Start(kind="recover", device_id="d" * 8, sha256=bad)

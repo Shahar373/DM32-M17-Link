@@ -52,6 +52,25 @@ sudo install -D -m 0640 -o root -g m17gw /dev/stdin /etc/m17link-updater/token
 
 5. מפעילים: `sudo systemctl enable --now m17link-updater` ואז `sudo systemctl restart m17link-vgw`.
 
+## לפני העדכון הראשון: הגרסה שרצה עכשיו
+
+**חשוב.** לפני העדכון הראשון של מכשיר מוסיפים ומאשרים את החבילה של **הגרסה שרצה בו עכשיו**. בלי זה, אם הגרסה
+החדשה לא תעלה, המחשב לא יוכל להציע את הקודמת בשמה כגרסה מוכרת. אם זו גרסת FP3 המאושרת, מייבאים אותה מהערכה:
+
+```bash
+sudo -u m17gw /opt/m17link-updater/venv/bin/python -m m17link_updater --data /var/lib/m17link-updater --tool /opt/m17link-updater/tool import-fp3 /path/to/kit
+```
+
+(גרסה אחרת: `add` עם קובץ ה־zip שלה.) הפקודה מדפיסה SHA-256. מאשרים אותו למכשיר B, ומקלידים את 8 התווים
+האחרונים כשמתבקשים:
+
+```bash
+sudo -u m17gw /opt/m17link-updater/venv/bin/python -m m17link_updater --data /var/lib/m17link-updater --tool /opt/m17link-updater/tool authorize SHA256 --label B
+```
+
+אם שכחת: התוכנה שהייתה במכשיר נשמרת לפני הכתיבה, ומוצעת לשחזור בשם „התוכנה שהייתה במכשיר לפני העדכון”, עם אזהרה
+שהמחשב לא מכיר אותה.
+
 ## שגרה
 
 מעתיקים חבילה (קובץ zip) אל `/var/lib/m17link-updater/inbox`. בדף העדכון מאשרים את הגרסה, ואז מתחילים.

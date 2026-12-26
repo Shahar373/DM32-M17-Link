@@ -97,9 +97,10 @@ class UpdatePanel(QWidget):
         self.recover = QPushButton("שחזור לגרסה שנבחרה")
         self.previous = QPushButton("שחזור לגרסה האחרונה שעבדה")
         self.before = QPushButton("שחזור למה שהיה לפני הצריבה")
+        self.saved = QPushButton("שחזור לתוכנה שהייתה במכשיר לפני העדכון")
         self.stock = QPushButton("חזרה לקושחת היצרן")
         self.save_data = QPushButton("גיבוי זיכרון הנתונים (ארוך)")
-        for b in (self.identify, self.recover, self.previous, self.before, self.stock, self.save_data):
+        for b in (self.identify, self.recover, self.previous, self.before, self.saved, self.stock, self.save_data):
             row.addWidget(b)
         f.addRow(row)
         root.addStretch(1)
@@ -112,6 +113,7 @@ class UpdatePanel(QWidget):
         self.recover.clicked.connect(lambda: self._start("recover"))
         self.previous.clicked.connect(lambda: self._start("recover", saved=True))
         self.before.clicked.connect(lambda: self._start("recover", saved="before"))
+        self.saved.clicked.connect(lambda: self._start("recover", saved="saved"))
         self.stock.clicked.connect(lambda: self._start("restore_stock"))
         self.identify.clicked.connect(lambda: self._start("identify"))
         self.save_data.clicked.connect(lambda: self._start("config_backup"))
@@ -185,9 +187,11 @@ class UpdatePanel(QWidget):
             b.setEnabled(ready)
         self.previous.setEnabled(bool(ready and d["recovery_confirm"]))
         self.before.setEnabled(bool(ready and d["before_confirm"]))
+        self.saved.setEnabled(bool(ready and d["saved_confirm"]))
         self.stock.setEnabled(bool(ready and d["stock_confirm"]))
         for b in (self.recover, self.previous, self.before, self.stock):
             b.setVisible(v["offer_recovery"])
+        self.saved.setVisible(bool(v["offer_recovery"] and d and d["saved_confirm"]))
 
     def _artifact(self):
         return next((a for a in (self.view or {}).get("artifacts", []) if a["sha256"] == self.target.currentData()), None)
@@ -250,13 +254,17 @@ class UpdatePanel(QWidget):
         if kind == "update":
             name = f"מכשיר {d['label']} · {ltr(d['callsign'])}"
             if not self.confirm_start("התחלת עדכון", f"{name}\nגרסה מותקנת: {ltr(d['current_he'])}\nגרסה חדשה: {ltr(a['name'])}\n"
-                                      f"SHA-256:\n{ltr(sha)}\n\nהמכשיר לא יעבוד בזמן העדכון.", f"עדכן את {name}"):
+                                      f"SHA-256:\n{ltr(sha)}\n\nהמכשיר לא יעבוד בזמן העדכון."
+                                      + (f"\n\n{d['first_update_he']}" if d["first_update_he"] else ""), f"עדכן את {name}"):
                 return
             confirm = a["confirm"]
         elif kind in ("recover", "restore_stock"):
             what = ltr(a["name"]) if sha else "קושחת היצרן" if kind == "restore_stock" else "מה שהיה לפני העדכון"
             digits = d["stock_confirm"] if kind == "restore_stock" else sha[-8:] if sha else None
-            if saved == "before":
+            if saved == "saved":
+                sha, digits = "saved", d["saved_confirm"]
+                what = f"{he.SAVED_PROGRAM}\n{d['saved_warning_he']}"
+            elif saved == "before":
                 sha, digits = "before", d["before_confirm"]
                 what = "מה שהיה לפני הצריבה"
             elif saved:

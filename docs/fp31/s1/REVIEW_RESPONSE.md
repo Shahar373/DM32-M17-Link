@@ -126,3 +126,6 @@ Known limits:
   be written back.
 - **S8-58.** A DONE check answers for the damaged journal file that its recovery covered.
 - **S8-59.** A test each: the lease confirmed after the wait, the backup read back, one radio not answering for another.
+- **S8-60.** The program saved before a write that nobody here knew is offered by its own name only, with a warning and
+  its own confirmation digits; never as "last that worked" or the plain recovery. Before a first update the window and page
+  say to add and approve the running version first, and `gateway/deployment/updater/README_HE.md` has the step.
