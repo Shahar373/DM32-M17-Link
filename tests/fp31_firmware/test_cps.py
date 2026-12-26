@@ -299,6 +299,32 @@ def test_a_renamed_base_record_loses_its_m17_part(radio):
     assert c["mode"] == "dmr" and c["rx_only"] and c["stale_tag"] and radio.get(1)[1][5:7] == [1, 0]
 
 
+def test_a_damaged_tag_is_read_as_the_radio_reads_it(radio):
+    """S8-16. Every length to 17, the low six flag bits, five kinds, right and wrong name check, on every shape of base record. The radio is the judge."""
+    shapes = [(0, 0), (0, 1), (1, 0), (1, 1)]                           # (DMR, receive only)
+    wrong, seen, cut = [], 0, set()
+    for dmr, only in shapes:
+        assert radio.ch(1, "Tagged", dmr=dmr, rx_only=only)
+        base, check = radio.get(1)[1], rc.name_check(b"Tagged")
+        for kind in (0, 1, 5, 6, 0xFF):
+            for flags in range(64):
+                for ok in (True, False):
+                    whole = bytes([kind, 0xFF]) + struct.pack("<H", check ^ (not ok)) + bytes([flags]) + bytes(range(1, 13))
+                    for n in range(1, 18):
+                        assert radio.so.c_kv(0x0400, whole[:n], n)
+                        v, sec = radio.get(1)[1], radio.flash(EE + 0xE000, 0x1000)
+                        image = bytearray(r_image(radio)) if not seen else image
+                        image[0xE000:0xF000] = sec
+                        image[0x3780 + 16:0x3780 + 72] = radio.flash(EE + 0x3780 + 16, 56)
+                        c = rc.decode(bytes(image))["channels"][0]
+                        seen += 1
+                        if (bool(v[5]), v[6]) != (c["rx_only"], c.get("kind", 0)):
+                            wrong.append((dmr, only, kind, flags, ok, n, v[5], c["rx_only"]))
+                        if ok and kind == 6 and flags & 4 and 5 <= n < 9:       # a fallback is announced and cut off: no tag at all
+                            cut.add((v == base, c.get("stale_tag"), c["mode"] == ("dmr" if dmr else "fm")))
+    assert seen == 4 * 5 * 64 * 2 * 17 and cut == {(True, True, True)} and not wrong, (len(wrong), wrong[:5])
+
+
 def test_secrets_are_counted_and_not_shown(radio):
     assert radio.ch(1) and radio.so.c_kv(0x0301, b"SECRETSECRET", 12) and radio.so.c_kv(0x1900, b"\0\1\1\0\0TRAFFICKEY", 15)
     d, _ = radio.read()
