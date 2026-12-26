@@ -688,10 +688,16 @@ class TelegramService:
             except Exception as e:  # noqa: BLE001
                 self.bus.publish("log", {"level": "error", "kind": "telegram", "message": repr(e)})
 
+    def _empty_done_positions(self) -> None:
+        """A position waits on disk only until it was sent, refused or given up (C13 rule 3)."""
+        self.db.execute("UPDATE tg_outbox SET body='' WHERE kind='location' AND body<>'' AND state NOT IN (?,?)",
+                        (QUEUED, SENDING))
+
     async def flush(self, limit: int = 20) -> int:
         now = time.time()
         self.db.execute("UPDATE tg_outbox SET state=?, updated_at=? WHERE state=? AND expires_at < ?",
                         (EXPIRED, now, QUEUED, now))
+        self._empty_done_positions()
         if not self._internet_up():
             return 0
         # the clock was set back past the moment a wait was set: it would last as much longer as the clock moved (S8-53)
@@ -721,6 +727,7 @@ class TelegramService:
                     held.add(r["chat_id"])
                     continue
                 break                    # keep order per outage; try again later
+        self._empty_done_positions()
         return sent
 
     def _withdrawn(self, r: dict) -> bool:
@@ -841,7 +848,7 @@ class TelegramService:
 
     def requeue(self, oid: str) -> bool:
         return bool(self.db.execute("UPDATE tg_outbox SET state=?, next_attempt_at=NULL, attempts=0 WHERE id=? "
-                                    "AND state IN (?,?) AND (expires_at IS NULL OR expires_at >= ?)",
+                                    "AND body<>'' AND state IN (?,?) AND (expires_at IS NULL OR expires_at >= ?)",
                                     (QUEUED, oid, UNCERTAIN, FAILED, time.time())).rowcount)
 
     def expired(self, oid: str) -> bool:

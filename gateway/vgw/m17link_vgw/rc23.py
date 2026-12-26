@@ -143,6 +143,10 @@ class Rc23Receiver:
                   (src, p.vd_id, crc, f.rx_time - vdata.DEDUP_MS / 1000)):
             return self._reject("duplicate", f, f"id {p.vd_id}", kind=p.kind)
         row = self._row(f, src, dst, p, crc)
+        if p.kind in (rc23rx.V1, rc23rx.D1) and not self.gw.may_store_position(src):
+            # that a report came, and everything about it that is not a position, is kept; the bytes hold the position
+            row["fields"] = json.dumps(json.loads(row["fields"]) | {"lat": None, "lon": None}, sort_keys=True)
+            row["raw"] = ""
         with db.lock:
             db.insert("rc23_reports", row)
             rid = db.one("SELECT last_insert_rowid() AS i")["i"]
@@ -252,8 +256,15 @@ class Rc23Receiver:
             self.counters["alert_state_unreadable"] += 1
 
     def _save_alerts(self) -> None:
-        v = json.dumps({"engine": self.alerts.to_state(),
-                        "alerts": [{"kind": a.kind, "station": a.station, "time": a.time, "detail": a.detail}
+        engine = self.alerts.to_state()
+        for sid, latest in engine["latest"].items():
+            if not self.gw.may_store_position(sid):
+                latest.pop("latitude", None)
+                latest.pop("longitude", None)
+        near = self.gw.may_store_position(self.field or None)          # a distance from the gateway is a position
+        v = json.dumps({"engine": engine,
+                        "alerts": [{"kind": a.kind, "station": a.station, "time": a.time,
+                                    "detail": a.detail if near else {k: x for k, x in a.detail.items() if k != "distance_m"}}
                                    for a in self.sink.alerts[-200:]]}, sort_keys=True)
         if v != self._saved:
             self.gw.db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)", (self._META, v))
