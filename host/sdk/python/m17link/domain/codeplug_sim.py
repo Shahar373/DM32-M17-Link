@@ -87,7 +87,7 @@ class Memory:
         r = _name(name) + b"".join(struct.pack("<H", n) for n in numbers[:self.per_zone]).ljust(2 * self.per_zone, b"\0")
         self.image[N.ZONES_AT + slot * size:N.ZONES_AT + (slot + 1) * size] = r
 
-    def contact(self, index: int, name, type_: int, ident: int = 0, address: str = "") -> None:
+    def contact(self, index: int, name, type_: int, ident: int = 0, address: str = "", timeslot: int = 1) -> None:
         at = N.CONTACTS_AT + 24 * (index - 1)
         r = bytearray(b"\xFF" * 24)
         r[:16] = _name(name)
@@ -97,6 +97,8 @@ class Memory:
             r[0x10:0x14], r[0x15:0x17] = a[:4], a[4:]
         elif type_ < 2:
             r[0x10:0x14] = _bcd(ident).to_bytes(4, "big")
+        if type_ <= 2:
+            r[0x17] = 2 if timeslot == 2 else 0
         self.image[at:at + 24] = r
 
     def rx_list(self, index: int, name, contacts: list[int]) -> None:

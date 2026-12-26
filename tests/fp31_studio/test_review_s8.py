@@ -34,14 +34,14 @@ def _with_timeslot(value):
 
 
 def test_the_timeslot_of_a_contact_is_in_the_model():
-    for stored, shown in ((1, 1), (2, 2), (0xFF, None), (0, None)):
+    for stored, shown in ((0, 1), (2, 2)):
         doc, _ = I.convert(_with_timeslot(stored))
         assert doc.codeplug.talkgroups[0]["timeslot"] == shown
         assert doc.codeplug.contacts[0].get("timeslot") == shown
 
 
 def test_a_changed_timeslot_is_listed_by_the_comparison():
-    a, b = _with_timeslot(1), _with_timeslot(2)
+    a, b = _with_timeslot(0), _with_timeslot(2)
     r = P.compare(a, b)
     assert not r["empty"]
     assert [(c["id"], c["fields"]) for c in r["kinds"]["contacts"]["changed"]] == [
@@ -49,7 +49,7 @@ def test_a_changed_timeslot_is_listed_by_the_comparison():
 
 
 def test_any_other_changed_byte_of_a_contact_is_listed_too():
-    a, b = _with_timeslot(3), _with_timeslot(4)
+    a, b = _with_timeslot(0), _with_timeslot(4)          # both slot 1: only an unnamed bit differs
     r = P.compare(a, b)
     assert [c["fields"][0]["field"] for c in r["kinds"]["contacts"]["changed"]] == ["other_bytes", "other_bytes"]
 

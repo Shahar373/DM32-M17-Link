@@ -71,3 +71,14 @@ def test_the_contact_timeslot_is_read_as_the_firmware_wrote_it(tmp_path):
     at = codeplug_native.CONTACTS_AT
     raw = [snap.image[at + 24 * i:at + 24 * i + 24].hex() for i in range(2)]
     assert [t["timeslot"] for t in doc.codeplug.talkgroups] == [1, 2], raw
+    # and for every other stored value: this reader against the firmware's own decoder of the same bytes
+    stored = bytes.fromhex(raw[0])
+    where = radio.flash().find(stored)
+    assert where >= 0
+    table = []
+    for value in (0x00, 0x01, 0x02, 0x03, 0x04, 0x40, 0xFD, 0xFF):
+        radio.poke(where + 0x17, [value])
+        so.c_boot(0)
+        rec = stored[:0x17] + bytes([value])
+        table.append((value, so.s2_contact_ts(1), codeplug_native.contact_timeslot(rec)))
+    assert all(theirs == ours for _, theirs, ours in table), table

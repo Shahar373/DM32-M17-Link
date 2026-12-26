@@ -13,3 +13,9 @@ int s2_set_contact_ts(int i, const char *name, int type, uint32_t id, int ts)
 	c.timeslot = (uint8_t)ts;
 	return codeplug_set_contact((uint16_t)i, &c);
 }
+
+int s2_contact_ts(int i)
+{
+	contact_t c;
+	return codeplug_contact((uint16_t)i, &c) ? (int)c.timeslot : -1;
+}
