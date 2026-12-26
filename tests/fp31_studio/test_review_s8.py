@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: MIT
 """Regression tests for Session 8's CPS findings (docs/fp31/s8 on review/fp31-independent-s8). SYNTHETIC memory."""
+import pytest
+
 from m17link.domain import codeplug_import as I
 from m17link.domain import codeplug_native as N
 from m17link.domain import codeplug_sim as S
 from m17link.domain import codeplug_snapshot as P
+from m17link.domain.adapters import unwritable
+from m17link.domain.model import Document
+from m17link.domain.service import CpsService
 
 
 def _read(memory):
@@ -45,3 +50,49 @@ def test_any_other_changed_byte_of_a_contact_is_listed_too():
 def test_the_frozen_radio_config_is_unchanged_by_this():
     snap = _with_timeslot(2)
     assert snap.config["version"] == 1 and all("timeslot" not in c for c in snap.config["contacts"])
+
+
+# ---- S8-11: a simulated write must not say "done" for what it dropped ------------------------------------------------
+FM = {"name": "One", "mode": "FM", "rx_hz": 145_500_000, "tx_hz": 145_500_000}
+
+
+def _op(s, op, **args):
+    return s.apply("a", s.draft("a")["version"], op, args)
+
+
+def _service(tmp_path):
+    s = CpsService(str(tmp_path), simulated=True)
+    s.read_radio("a", s.draft("a")["version"])         # start from what the radio holds: its active channel stays
+    return s
+
+
+def _write(s):
+    s.save("a", s.draft("a")["version"])
+    p = s.write_preview("a", "op")
+    r = s.write("a", s.draft("a")["version"], device_id=p["device_id"], device_digest=p["device_digest"],
+                token=p["token"] or "none", operator="op")
+    return p, r
+
+
+@pytest.mark.parametrize("ext", [{"dcs_tx": "D023N"}, {"dcs_rx": "D023I"}, {"device_name": "Other"}])
+def test_what_cannot_be_written_is_refused_not_dropped(tmp_path, ext):
+    s = _service(tmp_path)
+    _op(s, "add_channel", channel=FM, ext=ext)
+    held = s.adapters["a"].read()[0].codeplug.digest()
+    p, r = _write(s)
+    assert p["token"] is None and "unwritable_setting" in [i["code"] for i in p["issues"]]
+    assert r["outcome"] == "not_started" and r["code"] == "unwritable_setting"
+    assert s.adapters["a"].read()[0].codeplug.digest() == held
+
+
+def test_what_stays_on_the_computer_by_design_is_still_written(tmp_path):
+    s = _service(tmp_path)
+    _op(s, "add_channel", channel=FM, ext={"alias": "ממסר", "note": "n", "power_level": "2"})
+    p, r = _write(s)
+    assert r["outcome"] == "done" and p["local_only"]["alias"] == 1 and p["local_only"]["power_level"] == 1
+
+
+def test_an_empty_stored_name_and_a_raw_power_byte_would_be_lost_too():
+    doc = Document.from_codeplug_dict({"schema": "m17link-cps", "version": 2, "channels": [dict(FM)]})
+    doc.channel_ext["One"] = {"device_name": "", "native_power": "200"}
+    assert sorted(k for _, k in unwritable(doc)) == ["device_name", "native_power"]

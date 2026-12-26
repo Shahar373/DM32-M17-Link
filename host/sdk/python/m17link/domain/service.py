@@ -426,6 +426,8 @@ class CpsService:
         if info.zone_channels_max == L.LEGACY_ZONE_CHANNELS:
             limits = limits.legacy_zones()
         problems = errors(validate(doc, capabilities=info.capabilities, limits=limits))
+        problems += [cps._issue("error", f"channel '{n}'", "unwritable_setting", f"{k} cannot be written to the radio",
+                                "channel", n, field=k) for n, k in A.unwritable(doc)]
         return {"device_id": info.device_id, "device_digest": digest, "simulated": info.simulated,
                 "diff": diff(current, Document(doc.codeplug)), "local_only": local_only(doc), "issues": [issue_dict(i) for i in problems],
                 "token": None if problems else A.approval_token(doc, operator, info.device_id, digest)}

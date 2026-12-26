@@ -146,6 +146,19 @@ class SimulatedRadio:
         self._save(s)
 
 
+# per-channel settings that are the radio's own, which the write path cannot put there (S8-11)
+UNWRITABLE_KEYS = ("dcs_tx", "dcs_rx", "native_power")
+
+
+def unwritable(doc: Document) -> list[tuple[str, str]]:
+    """(channel, setting) for everything a write would drop without saying so. Aliases, notes, power levels, profiles
+    and scan lists are not here: the preview lists them as staying on the computer. A writer for a real radio must
+    write the power level or refuse it (Session 8, condition 12); there is no such writer."""
+    out = [(n, k) for n, e in doc.channel_ext.items() for k in UNWRITABLE_KEYS if e.get(k)]
+    return out + [(n, "device_name") for n, e in doc.channel_ext.items()
+                  if e.get("device_name") is not None and e["device_name"] != n]
+
+
 def approval_token(doc: Document, operator: str, device_id: str, device_digest: str) -> str:
     """Bound to the operator, the radio, what the radio held when shown, and exactly what would be written."""
     return hashlib.sha256(f"{cps.approval_token(doc.codeplug, operator)}:{device_id}:{device_digest}".encode()).hexdigest()
@@ -171,6 +184,8 @@ def write_configuration(adapter, doc: Document, *, device_id: str, device_digest
             return stop("lease_required")
         if errors(validate(doc, capabilities=info.capabilities)):
             return stop("invalid_configuration")
+        if unwritable(doc):
+            return stop("unwritable_setting")
         if token != approval_token(doc, operator, device_id, device_digest):
             return stop("approval_required")
         current, active = adapter.read()
@@ -193,6 +208,6 @@ def write_configuration(adapter, doc: Document, *, device_id: str, device_digest
         back, _ = adapter.read()
     except (AdapterError, OSError):
         return stop("device_unreachable", "unknown")
-    if back.codeplug.digest() != doc.codeplug.digest():
+    if back.codeplug.digest() != doc.codeplug.digest() or unwritable(back) != unwritable(doc):
         return stop("readback_mismatch", "failed")
     return {**result, "outcome": "done"}
