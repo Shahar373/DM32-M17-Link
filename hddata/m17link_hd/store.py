@@ -5,7 +5,9 @@ Rules:
   * an outgoing transfer is written before its burst leaves;
   * a received object, the note that it is finished and the end of its partial are ONE transaction, and only then is COMPLETE reported;
   * times that decide something are the station's uptime, summed over restarts. It never runs ahead of real time, so a receiver claims less
-    memory than it has, never more. Wall-clock times are for display."""
+    memory than it has, never more. Wall-clock times are for display;
+  * ``keep_positions`` false (fp31.location-policy, storing off): no coordinate is written. Positions, sent or received, are in memory only and gone
+    after a restart; the note that one was here stays."""
 from __future__ import annotations
 
 import hashlib
@@ -30,12 +32,16 @@ KEEP_OUTGOING, KEEP_INBOX = 500, 1000
 QUEUED, HELD = "QUEUED", "HELD"                          # before the first burst; HELD: found after a restart, the operator must release it
 
 
+SMALL = 200                                              # bytes; no position is larger. What an unfinished one is, nobody knows yet
+
+
 class StoreError(RuntimeError):
     pass
 
 
 class Store:
-    def __init__(self, path=":memory:", wall=lambda: 0.0):
+    def __init__(self, path=":memory:", wall=lambda: 0.0, keep_positions=lambda: True):
+        self.keep_positions, self._held = keep_positions, {}      # inbox id -> a received position that is not on disk
         self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
         self.wall = wall
         v = self.db.execute("PRAGMA user_version").fetchone()[0]
@@ -75,8 +81,9 @@ class Store:
     def add_outgoing(self, peer, obj: objects.Object, mcs, session) -> int:
         with self._tx():
             now = self.wall()
+            data = b"" if obj.kind == objects.POSITION and not self.keep_positions() else obj.pack()
             i = self.db.execute("INSERT INTO outgoing(object_id,peer,kind,data,mcs,session,state,created,updated) VALUES(?,?,?,?,?,?,?,?,?)",
-                                (obj.object_id, peer, obj.kind, obj.pack(), mcs, session, QUEUED, now, now)).lastrowid
+                                (obj.object_id, peer, obj.kind, data, mcs, session, QUEUED, now, now)).lastrowid
             self.db.execute("DELETE FROM outgoing WHERE id<=? AND state IN ('DELIVERED','REJECTED','CANCELLED','INTERRUPTED','UNKNOWN')", (i - KEEP_OUTGOING,))
         return i
 
@@ -104,6 +111,8 @@ class Store:
                 p.held += len(d)
 
     def partial_add(self, p: arq.Partial, block, new: dict):
+        if p.size <= SMALL and not self.keep_positions():
+            return
         with self._tx():
             self.db.execute("INSERT INTO partial VALUES(?,?,?,?,?,?) ON CONFLICT DO UPDATE SET t=excluded.t", (*p.key, p.size, p.mcs, p.t))
             self.db.executemany("INSERT OR IGNORE INTO partial_frame VALUES(?,?,?,?,?,?)", [(*p.key, block, i, d) for i, d in new.items()])
@@ -121,29 +130,35 @@ class Store:
         with self._tx():
             digest = hashlib.sha256(data).digest()
             old = self.db.execute("SELECT id FROM inbox WHERE src=? AND object_id=? AND digest=?", (key[0], obj.object_id, digest)).fetchone()
+            hold = obj.kind == objects.POSITION and not self.keep_positions()
             if old:
                 self.db.execute("UPDATE inbox SET copies=copies+1 WHERE id=?", old)
                 i = None
             else:
                 i = self.db.execute("INSERT INTO inbox(src,object_id,digest,kind,data,received) VALUES(?,?,?,?,?,?)",
-                                    (key[0], obj.object_id, digest, obj.kind, data, self.wall())).lastrowid
+                                    (key[0], obj.object_id, digest, obj.kind, None if hold else data, self.wall())).lastrowid
             self.db.execute("INSERT OR REPLACE INTO done VALUES(?,?,?,?)", (*key, self.up))
             extra = self.db.execute("SELECT src,session,crc,t FROM done ORDER BY t DESC, rowid DESC LIMIT -1 OFFSET ?", (self._limits.remember,)).fetchall()
             if extra:
                 self.db.executemany("DELETE FROM done WHERE src=? AND session=? AND crc=?", [r[:3] for r in extra])
                 self._set("memory_from", max(self._meta("memory_from", 0.0), max(r[3] for r in extra)))
             self._forget_partial(key)
+        if hold and i is not None:
+            self._held[i] = data
         return i
 
     def inbox_full(self):
-        return self.db.execute("SELECT COUNT(*) FROM inbox WHERE data IS NOT NULL").fetchone()[0] >= KEEP_INBOX
+        return self.db.execute("SELECT COUNT(*) FROM inbox WHERE data IS NOT NULL").fetchone()[0] + len(self._held) >= KEEP_INBOX
 
     def inbox(self):
-        return [{"id": r[0], "src": r[1], "object_id": r[2], "kind": r[3], "data": r[4], "received": r[5], "copies": r[6]}
-                for r in self.db.execute("SELECT id,src,object_id,kind,data,received,copies FROM inbox WHERE data IS NOT NULL ORDER BY id")]
+        return [{"id": r[0], "src": r[1], "object_id": r[2], "kind": r[3], "data": self._held.get(r[0], r[4]), "received": r[5], "copies": r[6]}
+                for r in self.db.execute("SELECT id,src,object_id,kind,data,received,copies FROM inbox ORDER BY id")
+                if r[4] is not None or r[0] in self._held]
 
     def inbox_delete(self, i) -> bool:
         """The content goes; the note that this object was here stays, so a repeat is not shown as new."""
+        if self._held.pop(i, None) is not None:
+            return True
         with self._tx():
             return self.db.execute("UPDATE inbox SET data=NULL WHERE id=? AND data IS NOT NULL", (i,)).rowcount == 1
 

@@ -101,6 +101,8 @@ class Station:
 
     def _restore(self):
         for r in self.store.outgoing():
+            if not r["data"]:                       # a position that was not kept: nothing to send it from
+                continue
             j = Job(r["id"], r["peer"], objects.unpack(r["data"]), r["data"], r["mcs"], r["session"], r["state"], air_s=r["air_s"], created=r["created"],
                     updated=r["updated"])
             if r["sender"]:

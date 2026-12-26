@@ -15,10 +15,13 @@ Corrections only. A line that is not here needs the coordinator.
 | 4 | G-16: the lab's screen check without S5's results; then S7 adds it to CI | S6, S7 | 3 | the same |
 | 5 | S6-13: one sentence in the RF lab's help | S6 | – | the same |
 | 6 | Findings of Session 8, except those of D-1 and of staging | by finding | – | 47 received; table below |
-| 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** Session 8: conditional go for the design, no go for a build before its ten conditions. If it comes, S7 proposes a candidate of its own for it |
+| 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** Session 8: conditional go for the design, no go for a build before its ten conditions. The coordinator, 2026-12-26: a separate, later candidate, after the review's conditions |
 | 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-01, 03, 10 (without the digest), 11, 14, 15, 16 (in part), 20, 21, 23, 24, 30 to 36, 38, 40 and 53 to 56 | S7, S4, S1, S3, S2 | – | merged |
+| 9 | **S8-22**, the coordinator's decision of 2026-12-26: four location switches ([LOCATION_POLICY](LOCATION_POLICY.md)) | S7, S4, S6 | contract C13 (on the branch) | started. Changes behaviour: storing positions needs an opt-in |
 
 **Not in:** writing the codeplug, a staging area, the gate in a production image ([CPS_WRITE_STATUS](CPS_WRITE_STATUS.md)), S5's research, remote configuration, new screens, other features, a change of the RadioFoundry pin.
+
+**Order of proof** (coordinator, 2026-12-26): all suites, CI and the short campaigns on the frozen commit first; only when they pass, a new endurance run of two hours on that same commit, with the location switches on and off in it. A run that is interrupted or starts before is kept apart and does not count.
 
 **Known and staying; Session 8 repeated the figures and did not ask for a change:** local PTT is not immediate during a computer's transmission, 0.9 to 1.1 s in simulation, and the key may have to be pressed again ([PTT_TIMING](PTT_TIMING.md)); S3-7, the held key; S4-15; S4-11; G-5d.
 
@@ -44,7 +47,7 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-13](s8/FINDINGS.md#s8-13) | P2 | Staging: a commit record that could not be erased is applied again later | S3 | – | recorded as G-7; writing stays disabled |
 | [S8-14](s8/FINDINGS.md#s8-14) | P2 | A backup without its secrets can be written back as if whole | S2 | – | **closed** by S2's tests: `af2a625c`; documents S3 `3f7bdc34` |
 | [S8-21](s8/FINDINGS.md#s8-21) | P2 | Consent taken back does not stop what waits for Telegram | S4 | yes | **closed** by S7's run of Session 8's script: S4 `4d39aab6`, [before/after](evidence/s8-findings/S4-batch/README.md) |
-| [S8-22](s8/FINDINGS.md#s8-22) | P2 | The location switch says "store and share" but storing and exporting ignore it | S4 (decision: owner) | – | **waits for the coordinator:** what does the switch mean? |
+| [S8-22](s8/FINDINGS.md#s8-22) | P2 | The location switch says "store and share" but storing and exporting ignore it | S4, S6, S7 | – | decided: four switches ([LOCATION_POLICY](LOCATION_POLICY.md)); being built, row 9 |
 | [S8-23](s8/FINDINGS.md#s8-23) | P2 | An answer from Telegram that is not JSON leaves rows stuck | S4 | yes | **closed**: S4 `024ddf3b` (S7-5) |
 | [S8-25](s8/FINDINGS.md#s8-25) | P2 | The "95 %" interval of voice delivery covers 70 to 87 % when losses come in bursts (S6-8) | S6 | – | waits for S6's user |
 | [S8-26](s8/FINDINGS.md#s8-26) | P2 | A call heard by the radio and by the SDR counts twice as delivery | S6 | – | waits for S6's user |

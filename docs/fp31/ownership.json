@@ -76,6 +76,7 @@
    "owner": "S6",
    "glob": "docs/fp31/s6/**"
   },
+  {"owner": "S7", "glob": "host/sdk/python/m17link/location_policy.py"},
   {
    "owner": "S5",
    "glob": "research/fp31-adaptive-link/**"
