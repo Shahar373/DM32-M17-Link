@@ -68,7 +68,10 @@ await run('desktop', { width: 1100, height: 900 }, async (page) => {
   await rep.screenshot({ path: `${OUT}/8-report-print.png`, fullPage: true });
   await rep.close();
   await tab(page, 5);
-  await page.waitForSelector('[data-testid=research]');
+  // S5's results are optional: with none installed the tab says so, and the run goes on
+  await page.waitForSelector('[data-testid=research], [data-testid=research-none]');
+  const none = page.getByTestId('research-none');
+  if (await none.count() && !/[א-ת]/.test(await none.innerText())) problems.push('research: no Hebrew unavailable text');
   await shot(page, '9-research');
   await tab(page, 6);
   await page.waitForSelector('canvas');

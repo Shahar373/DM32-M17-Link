@@ -3,6 +3,7 @@
 refuses is never drawn or exported with coordinates."""
 from __future__ import annotations
 
+import csv
 import math
 import re
 import time
@@ -379,8 +380,9 @@ class LabService:
         try:
             commit = source.read_text().strip()[:40] if source.is_file() else None
             return {"available": True, **s5import.load(d, commit=commit)}
-        except (OSError, ValueError, UnicodeDecodeError) as e:
-            raise LabError("bad_research", str(e)[:200]) from None
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, csv.Error) as e:
+            what = str(e)[:150] if isinstance(e, ValueError) else type(e).__name__
+            raise LabError("bad_research", f"קובצי המחקר אינם תקינים ולא נטענו ({what})") from None
 
     # ---- export ---------------------------------------------------------------------------------------------------
     def export_preview(self, exp_id: str, include_positions: bool, since=None, until=None) -> dict:
