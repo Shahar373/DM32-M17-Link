@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Regression tests for Session 8's CPS findings (docs/fp31/s8 on review/fp31-independent-s8). SYNTHETIC memory."""
+import hashlib
+
 import pytest
 
 from m17link.domain import codeplug_import as I
@@ -113,3 +115,50 @@ def test_a_configuration_that_held_no_secret_is_whole():
     snap = _read(m.bytes())
     got = I.serialize(snap, I.convert(snap)[0])
     assert isinstance(got, I.WholeImage) and got.complete and got.blocks == snap.blocks
+
+
+# ---- S8-15: one approval, one write ----------------------------------------------------------------------------------
+def _approved(s):
+    _op(s, "add_channel", channel=FM)
+    s.save("a", s.draft("a")["version"])
+    return s.write_preview("a", "op")
+
+
+def _send(s, p, token=None, operator="op"):
+    return s.write("a", s.draft("a")["version"], device_id=p["device_id"], device_digest=p["device_digest"],
+                   token=token or p["token"], operator=operator)
+
+
+def test_a_token_cannot_be_computed(tmp_path):
+    s = _service(tmp_path)
+    p = _approved(s)
+    doc = s.store.head("a")
+    cp = Document.from_dict(doc).codeplug
+    forged = hashlib.sha256((hashlib.sha256(f"approve-write:op:{cp.digest()}".encode()).hexdigest()
+                             + f":{p['device_id']}:{p['device_digest']}").encode()).hexdigest()
+    assert _send(s, p, token=forged)["code"] == "approval_required" and forged != p["token"]
+    assert s.write_preview("a", "op")["token"] != p["token"]
+
+
+def test_an_approval_is_used_once_even_after_the_radio_is_put_back(tmp_path):
+    s = _service(tmp_path)
+    p = _approved(s)
+    radio = s.adapters["a"]
+    before, _ = radio.read()
+    assert _send(s, p)["outcome"] == "done"
+    radio.write(before)                                  # the owner puts the old configuration back
+    assert _send(s, p)["code"] == "approval_required"
+
+
+def test_an_approval_expires_and_belongs_to_one_operator_and_one_content(tmp_path):
+    now = [100.0]
+    s = _service(tmp_path)
+    s.approvals.clock = lambda: now[0]
+    p = _approved(s)
+    now[0] += 301
+    assert _send(s, p)["code"] == "approval_required"
+    p = s.write_preview("a", "op")
+    assert _send(s, p, operator="other")["code"] == "approval_required"
+    p = s.write_preview("a", "op")
+    _op(s, "add_channel", channel={**FM, "name": "Two"}, ext={"note": "added after the approval"})
+    assert _send(s, p)["code"] == "approval_required"

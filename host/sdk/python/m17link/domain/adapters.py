@@ -9,6 +9,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
+import time
 import uuid
 from dataclasses import dataclass, field
 
@@ -159,13 +161,36 @@ def unwritable(doc: Document) -> list[tuple[str, str]]:
                   if e.get("device_name") is not None and e["device_name"] != n]
 
 
-def approval_token(doc: Document, operator: str, device_id: str, device_digest: str) -> str:
-    """Bound to the operator, the radio, what the radio held when shown, and exactly what would be written."""
-    return hashlib.sha256(f"{cps.approval_token(doc.codeplug, operator)}:{device_id}:{device_digest}".encode()).hexdigest()
+APPROVAL_S = 300                                            # how long an approval may wait
+
+
+class Approvals:
+    """Write approvals (S8-15): random, used once, expiring, and bound to the operator, the radio, what it held when
+    shown and the whole document. They live in memory only: a restart forgets them."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock, self._live = clock, {}
+
+    @staticmethod
+    def _bound(doc: Document, operator: str, device_id: str, device_digest: str) -> tuple:
+        content = json.dumps(doc.to_dict(), sort_keys=True, ensure_ascii=False)
+        return operator, device_id, device_digest, hashlib.sha256(content.encode()).hexdigest()
+
+    def issue(self, doc: Document, operator: str, device_id: str, device_digest: str) -> str:
+        now = self.clock()
+        self._live = {k: v for k, v in self._live.items() if v[1] > now}
+        token = secrets.token_hex(32)
+        self._live[token] = (self._bound(doc, operator, device_id, device_digest), now + APPROVAL_S)
+        return token
+
+    def take(self, token: str, doc: Document, operator: str, device_id: str, device_digest: str) -> bool:
+        """True once. Whatever the answer, this token is spent."""
+        bound, until = self._live.pop(token, (None, 0))
+        return self.clock() < until and bound == self._bound(doc, operator, device_id, device_digest)
 
 
 def write_configuration(adapter, doc: Document, *, device_id: str, device_digest: str, token: str, operator: str,
-                        lease, store, target: str) -> dict:
+                        approvals: Approvals, lease, store, target: str) -> dict:
     """{outcome: not_started | done | failed | unknown, code, backup_id}. Never retried here (contract rule 4)."""
     result = {"outcome": "not_started", "code": None, "backup_id": None}
 
@@ -186,13 +211,13 @@ def write_configuration(adapter, doc: Document, *, device_id: str, device_digest
             return stop("invalid_configuration")
         if unwritable(doc):
             return stop("unwritable_setting")
-        if token != approval_token(doc, operator, device_id, device_digest):
-            return stop("approval_required")
         current, active = adapter.read()
         if current.codeplug.digest() != device_digest:
             return stop("conflict")
         if active and not doc.channel(active):
             return stop("active_channel")
+        if not approvals.take(token, doc, operator, device_id, device_digest):
+            return stop("approval_required")
         result["backup_id"] = store.backup(target, current, note="before write")["id"]
         if adapter.info().device_id != device_id:
             return stop("device_mismatch")

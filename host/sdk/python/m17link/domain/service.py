@@ -87,6 +87,7 @@ class CpsService:
         self.root, self.simulated, self.limits = root, simulated, limits
         self.store = RevisionStore(root)
         self._mutex = threading.RLock()
+        self.approvals = A.Approvals()
         if adapters is None:
             adapters = {t: (A.SimulatedRadio(os.path.join(root, "simulated", f"{t}.json"), callsign=v["callsign"])
                             if simulated else A.DM32Adapter()) for t, v in TARGETS.items()}
@@ -430,7 +431,7 @@ class CpsService:
                                 "channel", n, field=k) for n, k in A.unwritable(doc)]
         return {"device_id": info.device_id, "device_digest": digest, "simulated": info.simulated,
                 "diff": diff(current, Document(doc.codeplug)), "local_only": local_only(doc), "issues": [issue_dict(i) for i in problems],
-                "token": None if problems else A.approval_token(doc, operator, info.device_id, digest)}
+                "token": None if problems else self.approvals.issue(doc, operator, info.device_id, digest)}
 
     @locked
     def write(self, t: str, version: int, *, device_id: str, device_digest: str, token: str, operator: str) -> dict:
@@ -440,7 +441,7 @@ class CpsService:
             with self._lease(t) as lease:
                 result = A.write_configuration(self.adapters[t], d["session"].doc, device_id=device_id,
                                                device_digest=device_digest, token=token, operator=operator,
-                                               lease=lease, store=self.store, target=t)
+                                               approvals=self.approvals, lease=lease, store=self.store, target=t)
         except LeaseError as e:
             result = {"outcome": "not_started", "code": e.code, "backup_id": None}
         return result

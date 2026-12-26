@@ -18,7 +18,7 @@ reported as a hardware success.
 | 4 | compare | host | – |
 | 5 | preview | host; lists what stays on the computer | validation errors |
 | 6 | backup | the read of step 3, stored and verified on the host | backup does not read back |
-| 7 | write | a firmware write API that validates and commits as a unit (exists, but the radio does not gate it; a gate is proposed by S3 and undecided) | binding not `verified`; device digest changed; no approval token |
+| 7 | write | a firmware write API that validates and commits as a unit (exists, but the radio does not gate it; a gate is proposed by S3 and undecided) | binding not `verified`; device digest changed; no approval (random, single use, 5 minutes, bound to the whole document: S8-15) |
 | 8 | readback | step 3 again | differs: `failed` |
 | 9 | after_reboot | a restart and step 3 again | not available until the firmware supports it |
 
