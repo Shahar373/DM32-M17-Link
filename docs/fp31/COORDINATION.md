@@ -13,7 +13,7 @@ The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 ha
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | S8-46 (tests), S1-15 (P3). S8-40 to 45, 47 to 52, 57 closed | S8-10 (the digest, with format 2), S8-16 (a note about the DTMF codes) | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-22 waits for the coordinator | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
+| Open findings | **S8-44 (P2, open again)**, S8-58, S8-59 (P3); S8-37 needs a real installation. S8-40 to 43, 45 to 52, 57, S1-15 closed | S8-10 (the digest, with format 2), S8-16 (a note about the DTMF codes) | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-22 waits for the coordinator | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
