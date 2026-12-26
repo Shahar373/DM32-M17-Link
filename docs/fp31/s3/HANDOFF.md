@@ -81,6 +81,18 @@ The coordinator's approval for both came through S7. Details, the condition tabl
 - **Open decision:** between a new attach and the operator's yes nobody answers. The computer owns the receipts and may not send. Letting the radio
   answer until the computer is allowed to send would close it. That changes FP3's rule for the program, so it waits for S7 and S2.
 
+## After the independent review (Session 8)
+
+| Finding | Result |
+|---|---|
+| S8-01 | A computer's call that ends because its data stopped now ends the attach and the permission, as a local PTT does. HD LIVE and the M17 stream. No faster PTT ([ROLE](ROLE.md)) |
+| S8-03 | A test that an attach drops an older permission, with Gateway chosen by hand |
+| S8-09 | Not closed in the firmware. A program that is quiet and one that starts with exactly the next number look the same; to refuse the number after 4 s of silence would also take the permission from every honest program that pauses. [HOST_CONTRACT](../../fp3/HOST_CONTRACT.md) now gives the true times, a test holds them. TX_DISARM on opening closes it |
+| S8-05 | Note only: ST-02's ranges can be derived for `m17link-engineering` from its ELF symbols `__codec_tab_hi`, `__modem_bss_lo`, `__modem_bss_end` and `__modem_bss_hi`. They are the same as in FP3 Full, and so is the sector buffer. The image has debug memory writes and the HD self-test. ST-02 would also need this image's size and hash, and a new review |
+
+Cost (BUILD): Dedicated 689,036 / 170,736 (+96 / 0), Engineering 714,072 / 172,232 (+96 / +8), gate prototype 691,604 / 170,768 (+96 / 0) bytes of flash / RAM. No stack
+margin changed. The other 39 images keep their bytes.
+
 ## Done
 
 | What | Evidence | Document |
