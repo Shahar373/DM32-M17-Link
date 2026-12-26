@@ -1,0 +1,6 @@
+import re, pathlib
+src = open("mutate.py", encoding="utf-8").read(); ns = {}
+exec(src[:src.index("FAST =")], ns)
+for k in "M2 M3 M6 M9 M13 M14 M15 M16 M17 M20 M22".split():
+    n = next(x for x in ns["M"] if x.split()[0] == k); f, a, b = ns["M"][n]; p = ns["R"]/f; s = p.read_text(encoding="utf-8"); assert s.count(a) == 1, n; p.write_text(s.replace(a, b), encoding="utf-8")
+print("applied 11")

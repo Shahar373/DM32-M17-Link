@@ -1,0 +1,45 @@
+import subprocess, sys, os, time, pathlib, re
+R = pathlib.Path("mut/updater/m17link_updater")
+M = {
+"M1 read-back: application bytes not compared": ("engine.py", "if back[a:b] != expected_app:", "if False:"),
+"M2 read-back: bootloader not compared": ("engine.py", "if layout.sector_crcs(back[:a]) != before[:layout.BOOT_SECTORS]:", "if False:"),
+"M3 read-back: codec slot not compared": ("engine.py", "if b < layout.PROGMEM and layout.sector_crcs(back[b:]) != before[b // layout.SECTOR:]:", "if False:"),
+"M4 identity unknown counts as DONE": ("facts.py", 'return "UNKNOWN", NEXT_CHECK, False, ERRORS["UNKNOWN", "identity"]', 'return "DONE", NEXT_NONE, True, None'),
+"M5 WRITING journalled after the write": ("engine.py", '        self._state(job, "WRITING")\n        written, kept = session.write_app(image, self._progress(job, "write"))\n', '        written, kept = session.write_app(image, self._progress(job, "write"))\n        self._state(job, "WRITING")\n'),
+"M6 journal without fsync": ("journal.py", "            os.fsync(f.fileno())\n", ""),
+"M7 interrupted recover does not block": ("journal.py", 'if s.get("kind") not in ("identify", "config_backup")', 'if s.get("kind") not in ("identify", "config_backup", "recover", "restore_stock")'),
+"M8 loss in the first sector = not started": ("tool.py", "if not self.sectors_written: ", "if self.sectors_written <= 1: "),
+"M9 recover without the codec check": ("engine.py", "        session.check_image_board(image)\n        self._codec(session, record, crcs)\n", "        session.check_image_board(image)\n"),
+"M10 lease not confirmed before the first byte": ("engine.py", "        job.lease.confirm()                 # again", "        pass                 # again"),
+"M11 crash in VERIFYING = not touched": ("engine.py", 'maybe_written = s.get("touched")', 'maybe_written = s.get("touched") and s["state"] != "VERIFYING"'),
+"M12 installed data format not compared": ("engine.py", 'if current and current["data_format"] != man["compatible"]["data_format"]:', "if False:"),
+"M13 saved image not hashed when read": ("library.py", "if layout.sha256(data) != sha:", "if False:"),
+"M14 post-check does not disarm TX": ("postcheck.py", "        client.disarm_tx()\n", ""),
+"M15 check allowed on unverified flash": ("engine.py", 'if job.facts["flash"] != "verified":\n                raise', 'if False:\n                raise'),
+"M16 stock image not hashed": ("engine.py", 'if layout.sha256(data) != record["stock_app_sha256"]:', "if False:"),
+"M17 gateway resumed after identify over an unresolved radio": ("engine.py", "resume = end is not None and not self.journal.unresolved(job.device_id)", "resume = end is not None"),
+"M18 verify only what was sent (flash fact set before the read-back)": ("engine.py", '        self._state(job, "VERIFYING", "read_back")\n', '        job.facts["flash"] = "verified"\n        self._state(job, "VERIFYING", "read_back")\n'),
+"M19 bootloader not compared with the record": ("engine.py", 'if crcs[:layout.BOOT_SECTORS] != record["bootloader_crcs"]:', "if False:"),
+"M20 recover ignores the approval": ("engine.py", "if not self.store.authorized(job.sha, job.device_id):", 'if job.kind == "update" and not self.store.authorized(job.sha, job.device_id):'),
+"M21 current application read but not saved": ("library.py", "        layout.write_atomic(p, data)\n    return sha", "        pass\n    return sha"),
+"M22 atomic write without rename": ("layout.py", '    tmp = f"{path}.{os.getpid()}.tmp"\n', '    tmp = path\n'),
+}
+FAST = [f"mut/tests/fp31_updater/{f}.py" for f in ("test_engine","test_faults","test_outcomes","test_answers","test_controller")]
+SLOW = ["mut/tests/fp31_updater/test_lease.py","mut/tests/fp31_updater/test_lock_folders.py","mut/tests/fp31_updater/test_s4_integration.py","mut/tests/fp31_updater/test_releases.py","mut/tests/fp31_updater/test_web.py"]
+SCEN = ["mut/tests/fp31_integration/test_updater_scenarios.py"]
+def t(paths):
+    env = dict(os.environ, FP31_EXPECT="lease,phase10,diagnostics,cps,studio,updater")
+    r = subprocess.run([sys.executable,"-B","-m","pytest","-q","-x","-p","no:cacheprovider","--timeout","200",*paths],capture_output=True,text=True,env=env)
+    f = re.findall(r"^FAILED (\S+)", r.stdout, re.M); return r.returncode, (f[0].split("/")[-1] if f else r.stdout.strip().splitlines()[-1])
+want = sys.argv[1:] 
+for name,(f,a,b) in M.items():
+    if want and name.split()[0] not in want: continue
+    p = R/f; src = p.read_text(encoding="utf-8")
+    if src.count(a) != 1: print(name,"PATTERN",src.count(a)); continue
+    p.write_text(src.replace(a,b),encoding="utf-8")
+    try:
+        t0=time.time(); rc,why = t(FAST)
+        if rc==0: rc,why = t(SLOW); 
+        pass
+        print(("KILLED  " if rc==1 else "SURVIVED" if rc==0 else f"rc{rc}"),name,"<-",why,f"{time.time()-t0:.0f}s",flush=True)
+    finally: p.write_text(src,encoding="utf-8")

@@ -1,0 +1,13 @@
+"""as n1b, but the second computer's write is interrupted too: what does its plain recovery write?"""
+from common import *
+import shutil
+w = W(); dev = w.record["device_id"]; pi = T()/"pi"; shutil.copytree(w.data, pi)
+w.radio.fault = (WRITE, 2, "power"); w.run(); half = layout.sha256(bytes(w.app_region()))
+w.data = pi
+from m17link_updater import store, device
+w.store, w.registry, w.journal = store.Store(pi), device.Registry(pi), journal.Journal(pi); w.engine = w.new_engine(); c = ctl(w)
+w.radio.fault = (WRITE, 2, "power"); c.start("update", dev, w.sha1, w.sha1[-8:]); s = finish(c); w.radio.fault = None
+print("Pi:", s["job"]["state"], s["job"]["recovery"]); r = w.registry.get(dev); ri = library.recovery_image(r)
+print("plain recovery offers the PC's half-written program:", ri == half, "| digits on the screen:", s["device"]["recovery_confirm"], half[-8:])
+try: c.start("recover", dev, None, ri[-8:]); s = finish(c); print("recover:", s["job"]["state"], s["job"]["error_code"], "| radio holds it:", layout.sha256(bytes(w.app_region())) == half)
+except Exception as e: print("refused:", e)

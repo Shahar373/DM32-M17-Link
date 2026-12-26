@@ -1,0 +1,19 @@
+"""The eleven of S8-46, and the three of S8-59, one at a time, on a throw-away checkout."""
+import re, subprocess, sys, pathlib
+R = pathlib.Path("updater/m17link_updater"); W = sys.argv[1]
+s = open(W + "/r-updater/mutate.py", encoding="utf-8").read(); ns = {}; exec(s[:s.index("FAST =")], ns); M = ns["M"]
+M["M17 gateway resumed after identify over an unresolved radio"] = ("engine.py", 'resume = end is not None and job.state != "UNKNOWN" and not self.journal.unresolved(job.device_id)', 'resume = end is not None and job.state != "UNKNOWN"')
+M["M21 current application read but not saved"] = ("library.py", "        layout.write_atomic(p, data)\n        if _digest(p) != sha:\n            raise UpdateError(\"integrity_mismatch\", \"the saved application image does not read back\")\n", "        pass\n")
+t = open(W + "/r-s1/mut_s1.py", encoding="utf-8").read(); n2 = {}; exec("X = [" + t.split("X = [", 1)[1].split("\n]\n")[0] + "\n]", n2)
+L = [("control", ("engine.py", "import contextlib", "import contextlib"))] + [(k, v) for k, v in M.items() if k.split()[0] in "M2 M3 M6 M9 M13 M14 M15 M16 M17 M20 M21 M22".split()] + [(x[0], x[1:]) for x in n2["X"] if x[0][0] in "DHO"]
+T = sys.argv[2:]
+for name, (f, a, b) in L:
+    p = R/f; src = p.read_text(encoding="utf-8")
+    if src.count(a) != 1: print("PATTERN", src.count(a), name, flush=True); continue
+    p.write_text(src.replace(a, b), encoding="utf-8")
+    try:
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *T], capture_output=True, text=True, timeout=120)
+        hit = re.findall(r"^(?:FAILED|ERROR) (\S+)(.*)", r.stdout, re.M)
+        print("SURVIVED" if r.returncode == 0 else "caught  ", name, "|", (hit[0][0].split("/")[-1] + hit[0][1][:90]) if hit else r.stdout.strip().splitlines()[-1], flush=True)
+    except subprocess.TimeoutExpired: print("HANG", name, flush=True)
+    finally: p.write_text(src, encoding="utf-8")

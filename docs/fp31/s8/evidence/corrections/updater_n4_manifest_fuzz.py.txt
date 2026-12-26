@@ -1,0 +1,27 @@
+"""every manifest field, also nested, replaced by junk or removed: add() refuses it as UpdateError, or status() still works"""
+from common import *
+import copy, collections
+w = W(); c = ctl(w); man, app = w.store.load(w.sha2); JUNK = [None, True, 0, -1, 1e400, "", "x"*5000, [], [None], [[]], {}, {"a": []}, "\ud800"]
+def paths(o, p=()):
+    for k, v in o.items():
+        yield p+(k,)
+        if isinstance(v, dict): yield from paths(v, p+(k,))
+n = collections.Counter(); keep = w.data/"artifacts"/w.sha2/"manifest.json"; good = keep.read_bytes()
+full = dict(man, get_info=True, expected_info={}, evidence=[], make_variables="")
+for p in [()] + sorted(set(paths(full))):
+    for j in JUNK + ["DEL"]:
+        m = copy.deepcopy(full); o = m
+        if p:
+            for k in p[:-1]: o = o[k]
+            if j == "DEL": o.pop(p[-1], None)
+            else: o[p[-1]] = j
+        elif j == "DEL": continue
+        else: m = j
+        try: w.store.add(m, app); r = "accepted"
+        except UpdateError: r = "refused"
+        except Exception as e: r = f"add: {type(e).__name__}"; print(p, repr(j)[:30], r, str(e)[:80])
+        if r == "accepted":
+            try: json.dumps(c.status()).encode()
+            except Exception as e: r = "STATUS BREAKS"; print(p, repr(j)[:30], r, type(e).__name__, str(e)[:80])
+        n[r] += 1; keep.write_bytes(good)
+print(dict(n))

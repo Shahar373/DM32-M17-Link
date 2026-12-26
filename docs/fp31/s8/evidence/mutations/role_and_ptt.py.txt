@@ -1,0 +1,42 @@
+import os, shutil, subprocess, sys, tempfile
+from pathlib import Path
+W=Path("S8_BASE"); REPO=W/"fwbuild"; TREE=REPO/"firmware/_work/pr"
+AR,PO,TN="core/m17link/m17link_autorole.c","core/m17link/m17link_port.c","core/m17link/m17_tnc.c"
+G,PT="core/radio/m17link_tx_guard.c","drivers/input/sharedptt/shared_ptt.c"
+C=[
+("control",None,"",""),
+("S8-M1 attach: another station's callsign accepted",AR,"    if (call != port->tnc.cfg.own_src) return M17L_ATTACH_CALLSIGN;\n",""),
+("S8-M2 attach keeps a permission given before it",AR,"    m17l_port_disarm(port);              /* a permission given before the attach was given to something else */\n",""),
+("S8-M3 attach accepted while PTT is down",AR,"    if (env->ptt || env->ptt_events != a->ptt_seen) return M17L_ATTACH_LOCAL_PTT;\n",""),
+("S8-M4 policy change keeps the permission",AR,"    if (policy != a->policy) m17l_port_disarm(port);","    "),
+("S8-M5 session never ends",PO,"if (p->session && (uint32_t)(t - p->last_host_ms) > M17L_SESSION_MS) {","if (0 && p->session) {"),
+("S8-M6 host's source callsign not checked",TN,"    if (lsf && lsf_src(lsf) != t->cfg.own_src) {","    if (0 && lsf) {"),
+("S8-M7 TNC: 'asked right before' not needed",TN,"    if (!m17_tnc_asked(t)) { refuse(t, kind, M17_TNC_REFUSE_NOT_ASKED); return false; }",""),
+("S8-M8 injected keys may answer the question",G,"return local_input() && (!inj_any || now - at > now - asked_ms + M17LINK_QUIET_MS);","(void)at; (void)now; (void)asked_ms; return true;"),
+("S8-M9 PTT gate takes presses during its own transmission",PT,"if (data || (line->keyed && s->state != SHARED_PTT_PRESSED)) {","if (data) {"),
+("S8-M10 the program that never attached owns receipts for ever",PO,"(uint32_t)(p->ops.now_ms(p->ops.ctx) - p->own_ms) <= M17L_OWNER_MS","1"),
+("S8-M11 role gained in the middle of a call",AR,"(env->busy || env->ptt || port->tnc.state == M17_TNC_STREAM || port->tnc.draining || port->tnc.pkt_open)","0"),
+("S8-M12 a number out of sequence is accepted as the same program",TN,"    if (step == 1)\n","    if (step != 0)\n"),
+]
+i,n=int(sys.argv[1]),int(sys.argv[2])
+d=Path(tempfile.mkdtemp(prefix="own",dir=W)); r=d/"repo"
+subprocess.run(["git","clone","-q","--shared",str(REPO),str(r)],check=True)
+t=r/"firmware/_work/pr"; t.parent.mkdir(parents=True,exist_ok=True)
+shutil.copytree(TREE,t,symlinks=True,ignore=shutil.ignore_patterns(".git","build"))
+env=dict(os.environ,RADIO_PROFILE="m17link-dedicated",RADIO_EXTRA="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192",M17LINK_FW_TREE=str(t),
+  M17LINK_LIB=str(W/"cand/build/core/libm17link.so"),PYTHONPATH=f"{r}/host/sdk/python:{r}/hddata",PYTHONDONTWRITEBYTECODE="1")
+for name,f,a,b in C[i::n]:
+    saved=[]
+    if f:
+        for p in (t/f, r/"firmware/host_interface"/Path(f).name):
+            if p.exists() and p.read_text().count(a)==1:
+                saved.append((p,p.read_text())); p.write_text(p.read_text().replace(a,b))
+        assert saved,(name,"not found")
+    o=subprocess.run(["sh","tests/fp3/build_radio.sh",str(d)],cwd=r,env=env,capture_output=True,text=True)
+    assert "built" in o.stdout,(name,o.stdout,o.stderr)
+    q=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","-x","--maxfail=3","tests/fp3/test_role_radio.py","tests/fp3/test_two_radios.py","tests/fp31_timing"],cwd=r,env=dict(env,M17LINK_RADIO_LIB=str(d/"libradio.so")),capture_output=True,text=True)
+    u=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","tests/fp31_firmware/test_role.py","-k","not screen and not page and not ui"],cwd=r,env=env,capture_output=True,text=True)
+    fails=[l[7:110] for l in (q.stdout+u.stdout).splitlines() if l.startswith("FAILED")][:3]
+    bad=q.returncode or u.returncode
+    print(("caught  " if bad else "MISSED  ") if f else ("ok      " if not bad else "CONTROL FAILED "),name,"|",q.stdout.strip().splitlines()[-1],"|",u.stdout.strip().splitlines()[-1],"|",fails,flush=True)
+    for p,s in saved: p.write_text(s)
