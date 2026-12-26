@@ -99,24 +99,38 @@ def stream_metrics(seq: dict, *, source: str, at: float) -> list:
                      measured_at=at)]
 
 
+# Student's t, 97.5 %, for 1..30 degrees of freedom; above that a series expansion is close enough
+_T975 = (12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131,
+         2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042)
+
+
+def t975(df: int) -> float:
+    return _T975[df - 1] if df <= len(_T975) else Z95 + (Z95 ** 3 + Z95) / (4 * df)
+
+
 def clustered(pairs: list) -> Optional[dict]:
-    """Proportion over clusters ``[(successes, trials), ...]`` (one per transmission). Frames of one transmission fade
-    together, so they are not independent samples: the interval uses the variance BETWEEN transmissions (the ratio
-    estimator's), turned into an effective sample size that is never larger than the frame count. With fewer than two
-    transmissions, or none differing, the effective size is the number of transmissions."""
+    """Proportion over clusters ``[(successes, trials), ...]`` (one per transmission), with a 95 % interval that does
+    not count frames as independent: frames of one transmission fade together.
+
+    Assumption: transmissions are independent draws of one service probability. Each counts as at most one
+    observation (the variance of a share in [0, 1] with mean p is at most p(1-p), its value for one yes/no trial), with
+    unequal lengths reducing the number (Kish), and Student's t for the small count. It is wide on purpose. It does not
+    cover what all transmissions share: one place, one day, one antenna. With one transmission it says nothing."""
     pairs = [(k, n) for k, n in pairs if n > 0]
     total, ok = sum(n for _, n in pairs), sum(k for k, _ in pairs)
     if not total:
         return None
     p, m = ok / total, len(pairs)
-    var = m / (m - 1) * sum((k - p * n) ** 2 for k, n in pairs) / total ** 2 if m > 1 else 0.0
-    n_eff = min(total, p * (1 - p) / var) if var > 0 and 0 < p < 1 else m
-    z2 = Z95 * Z95
-    n = max(1.0, n_eff)
-    c = (p + z2 / (2 * n)) / (1 + z2 / n)
-    h = Z95 * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
-    return {"p": round(p, 6), "lo": round(max(0.0, c - h), 6), "hi": round(min(1.0, c + h), 6),
-            "n": total, "k": ok, "n_effective": round(n_eff, 1), "transmissions": m}
+    n_eff = total * total / sum(n * n for _, n in pairs)
+    lo, hi = 0.0, 1.0
+    if m > 1:
+        z2 = t975(m - 1) ** 2
+        d = 1 + z2 / n_eff
+        c = (p + z2 / (2 * n_eff)) / d
+        h = math.sqrt(z2 * (p * (1 - p) / n_eff + z2 / (4 * n_eff * n_eff))) / d
+        lo, hi = max(0.0, c - h), min(1.0, c + h)
+    return {"p": round(p, 6), "lo": round(lo, 6), "hi": round(hi, 6), "n": total, "k": ok,
+            "n_effective": round(n_eff, 1), "transmissions": m}
 
 
 def frame_delivery(records: Iterable[M.Record]) -> Optional[dict]:
@@ -251,7 +265,9 @@ def compare(records: Iterable[M.Record], *, min_n: int = 30) -> dict:
 
 
 RANGE_METRICS = ("voice", "text", "position", "recovery")
-DEFAULT_CRITERIA = {"voice": {"min_lo": 0.80, "min_n": 5},        # transmissions
+# voice "met" needs 20 transmissions; "not met" may be said from MIN_FAIL_CALLS when even the upper bound is below
+MIN_FAIL_CALLS = 5
+DEFAULT_CRITERIA = {"voice": {"min_lo": 0.80, "min_n": 20},       # transmissions
                     "text": {"min_lo": 0.80, "min_n": 20},        # unique messages
                     "position": {"min_lo": 0.80, "min_n": 20},    # position reports
                     "recovery": {"max_p95_s": 30.0, "min_n": 5}}  # loss -> recovery, seconds
@@ -309,7 +325,10 @@ def ranges(by_checkpoint: dict, criteria: Optional[dict] = None, sent: Optional[
             else:
                 d = [e["duration_s"] for e in recovery_events(rs)]
                 stat = None if not d else {"n": len(d), "p95_s": percentile(d, 95)}
-            if stat is None or stat["transmissions" if name == "voice" else "n"] < c["min_n"]:
+            if (name == "voice" and stat and MIN_FAIL_CALLS <= stat["transmissions"] < c["min_n"]
+                    and stat["hi"] < c["min_lo"]):
+                state = "not_met"                           # clearly failing needs fewer calls than clearly working
+            elif stat is None or stat["transmissions" if name == "voice" else "n"] < c["min_n"]:
                 state = "insufficient"
             elif name == "recovery":
                 state = "met" if stat["p95_s"] <= c["max_p95_s"] else "not_met"
