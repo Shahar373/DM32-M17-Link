@@ -672,3 +672,33 @@ def test_an_attach_drops_an_older_permission_also_with_gateway_chosen_by_hand(pa
     assert now(x)[0] == GATEWAY and not p.status()["armed"]
     send(a, p, b"allowed before")
     assert x.get("tx_calls") == 0 and p.status()["last_refusal_code"] == 1
+
+
+@pytest.mark.parametrize("attached, gone, step, inherits", [
+    (False, 2, 1, 1), (False, 20, 1, 1), (False, 31, 1, 0), (True, 11, 1, 1), (True, 20, 1, 0),          # exactly the next number
+    (False, 2, 9, 0), (False, 2, 100, 0), (False, 6, 2, 0), (True, 6, 2, 0)])                           # any other
+def test_what_a_second_program_can_inherit(pair, attached, gone, step, inherits):
+    """The limit that HOST_CONTRACT.md writes down, not a wish: a program that says exactly the next number is the last one, as far as the radio can
+    tell, until the session (an attached one: its sign of life) runs out. TX_DISARM on opening the port closes it."""
+    a, x, y = pair()
+    p = Port(a, x)
+    if attached:
+        assert attach(p, 1)[0] == "ok"
+    p.arm()
+    p.status()
+    a.run(gone)
+    p.write(kiss.Control(kiss.OP_GET_STATUS, p.seq + step & 0xFF).frame())
+    a.run(.1)
+    m17_packet(p)
+    a.run(4)
+    assert x.get("tx_calls") == inherits
+
+
+def test_a_second_program_that_disarms_first_inherits_nothing(pair):
+    a, x, y = pair()
+    p = Port(a, x)
+    p.arm()
+    p.status()
+    p.ask(kiss.OP_TX_DISARM)                                               # with the very next number
+    send(a, p, b"mine")
+    assert x.get("tx_calls") == 0 and p.status()["last_refusal_code"] == 1
