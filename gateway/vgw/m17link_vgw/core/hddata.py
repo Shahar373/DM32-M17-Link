@@ -93,6 +93,7 @@ class HdDataService:
                 from m17link_hd.session import SimSession
                 self.session = SimSession(me, c.partner, c.link, c.speed or None, path % "", permit=self._permit, note_tx=self._sent, on_event=self._event,
                                           answer=c.receipts)
+            self._keep_policy()
             self._limit_store()
             self._listen_monitor()
             for r in self.session.received():            # what a crash kept out of the gateway's tables; anything already there is a duplicate
@@ -131,6 +132,7 @@ class HdDataService:
             from .hdair_store import AirSession
             self.session = AirSession(self.cfg.gateway.callsign, os.path.join(self.cfg.gateway.data_dir, "hddata-rsp1b.sqlite"), self._event,
                                       lambda: b.hd, lambda: bool(getattr(b.demod, "simulated", False)))
+            self._keep_policy()
             self._limit_store()
             for r in self.session.received():
                 if time.time() - r["received"] < 86400:
@@ -249,6 +251,12 @@ class HdDataService:
             return 0
         with s._lock:
             return int(s.store.db.execute("SELECT COALESCE(SUM(LENGTH(data)),0) FROM inbox").fetchone()[0])
+
+    def _keep_policy(self) -> None:
+        """Storing off (C13): the HD DATA store writes no position either; what it received stays in memory."""
+        store = getattr(self.session, "store", None)
+        if self.gw is not None and store is not None:
+            store.keep_positions = self.gw.may_store_position
 
     def _limit_store(self) -> None:
         """Past ``max_store_mb`` nothing more is taken: the other station is told so. Nothing is deleted here."""

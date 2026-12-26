@@ -92,6 +92,14 @@ class RetentionCfg:
 
 
 @dataclass
+class LocationCfg:
+    """The location switches (contract C13). This compatibility gateway has no page for them: the file is the opt-in."""
+    local_display: bool = True
+    store_history: bool = False             # off: the newest position of each station is in memory only
+    export_coordinates: bool = False
+
+
+@dataclass
 class SimulationCfg:
     stations: list[str] = field(default_factory=lambda: ["4X1AAA", "4X1BBB"])
     auto_reply: bool = True             # remote stations answer receipts (their operators confirm TX)
@@ -108,6 +116,7 @@ class Config:
     telegram: TelegramCfg = field(default_factory=TelegramCfg)
     retention: RetentionCfg = field(default_factory=RetentionCfg)
     simulation: SimulationCfg = field(default_factory=SimulationCfg)
+    location: LocationCfg = field(default_factory=LocationCfg)
 
     @property
     def simulated(self) -> bool:
@@ -279,4 +288,9 @@ readonly = []
 telemetry_days = 7
 events_days = 30
 messages_days = 365
+
+[location]
+local_display = true              # coordinates in the API
+store_history = false             # off: only the newest position of each station, in memory
+export_coordinates = false        # coordinates in a backup that is taken away (backup --include-positions)
 """

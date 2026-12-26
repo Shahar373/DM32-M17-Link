@@ -1,0 +1,5 @@
+UNKNOWN הצריבה אומתה, האתחול לא אושר
+can_cancel shown: True
+ABORTED | הופסק. המכשיר לא נכתב | המכשיר לא נכתב. כבה והדלק אותו, והוא יעלה כרגיל. | בוטל לבקשתך. | flash: verified [('installation', 'unknown'), ('flash', 'verified'), ('boot', 'unconfirmed'), ('identity', 'unknown'), ('gateway', 'not_applicable')]
+confirmed unknown -> הצריבה אומתה, האתחול לא אושר | הצריבה אומתה והמכשיר ענה, אבל הוא לא דיווח על אות קריאה, ולכן לא ידוע מי ענה.
+exit 0

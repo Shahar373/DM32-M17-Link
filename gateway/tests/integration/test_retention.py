@@ -39,6 +39,7 @@ def test_retention(make_cfg):
     gw.db.insert("events", {"at": now - 3 * DAY, "level": "info", "kind": "x", "message": "old"})
     gw.log("info", "x", "new")
 
+    gw.db.kv_set("location.policy_since", 0)          # these rows count as stored under the switches, so they age out
     out = gw.retention()
 
     assert out["messages"] == 1 and out["positions"] == 1 and out["voice"] == 1 and out["events"] == 1

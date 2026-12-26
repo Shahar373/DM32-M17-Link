@@ -213,7 +213,8 @@ function Content({ o, codecs }: { o: HdReceived; codecs: Record<string, boolean>
   if (o.kind === 'position') {
     return (
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-        <Ltr className="font-mono">{fmtCoord(v.latitude ?? 0, v.longitude ?? 0)}</Ltr>
+        {v.latitude == null || v.longitude == null ? <span className="text-faint">{t('loc.hidden')}</span>
+          : <Ltr className="font-mono">{fmtCoord(v.latitude, v.longitude)}</Ltr>}
         {v.altitude_m != null && <span><Ltr>{v.altitude_m} m</Ltr></span>}
         <span className="text-muted">{label(t, 'hd.p', v.position_source)}</span>
         <span className="text-muted">{v.fix_time ? `${t('hd.fixAt')} ${fmtDateTime(v.fix_time, lang === 'he' ? 'he-IL' : 'en-GB')}` : t('hd.fixUnknown')}</span>

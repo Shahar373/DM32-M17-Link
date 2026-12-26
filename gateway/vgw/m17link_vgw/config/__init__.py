@@ -18,7 +18,7 @@ import re
 import tomllib
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator, StrictBool
 
 CALLSIGN_RE = re.compile(r"^[A-Z0-9/\-.]{1,9}$")
 BACKENDS = ("simulator", "pluto", "split_sdr", "dm32", "rsp1b")
@@ -281,6 +281,10 @@ class TelegramCfg(_M):
 
 class LocationCfg(_M):
     sharing_enabled: bool = False            # Telegram live location: off until the operator enables it
+    # the other three switches of contract C13 (docs/fp31/LOCATION_POLICY.md); a change on the settings page is kept and wins
+    local_display: StrictBool = True         # coordinates on this gateway's own pages and API
+    store_history: StrictBool = False        # a coordinate may be written to disk
+    export_coordinates: StrictBool = False   # a coordinate may be in a file that a person takes away
     moving_interval_s: int = Field(15, ge=1)
     stationary_interval_s: int = Field(60, ge=1)
     stale_after_s: int = Field(90, ge=5)

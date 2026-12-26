@@ -1,0 +1,5 @@
+['LEASED action=None', 'PORT OPENED', 'WAIT_POWER action=power_on', 'TX 02140003', 'TX 02140003', 'TX 0218d803']
+pinned open_port: dtr True rts True
+doc of wait_for_radio(slow=True): t on would get it too. True when the ROM took one of those (a NAK of a later one shows it, or the greeting and ROM_REPEAT_AFTER of answers after it wi
+radio stays on: 2927 writes, 11708 bytes in 120 s; the radio did not start its serial boot ROM within 120 s: radio off and cable in before th
+exit 0

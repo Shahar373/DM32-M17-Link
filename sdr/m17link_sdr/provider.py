@@ -269,38 +269,59 @@ def iq_metadata(meta_path) -> dict:
             "level_units": g.get("m17link:level_units")}
 
 
+MIN_PAIRS_FOR_OFFSET = 3
+AGREE_S = 0.5
+BURST_GAP_S = 1.5
+
+
 def correlate(sdr: list, radio: list, *, max_skew_s: float = 2.0, offset_s: float | None = None) -> dict:
     """Match SDR records that saw a signal (``snr`` >= 6 dB) with radio-side reception records in UTC.
 
-    ``offset_s`` = SDR clock minus radio-side clock. Without it, the median nearest-neighbour difference within
-    ``max_skew_s`` is estimated and reported as an estimate; it includes the decoding delay of both paths."""
+    ``offset_s`` = SDR clock minus radio-side clock. Without it an offset is estimated only when at least three
+    records agree (``offset_basis`` "estimated", with its uncertainty; it includes the decoding delay of both paths).
+    Otherwise it is ``None`` ("insufficient") and pairs are on the raw times, which assumes synchronised clocks. A
+    radio record near two separate signals is not matched (``ambiguous``)."""
     def hot(r):
         v = r.value("snr")
         return v is not None and v >= 6.0
     s = sorted((r for r in sdr if hot(r)), key=lambda r: r.utc)
     g = sorted(radio, key=lambda r: r.utc)
-    if not s or not g:
-        return {"pairs": [], "offset_s": offset_s, "offset_estimated": False, "unmatched_sdr": len(s),
-                "unmatched_radio": len(g)}
     times = np.array([r.utc for r in s])
+    burst = np.concatenate([[0], np.cumsum(np.diff(times) > BURST_GAP_S)]) if len(s) else np.array([])
 
-    def nearest(t):
-        i = int(np.searchsorted(times, t))
-        cand = [j for j in (i - 1, i) if 0 <= j < len(times)]
-        return min(cand, key=lambda j: abs(times[j] - t))
-    estimated = offset_s is None
-    if estimated:
-        d = [times[nearest(r.utc)] - r.utc for r in g]
-        d = [x for x in d if abs(x) <= max_skew_s]
-        offset_s = float(np.median(d)) if d else 0.0
-    pairs, used = [], set()
+    def near(t):
+        lo = int(np.searchsorted(times, t - max_skew_s - 1e-9))
+        hi = int(np.searchsorted(times, t + max_skew_s + 1e-9))
+        return range(lo, hi)
+
+    basis, unc = "declared" if offset_s is not None else "insufficient", None
+    if offset_s is None and len(s):
+        d = []
+        for r in g:
+            c = near(r.utc)
+            if len(c) and len({burst[j] for j in c}) == 1:
+                d.append(float(min((times[j] - r.utc for j in c), key=abs)))
+        if len(d) >= MIN_PAIRS_FOR_OFFSET:
+            m = float(np.median(d))
+            agree = [x for x in d if abs(x - m) <= AGREE_S]
+            if len(agree) >= MIN_PAIRS_FOR_OFFSET and 2 * len(agree) > len(d):
+                offset_s, basis = m, "estimated"
+                unc = round(max(0.25, max(abs(x - m) for x in agree)), 3)
+    shift = offset_s or 0.0
+    pairs, used, ambiguous = [], set(), 0
     for r in g:
-        j = nearest(r.utc + offset_s)
-        err = float(times[j] - r.utc - offset_s)
-        if abs(err) <= max_skew_s and j not in used:
+        c = near(r.utc + shift) if len(s) else ()
+        if not len(c):
+            continue
+        if len({burst[j] for j in c}) > 1:
+            ambiguous += 1
+            continue
+        j = min(c, key=lambda j: abs(times[j] - r.utc - shift))
+        if j not in used:
             used.add(j)
-            pairs.append({"radio": r.event_id, "sdr": s[j].event_id, "residual_s": round(err, 3)})
-    return {"pairs": pairs, "offset_s": round(offset_s, 3), "offset_estimated": estimated,
+            pairs.append({"radio": r.event_id, "sdr": s[j].event_id, "residual_s": round(float(times[j] - r.utc - shift), 3)})
+    return {"pairs": pairs, "offset_s": None if offset_s is None else round(offset_s, 3), "offset_basis": basis,
+            "offset_estimated": basis == "estimated", "uncertainty_s": unc, "ambiguous": ambiguous,
             "unmatched_sdr": len(s) - len(used), "unmatched_radio": len(g) - len(pairs)}
 
 

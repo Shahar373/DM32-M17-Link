@@ -17,7 +17,9 @@ FINAL=""
 if [ "$PURGE" = 1 ] && [ -L "$CURRENT" ] && [ -f "$DATA/gateway.sqlite3" ]; then
   FINAL=${ROOT:-}/root/m17link-vgw-final-backup-$(date -u +%Y%m%dT%H%M%SZ)
   mkdir -p "$FINAL"
-  "$CURRENT/venv/bin/python" -m m17link_vgw backup --config "$CONFIG" --out "$FINAL/gateway.sqlite3" >/dev/null || \
+  # the whole database, positions included: this copy stays here, and a rollback needs it
+  WHOLE=$(vgw_whole_backup_flag)
+  "$CURRENT/venv/bin/python" -m m17link_vgw backup $WHOLE --config "$CONFIG" --out "$FINAL/gateway.sqlite3" >/dev/null || \
     die "final backup failed: nothing was removed"
   cp "$CONFIG" "$FINAL/" 2>/dev/null || true
   chmod -R go-rwx "$FINAL"

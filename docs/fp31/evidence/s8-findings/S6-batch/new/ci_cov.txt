@@ -1,0 +1,32 @@
+Wilson check 27/30: {'p': 0.9, 'lo': 0.743789, 'hi': 0.9654, 'n': 30, 'k': 27} 0/10 {'p': 0.0, 'lo': 0.0, 'hi': 0.277533, 'n': 10, 'k': 0} 10/10 {'p': 1.0, 'lo': 0.722467, 'hi': 1.0, 'n': 10, 'k': 10}
+p=0.95 rho=0.05 m= 2 coverage=1.000 P(lo>truth)=0.000 width=0.990
+p=0.95 rho=0.05 m= 3 coverage=1.000 P(lo>truth)=0.000 width=0.886
+p=0.95 rho=0.05 m= 5 coverage=1.000 P(lo>truth)=0.000 width=0.672
+p=0.95 rho=0.05 m=10 coverage=1.000 P(lo>truth)=0.000 width=0.428
+p=0.95 rho=0.05 m=30 coverage=1.000 P(lo>truth)=0.000 width=0.206
+p=0.95 rho=0.3 m= 2 coverage=1.000 P(lo>truth)=0.000 width=0.990
+p=0.95 rho=0.3 m= 3 coverage=1.000 P(lo>truth)=0.000 width=0.884
+p=0.95 rho=0.3 m= 5 coverage=0.999 P(lo>truth)=0.000 width=0.670
+p=0.95 rho=0.3 m=10 coverage=0.998 P(lo>truth)=0.000 width=0.425
+p=0.95 rho=0.3 m=30 coverage=0.997 P(lo>truth)=0.000 width=0.205
+p=0.8 rho=0.05 m= 2 coverage=1.000 P(lo>truth)=0.000 width=0.992
+p=0.8 rho=0.05 m= 3 coverage=1.000 P(lo>truth)=0.000 width=0.913
+p=0.8 rho=0.05 m= 5 coverage=1.000 P(lo>truth)=0.000 width=0.745
+p=0.8 rho=0.05 m=10 coverage=1.000 P(lo>truth)=0.000 width=0.536
+p=0.8 rho=0.05 m=30 coverage=1.000 P(lo>truth)=0.000 width=0.311
+p=0.8 rho=0.3 m= 2 coverage=1.000 P(lo>truth)=0.000 width=0.992
+p=0.8 rho=0.3 m= 3 coverage=1.000 P(lo>truth)=0.000 width=0.909
+p=0.8 rho=0.3 m= 5 coverage=1.000 P(lo>truth)=0.000 width=0.739
+p=0.8 rho=0.3 m=10 coverage=1.000 P(lo>truth)=0.000 width=0.531
+p=0.8 rho=0.3 m=30 coverage=1.000 P(lo>truth)=0.000 width=0.309
+p=0.5 rho=0.05 m= 2 coverage=1.000 P(lo>truth)=0.000 width=0.994
+p=0.5 rho=0.05 m= 3 coverage=1.000 P(lo>truth)=0.000 width=0.934
+p=0.5 rho=0.05 m= 5 coverage=1.000 P(lo>truth)=0.000 width=0.797
+p=0.5 rho=0.05 m=10 coverage=1.000 P(lo>truth)=0.000 width=0.610
+p=0.5 rho=0.05 m=30 coverage=1.000 P(lo>truth)=0.000 width=0.375
+p=0.5 rho=0.3 m= 2 coverage=1.000 P(lo>truth)=0.000 width=0.993
+p=0.5 rho=0.3 m= 3 coverage=1.000 P(lo>truth)=0.000 width=0.928
+p=0.5 rho=0.3 m= 5 coverage=1.000 P(lo>truth)=0.000 width=0.789
+p=0.5 rho=0.3 m=10 coverage=1.000 P(lo>truth)=0.000 width=0.604
+p=0.5 rho=0.3 m=30 coverage=0.999 P(lo>truth)=0.000 width=0.373
+exit 0

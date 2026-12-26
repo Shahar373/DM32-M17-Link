@@ -37,6 +37,7 @@ def b(tmp_path, monkeypatch):
     yield bench
     bench.ctl.wait(90)
     bench.g.stop()
+    assert not bench.ctl.busy(), "a job is still waiting for an answer that this scenario does not give"
 
 
 def is_case(job, name):
@@ -375,7 +376,12 @@ def test_i14_the_router(b, tmp_path, monkeypatch):
     t = threading.Thread(target=serve, daemon=True)
     t.start()
     try:
-        assert b.http("POST", "/api/v1/update/jobs", json=body, timeout=30).status_code in (200, 201, 202)
+        for off, state in ((False, "ABORTED"), (True, "DONE")):    # "not off": nothing is opened. Without an answer the job waits (S8-41)
+            assert b.http("POST", "/api/v1/update/jobs", json=body, timeout=30).status_code in (200, 201, 202)
+            s1.until(lambda: b.ctl.current_job and b.ctl.current_job.user_action == "radio_off", "the question whether the radio is off", 30)
+            assert b.http("POST", f"/api/v1/update/jobs/{b.ctl.current_job.id}/radio-off", json={"ok": off}, timeout=30).status_code == 200
+            b.ctl.thread.join(60)
+            assert not b.ctl.busy() and b.ctl.current_job.state == state, b.ctl.current_job.error
     finally:
         end.set()
         t.join(10)

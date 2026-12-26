@@ -1,0 +1,4 @@
+update DONE mem base {'0x4000000'} from 0x15000 to 0x26fff 5 sectors
+recover DONE mem base {'0x4000000'} from 0x15000 to 0x26fff 5 sectors
+restore_stock DONE mem base {'0x4000000'} from 0xc000 to 0xfffff 244 sectors
+exit 0

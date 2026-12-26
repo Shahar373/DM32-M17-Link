@@ -1,0 +1,39 @@
+import subprocess, sys, os, time
+C = os.environ["C"]
+PY = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"]
+G = ("gateway", [f"tests/integration/test_fp31_s4_{x}.py" for x in ("ownership", "review", "broken_link", "contention", "lease")] + ["tests/integration/test_fp31_s7_lease_process.py", "tests/unit/test_devlocks.py", "tests/integration/test_fp21_dm32_readiness.py"])
+S = (".", ["tests/sdk/test_devlock.py", "tests/sdk/test_devlock_portable.py", "tests/sdk/test_lease_sidecar.py"])
+O = (".", ["tests/fp31_integration/test_ownership.py"])
+U = (".", ["tests/fp31_updater/test_lease.py", "tests/fp31_updater/test_lock_folders.py", "tests/fp31_updater/test_s4_integration.py"])
+T = (".", ["tests/tools/test_systemd_units.py"])
+K = "host/sdk/python/m17link/"; V = "gateway/vgw/m17link_vgw/"
+M = [
+ ("lock is shared, not exclusive", K+"devlock.py", "fcntl.LOCK_SH if shared else fcntl.LOCK_EX", "fcntl.LOCK_SH", [S, G, O]),
+ ("open lease ignored at gateway start", V+"core/gateway.py", "        if self.lease.active:\n            self.backend.set_state(\"stopped\", \"the cable is released; r", "        if False:\n            self.backend.set_state(\"stopped\", \"the cable is released; r", [G, O]),
+ ("resume accepts any generation", V+"core/radio_lease.py", "if generation != self.generation:", "if False:", [G, O]),
+ ("SDK transport takes no lock", K+"transport.py", "taken = take_port(self.port)", "taken = []", [S, G, O]),
+ ("gateway names no extra_lock_dirs", V+"core/radio_lease.py", "if x and present(x) and os.path.realpath(x) not in seen:", "if False:", [G, O]),
+ ("key without realpath", K+"devlock.py", "os.path.basename(os.path.realpath(source))", "os.path.basename(source)", [S, G, O]),
+ ("gateway: no exclusive=True on the tty", "gateway/m17link_gateway/radio.py", 'kw = {"exclusive": True} if os.name == "posix" else {}', "kw = {}", [G, O]),
+ ("flasher: no exclusive on the tty", "updater/m17link_updater/tool.py", "port.exclusive = True", "pass", [U, (".", ["tests/fp31_updater", "--deselect", "tests/fp31_updater/test_controller.py::test_data_folder_inside_the_repository_is_refused"])]),
+ ("gateway: DTR/RTS left asserted", "gateway/m17link_gateway/radio.py", "            self._s.dtr = False\n            self._s.rts = False\n", "", [G, O, (".", ["tests/gateway"])]),
+ ("SDK: DTR/RTS lowered only after open", K+"transport.py", "            s.dtr = False\n            s.rts = False\n            s.port = self.port\n            s.open()\n", "            s.port = self.port\n            s.open()\n            s.dtr = False\n            s.rts = False\n", [S, G, O]),
+ ("updater: no confirm before first write", "updater/m17link_updater/engine.py", "job.lease.confirm()  ", "pass  ", [U]),
+ ("take_port: any busy lock is 'ours'", K+"portlock.py", 'if (holder(path) or {}).get("pid") != os.getpid():\n                        raise', "pass", [S, G, O]),
+ ("no quarantine lock after failed close", V+"core/radio_lease.py", 'self._quarantine = DeviceLock(self.info["lock_dir"], self.info["key"], "m17link-vgw").acquire()', "pass", [G]),
+ ("tmpfiles: lock folder 0700", "gateway/deployment/systemd/m17link-vgw.tmpfiles.conf", "0775 root m17gw", "0700 root root", [T, (".", ["tests/fp31_updater", "--deselect", "tests/fp31_updater/test_controller.py::test_data_folder_inside_the_repository_is_refused"])]),
+ ("updater unit: another M17LINK_RUN_DIR", "gateway/deployment/updater/m17link-updater.service", "M17LINK_RUN_DIR=/run/m17link", "M17LINK_RUN_DIR=/var/lib/m17link-updater/run", [T, (".", ["tests/fp31_updater", "--deselect", "tests/fp31_updater/test_controller.py::test_data_folder_inside_the_repository_is_refused"])]),
+]
+sel = [int(x) for x in sys.argv[1:]] or range(len(M))
+for i in sel:
+    name, f, a, b, suites = M[i]; p = os.path.join(C, f); src = open(p).read()
+    assert src.count(a) == 1, (name, src.count(a))
+    open(p, "w").write(src.replace(a, b)); t = time.time(); res = "SURVIVED"
+    try:
+        for d, files in suites:
+            try: r = subprocess.run(PY + files, cwd=os.path.join(C, d), capture_output=True, text=True, timeout=500)
+            except subprocess.TimeoutExpired: res = "KILLED (hang)"; break
+            if r.returncode:
+                res = "KILLED by " + next((l[7:170] for l in r.stdout.splitlines() if l.startswith(("FAILED", "ERROR"))), r.stdout[-200:] + r.stderr[-200:]); break
+    finally: open(p, "w").write(src)
+    print(f"[{i}] {name}: {res} ({time.time()-t:.0f}s)", flush=True)

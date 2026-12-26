@@ -1,0 +1,31 @@
+import subprocess,sys,os,time,re
+R="S8_BASE/r-gateway/mut/"; V="gateway/vgw/m17link_vgw/"; T="host/sdk/python/m17link/telemetry/"
+gw="tests/unit/test_messages.py tests/unit/test_storage.py tests/unit/test_telegram_service.py tests/unit/test_reliable_gateway.py tests/integration/test_fp31_s4_consent_recovery.py tests/integration/test_restart_recovery.py tests/integration/test_fp31_s4_lease.py tests/unit/test_live_location.py"
+lab="tests/unit/test_fp31_s6_measure.py tests/unit/test_fp31_s6_position.py tests/unit/test_fp31_s6_reconcile.py tests/integration/test_fp31_s6_lab_api.py tests/integration/test_fp31_s6_review.py tests/integration/test_fp31_s6_storage.py tests/integration/test_fp31_s6_counters.py"
+MUT={
+"M1 no duplicate suppression (inbound)":(V+"core/messages.py","        if dup:\n            self.counters[\"duplicates\"]","        if False:\n            self.counters[\"duplicates\"]",gw),
+"M2 TTL never expires":(V+"core/messages.py","WHERE state=? AND expires_at < ?\", (QUEUED, now))","WHERE state=? AND expires_at < ? AND 0\", (QUEUED, now))",gw),
+"M3 consent not asked again before send":(V+"core/messages.py","            if not self.stations.tx_allowed(m[\"station_id\"]):\n                self._fail","            if False:\n                self._fail",gw),
+"M4 telegram text forward ignores allow_telegram":(V+"telegram/service.py","        if st and not st[\"allow_telegram\"]:\n            return\n        name =","        name =",gw),
+"M5 queued not held after restart":(V+"core/messages.py","if self.cfg.messaging.hold_queued_after_restart:","if False:",gw),
+"M6 ambiguous telegram send is retried":(V+"telegram/service.py","            if e.maybe_sent:","            if False:",gw),
+"M7 lease does not hold queue":(V+"core/messages.py","return self.db.execute(\"UPDATE messages SET held=1 WHERE state=? AND direction='out' AND held=0\", (QUEUED,)).rowcount","return 0",gw),
+"M8 live stop: any error ends it (network too)":(V+"telegram/live.py","            if err.network:\n                return                                 # try","            if False:\n                return                                 # try",gw),
+"M9 telegram age limit off":(V+"telegram/service.py","        if self._age(msg) <= limit:","        if True:",gw),
+"L1 CI: frames treated as independent":(T+"labstats.py","n_eff = min(total, p * (1 - p) / var) if var > 0 and 0 < p < 1 else m","n_eff = total",lab),
+"L2 ranges: undeclared missing not counted":(T+"labstats.py","missing = max(0, declared - max(len(pairs), uncounted))","missing = 0",lab),
+"L3 position sent ignored":(T+"labstats.py","return wilson(ok, max(len(rs), sent or 0))","return wilson(ok, len(rs))",lab),
+"L4 unknown counted out of the rate":(T+"report.py","if got + lost and not unknown else None","if got + lost else None",lab),
+"L5 export ignores station privacy":(T+"labexport.py","(allow is None or allow(r.callsign or \"\"))","True",lab),
+"L6 simulated stored as HARDWARE":(V+"lab/recorder.py","if marked and rec.category == \"HARDWARE\" else rec","if False else rec",lab),
+"L7 wilson z=1":(T+"labstats.py","Z95 = 1.959963984540054","Z95 = 1.0",lab),
+}
+sel=sys.argv[1:]
+for name,(f,a,b,tests) in MUT.items():
+    if sel and name.split()[0] not in sel: continue
+    p=R+f; s=open(p).read(); assert s.count(a)==1,(name,s.count(a)); open(p,"w").write(s.replace(a,b)); t=time.time()
+    try:
+        r=subprocess.run([sys.executable,"-m","pytest","-q","-x","-p","no:cacheprovider","--timeout","120",*tests.split()],cwd=R+"gateway",env={**os.environ,"PYTHONPATH":"vgw:.","PYTHONDONTWRITEBYTECODE":"1"},capture_output=True,text=True)
+        out=[l for l in r.stdout.splitlines() if l.startswith("FAILED") or l.startswith("ERROR") or " passed" in l or " failed" in l]
+        print(("KILLED  " if r.returncode==1 else "SURVIVED" if r.returncode==0 else "??%d"%r.returncode),name,"%.0fs"%(time.time()-t),"|"," ".join(x[:150] for x in out[:2]),flush=True)
+    finally: open(p,"w").write(s)

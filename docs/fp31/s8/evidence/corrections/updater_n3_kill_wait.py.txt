@@ -1,0 +1,17 @@
+"""process ends while it asks whether the radio is off; answers that come late, twice or for another job"""
+from common import *
+w = W(); dev = w.record["device_id"]; opened = []
+c = ctl(w); real = c.engine.port_factory; c.engine.port_factory = lambda p: (opened.append(p), real(p))[1]
+c.start("update", dev, w.sha2, w.sha2[-8:])
+while c.current_job.user_action != "radio_off": time.sleep(.01)
+for j in ("nope", None):
+    try: c.radio_off(j); print("accepted for", j)
+    except UpdateError as e: print("other job:", e.code)
+s = c.journal.summary(c.current_job.id); print("journal while asking:", s["state"], s.get("touched"), "opened", opened)
+c.radio_off(c.current_job.id, "yes"); finish(c); print("answer 'yes' (not True):", c.current_job.state, opened)
+c.start("update", dev, w.sha2, w.sha2[-8:])
+while c.current_job.user_action != "radio_off": time.sleep(.01)
+c.cancel(c.current_job.id)
+try: c.radio_off(c.current_job.id)
+except UpdateError as e: print("late:", e.code)
+finish(c); print("cancel, then off:", c.current_job.state, opened)

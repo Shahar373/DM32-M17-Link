@@ -1,0 +1,4 @@
+m17link-dedicated -> accepted
+m17link-engineering -> accepted
+m17link-fp3-full -> accepted
+exit 0

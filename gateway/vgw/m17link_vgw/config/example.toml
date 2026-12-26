@@ -86,6 +86,10 @@ admin_users = []                    # may also /arm and /disarm
 
 [location]
 sharing_enabled = false             # Telegram live location stays off until enabled
+# The other location switches (docs/fp31/LOCATION_POLICY.md). The settings page changes them too, and its word wins.
+# local_display = true              # coordinates on this gateway's own pages and API
+# store_history = false             # off: the newest position of a station is in memory only
+# export_coordinates = false        # off: no coordinates in files that a person takes away
 moving_interval_s = 15
 stationary_interval_s = 60
 stale_after_s = 90

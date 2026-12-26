@@ -1,0 +1,8 @@
+interrupted: UNKNOWN unresolved: True
+NUL-filled                    : unresolved=False needs_recovery=False shown=None files_in_jobs=1
+truncated to 0                : unresolved=False needs_recovery=False shown=None files_in_jobs=1
+cut inside the last 12 lines  : unresolved=False needs_recovery=False shown=הקושחה הנוכחית שמורה במחשב files_in_jobs=1
+routine update then: DONE None
+torn tail + restart: recover_jobs -> ['2a7187c8-93fc-462e-8400-66f99d76ffed'] state now: WAIT_RESTART
+  second restart state: UNKNOWN
+exit 0

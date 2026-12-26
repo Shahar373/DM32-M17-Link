@@ -29,6 +29,7 @@ import time
 from . import __version__
 from . import config as HC
 from .locks import DeviceBusy, DeviceLock, key_for
+from .positions import Gate
 
 EX_CONFIG, EX_TEMPFAIL = 78, 75
 LOOP_STALL_S = 20.0          # the receive loop must come round this often, or systemd's watchdog is not fed
@@ -104,6 +105,7 @@ class Worker:
                                                        serial=r.device_serial, name=r.device_name),
                                "m17link-home-receiver")
         self.tg_public = telegram_public(sdr_cfg, mode)
+        self.gate = Gate(home)                 # storing off: no coordinate in the session log
 
     # ---- heartbeat ----------------------------------------------------------------------------------------------
     def heartbeat(self) -> dict:
@@ -118,7 +120,7 @@ class Worker:
             "started": self.started, "restarts": self.restarts, "lock": self.lock.key,
             "session": getattr(getattr(self.run, "log", None), "id", None), "source": self.cfg.receiver.source,
             "telegram_config": self.tg_public, "simulated": self.cfg.receiver.source in ("synthetic", "file")},
-            "receiver": rx}
+            "receiver": rx, **self.gate.for_heartbeat()}
         return hb
 
     def _beat(self) -> None:
@@ -167,6 +169,7 @@ class Worker:
                     self.stop_event.wait(delay)
                     delay = min(self.backoff_max, delay * 2)
                     continue
+                self.gate.wrap(self.run.log)
                 delay = self.backoff_min
                 self.state, self.detail = "receiving", ""
                 print(f"receiving: {src.kind} {src.device or ''} session {self.run.log.id}", flush=True)

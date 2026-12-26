@@ -1,0 +1,33 @@
+"""Mutations of S1's corrections. Run in a throw-away checkout of 9b35bd87 (with .git): python mut_s1.py CHECKOUT"""
+import re, subprocess, sys, os, pathlib
+R = pathlib.Path(sys.argv[1]); U = "updater/m17link_updater/"
+T = [f"tests/fp31_updater/test_{n}.py" for n in ("radio_off", "journal_holds", "packages_and_texts", "library") if (R/f"tests/fp31_updater/test_{n}.py").exists()]
+X = [
+("control", "engine.py", "import contextlib", "import contextlib"),
+("A the port is opened before the question", "engine.py", "                self._ask_off(job)\n                port = self.port_factory(job.lease.port)\n", "                port = self.port_factory(job.lease.port)\n                self._ask_off(job)\n"),
+("B 'not off' counts as off", "engine.py", "if not job.off_answer or job.cancel_flag.is_set():", "if job.cancel_flag.is_set():"),
+("C silence counts as off", "engine.py", 'raise UpdateError("not_confirmed_off", "nobody confirmed that the radio is off; the port was not opened")', "job.off_answer = True; break"),
+("D the cable is not looked at again after the wait", "engine.py", "        job.lease.confirm()                 # the cable is still ours after the wait\n", ""),
+("E order by the clock again", "journal.py", 'key=lambda s: s["seq"]', 'key=lambda s: s["ts"]'),
+("F a damaged end is not noticed", "journal.py", 'if bad and s.get("state") not in TERMINAL:', "if False:"),
+("G an unreadable file counts as nothing", "journal.py", "        return lost and {", "        return False and {"),
+("H the backup is not read back", "library.py", "        if _digest(p) != sha:\n            raise", "        if False:\n            raise"),
+("I a file of that name is enough", "library.py", "    if _digest(p) != sha:\n        layout", "    if not os.path.isfile(p):\n        layout"),
+("J an unknown program becomes the way back", "engine.py", "(unknown or last and", "(last and"),
+("K a result that was not recorded is claimed", "engine.py", "            job.state, job.next = \"UNKNOWN\", \"recover\"\n            job.facts[\"recovery_required\"] = True\n        job.error = UpdateError(\"disk_full\"", "            pass\n        job.error = UpdateError(\"disk_full\""),
+("L the approval ignores the manifest", "store.py", ' and a.get("manifest") == now', ""),
+("M the window closes while it works", "qtui.py", "if event.type() == QEvent.Close and obj is self.window() and self.ctl.busy():", "if False:"),
+("N an unreadable file blocks no update of this radio", "journal.py", "        lost = not found and self._lost(mine)", "        lost = False"),
+("O one radio's write answers for the other radio", "journal.py", "        lost = not found and self._lost(mine)", "        lost = not found and self._lost(jobs)"),
+("P no room is not noticed before a write", "engine.py", ".free < MIN_FREE", ".free < 0"),
+]
+for name, f, a, b in X:
+    p = R/U/f; s = p.read_text(encoding="utf-8")
+    if s.count(a) != 1: print("PATTERN", s.count(a), name); continue
+    p.write_text(s.replace(a, b), encoding="utf-8")
+    try:
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *T], cwd=R, capture_output=True, text=True, timeout=150)
+        hit = re.findall(r"^(?:FAILED|ERROR) (\S+)", r.stdout, re.M)
+        print("SURVIVED" if r.returncode == 0 else "caught  ", name, "|", hit[0].split("/")[-1] if hit else r.stdout.strip().splitlines()[-1], flush=True)
+    except subprocess.TimeoutExpired: print("caught (hang)", name, flush=True)
+    finally: p.write_text(s, encoding="utf-8")

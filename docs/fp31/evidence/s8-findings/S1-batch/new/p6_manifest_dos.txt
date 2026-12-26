@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "S/s8a/p6_manifest_dos.py", line 8, in <module>
+    print(f"no {drop}: add_package ->", c.add_package(str(z))[:12], end=" | ")
+                                        ~~~~~~~~~~~~~^^^^^^^^
+  File "C/updater/m17link_updater/service.py", line 107, in add_package
+    raise e from None
+  File "C/updater/m17link_updater/service.py", line 100, in add_package
+    return self.store.add_package(path)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C/updater/m17link_updater/store.py", line 61, in add_package
+    return self.add(man, parts["app.bin"])
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C/updater/m17link_updater/store.py", line 26, in add
+    manifest.validate(man, app)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "C/updater/m17link_updater/manifest.py", line 30, in validate
+    bad(f"no {k}")
+    ~~~^^^^^^^^^^^
+  File "C/updater/m17link_updater/manifest.py", line 17, in bad
+    raise UpdateError("package_corrupt", detail)
+m17link_updater.errors.UpdateError: package_corrupt: no name
+exit 1

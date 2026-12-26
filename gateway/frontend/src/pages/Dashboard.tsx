@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // The control center: the field station first, the map beside it, the gateway's own state in one strip, and the
 // computer's figures last. Gateway connectivity, radio state and the station's telemetry are never combined.
+import LocationNotice from '../components/LocationNotice';
 import { type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLive, useResource, useTick } from '../api/live';
@@ -70,6 +71,7 @@ export function Dashboard() {
       <PageHeader title={t(level === 'normal' ? 'nav.link' : 'cc.title')} sub={s ? <><Ltr>{s.gateway.callsign}</Ltr> · <bdi>{s.gateway.name}</bdi></> : undefined}
         actions={<>{rxOnly && <Chip tone="warn">{t('tx.rxOnly')}</Chip>}{sim && <SimBadge />}</>} />
       <ErrorNote error={d.error} />
+      <LocationNotice />
 
       <OperationsCard />
 
@@ -83,7 +85,7 @@ export function Dashboard() {
           {settings.data && !field && <p className="mt-1 text-xs text-muted" data-testid="tm-field-none">{t('tm.fieldNone')}</p>}
         </div>
         <Card title={t('nav.map')} actions={<Link to="/map" className="text-[11px] text-accent">{t('c.open')}</Link>} bodyClass="p-0" className="lg:col-span-7 2xl:col-span-8">
-          {d.data && <MapView compact stations={positions} gateway={null} selected={featured ?? null} className="relative h-64 overflow-hidden rounded-b-lg lg:h-full lg:min-h-[26rem]"
+          {d.data && <MapView compact stations={positions.filter((x) => x.position?.lat !== null)} gateway={null} selected={featured ?? null} className="relative h-64 overflow-hidden rounded-b-lg lg:h-full lg:min-h-[26rem]"
             onSelect={(id) => nav(`/map?station=${encodeURIComponent(id)}`)} />}
         </Card>
       </div>

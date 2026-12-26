@@ -1,0 +1,4 @@
+m17link-dedicated -> bad_request: profile must be one of m17link-fp3-full, m17link-fp3-hd-lab
+m17link-engineering -> bad_request: profile must be one of m17link-fp3-full, m17link-fp3-hd-lab
+m17link-fp3-full -> accepted
+exit 0

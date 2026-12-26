@@ -1,0 +1,12 @@
+stored 51000 VIEW_LIMIT 50000 t=1.7
+summary: records 50000 frames {'p': 1.0, 'lo': 0.999923, 'hi': 1.0, 'n': 5000000, 'k': 5000000, 'n_effective': 50000, 'transmissions': 50000, 'without_count': 0, 'max_consecutive_loss': 0} keys ['experiment', 'records', 'links', 'latest_metrics', 'positions', 'recovery', 'categories', 'from', 'to'] 2.6s
+csv data rows 50000 header: # m17link.lab export v1; empty cell = not available (see the *_kind column); times are UTC 3.2s
+preview {'records': 50000, 'with_coordinates': 0, 'coordinates_withheld': 0, 'callsigns': [], 'categories': ['HARDWARE'], 'from': 1700001000.0, 'to': 1700050999.0}
+one replay page 1.48s
+report warnings ['הדוח מבוסס על 50000 הרשומות האחרונות מתוך 51000.']
+GPX of SYNTHETIC demo mentions synthetic/simul: False <?xml version="1.0" encoding="UTF-8"?> <gpx version="1.1" creator="m17link-lab" xmlns="http://www.topografix.com/GPX/1/1"> <wpt lat="31.9025318" lon="35.0273252"><name>checkpoint 1 km</name></wpt> <wpt lat="31.9082083" lon="35.0451713"><name>checkpoint 3 km</name></wpt> <wpt lat="31.9138908" lon="35.0629974"><name>checkpoint 5 k
+B heard 60%, SDR (beside B) 99%: A->B frames {'p': 0.795, 'lo': 0.741005, 'hi': 0.840166, 'n': 6000, 'k': 4770, 'n_effective': 252.9, 'transmissions': 60, 'without_count': 0, 'max_consecutive_loss': 0}
+report voice frames {'p': 0.795, 'lo': 0.741005, 'hi': 0.840166, 'n': 6000, 'k': 4770, 'n_effective': 252.9, 'transmissions': 60, 'without_count': 0, 'max_consecutive_loss': 0} compare [{'link': 'a_to_b', 'policy': 'unknown', 'frames': {'p': 0.795, 'lo': 0.741005, 'hi': 0.840166, 'n': 6000, 'k': 4770, 'n_effective': 252.9, 'transmissions': 60, 'without_count': 0, 'max_consecutive_loss': 0}, 'messages': None}]
+recorder: [('position', 'HARDWARE'), ('sample', 'SIMULATION')]
+{'added': 1, 'duplicate': 0, 'conflict': 0, 'out_of_order': 0, 'refused_full': 0, 'invalid': 0, 'errors': []} False ['HARDWARE']
+exit 0

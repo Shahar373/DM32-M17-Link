@@ -1,0 +1,13 @@
+"""a program this computer does not know, on a radio (a) with no way back yet, (b) with one"""
+from common import *
+import shutil
+for name, prev in (("no previous_app", False), ("has previous_app", True)):
+    w = W(); dev = w.record["device_id"]; c = ctl(w)
+    if prev: c.start("update", dev, w.sha1, w.sha1[-8:]); finish(c); c.start("update", dev, w.sha2, w.sha2[-8:]); finish(c)
+    r = w.registry.get(dev); had = r.get("previous_app")
+    other = bytearray(w.app_region()); other[0x8000:0x9000] = b"\xff"*0x1000      # half written by another computer
+    img = bytearray(w.radio.images["progmem"]); img[layout.APP_BASE:layout.APP_BASE+len(other)] = other; w.radio.images["progmem"] = bytes(img)
+    before = layout.sha256(bytes(other))
+    c.start("update", dev, w.sha1, w.sha1[-8:]); s = finish(c)
+    now = w.registry.get(dev).get("previous_app")
+    print(name, "|", s["job"]["state"], "| warning:", s["job"]["warning_he"]); print("   had:", had and had["sha256"][:8], "| half-written:", before[:8], "| way back now:", now and now["sha256"][:8])

@@ -52,13 +52,16 @@ def preview(records: Iterable[M.Record], *, include_positions: bool, allow_locat
 
 
 def to_csv(records: Iterable[M.Record], *, include_positions: bool = False,
-           allow_location: Optional[Allow] = None) -> str:
+           allow_location: Optional[Allow] = None, cut: str = "") -> str:
+    """``cut`` says, in the file itself, that older records were left out."""
     metric_cols = []
     for m in METRIC_COLUMNS:
         metric_cols += [f"{m}", f"{m}_kind", f"{m}_outbound", f"{m}_outbound_kind"]
     columns = list(BASE_COLUMNS) + list(POSITION_COLUMNS) + metric_cols
     buf = io.StringIO()
     buf.write("# m17link.lab export v1; empty cell = not available (see the *_kind column); times are UTC\n")
+    if cut:
+        buf.write(f"# {cut}\n")
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(columns)
     for r in records:
@@ -88,13 +91,21 @@ def to_csv(records: Iterable[M.Record], *, include_positions: bool = False,
     return buf.getvalue()
 
 
+def _labelled(name: str, records: list) -> str:
+    """A track that was not measured on hardware says so in its own name, which every map program shows."""
+    other = sorted({r.category for r in records} - {"HARDWARE"})
+    return f"[{', '.join(other)}] {name}" if other else name
+
+
 def to_gpx(records: Iterable[M.Record], *, include_positions: bool = True,
-           allow_location: Optional[Allow] = None) -> str:
+           allow_location: Optional[Allow] = None, cut: str = "") -> str:
     """GPX 1.1 tracks (one per observer and callsign) and waypoints for markers. ``<time>`` is the fix time only; a
     stale or undated fix says so in ``<cmt>``. Invalid or missing fixes are not drawn."""
     tracks: dict = {}
     marks, seen = [], set()
+    categories: set = set()
     for r in sorted(records, key=M.sort_key):
+        categories.add(r.category)
         p = r.position
         if p is None or p.lat is None or not _pos_allowed(r, include_positions, allow_location):
             continue
@@ -108,11 +119,14 @@ def to_gpx(records: Iterable[M.Record], *, include_positions: bool = True,
         tracks.setdefault((r.observer, r.callsign or r.observer), []).append(r)
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<gpx version="1.1" creator="m17link-lab" xmlns="http://www.topografix.com/GPX/1/1">']
+    note = " · ".join(filter(None, [", ".join(sorted(categories)), cut]))
+    if note:
+        out.append(f"<metadata><desc>{escape(note)}</desc></metadata>")
     for r in marks:
         out.append(f"<wpt lat={quoteattr(f'{r.position.lat:.7f}')} lon={quoteattr(f'{r.position.lon:.7f}')}>"
-                   f"<name>{escape(r.note or 'marker')}</name></wpt>")
+                   f"<name>{escape(_labelled(r.note or 'marker', [r]))}</name></wpt>")
     for (observer, call), rs in sorted(tracks.items()):
-        out.append(f"<trk><name>{escape(f'{observer} {call}')}</name><trkseg>")
+        out.append(f"<trk><name>{escape(_labelled(f'{observer} {call}', rs))}</name><trkseg>")
         for r in sorted(rs, key=lambda r: r.position.fix_time or r.utc):
             p = r.position
             pt = f"<trkpt lat={quoteattr(f'{p.lat:.7f}')} lon={quoteattr(f'{p.lon:.7f}')}>"

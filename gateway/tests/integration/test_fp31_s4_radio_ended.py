@@ -48,3 +48,22 @@ def test_hd_live_ended_by_the_radio_for_another_reason(rig):  # noqa: F811
         gw.backend.world.gateway_radio.armed = False
         v._tx(v.host.call, "aborted", "time_out", 700, 0)
         wait_until(lambda: not gw.gate.armed, what="disarmed", timeout=20)
+
+
+def test_nothing_goes_out_before_the_gateway_has_disarmed(rig):  # noqa: F811
+    """S4-22: the word about the late audio reaches the event loop later than the end of the call; a slow computer makes the gap
+    long. Nothing that waits may go out in it."""
+    gw, app = rig()
+    with TestClient(app) as c:
+        ready(gw, c)
+        v = gw.backend.hdvoice
+        wait_until(lambda: v.ask() and not v.state_problem() and not time.sleep(.2), what="V_INFO armed", timeout=15)
+        v.open("4X1ABC")
+        m = c.post("/api/v1/messages", json={"station": "4X1ABC", "text": "waits"}).json()
+        loop = gw.backend._loop
+        gw.backend._call = lambda fn, *a: loop.call_soon_threadsafe(loop.call_later, 2.0, fn, *a)      # the gap, made long
+        v._tx(v.host.call, "aborted", "audio_too_late", 3, 0)
+        wait_until(lambda: not gw.gate.armed, what="disarmed", timeout=8)
+        state = lambda: c.get(f"/api/v1/messages/{m['id']}").json()           # the delay above holds back its return too
+        wait_until(lambda: state()["state"] == "QUEUED", what="taken back, never sent", timeout=15)
+        assert state()["held"], state()

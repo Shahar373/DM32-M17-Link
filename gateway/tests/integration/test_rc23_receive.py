@@ -74,6 +74,7 @@ def gw(make_cfg):
 
 # ---- rules --------------------------------------------------------------------------------------------------------
 def test_firmware_golden_packets_are_accepted_by_their_destination(gw):
+    gw.set_location_switch("store_history", True, "test")            # the stored fields are compared below
     out = [(k, gw.rc23.ingest(frame(raw, dst))) for k, e, dst, raw in golden()]
     acc = [k for k, r in out if r["accepted"]]
     rej = [r["reason"] for k, r in out if not r["accepted"]]
@@ -351,5 +352,6 @@ def test_retention_prunes_old_reports_with_their_positions(gw):
     old = time.time() - (gw.cfg.retention.positions_days + 1) * 86400
     assert gw.rc23.ingest(frame(d1(11), t=old))["accepted"]
     assert gw.rc23.ingest(frame(d1(12)))["accepted"]
+    gw.db.kv_set("location.policy_since", 0)          # these rows count as stored under the switches, so they age out
     out = gw.retention()
     assert out["rc23_reports"] == 1 and len(gw.rc23.reports(FIELD)) == 1
