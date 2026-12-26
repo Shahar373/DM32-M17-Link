@@ -29,4 +29,7 @@ On the merged tree the second program is refused in both orders: [after](after.t
 
 **Closed on the integration branch by S7's run.** Not in candidate 2. Folder and group rights on a real Pi are not tested.
 
-Session 8's own experiment could **not** be repeated: its helper `hold.py` is not in the report. It was asked for. The closure rests on S7's probe and tests.
+Session 8's own experiment, unedited, run by S7: [on candidate 2](s8_own_test_on_08b38923.txt), [after the correction](s8_own_test_after.txt). Before: two programs on the port in both orders, the cable got `KISS STUB`. After: the updater is refused before it opens.
+(The printed remark "refused by the tty flock AFTER opening" is a fixed text of the script; the line above it shows the real reason.)
+
+The price: where a gateway's folder exists and the user may not lock in it, a direct update does not start. That is wanted.

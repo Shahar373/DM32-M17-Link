@@ -1,0 +1,14 @@
+which folders does the direct-mode updater of an ordinary user lock?
+  updater -> BUSY UpdateError lock_folder_unusable: cannot lock 0 in /run/m17link, so it counts as in use: [Errno 13] Permission denied: '/run/m17link/m17link-0.lock'
+   lock files: ['/tmp/m17link/m17link-0.lock']
+vehicle gateway service (m17gw, /run/m17link) starts while the updater has the port:
+  gateway -> HELD 17090 uid 991 /run/m17link
+an SDK command of the service user while the updater has the port:
+  sdk     -> HELD 17139 uid 991 ['/run/m17link/m17link-0.lock']
+reverse: gateway service holds, updater of an ordinary user starts:
+  gateway -> HELD 17140 uid 991 /run/m17link
+  updater -> BUSY UpdateError lock_folder_unusable: cannot lock 1 in /run/m17link, so it counts as in use: [Errno 13] Permission denied: '/run/m17link/m17link-1.lock'
+   (refused by the tty flock AFTER opening, not by the lock)
+reverse: an SDK command holds, updater starts:
+  sdk     -> HELD 17166 uid 991 ['/run/m17link/m17link-2.lock']
+  updater -> BUSY UpdateError lock_folder_unusable: cannot lock 2 in /run/m17link, so it counts as in use: [Errno 13] Permission denied: '/run/m17link/m17link-2.lock'

@@ -1,0 +1,37 @@
+
+== update interrupted while writing
+ state=UNKNOWN err=link_lost kind=update needs_recovery=True flash=unknown
+ state_he   : התוצאה לא ידועה
+ recovery_he: אל תדליק את המכשיר להפעלה רגילה. כבה אותו ובחר „שחזור”: לגרסה שניסית להתקין או לקודמת. ה־boot ROM וה־bootloader לא נכתבים, ולכן הכבל אמור להמשיך לעבוד.
+ needs_he   : עדכון קודם נקטע אחרי שהצריבה התחילה. בצע שחזור לפני עדכון נוסף.
+ lines      : [('installation', 'ההתקנה לא אושרה: התוצאה עדיין לא ידועה.'), ('flash', 'לא אומתה. ייתכן שהמכשיר כתוב חלקית.'), ('boot', 'לא אושר.'), ('identity', 'לא ידועה.'), ('gateway', 'אין Gateway במסלול הזה.')]
+ radio half written: True
+
+== recover, cable lost before writing
+ state=ABORTED err=radio_no_answer kind=recover needs_recovery=True flash=not_written
+ state_he   : הופסק. המכשיר לא נכתב
+ recovery_he: אם המכשיר לא עונה פעמיים ברצף, עצור והחלף כבל. אל תדליק שוב ושוב.
+ needs_he   : עדכון קודם נקטע אחרי שהצריבה התחילה. בצע שחזור לפני עדכון נוסף.
+ lines      : [('installation', 'לא בוצעה התקנה: המכשיר לא נכתב.'), ('flash', 'לא רלוונטי: המכשיר לא נכתב.'), ('boot', 'לא רלוונטי: המכשיר לא נכתב.'), ('identity', 'לא רלוונטי: המכשיר לא נכתב.'), ('gateway', 'אין Gateway במסלול הזה.')]
+ radio still half written: True
+
+== recover, cancelled while waiting for power
+ state=ABORTED err=cancelled kind=recover needs_recovery=True flash=not_written
+ state_he   : הופסק. המכשיר לא נכתב
+ recovery_he: המכשיר לא נכתב. כבה והדלק אותו, והוא יעלה כרגיל.
+ needs_he   : עדכון קודם נקטע אחרי שהצריבה התחילה. בצע שחזור לפני עדכון נוסף.
+ lines      : [('installation', 'לא בוצעה התקנה: המכשיר לא נכתב.'), ('flash', 'לא רלוונטי: המכשיר לא נכתב.'), ('boot', 'לא רלוונטי: המכשיר לא נכתב.'), ('identity', 'לא רלוונטי: המכשיר לא נכתב.'), ('gateway', 'אין Gateway במסלול הזה.')]
+
+== check (web API) on a half-written radio
+ state=ABORTED err=recovery_required kind=check needs_recovery=True flash=unknown
+ state_he   : הופסק. המכשיר לא נכתב
+ recovery_he: המכשיר לא נכתב. כבה והדלק אותו, והוא יעלה כרגיל.
+ needs_he   : עדכון קודם נקטע אחרי שהצריבה התחילה. בצע שחזור לפני עדכון נוסף.
+ lines      : [('installation', 'ההתקנה לא אושרה: התוצאה עדיין לא ידועה.'), ('flash', 'לא אומתה. ייתכן שהמכשיר כתוב חלקית.'), ('boot', 'לא אושר.'), ('identity', 'לא ידועה.'), ('gateway', 'אין Gateway במסלול הזה.')]
+
+== routine update refused
+ state=ABORTED err=unresolved_job kind=update needs_recovery=True flash=not_written
+ state_he   : הופסק. המכשיר לא נכתב
+ recovery_he: המכשיר לא נכתב. כבה והדלק אותו, והוא יעלה כרגיל.
+ needs_he   : עדכון קודם נקטע אחרי שהצריבה התחילה. בצע שחזור לפני עדכון נוסף.
+ lines      : [('installation', 'לא בוצעה התקנה: המכשיר לא נכתב.'), ('flash', 'לא רלוונטי: המכשיר לא נכתב.'), ('boot', 'לא רלוונטי: המכשיר לא נכתב.'), ('identity', 'לא רלוונטי: המכשיר לא נכתב.'), ('gateway', 'אין Gateway במסלול הזה.')]

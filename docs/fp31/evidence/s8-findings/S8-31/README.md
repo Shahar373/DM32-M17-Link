@@ -31,4 +31,4 @@ Test: `tests/fp31_integration/test_diagnostic_tools.py`, 9 of 9 fail on candidat
 
 **Closed on the integration branch by S7's run, except `st02.py`.** Not in candidate 2: with that source, use no diagnostic tool on the Pi.
 
-Session 8's own experiment could **not** be repeated: its helper `hold.py` is not in the report. It was asked for. The closure rests on S7's probe and tests.
+Session 8's own experiment, unedited, run by S7: [on candidate 2](s8_own_test_on_08b38923.txt), [after the correction](s8_own_test_after.txt). Before: 17, 9, 8 and 17 bytes, the same as in its report. After: 0. It covers four of the tools; `hw_collect`, the preflight and the kit are covered by S7's test.

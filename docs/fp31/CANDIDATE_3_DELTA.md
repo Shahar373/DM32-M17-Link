@@ -16,7 +16,7 @@ Corrections only. A line that is not here needs the coordinator.
 | 5 | S6-13: one sentence in the RF lab's help | S6 | – | the same |
 | 6 | Findings of Session 8, except those of D-1 and of staging | by finding | – | 47 received; table below |
 | 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** Session 8: conditional go for the design, no go for a build before its ten conditions. If it comes, S7 proposes a candidate of its own for it |
-| 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-20, 23, 30 and 31 | S7, S4, S1 | – | merged |
+| 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-20, 23, 30, 31 and 40 | S7, S4, S1 | – | merged |
 
 **Not in:** writing the codeplug, a staging area, the gate in a production image ([CPS_WRITE_STATUS](CPS_WRITE_STATUS.md)), S5's research, remote configuration, new screens, other features, a change of the RadioFoundry pin.
 
@@ -24,7 +24,7 @@ Corrections only. A line that is not here needs the coordinator.
 
 ## Session 8's findings
 
-Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1b15ab5`. 47 findings: no P0, 5 P1, 29 P2, 13 P3. Titles and severities are Session 8's.
+Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1b15ab5` and `b3c6261d` (the latter adds a missing helper). 47 findings: no P0, 5 P1, 29 P2, 13 P3. Titles and severities are Session 8's.
 "Reproduced" is S7's own run on `08b38923`; "–" means not yet, not "no". "Closed" is on the integration branch; **candidate 2 has all of them**.
 
 | ID | Severity | Finding | Owner | Reproduced | State |
@@ -32,9 +32,9 @@ Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1
 | [S8-20](evidence/s8-findings/S8-20/README.md) | P1 | In an Internet gap Telegram messages become "uncertain" at the first attempt and are never sent again | S4 | yes | **closed** by S7's run: S4 `d25106c0` |
 | [S8-30](evidence/s8-findings/S8-30/README.md) | P1 | The direct updater does not lock the gateway's folder for an ordinary user | S1 | yes | **closed** by S7's run: S1 `05f12e28` |
 | [S8-31](evidence/s8-findings/S8-31/README.md) | P1 | "Read-only" tools write to a port that another program holds | S7 | yes | **closed** by S7's run: `dec0bd7e`; `st02.py` excluded in writing |
-| [S8-40](evidence/s8-findings/S8-40/README.md) | P1 | "The radio was not written, it will start as usual", on a half-written radio | S1 | yes | sent to S1 |
-| [S8-41](evidence/s8-findings/S8-41/README.md) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | yes | sent to S1 |
-| [S8-01](s8/FINDINGS.md#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | – | sent to S3, S4 |
+| [S8-40](evidence/s8-findings/S8-40/README.md) | P1 | "The radio was not written, it will start as usual", on a half-written radio | S1 | yes | **closed** by S7's run: S1 `f2aa5b39` |
+| [S8-41](evidence/s8-findings/S8-41/README.md) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | yes | waits for S1's user |
+| [S8-01](s8/FINDINGS.md#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | – | in work, S3 then S4 |
 | [S8-02](s8/FINDINGS.md#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | – | with D-1, not to be started |
 | [S8-05](s8/FINDINGS.md#s8-05) | P2 | The daily image cannot be checked with the project's own memory test | S3, S7 | – | order written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md); ST-02 ranges for `engineering`: S3 asked for a note |
 | [S8-10](s8/FINDINGS.md#s8-10) | P2 | The timeslot of a contact is lost by the reader | S2, S3 | – | sent to S2, S3 |
@@ -54,15 +54,15 @@ Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1
 | [S8-35](s8/FINDINGS.md#s8-35) | P2 | A close that fails gives the lock away | S4 | – | sent to S4 |
 | [S8-36](s8/FINDINGS.md#s8-36) | P2 | After a replug with a new number a half-written radio cannot be recovered through the updater | S4 | – | sent to S4 |
 | [S8-37](s8/FINDINGS.md#s8-37) | P2 | The updater's service cannot work with the `oldsdr` user unit | S4, S1 | – | sent to S4, S1 |
-| [S8-42](s8/FINDINGS.md#s8-42) | P2 | A clock set back hides an interrupted write | S1 | – | sent to S1 |
-| [S8-43](s8/FINDINGS.md#s8-43) | P2 | A damaged journal file counts as "nothing open" | S1 | – | sent to S1 |
-| [S8-44](s8/FINDINGS.md#s8-44) | P2 | Another computer does not know that a write was interrupted | S1, S7 | – | rule written (one updating computer for each radio); the warning is with S1 |
-| [S8-45](s8/FINDINGS.md#s8-45) | P2 | A full disk leaves the cable locked and the screen on "writing" | S1 | – | sent to S1 |
-| [S8-46](s8/FINDINGS.md#s8-46) | P2 | Eleven safety checks can be removed and no test notices | S1 | – | sent to S1 |
-| [S8-47](s8/FINDINGS.md#s8-47) | P2 | One package can stop the updater's agent | S1 | – | sent to S1 |
-| [S8-48](s8/FINDINGS.md#s8-48) | P2 | The updater cannot package FP3.1 | S1 | – | sent to S1 |
-| [S8-49](s8/FINDINGS.md#s8-49) | P2 | The window can be closed during a write without a question | S1 | – | sent to S1 |
-| [S8-50](s8/FINDINGS.md#s8-50) | P2 | A damaged backup file is announced as saved | S1 | – | sent to S1 |
+| [S8-42](s8/FINDINGS.md#s8-42) | P2 | A clock set back hides an interrupted write | S1 | – | waits for S1's user |
+| [S8-43](s8/FINDINGS.md#s8-43) | P2 | A damaged journal file counts as "nothing open" | S1 | – | waits for S1's user |
+| [S8-44](s8/FINDINGS.md#s8-44) | P2 | Another computer does not know that a write was interrupted | S1, S7 | – | rule written (one updating computer for each radio); the warning waits for S1's user |
+| [S8-45](s8/FINDINGS.md#s8-45) | P2 | A full disk leaves the cable locked and the screen on "writing" | S1 | – | waits for S1's user |
+| [S8-46](s8/FINDINGS.md#s8-46) | P2 | Eleven safety checks can be removed and no test notices | S1 | – | waits for S1's user |
+| [S8-47](s8/FINDINGS.md#s8-47) | P2 | One package can stop the updater's agent | S1 | – | waits for S1's user |
+| [S8-48](s8/FINDINGS.md#s8-48) | P2 | The updater cannot package FP3.1 | S1 | – | waits for S1's user |
+| [S8-49](s8/FINDINGS.md#s8-49) | P2 | The window can be closed during a write without a question | S1 | – | waits for S1's user |
+| [S8-50](s8/FINDINGS.md#s8-50) | P2 | A damaged backup file is announced as saved | S1 | – | waits for S1's user |
 | [S8-03](s8/FINDINGS.md#s8-03) | P3 | No test holds the rule that attach drops an older permission | S3 | – | sent to S3 |
 | [S8-04](s8/FINDINGS.md#s8-04) | P3 | A hand-over of the receipts can lose or double one | S3, S4 | – | with D-1, not to be started |
 | [S8-06](s8/FINDINGS.md#s8-06) | P3 | The long port-hand-over run is short | S7 | – | **closed**: said in [VALIDATION](VALIDATION.md) |
@@ -74,8 +74,8 @@ Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1
 | [S8-28](s8/FINDINGS.md#s8-28) | P3 | Exports lose the label "synthetic", and records above 50,000 | S6, S4 | – | waits for S6's user |
 | [S8-29](s8/FINDINGS.md#s8-29) | P3 | Bad map files, and two labels | S6 | – | waits for S6's user |
 | [S8-38](s8/FINDINGS.md#s8-38) | P3 | Lock folder and lease, small points | S4 | – | sent to S4 |
-| [S8-51](s8/FINDINGS.md#s8-51) | P3 | The approval covers the image and not its manifest | S1 | – | sent to S1 |
-| [S8-52](s8/FINDINGS.md#s8-52) | P3 | Texts that say more than is known | S1 | – | sent to S1 |
+| [S8-51](s8/FINDINGS.md#s8-51) | P3 | The approval covers the image and not its manifest | S1 | – | waits for S1's user |
+| [S8-52](s8/FINDINGS.md#s8-52) | P3 | Texts that say more than is known | S1 | – | waits for S1's user |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.

@@ -1,0 +1,8 @@
+  sdk     -> HELD 29186 uid 0 ['/run/m17link/m17link-0.lock']
+fw_identify.py: rc 1, bytes put on the held port: 17 b'\xa5Z\x02\x01\x00\x00\x98^\xa5Z%\x01\x01\x00\x00k{' 
+  sdk     -> HELD 29191 uid 0 ['/run/m17link/m17link-1.lock']
+fwval.py stack: rc 2, bytes put on the held port: 9 b'\xa5Z\t\x01\x01\x00\x14A\xaa' 
+  sdk     -> HELD 29196 uid 0 ['/run/m17link/m17link-2.lock']
+m17_packet_report.py: rc 1, bytes put on the held port: 8 b'\xa5Z\x02\x01\x00\x00\x98^' 
+  sdk     -> HELD 29201 uid 0 ['/run/m17link/m17link-3.lock']
+devdiag.py collect: rc 0, bytes put on the held port: 17 b'\xa5Z\x02\x01\x00\x00\x98^\xa5Z\t\x01\x01\x00\x14A\xaa' 
