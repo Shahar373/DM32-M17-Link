@@ -1,0 +1,22 @@
+"""own sweep: cut at EVERY write request and at sampled others, 4 modes; invariants after each"""
+from common import *
+from collections import Counter
+bad = []; n_cases = 0; states = Counter()
+ref = W(size=60000, changed=6); seen = []
+ref.radio.on_request = lambda op, n: seen.append((op, n, next(iter(ref.engine.jobs.values())).state)); assert ref.run().state == "DONE"
+pts = [x for x in seen if x[0] == WRITE] + [x for i, x in enumerate(x for x in seen if x[0] != WRITE) if i % 9 == 0]
+w = W(size=60000, changed=6); dev = w.record["device_id"]; clean = dict(w.radio.images); rec0 = json.dumps(w.registry.get(dev))
+import shutil
+for op, n, st in pts:
+    for mode in ("unplugged", "silent", "power", "torn"):
+        n_cases += 1
+        w.radio.images = dict(clean); shutil.rmtree(w.data/"jobs", ignore_errors=True); w.registry.save(json.loads(rec0)); w.engine = w.new_engine()
+        w.radio.fault = (op, n, mode); j = w.run(); w.radio.fault = None
+        same = w.radio.images["progmem"] == clean["progmem"]; states[(st, j.state, j.next)] += 1
+        if j.state == "DONE": bad.append(("DONE", op, n, mode))
+        if j.state == "ABORTED" and not same: bad.append(("ABORTED but changed", op, n, mode, st))
+        if not same and not w.journal.unresolved(dev): bad.append(("changed, not unresolved", op, n, mode))
+        if w.radio.images["q128"] != clean["q128"]: bad.append(("data flash changed", op, n))
+        pm = w.radio.images["progmem"]
+        if pm[:layout.APP_BASE] != clean["progmem"][:layout.APP_BASE] or pm[layout.CODEC_SLOT:] != clean["progmem"][layout.CODEC_SLOT:]: bad.append(("boot/codec changed", op, n))
+print(n_cases, "cases;", dict(states)); print("violations:", bad)

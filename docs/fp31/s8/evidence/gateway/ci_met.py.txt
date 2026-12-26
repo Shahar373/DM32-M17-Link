@@ -1,0 +1,25 @@
+"""P(range criterion 'met' though true frame delivery < 0.80), voice, declared count complete; and same with a t quantile. SYNTHETIC"""
+import sys,random,math,types
+sys.path.insert(0,"copy/host/sdk/python")
+from m17link.telemetry import labstats as L
+random.seed(9)
+def T(df): 
+    return {1:12.706,2:4.303,4:2.776,7:2.365,9:2.262,19:2.093}[df]
+def cl_t(pr):
+    m=len(pr); tot=sum(n for _,n in pr); p=sum(k for k,_ in pr)/tot
+    var=m/(m-1)*sum((k-p*n)**2 for k,n in pr)/tot**2; 
+    neff=min(tot,p*(1-p)/var) if var>0 and 0<p<1 else m
+    t=T(m-1); z2=t*t; n=max(1,neff); c=(p+z2/(2*n))/(1+z2/n); h=t*math.sqrt(p*(1-p)/n+z2/(4*n*n))/(1+z2/n); return max(0,c-h)
+def go(p,rho,m,N=6000):
+    s=1/rho-1; a=b=0
+    for _ in range(N):
+        pr=[]
+        for _ in range(m):
+            n=random.randint(40,250); q=random.betavariate(p*s,(1-p)*s)
+            pr.append((min(n,max(0,round(random.gauss(n*q,math.sqrt(n*q*(1-q)+1e-9))))),n))
+        a+=L.clustered(pr)['lo']>=.80; b+=cl_t(pr)>=.80
+    return a/N,b/N
+for p in (.78,.70):
+  for rho in (.05,.15,.3):
+    for m in (5,10,20): print(f"true={p} rho={rho} m={m:2d}: declared 'met' (product)={go(p,rho,m)[0]:.3f}  with t quantile={go(p,rho,m)[1]:.3f}")
+print([L.clustered([(96,100)]*5), L.clustered([(97,100),(96,100)]), L.clustered([(100,100)]*5)])

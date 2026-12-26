@@ -1,0 +1,15 @@
+"""the shipped post_check (kiss_info over a pty, real SerialTransport and locks) while the job holds the lease"""
+from common import *
+sys.path[:0] = [C + "/tests/fp31_integration", C + "/tests/fp31_updater"]
+import rig
+from m17link_updater import postcheck, engine as E
+cable = rig.Cable(); port = cable.connect_radio()
+w = W(); os.environ["M17LINK_RUN_DIR"] = str(w.tmp/"run")
+port = port if isinstance(port, str) else cable.port
+try: info = postcheck.kiss_info(port); print("GET_INFO direct:", info)
+except UpdateError as e: print("direct:", e)
+def go(call):
+    rec = w.registry.get(w.record["device_id"]); rec["callsign"] = call; w.registry.save(rec)
+    w.engine = w.new_engine(); w.engine.post_check = postcheck.kiss_info
+    j = w.engine.create("recover", rec["device_id"], port, w.sha2); w.engine.run(j); print("record callsign", call, "->", j.state, j.facts, j.error and j.error["detail"], j.result.get("radio_reports"))
+go(info["callsign"]); go("OTHER1"); cable.close(); go(info["callsign"])

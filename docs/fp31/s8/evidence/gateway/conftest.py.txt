@@ -1,0 +1,8 @@
+import sys,os
+sys.path[:0]=["S8_COPY/gateway/vgw","S8_COPY/gateway/tests","S8_COPY/gateway/tests/fixtures"]
+import importlib.util as u
+s=u.spec_from_file_location("gwconf","S8_COPY/gateway/tests/conftest.py");m=u.module_from_spec(s);s.loader.exec_module(m)
+for k,v in vars(m).items():
+    if not k.startswith("__"): globals()[k]=v
+s=u.spec_from_file_location("gwconf2","S8_COPY/gateway/tests/integration/conftest.py");m2=u.module_from_spec(s);s.loader.exec_module(m2)
+for k in ("sim_app","client","tokens_for","TG"): globals()[k]=getattr(m2,k)

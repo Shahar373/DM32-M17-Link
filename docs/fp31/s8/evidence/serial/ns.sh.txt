@@ -1,0 +1,10 @@
+#!/bin/bash
+# private mount namespace: own /run, /tmp, and the code under /mnt (so that another uid can read it)
+S=S8_BASE
+exec unshare -m bash -c '
+mount --make-rprivate /; mount -t tmpfs none /mnt; mkdir /mnt/{copy,v311,rf,t}
+for d in v311 rf; do mount --bind '$S'/$d /mnt/$d; done; mount --bind '$S'/r-serial/copy /mnt/copy; cp '$S'/r-serial/*.py /mnt/t/; chmod -R a+rX /mnt/t
+mount -t tmpfs -o mode=1777 none /tmp; mount -t tmpfs -o mode=755 none /run
+export M17LINK_RF_TOOL=/mnt/rf PYTHONDONTWRITEBYTECODE=1 C=/mnt/copy
+export PYTHONPATH=$C/tests/fp31_integration/pty_lines:$C/gateway/vgw:$C/gateway:$C/host/sdk/python:$C/updater:$C/studio:/mnt/t M17LINK_LIB=$C/build/core/libm17link.so
+cd /mnt/t; /mnt/v311/bin/python "$@"' _ "$@"

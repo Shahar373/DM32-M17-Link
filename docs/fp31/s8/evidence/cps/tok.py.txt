@@ -1,0 +1,15 @@
+from h import *
+import tempfile,hashlib
+from m17link.domain import service as V, adapters as A
+s=V.CpsService(tempfile.mkdtemp(dir=str(R/"s8")),simulated=True)
+s.read_radio("a",s.draft("a")["version"]); doc=s._drafts["a"]["session"].doc; ad=s.adapters["a"]
+info=ad.info(); old,_=ad.read(); dig=old.codeplug.digest()
+c=[c for c in doc.codeplug.channels if c.mode=="FM"][0]; print(c.name,c.rx_hz)
+v=s.apply("a",s.draft("a")["version"],"update_channel",{"name":c.name,"changes":{"power":"High"}}) if False else None
+doc=s._drafts["a"]["session"].doc; doc.channel(c.name).power="High" if c.power!="High" else "Low"
+f=hashlib.sha256((hashlib.sha256(f"approve-write:mallory:{doc.codeplug.digest()}".encode()).hexdigest()+f":{info.device_id}:{dig}").encode()).hexdigest()
+ver=s.draft("a")["version"]
+print("1 forged, no preview asked:",s.write("a",ver,device_id=info.device_id,device_digest=dig,token=f,operator="mallory")["outcome"])
+print("2 same token again:",s.write("a",ver,device_id=info.device_id,device_digest=dig,token=f,operator="mallory"))
+ad.write(old)   # the owner puts the old configuration back
+print("3 same token after the owner restored:",s.write("a",ver,device_id=info.device_id,device_digest=dig,token=f,operator="mallory")["outcome"])

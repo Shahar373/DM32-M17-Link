@@ -1,0 +1,6 @@
+from common import *
+from m17link_updater import build
+for p in ("m17link-dedicated", "m17link-engineering", "m17link-fp3-full"):
+    try: build.build("/x", "HEAD", p, "/y", None, run=lambda *a, **k: (_ for _ in ()).throw(SystemExit("accepted")))
+    except UpdateError as e: print(p, "->", e)
+    except SystemExit as e: print(p, "->", e)

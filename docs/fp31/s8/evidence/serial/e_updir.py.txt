@@ -1,0 +1,18 @@
+import os
+from lib import Cable, P
+os.makedirs("/run/m17link", exist_ok=True); os.chown("/run/m17link", 0, 991); os.chmod("/run/m17link", 0o775)
+ENV = {"M17LINK_RUN_DIR": "/run/m17link"}
+import pathlib
+print("which folders does the direct-mode updater of an ordinary user lock?")
+c = Cable(); u = P("updater", c.port, uid=12345)
+locks = [str(p) for d in ("/run/m17link", "/tmp/m17link") if os.path.isdir(d) for p in pathlib.Path(d).glob("*.lock")]
+print("   lock files:", locks)
+print("vehicle gateway service (m17gw, /run/m17link) starts while the updater has the port:"); g = P("gateway", c.port, env=ENV, uid=991); g.kill()
+print("an SDK command of the service user while the updater has the port:"); s = P("sdk", c.port, env=ENV, uid=991)
+if u.held and s.held: s.write("KISS"); u.write("STUB"); print("  => TWO PROGRAMS HAVE THE PORT OPEN; cable received", c.got())
+s.kill(); u.kill()
+print("reverse: gateway service holds, updater of an ordinary user starts:"); c = Cable()
+g = P("gateway", c.port, env=ENV, uid=991); u = P("updater", c.port, uid=12345); print("   (refused by the tty flock AFTER opening, not by the lock)"); u.kill(); g.kill()
+print("reverse: an SDK command holds, updater starts:"); c = Cable()
+s = P("sdk", c.port, env=ENV, uid=991); u = P("updater", c.port, uid=12345)
+if u.held and s.held: s.write("KISS"); u.write("STUB"); print("  => TWO PROGRAMS HAVE THE PORT OPEN; cable received", c.got())
