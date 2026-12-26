@@ -1,0 +1,7 @@
+update: DONE BACKED_UP announced: True | file holds 901120 bytes
+Traceback (most recent call last):
+  File "S/s8a/p5_backup_not_verified.py", line 9, in <module>
+    j = w.engine.create("recover", dev, "COM4", "before"); w.engine.run(j); print("back to what was before:", j.state, j.error["code"], j.error["detail"])
+                                                                                                                       ~~~~~~~^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+exit 1

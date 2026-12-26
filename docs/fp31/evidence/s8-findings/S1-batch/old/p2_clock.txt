@@ -1,0 +1,8 @@
+1 DONE          : DONE
+2 interrupted   : UNKNOWN recover unknown recovery_required True
+  radio is v1/v2: False
+  unresolved()  : None  any_unresolved: None
+  screen        : needs_recovery False | job shown: DONE הסתיים העדכון הושלם: הקושחה אומתה, המכשיר עלה וזוהה.
+3 routine update: DONE backed up as previous_app: None
+  previous_app is a whole version: False
+exit 0

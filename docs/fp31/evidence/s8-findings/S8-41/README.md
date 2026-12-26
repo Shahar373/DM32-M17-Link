@@ -26,4 +26,5 @@ From [its report](../../../s8/FINDINGS.md#s8-41) at `a1b15ab5`:
 
 # Correction
 
-With S1; the new question to the operator is an addition to contract C7, and S4's page shows it. **Open.** Until it is closed: no port is opened with this updater, `identify` and the configuration backup included.
+S1 `5fbd1621`: `WAIT_POWER` first asks "is the radio off" (`radio_off`). Only "yes" opens the port, for every kind that talks to the boot ROM. No answer, "no" and cancel end the job with nothing opened.
+**Closed by S7's run** of Session 8's script on the merged tree: [before and after](../S1-batch/README.md). Open for the hardware session: the lines still go up at opening (HW-G2).

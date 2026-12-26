@@ -1,0 +1,6 @@
+A) v2 written, does not start: FAILED radio_did_not_start
+B) recover to v1: UNKNOWN check verified OSError: [Errno 5] I/O error
+   radio holds v1: True
+C) check: DONE
+   'confirmed' (last version that worked) is v2, which never started: True | recovery_image == v2: True
+exit 0

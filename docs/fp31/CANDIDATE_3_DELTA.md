@@ -29,7 +29,7 @@ Corrections only. A line that is not here needs the coordinator.
 
 Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1b15ab5` and `b3c6261d` (the latter adds a missing helper). 47 findings: no P0, 5 P1, 29 P2, 13 P3. Titles and severities are Session 8's.
 "Reproduced" is S7's own run on `08b38923`; "–" means not yet, not "no". "Closed" is on the integration branch; **candidate 2 has all of them**.
-Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTIONS_REVIEW.md)) and **closed S8-20, 23, 30, 31 (without `st02.py`) and 40 itself**. It added S8-53 to 57, all P3. S8-41 is the only open P1.
+Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTIONS_REVIEW.md)) and **closed S8-20, 23, 30, 31 (without `st02.py`) and 40 itself**. It added S8-53 to 57, all P3. S8-41, the last P1, is closed by S7's run and waits for Session 8's own look.
 
 | ID | Severity | Finding | Owner | Reproduced | State |
 |---|---|---|---|---|---|
@@ -37,7 +37,7 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-30](evidence/s8-findings/S8-30/README.md) | P1 | The direct updater does not lock the gateway's folder for an ordinary user | S1 | yes | **closed** by S7's run: S1 `05f12e28` |
 | [S8-31](evidence/s8-findings/S8-31/README.md) | P1 | "Read-only" tools write to a port that another program holds | S7 | yes | **closed** by S7's run: `dec0bd7e`; `st02.py` excluded in writing |
 | [S8-40](evidence/s8-findings/S8-40/README.md) | P1 | "The radio was not written, it will start as usual", on a half-written radio | S1 | yes | **closed** by S7's run: S1 `f2aa5b39` |
-| [S8-41](evidence/s8-findings/S8-41/README.md) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | yes | S1 works on it |
+| [S8-41](evidence/s8-findings/S8-41/README.md) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | yes | **closed** by S7's run: S1 `5fbd1621`, [before/after](evidence/s8-findings/S1-batch/README.md). Raised lines on the real cable: HW-G2 |
 | [S8-01](evidence/s8-findings/S8-01/README.md) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | – | **closed** by S7's runs: radio S3 `02ffb1fe`, gateway S4 `f2720479` and `612dd400`, both together in `tests/fp31_timing/test_break_in_gateway.py`. A packet and an HD DATA burst stay uncovered |
 | [S8-02](s8/FINDINGS.md#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | – | with D-1, not to be started |
 | [S8-05](s8/FINDINGS.md#s8-05) | P2 | The daily image cannot be checked with the project's own memory test | S3, S7 | – | order written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md); S3: ranges for `engineering` can be derived, not built, needs a new review |
@@ -49,24 +49,24 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-21](s8/FINDINGS.md#s8-21) | P2 | Consent taken back does not stop what waits for Telegram | S4 | yes | **closed** by S7's run of Session 8's script: S4 `4d39aab6`, [before/after](evidence/s8-findings/S4-batch/README.md) |
 | [S8-22](s8/FINDINGS.md#s8-22) | P2 | The location switch says "store and share" but storing and exporting ignore it | S4, S6, S7 | – | decided: four switches ([LOCATION_POLICY](LOCATION_POLICY.md)); being built, row 9 |
 | [S8-23](s8/FINDINGS.md#s8-23) | P2 | An answer from Telegram that is not JSON leaves rows stuck | S4 | yes | **closed**: S4 `024ddf3b` (S7-5) |
-| [S8-25](s8/FINDINGS.md#s8-25) | P2 | The "95 %" interval of voice delivery covers 70 to 87 % when losses come in bursts (S6-8) | S6 | – | S6 works on it |
-| [S8-26](s8/FINDINGS.md#s8-26) | P2 | A call heard by the radio and by the SDR counts twice as delivery | S6 | – | S6 works on it |
-| [S8-27](s8/FINDINGS.md#s8-27) | P2 | One late message sets the clock of a whole log, with an uncertainty of 0 (S6-7) | S6 | – | S6 works on it |
+| [S8-25](s8/FINDINGS.md#s8-25) | P2 | The "95 %" interval of voice delivery covers 70 to 87 % when losses come in bursts (S6-8) | S6 | yes | **closed** by S7's run: S6 `fa42f841`, [before/after](evidence/s8-findings/S6-batch/README.md) |
+| [S8-26](s8/FINDINGS.md#s8-26) | P2 | A call heard by the radio and by the SDR counts twice as delivery | S6 | yes | **closed** by S7's run: S6 `7134a91f`, [before/after](evidence/s8-findings/S6-batch/README.md) |
+| [S8-27](s8/FINDINGS.md#s8-27) | P2 | One late message sets the clock of a whole log, with an uncertainty of 0 (S6-7) | S6 | yes | **closed** by S7's run: S6 `191a67d5`, [before/after](evidence/s8-findings/S6-batch/README.md) |
 | [S8-32](s8/FINDINGS.md#s8-32) | P2 | The lock can be missed: another folder, another name, a deleted file | S4 | yes | **closed** by S7's run of Session 8's script: S4 `fb686fd6`, [before/after](evidence/s8-findings/S4-batch/README.md); the flasher's own open is with S1 |
 | [S8-33](s8/FINDINGS.md#s8-33) | P2 | The vehicle gateway raises DTR and RTS each time it opens the port | S4 | yes | **closed** by S7's run of Session 8's script: S4 `592c1949`, [before/after](evidence/s8-findings/S4-batch/README.md); the updater's flasher: S8-41 |
 | [S8-34](s8/FINDINGS.md#s8-34) | P2 | A process can take another's lock for its own | S4 | yes | **closed** by S7's run of Session 8's script: S4 `51c2412d`, [before/after](evidence/s8-findings/S4-batch/README.md) |
 | [S8-35](s8/FINDINGS.md#s8-35) | P2 | A close that fails gives the lock away | S4 | yes | **closed** by S7's run of Session 8's script: S4 `75443d08`, [before/after](evidence/s8-findings/S4-batch/README.md); the follow-up S4 `592d7991` |
 | [S8-36](s8/FINDINGS.md#s8-36) | P2 | After a replug with a new number a half-written radio cannot be recovered through the updater | S4 | yes | **closed** by S7's run of Session 8's script: S4 `2d76d814`, [before/after](evidence/s8-findings/S4-batch/README.md) |
-| [S8-37](s8/FINDINGS.md#s8-37) | P2 | The updater's service cannot work with the `oldsdr` user unit | S4, S1 | – | gateway's half S4 `711d6c5b` (its test); folder and group for the user: S1 |
-| [S8-42](s8/FINDINGS.md#s8-42) | P2 | A clock set back hides an interrupted write | S1 | – | S1 works on it |
-| [S8-43](s8/FINDINGS.md#s8-43) | P2 | A damaged journal file counts as "nothing open" | S1 | – | S1 works on it |
-| [S8-44](s8/FINDINGS.md#s8-44) | P2 | Another computer does not know that a write was interrupted | S1, S7 | – | rule written (one updating computer for each radio); the warning S1 works on it |
-| [S8-45](s8/FINDINGS.md#s8-45) | P2 | A full disk leaves the cable locked and the screen on "writing" | S1 | – | S1 works on it |
+| [S8-37](s8/FINDINGS.md#s8-37) | P2 | The updater's service cannot work with the `oldsdr` user unit | S4, S1 | – | both halves are in: S4 `711d6c5b`, S1 `1c0d1d50` (HOST, commands replaced). Not run on a Pi |
+| [S8-42](s8/FINDINGS.md#s8-42) | P2 | A clock set back hides an interrupted write | S1 | yes | **closed** by S7's run: S1 `78ff09a7`, [before/after](evidence/s8-findings/S1-batch/README.md) |
+| [S8-43](s8/FINDINGS.md#s8-43) | P2 | A damaged journal file counts as "nothing open" | S1 | yes | **closed** by S7's run: S1 `78ff09a7`, [before/after](evidence/s8-findings/S1-batch/README.md) |
+| [S8-44](s8/FINDINGS.md#s8-44) | P2 | Another computer does not know that a write was interrupted | S1, S7 | yes | **closed** by S7's run: warning, S1 `78ff09a7`, and the rule of one updating computer, [before/after](evidence/s8-findings/S1-batch/README.md) |
+| [S8-45](s8/FINDINGS.md#s8-45) | P2 | A full disk leaves the cable locked and the screen on "writing" | S1 | yes | **closed** by S7's run: S1 `78ff09a7`, [before/after](evidence/s8-findings/S1-batch/README.md) |
 | [S8-46](s8/FINDINGS.md#s8-46) | P2 | Eleven safety checks can be removed and no test notices | S1 | – | S1 works on it |
-| [S8-47](s8/FINDINGS.md#s8-47) | P2 | One package can stop the updater's agent | S1 | – | S1 works on it |
-| [S8-48](s8/FINDINGS.md#s8-48) | P2 | The updater cannot package FP3.1 | S1 | – | S1 works on it |
-| [S8-49](s8/FINDINGS.md#s8-49) | P2 | The window can be closed during a write without a question | S1 | – | S1 works on it |
-| [S8-50](s8/FINDINGS.md#s8-50) | P2 | A damaged backup file is announced as saved | S1 | – | S1 works on it |
+| [S8-47](s8/FINDINGS.md#s8-47) | P2 | One package can stop the updater's agent | S1 | yes | **closed** by S7's run: S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
+| [S8-48](s8/FINDINGS.md#s8-48) | P2 | The updater cannot package FP3.1 | S1 | yes | **closed** by S7's run: S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
+| [S8-49](s8/FINDINGS.md#s8-49) | P2 | The window can be closed during a write without a question | S1 | yes | **closed** by S7's run: S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
+| [S8-50](s8/FINDINGS.md#s8-50) | P2 | A damaged backup file is announced as saved | S1 | yes | **closed** by S7's run: S1 `78ff09a7`, [before/after](evidence/s8-findings/S1-batch/README.md) |
 | [S8-03](s8/FINDINGS.md#s8-03) | P3 | No test holds the rule that attach drops an older permission | S3 | – | **closed** by S7's run: S3 `cfdcd7c6` |
 | [S8-04](s8/FINDINGS.md#s8-04) | P3 | A hand-over of the receipts can lose or double one | S3, S4 | – | with D-1, not to be started |
 | [S8-06](s8/FINDINGS.md#s8-06) | P3 | The long port-hand-over run is short | S7 | – | **closed**: said in [VALIDATION](VALIDATION.md) |
@@ -75,16 +75,16 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-15](s8/FINDINGS.md#s8-15) | P3 | The approval of a write can be computed by anyone and used again | S2 | yes | **closed** by S7's run of Session 8's script: S2 `c61d7a0a`, [before/after](evidence/s8-findings/S2-batch/README.md) |
 | [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | partly: S2 `79c7fc04`; a damaged tag is read as the radio does, S3 `c9df9943` and S2 `25270b4d`. **Open:** a note about the DTMF codes |
 | [S8-24](s8/FINDINGS.md#s8-24) | P3 | Small gateway points | S4 | yes | **closed** by S7's run of Session 8's script: S4 `bce828ad`, [before/after](evidence/s8-findings/S4-batch/README.md) |
-| [S8-28](s8/FINDINGS.md#s8-28) | P3 | Exports lose the label "synthetic", and records above 50,000 | S6, S4 | – | S6 works on it |
-| [S8-29](s8/FINDINGS.md#s8-29) | P3 | Bad map files, and two labels | S6 | – | S6 works on it |
+| [S8-28](s8/FINDINGS.md#s8-28) | P3 | Exports lose the label "synthetic", and records above 50,000 | S6, S4 | yes | **closed** by S7's run: S6 `bf9f45e4`, `fa562330`, [before/after](evidence/s8-findings/S6-batch/README.md) |
+| [S8-29](s8/FINDINGS.md#s8-29) | P3 | Bad map files, and two labels | S6 | yes | **closed** by S7's run: S6 `58e6a9a4`, `e6811b58`, [before/after](evidence/s8-findings/S6-batch/README.md) |
 | [S8-38](s8/FINDINGS.md#s8-38) | P3 | Lock folder and lease, small points | S4 | yes | **closed** by S7's run of Session 8's script: S4 `a7584855`, [before/after](evidence/s8-findings/S4-batch/README.md); two services as owners of the folder: X-32 |
-| [S8-51](s8/FINDINGS.md#s8-51) | P3 | The approval covers the image and not its manifest | S1 | – | S1 works on it |
-| [S8-52](s8/FINDINGS.md#s8-52) | P3 | Texts that say more than is known | S1 | – | S1 works on it |
+| [S8-51](s8/FINDINGS.md#s8-51) | P3 | The approval covers the image and not its manifest | S1 | yes | **closed** by S7's run: S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
+| [S8-52](s8/FINDINGS.md#s8-52) | P3 | Texts that say more than is known | S1 | yes | **closed** by S7's run: S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
 | [S8-53](s8/CORRECTIONS_REVIEW.md#s8-53) | P3 | A waiting message can hold the whole Telegram queue for long | S4 | – | **closed** by S7's run, in two steps: S4 `e194d236`, `260c4eee` |
 | [S8-54](s8/CORRECTIONS_REVIEW.md#s8-54) | P3 | `fw_identify` and `hw_collect` no longer start from the Phase 9 kit | S7 | – | **closed** by S7's run: `c0a7dc5f` |
 | [S8-55](s8/CORRECTIONS_REVIEW.md#s8-55) | P3 | If a tool is ended from outside, its client keeps the port and the lock is gone | S7 | – | **closed** by S7's run: S4 `40b2dd8e`, S7; 7 of 8 tools lost the lock before, none now |
 | [S8-56](s8/CORRECTIONS_REVIEW.md#s8-56) | P3 | Two of the corrections are not held by their tests | S4, S7 | – | **closed**: S7 `c0a7dc5f`, S4 `e194d236` (its test fails without the mark) |
-| [S8-57](s8/CORRECTIONS_REVIEW.md#s8-57) | P3 | The page still shows "the radio was not written" in English | S1 | – | S1 works on it |
+| [S8-57](s8/CORRECTIONS_REVIEW.md#s8-57) | P3 | The page still shows "the radio was not written" in English | S1 | yes | **closed** by S7's run: S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.
