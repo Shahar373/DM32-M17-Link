@@ -15,7 +15,7 @@ They are independent: none switches another on or off, and every combination is 
 ## Rules
 
 1. **Consent is a person's act.** Only an admin switches on storing, sharing or export, one at a time, each with its own confirmation and an audit entry (who, when, which). An upgrade, a restart, a restored backup, an import, a missing key or a damaged value never switches one on.
-2. **They survive a restart**, except external sharing: on the gateway it returns to the configuration file's value, as before, and the page says so.
+2. **They survive a restart**, except external sharing: on the gateway it returns to the configuration file's value, as before, and the page says so. They are kept in `location_policy.json` beside the database, not in it (`load()`, `save()` in the module): a restored or copied database must not bring consent back. If it cannot be written, the change did not happen; if it cannot be read, all four are off.
 3. **Storing off:** the newest position of each station is in memory only, and is gone after a restart ("missing", never invented). Nothing on disk holds the coordinate: `positions`, `rc23_reports` (`fields` and `raw`), the HD DATA store, the lab's records, events, logs, `live_locations`. What is not a coordinate is kept: that a report came, its time, signal and battery. A queued Telegram position may wait on disk only when sharing is on, and is emptied when it was sent, refused or expired.
 4. **No deletion.** No switch deletes a record, and no upgrade does. What was stored before this rule is not removed by age or by size either (`policy_since`, written once). What is stored after a person switched storing on follows the retention that the page shows beside the switch. Deleting is an act of its own, by a person, with a confirmation.
 5. **Old records can still be looked at** when storing is off: that is display. The page says "ההיסטוריה כבויה; יש N נקודות שמורות עד <date>".
@@ -45,7 +45,7 @@ Storing was on without asking until now. After the upgrade it is off until someb
 | Gateway: `location/`, `fieldtelemetry.py`, `lab/`, map and telemetry pages; Station Map; SDR receiver's `[location] jsonl` | S6 |
 
 The gateway keeps one object, `gw.location_policy`, with the current `LocationPolicy`; S4 makes it, S6 only asks it. Until it is there, S6 uses `getattr(gw, "location_policy", LocationPolicy())`.
-No database migration: the switches and `policy_since` go into the existing `kv` table, and schema 7 stays (a rollback to candidate 2 must open the database).
+No database migration: `policy_since` goes into the existing `kv` table, the switches into their file, and schema 7 stays (a rollback to candidate 2 must open the database).
 
 ## Accepted when
 

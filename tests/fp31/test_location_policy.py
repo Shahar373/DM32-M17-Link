@@ -5,7 +5,7 @@ import json
 import pathlib
 
 import pytest
-from m17link.location_policy import DISPLAY, EXPORT, SHARE, STORE, USES, LocationPolicy, withhold
+from m17link.location_policy import DISPLAY, EXPORT, SHARE, STORE, USES, LocationPolicy, load, save, withhold
 
 DOC = json.loads((pathlib.Path(__file__).parents[2] / "docs/fp31/examples/location_policy.json").read_text())
 
@@ -57,3 +57,17 @@ def test_withheld_is_said_and_is_not_no_position():
     assert w["gateway"] == {"latitude": None, "bearing_deg": None, "distance_m": None, "position_withheld": True}
     assert "position_withheld" not in w["none"] and (w["latency_ms"], w["platform"], w["flat"]) == (4, "x", 5)
     assert d["position"]["lat"] == 31.95                                     # the original is not touched
+
+
+def test_the_file_beside_the_database(tmp_path, monkeypatch):
+    assert load(tmp_path) == LocationPolicy() and load(tmp_path, LocationPolicy(store_history=True)).store_history
+    save(tmp_path, LocationPolicy(external_sharing=True))
+    assert load(tmp_path, LocationPolicy(store_history=True)) == LocationPolicy(external_sharing=True)   # a person's word wins over the file's
+    before = (tmp_path / "location_policy.json").read_bytes()
+    monkeypatch.setattr("os.replace", lambda *a: (_ for _ in ()).throw(OSError(28, "no space")))
+    with pytest.raises(OSError):
+        save(tmp_path, LocationPolicy(store_history=True))
+    assert [(p.name, p.read_bytes()) for p in tmp_path.iterdir()] == [("location_policy.json", before)]
+    for damaged in ("", "{", "null", "[]", "\x00\x00", '"on"'):
+        (tmp_path / "location_policy.json").write_text(damaged)
+        assert not any(load(tmp_path, LocationPolicy(store_history=True)).allows(u) for u in USES), damaged
