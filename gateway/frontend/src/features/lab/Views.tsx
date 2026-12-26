@@ -70,6 +70,7 @@ export function Compare({ experiments, exp, tick }: { experiments: Experiment[];
                 <li key={v.link + v.metric}>{t(`link.${v.link}`)} · {v.metric === 'frames' ? t('frames') : t('messages')}: <b>{t(`verdict.${v.verdict}`)}</b>{v.policy ? <> – {policy(v.policy)}</> : null}</li>
               ))}
             </ul>
+            {data.truncated && <p className="text-warn" role="alert">{t('exportCut')} <Ltr>{data.records} / {data.stored}</Ltr></p>}
           </div>
         )}
       </section>

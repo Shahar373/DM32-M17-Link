@@ -381,12 +381,16 @@ class LabService:
 
     # ---- export ---------------------------------------------------------------------------------------------------
     def export_preview(self, exp_id: str, include_positions: bool, since=None, until=None) -> dict:
-        return labexport.preview(self._all(exp_id, since=since, until=until), include_positions=include_positions,
-                                 allow_location=self.allow_location)
+        rs = self._all(exp_id, since=since, until=until)
+        stored = self.store.count(exp_id)
+        return {**labexport.preview(rs, include_positions=include_positions, allow_location=self.allow_location),
+                "stored": stored, "truncated": len(rs) >= VIEW_LIMIT and stored > len(rs)}
 
     def export(self, exp_id: str, fmt: str, include_positions: bool, since=None, until=None) -> tuple[str, str]:
         rs = self._all(exp_id, since=since, until=until)          # the raw totals are the evidence
-        kw = {"include_positions": include_positions, "allow_location": self.allow_location}
+        stored = self.store.count(exp_id)
+        cut = f"CUT: the newest {len(rs)} of {stored} records" if len(rs) >= VIEW_LIMIT and stored > len(rs) else ""
+        kw = {"include_positions": include_positions, "allow_location": self.allow_location, "cut": cut}
         if fmt == "csv":
             return labexport.to_csv(rs, **kw), "text/csv; charset=utf-8"
         if fmt == "gpx":

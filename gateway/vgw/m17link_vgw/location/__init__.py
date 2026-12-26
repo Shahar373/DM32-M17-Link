@@ -29,6 +29,8 @@ from ..storage import Database
 HD_SOURCE = "hd-data"                # ``positions.source`` of an HD DATA position starts with this
 
 
+EXPORT_LIMIT = 50_000
+
 class LocationError(ValueError):
     pass
 
@@ -169,9 +171,11 @@ class LocationService:
         return [_pos(r, self, track=True) for r in reversed(self.db.all(sql, tuple(args)))]
 
     def export(self, sid: str, fmt: str, since=None, until=None) -> tuple[str, str]:
-        pts = self.track(sid, since, until, 50000)
+        pts = self.track(sid, since, until, EXPORT_LIMIT)
+        cut = len(pts) >= EXPORT_LIMIT               # the newest ones: there may be older points that are left out
+        simulated = any(p["simulated"] for p in pts)
         if fmt == "geojson":
-            gj = {"type": "FeatureCollection", "features": [{
+            gj = {"type": "FeatureCollection", "truncated": cut, "simulated": simulated, "features": [{
                 "type": "Feature", "properties": {"station": sid, "points": len(pts)},
                 "geometry": {"type": "LineString", "coordinates": [[p["lon"], p["lat"]] for p in pts]}}] + [
                 {"type": "Feature", "geometry": {"type": "Point", "coordinates": [p["lon"], p["lat"]]},
@@ -184,9 +188,12 @@ class LocationService:
                 f'<trkpt lat="{p["lat"]:.7f}" lon="{p["lon"]:.7f}">'
                 + (f"<ele>{p['alt_m']}</ele>" if p["alt_m"] is not None else "")
                 + f"<time>{p['time_iso']}</time></trkpt>" for p in pts)
-            name = escape(sid)
+            name = escape(f"[SIMULATION] {sid}" if simulated else sid)
+            note = " · ".join(filter(None, ["SIMULATION" if simulated else "",
+                                             f"CUT: the newest {len(pts)} points only" if cut else ""]))
+            meta = f"<metadata><desc>{note}</desc></metadata>" if note else ""
             return (f'<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="M17Link Gateway" '
-                    f'xmlns="http://www.topografix.com/GPX/1/1"><trk><name>{name}</name><trkseg>{seg}</trkseg>'
+                    f'xmlns="http://www.topografix.com/GPX/1/1">{meta}<trk><name>{name}</name><trkseg>{seg}</trkseg>'
                     f"</trk></gpx>"), "application/gpx+xml"
         if fmt == "csv":
             lines = ["time_utc,lat,lon,alt_m,speed_mps,course_deg,accuracy_m,source,fix_time_known,simulated"]
@@ -194,6 +201,8 @@ class LocationService:
                 lines.append(f"{p['time_iso']},{p['lat']:.7f},{p['lon']:.7f},{_c(p['alt_m'])},{_c(p['speed_mps'])},"
                              f"{_c(p['course_deg'])},{_c(p['accuracy_m'])},{p['source']},{int(p['fix_known'])},"
                              f"{int(p['simulated'])}")
+            if cut:
+                lines.insert(0, f"# CUT: the newest {len(pts)} points only")
             return "\n".join(lines) + "\n", "text/csv"
         raise LocationError(f"unknown export format {fmt!r}")
 

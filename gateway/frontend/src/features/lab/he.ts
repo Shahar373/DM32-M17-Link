@@ -140,6 +140,7 @@ export const HE = {
   exportGpx: 'ייצוא GPX',
   includePositions: 'לכלול קואורדינטות (מידע רגיש)',
   exportContains: 'הקובץ יכיל',
+  exportCut: 'הקובץ חלקי: רק הרשומות החדשות ביותר נכללות, מתוך כל השמורות:',
   withCoords: 'רשומות עם קואורדינטות',
   coordsWithheld: 'קואורדינטות שלא ייכללו',
   callsigns: 'אותות קריאה',

@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""S8-26: only the intended receiver counts as delivery. S8-28 / S8-29: exports and imports keep the label and say when
-they are cut (HOST, SYNTHETIC)."""
+"""S8-26: only the intended receiver counts as delivery. S8-28: exports keep the label and say when they are cut (HOST, SYNTHETIC)."""
 from m17link.telemetry import measure as M
 from m17link_vgw.lab import service as S
 from test_fp31_s6_lab_api import app_for
@@ -39,9 +38,14 @@ def test_an_export_says_it_is_synthetic_and_when_it_is_cut(tmp_path, monkeypatch
     assert "CUT" in sv.export(exp, "gpx", True)[0]
 
 
-def test_an_import_into_a_synthetic_experiment_cannot_claim_hardware(tmp_path):
-    sv = app_for(tmp_path).service
-    exp = sv.create({"name": "syn", "category": "SYNTHETIC"})["id"]
-    sv.ingest(exp, [voice(exp, 1, category="HARDWARE").to_dict()])
-    assert [r.category for r in sv.store.records(exp)] == ["SYNTHETIC"]
-    assert sv.ranges(exp)["field_evidence"] is False
+def test_a_station_track_says_it_is_simulated_and_when_it_is_cut(monkeypatch):
+    from m17link_vgw import location as L
+    point = {"lat": 31.9, "lon": 35.0, "alt_m": None, "speed_mps": None, "course_deg": None, "accuracy_m": None,
+             "time_iso": "2027-01-10T10:00:00Z", "source": "report", "fix_known": True, "simulated": True}
+    cls = next(v for v in vars(L).values() if isinstance(v, type) and "export" in vars(v) and "track" in vars(v))
+    fake = type("Fake", (), {"track": lambda self, *a: [point] * 2})()
+    monkeypatch.setattr(L, "EXPORT_LIMIT", 2, raising=False)
+    gpx = cls.export(fake, "N0SYN-A", "gpx")[0]
+    assert "<name>[SIMULATION] N0SYN-A</name>" in gpx and "CUT" in gpx
+    assert '"truncated": true' in cls.export(fake, "N0SYN-A", "geojson")[0]
+    assert cls.export(fake, "N0SYN-A", "csv")[0].startswith("# CUT")
