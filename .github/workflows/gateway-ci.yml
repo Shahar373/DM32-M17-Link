@@ -100,6 +100,31 @@ jobs:
           python -m m17link_vgw check-config --config gateway/vgw/m17link_vgw/config/demo.toml > /dev/null
       - name: Phase 10 gateway suite still passes (the vehicle gateway reuses its DM32 adapter)
         run: python -m pytest -q tests/gateway
+
+  fp31-ownership:
+    # a job of its own, beside `backend`: together they had grown to the 30 minutes a job may take
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: System packages (ffmpeg with libopus for voice messages)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Native core library and Codec 2 (pinned, LGPL, loaded at run time)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+      - name: Python packages
+        run: |
+          pip install -e host/sdk/python
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt scipy pytest pytest-asyncio httpx
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
       - name: The pinned flasher for the updater scenarios (it only drives its own simulated radio)
         run: |
           rev=$(python -c 'import json;print(json.load(open("updater/m17link_updater/tool_pin.json"))["commit"])')
