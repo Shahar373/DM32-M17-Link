@@ -56,7 +56,8 @@ async def disarmed_and_held(r, m):
     assert r.gw.messages.get(m["id"])["state"] == "QUEUED"
 
 
-async def test_no_word_from_the_radio_then_not_armed(make_cfg):
+@pytest.mark.parametrize("clock_set_back", [False, True])
+async def test_no_word_from_the_radio_then_not_armed(make_cfg, monkeypatch, clock_set_back):
     """The cable is cut while our call is on the air: no stream result at all, and the radio's next status says it is
     not armed. No word says why (S7's joint test with S3's radio)."""
     async with Rig(make_cfg, "cut", voice_tx=True, tx_enabled=True, add_caps=K.CAP_VOICE_3200) as r:
@@ -78,6 +79,14 @@ async def test_no_word_from_the_radio_then_not_armed(make_cfg):
             return n
 
         c.send_stream, c.get_status = send_stream, get_status
+        ended, real = r.be._ended_unclean, time.time
+
+        def then_the_clock_goes_back(why):
+            ended(why)
+            if clock_set_back:                          # a Pi without a clock chip that gets its time late
+                monkeypatch.setattr(time, "time", lambda: real() - 7200)
+
+        r.be._ended_unclean = then_the_clock_goes_back
         await send_from_telegram(r, 2)
         r.gw.voice._wake.set()
         await wait_for(lambda: made, timeout=20, what="on air")
