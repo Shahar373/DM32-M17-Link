@@ -12,7 +12,7 @@ Each script had a `/run/m17link` of its own: the corrected updater locks in that
 | **S8-41 (P1)** | `p7` | [port opened, then the question](old/p7_port_before_poweroff.txt) | [question, answer, port opened, `power_on`, first byte](new/p7_port_before_poweroff.txt). **DTR and RTS still go up when the port is opened**; the radio is then off by the operator's word. HW-G2 stays |
 | S8-42 clock | `p2` | [an interrupted write is forgotten, the next update runs](old/p2_clock.txt) | [remembered; the update is refused](new/p2_clock.txt) |
 | S8-43 journal | `p3` | [damaged = nothing open](old/p3_corrupt_journal.txt) | [damaged = recovery needed](new/p3_corrupt_journal.txt) |
-| S8-44 two computers | `p8` | [no warning, garbage kept as the way back](old/p8_two_machines.txt) | [the update runs](new/p8_two_machines.txt), as the rule allows; S7 looked at the job: `unknown_program`, a Hebrew warning on the screen. **Still open**, see below: the first version of this line said that the unknown image is not the way back. That was wrong |
+| S8-44 two computers | `p8` | [no warning, garbage kept as the way back](old/p8_two_machines.txt) | [the update runs](new/p8_two_machines.txt), as the rule allows; S7 looked at the job: `unknown_program`, a Hebrew warning on the screen. It could still become the way back: see the second round below |
 | S8-45 full disk | `p4` | [thread dead, lock held, "writing"](old/p4_disk_full.txt) | [lock given back, result "unknown", recovery works](new/p4_disk_full.txt) |
 | S8-47 one bad package | `p6`, `p17` | [the status breaks](old/p6_manifest_dos.txt), [the agent does not start](old/p17_agent_inbox.txt) | [refused when it is added](new/p6_manifest_dos.txt) (the script ends there); [the agent keeps running](new/p17_agent_inbox.txt) (the script waits for it to end, and times out) |
 | S8-48 profiles | `p9` | [two refused](old/p9_build_profile.txt) | [all accepted](new/p9_build_profile.txt) |
@@ -24,7 +24,16 @@ Each script had a `/run/m17link` of its own: the corrected updater locks in that
 
 ## Still open
 
-- **S8-44, reopened by Session 8 and reproduced by S7** on the merge of S1 `c2225e1a`: on a computer that has no earlier way back, the half-written program becomes the way back, while the screen says that it does not. After a second interrupted write the plain recovery writes it ([updater_n1b, updater_n1c](../../../s8/CORRECTIONS_REVIEW_2.md)). S7 had looked at the warning and not at the record. With S1.
-- S8-58, S8-59 (P3, Session 8's second review): with S1.
 - Closed since: S8-46 and S1-15 (from Session 8's `p11`: a check credited a version that never started), S1 `15261d51`, `249c60d3`; closed by Session 8.
 - S8-37: the installer's part is tested with every system command replaced. Not run on a Pi.
+
+## S8-44, second round
+
+Session 8 opened it again and S7 reproduced it on the merge of S1 `c2225e1a`: on a computer that has no earlier way back, the half-written program became the way back, while the screen said that it did not; after a second interrupted
+write the plain recovery wrote it to the radio. S7 had closed it after looking at the warning and not at the record.
+
+S1 `03061077`, Session 8's two scripts: [`updater_n1b`](new/updater_n1b.txt): no way back is set, "before" is refused. [`updater_n1c`](new/updater_n1c.txt): the plain recovery offers nothing (the script then ends on the missing value); the screen
+says that a version has to be chosen from the list. "The last version that worked" is only one that was seen to work.
+**What this costs:** the first update of a radio by a computer that does not know its program has no way back to that program, also when it was a good one. The file is kept.
+
+S8-58, `updater_n2_lost_check`: [a good check ends the recovery state](new/updater_n2_lost_check.txt). S8-59: three tests in `tests/fp31_updater/test_way_back.py`.

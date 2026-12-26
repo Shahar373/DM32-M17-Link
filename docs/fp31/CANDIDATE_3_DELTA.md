@@ -60,7 +60,7 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-37](s8/FINDINGS.md#s8-37) | P2 | The updater's service cannot work with the `oldsdr` user unit | S4, S1 | – | both halves are in: S4 `711d6c5b`, S1 `1c0d1d50` (HOST, commands replaced). [Session 8](s8/CORRECTIONS_REVIEW_2.md): needs one real installation, so it stays open for the owner |
 | [S8-42](s8/FINDINGS.md#s8-42) | P2 | A clock set back hides an interrupted write | S1 | yes | **closed** by S7's run and by [Session 8](s8/CORRECTIONS_REVIEW_2.md): S1 `78ff09a7`, [before/after](evidence/s8-findings/S1-batch/README.md) |
 | [S8-43](s8/FINDINGS.md#s8-43) | P2 | A damaged journal file counts as "nothing open" | S1 | yes | **closed** by S7's run and by [Session 8](s8/CORRECTIONS_REVIEW_2.md): S1 `78ff09a7`, [before/after](evidence/s8-findings/S1-batch/README.md) |
-| [S8-44](s8/FINDINGS.md#s8-44) | P2 | Another computer does not know that a write was interrupted | S1, S7 | yes | **open again** ([Session 8](s8/CORRECTIONS_REVIEW_2.md); reproduced, [before/after](evidence/s8-findings/S1-batch/README.md)): the half-written program can become the way back. S1; blocks candidate 3 |
+| [S8-44](s8/FINDINGS.md#s8-44) | P2 | Another computer does not know that a write was interrupted | S1, S7 | yes | **closed** by S7's run after a second round: S1 `03061077`, [before/after](evidence/s8-findings/S1-batch/README.md#s8-44-second-round). Session 8 looks again |
 | [S8-45](s8/FINDINGS.md#s8-45) | P2 | A full disk leaves the cable locked and the screen on "writing" | S1 | yes | **closed** by S7's run and by [Session 8](s8/CORRECTIONS_REVIEW_2.md): S1 `78ff09a7`, [before/after](evidence/s8-findings/S1-batch/README.md) |
 | [S8-46](s8/FINDINGS.md#s8-46) | P2 | Eleven safety checks can be removed and no test notices | S1 | – | **closed** by [Session 8](s8/CORRECTIONS_REVIEW_2.md): S1 `15261d51`, `249c60d3` |
 | [S8-47](s8/FINDINGS.md#s8-47) | P2 | One package can stop the updater's agent | S1 | yes | **closed** by S7's run and by [Session 8](s8/CORRECTIONS_REVIEW_2.md): S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
@@ -85,8 +85,8 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-55](s8/CORRECTIONS_REVIEW.md#s8-55) | P3 | If a tool is ended from outside, its client keeps the port and the lock is gone | S7 | – | **closed** by S7's run: S4 `40b2dd8e`, S7; 7 of 8 tools lost the lock before, none now |
 | [S8-56](s8/CORRECTIONS_REVIEW.md#s8-56) | P3 | Two of the corrections are not held by their tests | S4, S7 | – | **closed**: S7 `c0a7dc5f`, S4 `e194d236` (its test fails without the mark) |
 | [S8-57](s8/CORRECTIONS_REVIEW.md#s8-57) | P3 | The page still shows "the radio was not written" in English | S1 | yes | **closed** by S7's run and by [Session 8](s8/CORRECTIONS_REVIEW_2.md): S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
-| [S8-58](s8/CORRECTIONS_REVIEW_2.md#s8-58) | P3 | After a damaged journal file a good check does not end the recovery state | S1 | yes | with S1; one write more than needed, on the safe side |
-| [S8-59](s8/CORRECTIONS_REVIEW_2.md#s8-59) | P3 | Three of the corrections are not held by their tests | S1 | – | with S1 |
+| [S8-58](s8/CORRECTIONS_REVIEW_2.md#s8-58) | P3 | After a damaged journal file a good check does not end the recovery state | S1 | yes | **closed** by S7's run: S1 `03061077`, [before/after](evidence/s8-findings/S1-batch/README.md#s8-44-second-round) |
+| [S8-59](s8/CORRECTIONS_REVIEW_2.md#s8-59) | P3 | Three of the corrections are not held by their tests | S1 | – | **closed** by S1's tests: `03061077` |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.

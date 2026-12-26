@@ -1,0 +1,3 @@
+Pi: UNKNOWN recover
+plain recovery offers the PC's half-written program: False | digits on the screen: None 1a24f99c
+refused: 'NoneType' object is not subscriptable

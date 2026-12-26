@@ -1,0 +1,5 @@
+start: True קובץ רישום של פעולה קודמת לא נקרא, ולכן לא ידוע אם המכשיר כתוב במלואו. בצע „שחזור”; עדכון רגיל חסום עד אז.
+update: ABORTED unresolved_job
+recover: UNKNOWN verified can_check True
+check: DONE | still: False None
+recover again: DONE | still: False
