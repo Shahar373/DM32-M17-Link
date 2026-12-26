@@ -35,3 +35,16 @@ def test_hd_live_audio_too_late(rig):  # noqa: F811
         got = c.get(f"/api/v1/messages/{m['id']}").json()
         assert got["state"] == "QUEUED" and got["held"], got                 # taken back, and it waits for a person
         assert gw.backend.reliable_owner_now()[0] == "none"
+
+
+def test_hd_live_ended_by_the_radio_for_another_reason(rig):  # noqa: F811
+    """At the radio's 30 s limit a starved call ends as time_out, and the permission ends with it."""
+    gw, app = rig()
+    with TestClient(app) as c:
+        ready(gw, c)
+        v = gw.backend.hdvoice
+        wait_until(lambda: v.ask() and not v.state_problem() and not time.sleep(.2), what="V_INFO armed", timeout=15)
+        v.open("4X1ABC")
+        gw.backend.world.gateway_radio.armed = False
+        v._tx(v.host.call, "aborted", "time_out", 700, 0)
+        wait_until(lambda: not gw.gate.armed, what="disarmed", timeout=20)
