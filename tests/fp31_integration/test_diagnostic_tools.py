@@ -3,6 +3,7 @@
 and a stand-in for RadioFoundry's client that opens the port and writes, as the real one does."""
 import ast
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -22,14 +23,33 @@ sys.path.insert(0, {root!r} + '/tools/preflight')
 import m17link_preflight as p
 p.read_only_id(types.SimpleNamespace(add=print), types.SimpleNamespace(rfoundry_debug={client!r}, approve_read_only_id=True, port={port!r}))
 """
-KIT = """import ast, contextlib, os, re, subprocess, sys
+KIT = """import ast, contextlib, datetime, os, re, subprocess, sys, types
 f = {root!r} + '/tools/fp3-kit/kit/fp3_kit.py'
-ns = {{'os': os, 'sys': sys, 're': re, 'contextlib': contextlib, '__file__': f}}
-tree = ast.parse(open(f, encoding='utf-8').read())
-exec(compile(ast.Module([n for n in tree.body if getattr(n, 'name', '') == 'port_guard'], []), f, 'exec'), ns)
-with ns['port_guard']({port!r}):
-    subprocess.run([sys.executable, {client!r}, '--port', {port!r}])
+def die(text, code=2):
+    print(text)
+    sys.exit(code)
+yes = lambda *a, **k: True
+radio = types.SimpleNamespace(name='B', p=lambda *a: os.path.join(os.getcwd(), *a))
+ns = dict(os=os, sys=sys, re=re, contextlib=contextlib, datetime=datetime, subprocess=subprocess, __file__=f, die=die, tool_files=yes,
+          radios=lambda a: (radio, None), f2=types.SimpleNamespace(pinned=yes), stamp=str, sha=die,
+          REL={{'install_tools': {{'stubtool_sha256': '', 'stubtool_commit': ''}}}}, read_command=lambda r, what, port, *a: ({client!r}, ['--port', port]))
+tree = ast.parse(open(f, encoding='utf-8').read().replace('/dev/tty[', '/dev/(?:tty|pts/)['))
+exec(compile(ast.Module([n for n in tree.body if getattr(n, 'name', '') in ('port_guard', 'start_tool', 'cmd_read')], []), f, 'exec'), ns)
+ns['cmd_read'](types.SimpleNamespace(what='read1', port={port!r}, data_flash=False, run=True))
 """
+# in the child, a computer without the SDK installed
+NO_SDK = '''
+import sys
+from importlib.machinery import PathFinder
+class OnlyTheKits:
+    def find_spec(name, path=None, target=None):
+        if name == "m17link":
+            found = PathFinder.find_spec(name, [x for x in sys.path if "/kit/" in x])
+            if found is None:
+                raise ImportError("no m17link here")
+            return found
+sys.meta_path.insert(0, OnlyTheKits)
+'''
 # in the child processes only: the tools take /dev/tty... names, and a pseudo-terminal is called /dev/pts/N
 NAMES = """import re
 _c = re.compile
@@ -49,28 +69,43 @@ TOOLS = {
 KNOWN_OPEN = {"tools/fp3-kit/st02/st02.py"}
 
 
-def run(tool, port, tmp_path, env):
+def run(tool, port, tmp_path, env, tools=ROOT / "tools"):
     client = tmp_path / "rfoundry_debug.py"
     client.write_text(CLIENT)
     t = TOOLS[tool]
     if isinstance(t, str):
         argv = ["-c", t.format(root=str(ROOT), client=str(client), port=port)]
     else:
-        argv = [str(ROOT / "tools" / t[0]), *(str(tmp_path / "out") if x == "OUT" else x for x in t[1:]), "--port", port, "--client", str(client)]
-    return subprocess.run([sys.executable, *argv], env=env, input="READ ONLY\n", capture_output=True, text=True, timeout=60, cwd=tmp_path)
+        argv = [str(tools / t[0]), *(str(tmp_path / "out") if x == "OUT" else x for x in t[1:]), "--port", port, "--client", str(client)]
+    return subprocess.run([sys.executable, *argv], env=env, input="READ B\n" if tool == "fp3_kit" else "READ ONLY\n", capture_output=True, text=True, timeout=60, cwd=tmp_path)
 
 
-@pytest.mark.parametrize("tool", sorted(TOOLS))
-def test_nothing_is_written_into_a_held_port(tool, tmp_path):
+def kit_layout(to, sdk=True):
+    """As tools/scripts/make_phase9_kit.sh lays them out: the SDK is in sdk/python."""
+    shutil.copytree(ROOT / "tools/diagnostics", to / "tools/diagnostics", ignore=shutil.ignore_patterns("__pycache__"))
+    if sdk:
+        shutil.copytree(ROOT / "host/sdk/python/m17link", to / "sdk/python/m17link", ignore=shutil.ignore_patterns("__pycache__"))
+    return to / "tools"
+
+
+@pytest.mark.parametrize("tool, kit", [*((t, False) for t in sorted(TOOLS)), ("fw_identify", True), ("hw_collect", True)])
+def test_nothing_is_written_into_a_held_port(tool, kit, tmp_path):
+    """``kit``: from the Phase 9 kit's folders, with nothing of the repository on the path (S8-54)."""
+    tools = kit_layout(tmp_path / "kit") if kit else ROOT / "tools"
     cable = Cable()
     (tmp_path / "names").mkdir()
     (tmp_path / "names/sitecustomize.py").write_text(NAMES)
     env = environment(tmp_path / "run", "host/sdk/python")
     env["PYTHONPATH"] = f"{tmp_path / 'names'}{os.pathsep}{env['PYTHONPATH']}"
+    own = env
+    if kit:
+        (tmp_path / "bare").mkdir()
+        (tmp_path / "bare/sitecustomize.py").write_text(NAMES + NO_SDK)
+        own = dict(env, PYTHONPATH=str(tmp_path / "bare"))
     h = subprocess.Popen([sys.executable, "-c", HOLDER, cable.port], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
         assert h.stdout.readline().strip() == "HELD"
-        r = run(tool, cable.port, tmp_path, env)
+        r = run(tool, cable.port, tmp_path, own, tools)
         time.sleep(0.1)
         said = r.stdout + r.stderr
         assert cable.written == 0, said
@@ -80,8 +115,20 @@ def test_nothing_is_written_into_a_held_port(tool, tmp_path):
         h.kill()
         h.wait()
     (tmp_path / "again").mkdir()
-    r = run(tool, cable.port, tmp_path / "again", env)              # the holder is gone: the same tool reaches the port
+    r = run(tool, cable.port, tmp_path / "again", own, tools)         # the holder is gone: the same tool reaches the port
     wait(lambda: cable.written >= 8, r.stdout + r.stderr, 5)
+
+
+def test_without_the_sdk_nothing_is_opened_and_offline_work_goes_on(tmp_path):
+    tools, cable = kit_layout(tmp_path / "kit", sdk=False), Cable()
+    (tmp_path / "names").mkdir()
+    (tmp_path / "names/sitecustomize.py").write_text(NAMES + NO_SDK)
+    env = dict(os.environ, PYTHONPATH=str(tmp_path / "names"))
+    r = run("fw_identify", cable.port, tmp_path, env, tools)
+    assert r.returncode == 2 and "was not opened" in r.stderr and cable.written == 0, r.stdout + r.stderr
+    for argv in (["fw_identify.py", "plan"], ["hw_collect.py", "plan", "--reps", "1"], ["hw_collect.py", "compare", "--help"]):
+        r = subprocess.run([sys.executable, str(tools / "diagnostics" / argv[0]), *argv[1:]], env=env, capture_output=True, text=True, timeout=30)
+        assert r.returncode == 0, r.stderr
 
 
 def test_every_tool_that_starts_the_client_holds_the_port():

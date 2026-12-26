@@ -12,13 +12,18 @@ import os
 import sys
 from pathlib import Path
 
-_SDK = Path(__file__).resolve().parents[2] / "host/sdk/python"
-if _SDK.is_dir() and str(_SDK) not in sys.path:
-    sys.path.insert(0, str(_SDK))
+for _SDK in (Path(__file__).resolve().parents[2] / d for d in ("host/sdk/python", "sdk/python")):     # the repository; the Phase 9 kit
+    if _SDK.is_dir():
+        if str(_SDK) not in sys.path:
+            sys.path.insert(0, str(_SDK))
+        break
 
-from m17link.devlock import DeviceBusy, DeviceLock, default_run_dir, key_for  # noqa: E402
-from m17link.lease import hold_port  # noqa: E402
-from m17link.transport import SerialTransport, TransportError  # noqa: E402
+try:
+    from m17link.devlock import DeviceBusy, DeviceLock, default_run_dir, key_for
+    from m17link.lease import hold_port
+    from m17link.transport import SerialTransport, TransportError
+except ImportError:                 # a copy of the tools alone: what works offline still works, and no port is opened (hold, below)
+    hold_port = None
 
 GATEWAY_LOCK_DIRS = ("/run/m17link", "/var/lib/m17link-gateway/run")
 
@@ -32,6 +37,8 @@ def lock_dirs() -> list[str]:
 def hold(port: str, purpose: str):
     """For a tool that lets RadioFoundry's client open the port: that client knows no lock, so the tool holds it around the client.
     Raises PortHeld, before anything is opened. Do not start a tool that locks by itself (tnc_status.py) inside the block."""
+    if hold_port is None:
+        raise PortHeld(f"{port} was not opened: without the M17Link SDK beside this tool nobody can tell whether another program has it")
     lock = hold_port(port, "diagnostics", purpose)
     try:
         lock.__enter__()
@@ -47,23 +54,24 @@ class PortHeld(RuntimeError):
     """Another program has the port, or we cannot tell. Nothing was sent."""
 
 
-class LockedSerial(SerialTransport):
-    def __init__(self, port: str, baudrate: int = 115200):
-        super().__init__(port, baudrate)
-        self._locks: list[DeviceLock] = []
+if hold_port is not None:
+    class LockedSerial(SerialTransport):
+        def __init__(self, port: str, baudrate: int = 115200):
+            super().__init__(port, baudrate)
+            self._locks: list[DeviceLock] = []
 
-    def open(self) -> None:
-        try:
-            for d in lock_dirs() if not self._locks else ():
-                self._locks.append(DeviceLock(d, key_for(self.port), "m17link-diagnostics").acquire())
-            super().open()
-        except (DeviceBusy, OSError) as e:
-            self.close()
-            raise e if isinstance(e, TransportError) else TransportError(f"{self.port} was not opened: {e}") from None
+        def open(self) -> None:
+            try:
+                for d in lock_dirs() if not self._locks else ():
+                    self._locks.append(DeviceLock(d, key_for(self.port), "m17link-diagnostics").acquire())
+                super().open()
+            except (DeviceBusy, OSError) as e:
+                self.close()
+                raise e if isinstance(e, TransportError) else TransportError(f"{self.port} was not opened: {e}") from None
 
-    def close(self) -> None:
-        try:
-            super().close()
-        finally:
-            while self._locks:
-                self._locks.pop().release()
+        def close(self) -> None:
+            try:
+                super().close()
+            finally:
+                while self._locks:
+                    self._locks.pop().release()
