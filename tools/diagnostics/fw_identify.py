@@ -31,7 +31,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from port_lock import PortHeld, hold  # noqa: E402
+from port_lock import PortHeld, client_keeps_the_lock, hold  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 KNOWN = HERE / "known_images.json"
@@ -75,7 +75,7 @@ def run_client(client: pathlib.Path, port: str, cmd: list, timeout: float):
         raise SystemExit(f"refused request {cmd}")
     argv = [sys.executable, str(client), "--port", port, *cmd]
     try:
-        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, **client_keeps_the_lock())
         return p.stdout + (("\n# stderr\n" + p.stderr) if p.stderr.strip() else ""), p.returncode
     except subprocess.TimeoutExpired:
         return f"# timed out after {timeout} s\n", -1

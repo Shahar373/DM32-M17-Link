@@ -694,12 +694,17 @@ def hold(port: str, purpose: str):
     return port_lock.hold(port, purpose)
 
 
+def client_keeps_the_lock() -> dict:
+    m = sys.modules.get("port_lock")            # imported by hold only
+    return m.client_keeps_the_lock() if m else {}
+
+
 def run_client(client: pathlib.Path, port: str, req: tuple, timeout: float) -> tuple[int, str]:
     if tuple(req) not in ALLOWED_REQUESTS:
         raise SystemExit(f"refused: {' '.join(req)} is not a read request this tool may send")
     try:
         r = subprocess.run([sys.executable, str(client), "--port", port, *req], capture_output=True, text=True,
-                           timeout=timeout, errors="replace")
+                           timeout=timeout, errors="replace", **client_keeps_the_lock())
         if len(r.stdout) > MAX_ANSWER:
             return 125, ""      # far more than a section can be: not an answer to trust
         return r.returncode, r.stdout

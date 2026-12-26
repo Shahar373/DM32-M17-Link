@@ -30,7 +30,7 @@ import sys
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from port_lock import PortHeld, hold  # noqa: E402
+from port_lock import PortHeld, client_keeps_the_lock, hold  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 VIEW_SECTIONS = ("tasks", "tasks_cpu", "watchdog", "m17link", "m17_c16", "m17_cal", "air")
@@ -140,7 +140,7 @@ def collect(a) -> int:
                 print(f"[{a.label}] {' '.join(cmd)} -> {name}", flush=True)
                 t0 = time.monotonic()
                 try:
-                    p = subprocess.run(argv, capture_output=True, text=True, timeout=a.timeout)
+                    p = subprocess.run(argv, capture_output=True, text=True, timeout=a.timeout, **client_keeps_the_lock())
                     text, code = p.stdout + (("\n# stderr\n" + p.stderr) if p.stderr.strip() else ""), p.returncode
                 except subprocess.TimeoutExpired:
                     text, code = f"# timed out after {a.timeout} s\n", -1

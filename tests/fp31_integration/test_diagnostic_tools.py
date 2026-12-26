@@ -4,6 +4,7 @@ and a stand-in for RadioFoundry's client that opens the port and writes, as the 
 import ast
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -69,15 +70,23 @@ TOOLS = {
 KNOWN_OPEN = {"tools/fp3-kit/st02/st02.py"}
 
 
-def run(tool, port, tmp_path, env, tools=ROOT / "tools"):
+def start(tool, port, tmp_path, env, tools=ROOT / "tools", text=CLIENT, **k):
     client = tmp_path / "rfoundry_debug.py"
-    client.write_text(CLIENT)
+    client.write_text(text)
     t = TOOLS[tool]
     if isinstance(t, str):
         argv = ["-c", t.format(root=str(ROOT), client=str(client), port=port)]
     else:
         argv = [str(tools / t[0]), *(str(tmp_path / "out") if x == "OUT" else x for x in t[1:]), "--port", port, "--client", str(client)]
-    return subprocess.run([sys.executable, *argv], env=env, input="READ B\n" if tool == "fp3_kit" else "READ ONLY\n", capture_output=True, text=True, timeout=60, cwd=tmp_path)
+    p = subprocess.Popen([sys.executable, *argv], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=tmp_path, **k)
+    p.answer = "READ B\n" if tool == "fp3_kit" else "READ ONLY\n"
+    return p
+
+
+def run(*a):
+    p = start(*a)
+    out, err = p.communicate(p.answer, timeout=60)
+    return subprocess.CompletedProcess(p.args, p.returncode, out, err)
 
 
 def kit_layout(to, sdk=True):
@@ -129,6 +138,34 @@ def test_without_the_sdk_nothing_is_opened_and_offline_work_goes_on(tmp_path):
     for argv in (["fw_identify.py", "plan"], ["hw_collect.py", "plan", "--reps", "1"], ["hw_collect.py", "compare", "--help"]):
         r = subprocess.run([sys.executable, str(tools / "diagnostics" / argv[0]), *argv[1:]], env=env, capture_output=True, text=True, timeout=30)
         assert r.returncode == 0, r.stderr
+
+
+@pytest.mark.parametrize("tool", sorted(TOOLS))
+def test_the_client_of_a_killed_tool_keeps_the_port_locked(tool, tmp_path):
+    """S8-55: the tool dies without a last word, its client goes on writing. Nobody else may take the port until the client is gone too."""
+    from m17link.devlock import holder, key_for, lock_path
+    cable = Cable()
+    (tmp_path / "names").mkdir()
+    (tmp_path / "names/sitecustomize.py").write_text(NAMES)
+    env = environment(tmp_path / "run", "host/sdk/python")
+    env["PYTHONPATH"] = f"{tmp_path / 'names'}{os.pathsep}{env['PYTHONPATH']}"
+    lock = lock_path(str(tmp_path / "run"), key_for(cable.port))
+    p = start(tool, cable.port, tmp_path, env, text=CLIENT.replace("print(", "import time\nwhile True:\n    os.write(f, b'.')\n    time.sleep(.02)\nprint("), start_new_session=True)
+    try:
+        p.stdin.write(p.answer)
+        p.stdin.flush()
+        wait(lambda: cable.written >= 8, "the client writes")
+        p.kill()
+        p.wait()
+        n = cable.written
+        wait(lambda: cable.written > n + 3, "the client goes on")
+        assert holder(lock), "the client writes and the port is free for others"
+        r = subprocess.run([sys.executable, "-c", HOLDER, cable.port], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        assert r.returncode != 0 and "HELD" not in r.stdout and "diagnostics" in r.stderr, r.stdout + r.stderr
+    finally:
+        os.killpg(p.pid, signal.SIGKILL)                             # the client, and what stands between the two
+        p.wait()
+    wait(lambda: not holder(lock), "the lock ends with the client", 5)
 
 
 def test_every_tool_that_starts_the_client_holds_the_port():

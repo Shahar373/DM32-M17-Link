@@ -402,11 +402,12 @@ def read_command(r, what, port, folder, at=None):
     return tool, args
 
 
-def start_tool(tool, args):
+def start_tool(tool, args, held=None):
     """Starts the tool and yields what it says, as it says it. Into a pipe Python keeps 8 KB back: the tool then asks for the radio and nobody
     sees it, which on Windows looked like a kit that hangs. -u and the variable stop that; the variable also reaches what the tool starts."""
+    fds = getattr(held, "fds", ()) if os.name == "posix" else ()   # the port's locks: they last as long as the tool, also if this kit is killed (S8-55)
     p = subprocess.Popen([sys.executable, "-u", "-X", "utf8", tool] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                         env=dict(os.environ, PYTHONUNBUFFERED="1"))
+                         env=dict(os.environ, PYTHONUNBUFFERED="1"), pass_fds=fds)
     for raw in iter(lambda: p.stdout.read1(4096), b""):
         yield raw.decode("utf-8", "replace")
     yield p.wait()
@@ -454,7 +455,7 @@ def cmd_read(a):
         die("not confirmed; nothing was started", 1)
     held = contextlib.ExitStack()
     try:
-        held.enter_context(port_guard(a.port))
+        lock = held.enter_context(port_guard(a.port))
     except Exception as e:                      # another program has it, or nobody can tell
         die(f"nothing was started: {e}", 1)
     if os.path.exists(part):                    # a cut read is kept aside, never taken for a whole one
@@ -463,7 +464,7 @@ def cmd_read(a):
     started, lines = stamp(), []
     print("Started. The tool says when to switch the radio on.", flush=True)
     with held:
-        for t in start_tool(tool, args):
+        for t in start_tool(tool, args, lock):
             if isinstance(t, int):
                 rc = t
                 break

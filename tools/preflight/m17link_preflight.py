@@ -475,15 +475,18 @@ def read_only_id(rep, a):
     out = {}
     held = contextlib.ExitStack()
     try:
-        held.enter_context(port_guard(a.port))
+        lock = held.enter_context(port_guard(a.port))
     except Exception as e:                       # another program has it, or nobody can tell
         rep.add("device", "FAIL", f"nothing was sent: {e}")
         return
+    # the client inherits the port's locks: they last as long as it writes, also if this program is killed (S8-55)
+    fds = getattr(lock, "fds", ()) if os.name == "posix" else ()
     with held:
         for cmd in READ_ONLY_COMMANDS:
             assert cmd in READ_ONLY_COMMANDS
             try:
-                p = subprocess.run([sys.executable, tool, "--port", a.port, cmd], capture_output=True, text=True, timeout=20)
+                p = subprocess.run([sys.executable, tool, "--port", a.port, cmd], capture_output=True, text=True, timeout=20,
+                                   pass_fds=fds)
                 out[cmd] = (p.returncode, (p.stdout + p.stderr).strip())
             except subprocess.TimeoutExpired:
                 out[cmd] = (124, "timed out")

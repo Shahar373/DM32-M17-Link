@@ -39,15 +39,27 @@ def hold(port: str, purpose: str):
     Raises PortHeld, before anything is opened. Do not start a tool that locks by itself (tnc_status.py) inside the block."""
     if hold_port is None:
         raise PortHeld(f"{port} was not opened: without the M17Link SDK beside this tool nobody can tell whether another program has it")
+    global _fds
     lock = hold_port(port, "diagnostics", purpose)
     try:
-        lock.__enter__()
+        fds = lock.__enter__().fds
     except (DeviceBusy, OSError) as e:
         raise PortHeld(f"{port} was not opened: {e}") from None
+    _fds = fds
     try:
         yield
     finally:
+        _fds = ()
         lock.__exit__(None, None, None)
+
+
+_fds: tuple = ()
+
+
+def client_keeps_the_lock() -> dict:
+    """For subprocess, for a client started inside ``hold``: it inherits the locks. If this tool is killed, the client goes on writing; the port
+    then stays locked until the client ends as well (S8-55). Windows opens a COM port for one program only and needs nothing."""
+    return {"pass_fds": _fds} if _fds and os.name == "posix" else {}
 
 
 class PortHeld(RuntimeError):
