@@ -14,7 +14,7 @@ Corrections only. A line that is not here needs the coordinator.
 | 3 | S6-11: damaged map files are reported, one scan for many viewers | S6 | – | the same |
 | 4 | G-16: the lab's screen check without S5's results; then S7 adds it to CI | S6, S7 | 3 | the same |
 | 5 | S6-13: one sentence in the RF lab's help | S6 | – | the same |
-| 6 | Findings of Session 8 | by finding | its report | **waiting**; table below |
+| 6 | Findings of Session 8 | by finding | – | S8-20 received and reproduced; the full report is awaited; table below |
 | 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** If it comes, S7 proposes a candidate of its own for it |
 | 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents | S7 | – | no product file |
 
@@ -28,7 +28,10 @@ S7 copies each finding here **in the reviewer's own words**, before anybody answ
 
 | ID | Finding, file and line | Severity (S8) | Reproduced by S7 | Owner | Owner's answer | Fix | S8's test, unchanged | Closed by |
 |---|---|---|---|---|---|---|---|---|
-| – | none received yet | | | | | | | |
+| **S8-20** | [the full text](evidence/s8-findings/S8-20/README.md): Telegram sends that never left the computer become `UNCERTAIN` and are never sent again. `telegram/transport.py:257-261` | P1 | **yes**, HOST, own probe | S4 | – | – | comes with its report | open |
+| S7-5 (S7, found while reproducing) | a damaged answer from Telegram leaves the row in `SENDING` until a restart ([same page](evidence/s8-findings/S8-20/README.md)) | S7: P3 | – | S4 | – | – | – | open |
+
+Session 8's full report has not arrived.
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.

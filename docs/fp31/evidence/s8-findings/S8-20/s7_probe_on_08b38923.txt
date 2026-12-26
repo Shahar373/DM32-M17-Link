@@ -1,0 +1,11 @@
+S7 refused before ['UNCERTAIN', 'UNCERTAIN', 'UNCERTAIN'] after the way is back ['UNCERTAIN', 'UNCERTAIN', 'UNCERTAIN'] server got 0
+S7 dns before ['UNCERTAIN', 'UNCERTAIN', 'UNCERTAIN'] after the way is back ['UNCERTAIN', 'UNCERTAIN', 'UNCERTAIN'] server got 0
+S7 hang ['UNCERTAIN'] server got 1 exception out of flush: None
+S7 cut ['UNCERTAIN'] server got 1 exception out of flush: None
+S7 bad ['SENDING'] server got 1 exception out of flush: JSONDecodeError
+S7 short ['SENDING'] server got 1 exception out of flush: IncompleteRead
+S7 gap 1 min: [{'state': 'SENT', 'attempts': 5}] server got 1
+S7 gap 3 min: [{'state': 'FAILED', 'attempts': 5}] server got 0
+S7 gap 10 min: [{'state': 'FAILED', 'attempts': 5}] server got 0
+S7 gap 60 min: [{'state': 'FAILED', 'attempts': 5}] server got 0
+10 passed in 1.47s

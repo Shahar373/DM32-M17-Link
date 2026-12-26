@@ -6,6 +6,9 @@ Three earlier tries were rejected by their own checks ([below](#rejected-tries))
 
 **This is a candidate for tests on a computer. It is not a release, not approved for a radio, and nothing in it has run on a radio or a Raspberry Pi.**
 
+**Found after the report (2026-12-26):** Session 8, S8-20, P1: with live Telegram, messages of an Internet gap are marked "uncertain" and not sent again by themselves. Reproduced by S7. Do not rely on
+live Telegram for a message that matters; look at the uncertain rows and press Retry. [Details](evidence/s8-findings/S8-20/README.md).
+
 ## Features
 
 | Feature | Source | Evidence | Not shown |

@@ -13,7 +13,7 @@ The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md).
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | none | none | S3-7: a held key after a computer's call, design note only | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end | none known | **S6-7, 8, 11, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
+| Open findings | none | none | S3-7: a held key after a computer's call, design note only | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; **S8-20 (P1)**: Telegram sends of an Internet gap are never repeated; S7-5: a damaged answer leaves `SENDING` | none known | **S6-7, 8, 11, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
