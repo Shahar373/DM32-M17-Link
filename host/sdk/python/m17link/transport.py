@@ -47,6 +47,8 @@ class SerialTransport(Transport):
             import serial  # pyserial, optional dependency
         except ImportError as e:  # pragma: no cover - depends on the environment
             raise TransportError("pyserial is not installed (pip install pyserial)") from e
+        if self._s is not None:
+            raise TransportError(f"{self.port} did not close before; it is not opened again")
         from .portlock import LockUnavailable, give_port, take_port
         try:
             taken = take_port(self.port)
@@ -71,13 +73,10 @@ class SerialTransport(Transport):
         self.is_open = True
 
     def close(self) -> None:
-        if self._s is not None:
-            try:
-                self._s.close()
-            finally:
-                self._s = None
-                self.is_open = False
         self.is_open = False
+        if self._s is not None:
+            self._s.close()              # an error leaves it: the next close tries again, and the lock is kept
+            self._s = None
         if self._locked:                 # not reached when closing failed: a port that may be open stays locked
             from .portlock import give_port
             taken, self._locked = self._locked, []

@@ -49,6 +49,8 @@ class ExclusiveSerialTransport(SerialTransport):
         self._devlock = None
 
     def open(self) -> None:
+        if self._s is not None:
+            raise TransportError(f"{self.port} did not close before; it is not opened again")
         self._take_lock()
         try:
             import serial
@@ -72,10 +74,8 @@ class ExclusiveSerialTransport(SerialTransport):
         self.is_open = True
 
     def close(self) -> None:
-        try:
-            super().close()
-        finally:
-            self._drop_lock()
+        super().close()             # raises when the port did not close: the lock is kept then (S8-35)
+        self._drop_lock()
 
     def _lock_path(self) -> str:
         from m17link.devlock import key_for, lock_path
