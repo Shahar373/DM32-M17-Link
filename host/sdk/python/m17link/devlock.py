@@ -9,7 +9,7 @@ of them refuses a busy device with the same message, and the Home Station's disc
 Keys: key_for() — sdrconnect-<host>-<port>[-<serial|name>], soapy-<args>, the basename of a /dev path (the gateway's
 serial port, e.g. ttyACM0), or the source name.
 
-Default directory: $M17LINK_RUN_DIR, else /run/m17link when writable, else <tempdir>/m17link.
+Default directory: $M17LINK_RUN_DIR, else /run/m17link when it may be written or made, else <tempdir>/m17link.
 On Windows (no flock) the lock is a msvcrt byte lock on the same file: the same exclusion, the same message.
 Phase 16.2 (K16): the file is opened in binary mode (O_BINARY on Windows, so the owner record is not rewritten with
 CR LF), and tests/sdk/test_devlock_portable.py runs the same checks on Linux and on the Windows CI runner. Windows
@@ -32,12 +32,16 @@ except ImportError:  # pragma: no cover - Windows
     import msvcrt
 
 
+SHARED_RUN_DIR = "/run/m17link"   # also used by a user who may write it (a service group), so that all meet there
+
+
 def default_run_dir() -> str:
     env = os.environ.get("M17LINK_RUN_DIR")
     if env:
         return env
-    if os.name == "posix" and os.access("/run", os.W_OK):
-        return "/run/m17link"
+    if os.name == "posix" and (os.access("/run", os.W_OK)
+                               or os.path.isdir(SHARED_RUN_DIR) and os.access(SHARED_RUN_DIR, os.W_OK | os.X_OK)):
+        return SHARED_RUN_DIR
     return os.path.join(tempfile.gettempdir(), "m17link")
 
 
