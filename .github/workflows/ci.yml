@@ -909,6 +909,7 @@ jobs:
           M17LINK_RADIO_LIB: ${{ github.workspace }}/dedicated-radio/libradio.so
         run: |
           set -o pipefail
+          for i in 1 2 3; do sudo apt-get update -q && break; sleep 10; done
           sudo apt-get install -y -q --no-install-recommends ffmpeg libcodec2-1.2
           python -m pytest -q -rs -p no:cacheprovider tests/fp31_timing/test_break_in_gateway.py | tee fp31-break-in.txt
           if grep -q "skipped" fp31-break-in.txt; then echo "::error::the joint test was skipped although everything it needs is here"; exit 1; fi

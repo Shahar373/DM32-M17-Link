@@ -39,6 +39,7 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `fp31-validation` 2 h, `gateway`, `df859f2b` ([51832001067](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51832001067)) and `f3a4cf64` ([51836079532](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836079532)) | S4-20: the heartbeat check counted a restart notice and passed for it; since the texts are Hebrew it counts none. In two hours none is due | harness, existing; earlier passes of this one check were false; fixed `13bdbdc1` |
 
 | `gateway-ci` job `backend` x64, `545f104f` ([51942413840](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51942413840)) | S4-21: `test_simulator_arm_and_inhibit` waits for `TRANSMITTED`, which the receipt of the simulated station ends after 0.25 s. 75 of 75 messages went out; an observer that looks every 0.9 s fails with the same text, 3 of 3. The state in CI itself was not printed. ARM passed | test race, existing. **Corrected**: S4 `c76f6320`, stricter than before (sent exactly once). The run stays red |
+| `ci` job `messenger-ui`, `ab20cb92` ([51957940586](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51957940586)) | S7's new step for the joint test of S8-01 installed packages without `apt-get update`; two versions were no longer on the server (404). The test did not start, and the steps after it did not run. All other jobs and workflows of this commit passed | error in the workflow, S7's own; no product result. **Corrected** in the next commit. The run stays red |
 
 Nothing was reverted.
 
