@@ -705,8 +705,10 @@ class TelegramService:
         held = {r["chat_id"] for r in self.db.all(
             "SELECT chat_id FROM tg_outbox WHERE state=? AND next_attempt_at>? AND error LIKE ?",
             (QUEUED, now, SLOW_DOWN + "%"))}
+        # left out in the query, not after it: or a slowed chat's own rows would fill the limit and hide the others
+        skip = f" AND chat_id NOT IN ({','.join('?' * len(held))})" if held else ""
         rows = self.db.all("SELECT * FROM tg_outbox WHERE state=? AND (next_attempt_at IS NULL OR next_attempt_at<=?)"
-                           " ORDER BY created_at LIMIT ?", (QUEUED, now, limit))
+                           f"{skip} ORDER BY created_at LIMIT ?", (QUEUED, now, *held, limit))
         sent = 0
         for r in rows:
             if r["chat_id"] in held:

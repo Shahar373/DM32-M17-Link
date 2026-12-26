@@ -106,3 +106,14 @@ async def test_over_tls_a_lost_answer_is_uncertain_and_a_failed_handshake_waits(
         assert server.texts == ["once"] and [r["state"] for r in rows(g)] == ["UNCERTAIN"]
     else:
         assert server.texts == [] and [r["state"] for r in rows(g)] == ["QUEUED"]
+
+
+async def test_many_waiting_in_the_slowed_chat_do_not_hide_the_others(gw):  # noqa: F811
+    gw.api.fail_next(1, kind="429", retry_after=3600)
+    for i in range(30):
+        gw.telegram.enqueue(CHAT, "text", f"a{i}")
+    gw.telegram.enqueue(CHAT + 1, "text", "other")
+    for _ in range(3):
+        await gw.telegram.flush()
+    got = {r["body"]: r["state"] for r in gw.db.all("SELECT body, state FROM tg_outbox")}
+    assert got.pop("other") == "SENT" and set(got.values()) == {"QUEUED"}
