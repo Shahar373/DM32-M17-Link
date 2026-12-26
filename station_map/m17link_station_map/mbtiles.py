@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import math
 import os
 import re
 import shutil
@@ -23,6 +24,9 @@ from typing import Iterable
 
 RASTER_FORMATS = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
 MAX_ZOOM = 24
+MAX_TILE_BYTES = 4 * 1024 * 1024        # a 256 px tile is tens of kilobytes
+MAX_VERIFY_BYTES = 4 * 1024 ** 3        # a full check reads the whole file
+_VALID_ZOOM = f"typeof(zoom_level) = 'integer' AND zoom_level BETWEEN 0 AND {MAX_ZOOM}"
 
 
 class MBTilesError(Exception):
@@ -71,6 +75,7 @@ class MBTilesSource:
     available: bool = True
     reason: str = ""
     bundled: bool = False
+    problems: list = field(default_factory=list)    # wrong but survivable: what was ignored, for a check to report
     _conn: sqlite3.Connection | None = field(default=None, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -89,7 +94,8 @@ class MBTilesSource:
             r = self._conn.execute(
                 "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
                 (z, x, row)).fetchone()
-        return bytes(r[0]) if r and r[0] is not None else None
+        data = r[0] if r else None                       # text or a number in tile_data is not a tile
+        return data if isinstance(data, bytes) and len(data) <= MAX_TILE_BYTES else None
 
     def close(self) -> None:
         if self._conn is not None:
@@ -111,7 +117,21 @@ def _parse_floats(text: str | None, n: int) -> list[float] | None:
         vals = [float(v) for v in text.split(",")]
     except ValueError:
         return None
-    return vals if len(vals) == n else None
+    return vals if len(vals) == n and all(math.isfinite(v) for v in vals) else None
+
+
+def _bounds(text: str | None) -> list[float] | None:
+    v = _parse_floats(text, 4)
+    ok = v is not None and -180 <= v[0] < v[2] <= 180 and -90 <= v[1] < v[3] <= 90
+    return v if ok else None
+
+
+def _zoom(text: str | None) -> int | None:
+    try:
+        z = int(text or "")
+    except ValueError:
+        return None
+    return z if 0 <= z <= MAX_ZOOM else None
 
 
 def open_source(path: Path, source_id: str | None = None, bundled: bool = False) -> MBTilesSource:
@@ -129,22 +149,34 @@ def open_source(path: Path, source_id: str | None = None, bundled: bool = False)
         if "metadata" in names:
             meta = {str(k): (str(v) if v is not None else "") for k, v in
                     conn.execute("SELECT name, value FROM metadata")}
-        zr = conn.execute("SELECT MIN(zoom_level), MAX(zoom_level), COUNT(*) FROM tiles").fetchone()
+        total = conn.execute("SELECT COUNT(*) FROM tiles").fetchone()[0]
+        zr = conn.execute(f"SELECT MIN(zoom_level), MAX(zoom_level), COUNT(*) FROM tiles WHERE {_VALID_ZOOM}").fetchone()
         if not zr or zr[2] == 0:
-            raise MBTilesError("the file holds no tiles")
+            raise MBTilesError("the file holds no tiles" if not total else "no tile has a usable zoom level")
         src.tile_count = int(zr[2])
+        if total > zr[2]:
+            src.problems.append(f"{total - zr[2]} tiles have an impossible zoom level")
         per_zoom = dict(conn.execute("SELECT zoom_level, COUNT(*) FROM tiles WHERE zoom_level <= 8 GROUP BY zoom_level"))
         full = [z for z, n in per_zoom.items() if n == 4 ** z]
         z = 0
         while z in full:
             z += 1
         src.full_zoom = z - 1 if z > 0 else None
-        src.minzoom = int(meta.get("minzoom", zr[0]) or zr[0])
-        src.maxzoom = int(meta.get("maxzoom", zr[1]) or zr[1])
+        src.minzoom, src.maxzoom = int(zr[0]), int(zr[1])
+        low, high = _zoom(meta.get("minzoom")), _zoom(meta.get("maxzoom"))
+        for name, value in (("minzoom", low), ("maxzoom", high)):
+            if meta.get(name) and value is None:
+                src.problems.append(f"metadata {name} is not a zoom level; taken from the tiles")
+        low = src.minzoom if low is None else low
+        high = src.maxzoom if high is None else high
+        if low <= high:
+            src.minzoom, src.maxzoom = low, high
+        else:
+            src.problems.append("metadata minzoom is above maxzoom; taken from the tiles")
         fmt = (meta.get("format") or "").lower()
         if not fmt:
             first = conn.execute("SELECT tile_data FROM tiles LIMIT 1").fetchone()
-            sniffed = sniff_format(bytes(first[0])) if first and first[0] else None
+            sniffed = sniff_format(first[0]) if first and isinstance(first[0], bytes) else None
             fmt = sniffed or "png"
         if fmt in ("pbf", "mvt"):
             raise MBTilesError("vector tiles (pbf) are not supported; use a raster MBTiles file")
@@ -156,12 +188,16 @@ def open_source(path: Path, source_id: str | None = None, bundled: bool = False)
         src.license = (meta.get("license") or meta.get("licence") or "")[:512]
         src.description = meta.get("description", "")[:512]
         src.scheme = "xyz" if meta.get("scheme", "").lower() == "xyz" else "tms"
-        src.bounds = _parse_floats(meta.get("bounds"), 4)
+        src.bounds = _bounds(meta.get("bounds"))
         src.center = _parse_floats(meta.get("center"), 3)
+        if meta.get("bounds") and src.bounds is None:
+            src.problems.append("metadata bounds are not a west,south,east,north box; ignored")
+        if meta.get("center") and src.center is None:
+            src.problems.append("metadata center is not three finite numbers; ignored")
         if src.bounds is None:
             src.bounds = _bounds_from_tiles(conn, src.minzoom, src.scheme)
         src._conn = conn
-    except (sqlite3.Error, MBTilesError, ValueError, OSError) as e:
+    except (sqlite3.Error, MBTilesError, ValueError, TypeError, OverflowError, OSError) as e:
         src.available = False
         src.reason = str(e) if isinstance(e, MBTilesError) else f"cannot read: {e.__class__.__name__}: {e}"
         try:
@@ -175,7 +211,7 @@ def _bounds_from_tiles(conn: sqlite3.Connection, z: int, scheme: str) -> list[fl
     import math
     r = conn.execute("SELECT MIN(tile_column), MAX(tile_column), MIN(tile_row), MAX(tile_row) FROM tiles "
                      "WHERE zoom_level=?", (z,)).fetchone()
-    if not r or r[0] is None:
+    if not r or not all(isinstance(v, int) for v in r):
         return None
     n = 1 << z
 
@@ -290,25 +326,59 @@ class MapRegistry:
 MAX_EXPECTED = 2_000_000       # tiles: beyond this a coverage count is not worth a Pi's time
 
 
+_verify_lock = threading.Lock()
+_verified: dict = {}
+
+
 def verify(path: Path) -> dict:
     """A full check of one package, for an operator or a status page: it reads the whole file, so it is not done on
-    every start. ``expected``/``missing`` count the tiles inside the declared bounds and zooms that are absent."""
+    every start, and its answer is kept until the file changes (size or time). Callers at the same moment share one
+    scan. ``expected``/``missing`` count the tiles inside the declared bounds and zooms that are absent. Never raises."""
     path = Path(path)
+    with _verify_lock:
+        try:
+            st = path.stat()
+            key = (str(path.resolve()), st.st_size, st.st_mtime_ns)
+        except OSError:
+            key = None
+        out = _verified.get(key) if key else None
+        if out is None:
+            try:
+                out = _scan(path)
+            except Exception as e:  # noqa: BLE001 - a package must not take the program with it
+                out = {"file": path.name, "size_bytes": _size(path), "available": False, "tiles": 0, "full_zoom": None,
+                       "expected": None, "missing": None, "bad_tiles": 0,
+                       "problems": [f"cannot check: {e.__class__.__name__}"]}
+            if key:
+                if len(_verified) >= 64:
+                    _verified.clear()
+                _verified[key] = out
+        return {**out, "problems": list(out["problems"])}
+
+
+def _scan(path: Path) -> dict:
     src = open_source(path)
     out = {"file": path.name, "size_bytes": _size(path), "available": src.available, "problems": [],
            "tiles": src.tile_count, "full_zoom": src.full_zoom, "expected": None, "missing": None, "bad_tiles": 0}
     if not src.available:
         out["problems"].append(src.reason)
         return out
+    out["problems"] += src.problems
     conn = src._conn
     try:
+        if (_size(path) or 0) > MAX_VERIFY_BYTES:
+            out["problems"].append("too large to check in full")
+            return out
         check = conn.execute("PRAGMA quick_check").fetchone()[0]
         if check != "ok":
             out["problems"].append(f"database damaged: {str(check)[:200]}")
         bad = 0
         for (head,) in conn.execute("SELECT substr(tile_data, 1, 16) FROM tiles"):
-            fmt = sniff_format(bytes(head)) if head else None
+            fmt = sniff_format(head) if isinstance(head, bytes) else None
             bad += fmt != src.format
+        big = conn.execute("SELECT COUNT(*) FROM tiles WHERE length(tile_data) > ?", (MAX_TILE_BYTES,)).fetchone()[0]
+        if big:
+            out["problems"].append(f"{big} tiles are larger than {MAX_TILE_BYTES} bytes and are not served")
         out["bad_tiles"] = bad
         if bad:
             out["problems"].append(f"{bad} tiles are empty or not {src.format}")
