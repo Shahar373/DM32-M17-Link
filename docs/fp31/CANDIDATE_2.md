@@ -65,7 +65,7 @@ Contracts: `fp31-contracts 5` ([SHARED_CONTRACTS](SHARED_CONTRACTS.md)), additiv
 
 ## Firmware
 
-BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes. The comparison with CI for this commit time runs in [51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487); for `f3a4cf64`, the same firmware sources, CI made the same bytes as S7 ([51836072462](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836072462)). Nothing was flashed or uploaded, and no image contains a codec.
+BUILD VERIFIED. Two clean builds of each on one computer gave equal bytes. CI made the same bytes: two computers, two fresh trees on each ([51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487)). Nothing was flashed or uploaded, and no image contains a codec.
 
 | Profile | SHA-256 | Flash, of 901,120 | RAM, of 211,456 | Free stack: ui, input, host | Since the first candidate |
 |---|---|---|---|---|---|
@@ -118,14 +118,21 @@ HOST, SIMULATION, SYNTHETIC. One container, Python 3.13; CI uses 3.11 and 3.12.
 - S4-16, found on the way: an HD test failed on a loaded computer, at the first candidate too. The HD receiver behind the SDR drops samples on purpose when the computer is too slow, and counts them
   (497 blocks at the failure); the test's source ran faster than real time and now waits. For the Pi it means: **HD through the SDR can miss calls on a loaded computer; the page shows the count.**
 
-**CI on `08b38923`:** <!--CI-->started 2026-12-25 22:48 UTC, **not finished when this was written**: [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745569), [`gateway-ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745514), [`fp31-s1-updater`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745542).<!--/CI-->
+**CI on `08b38923`:** every job green: [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745569) with `system-integration`, [`gateway-ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745514), [`fp31-s1-updater`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859745542). The SDR and Studio workflows did not start for this
+commit, which changes none of their files; both were green at `f3a4cf64` ([sdr-modem](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069195), [fp31-s2-studio](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836069114)). The later documents-only head `ece644e2`: [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51860174330), green.
 
 ## Endurance
 
-<!--END-->**Not finished when this was written, so nothing is claimed for `08b38923`:** 30 minutes, five suites and four firmware profiles ([51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487)); two hours, `gateway` and `apps`
-([51859747816](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859747816)).<!--/END-->
+SIMULATION and SYNTHETIC, on GitHub runners; not Raspberry Pi numbers. Both runs are new, complete and clean, on exactly `08b38923`; job ids and artifacts are in [VALIDATION](VALIDATION.md#the-second-candidate-08b38923).
 
-A two-hour `gateway` run has not passed on any source before this one. Earlier runs, each with its cause: [VALIDATION](VALIDATION.md#two-hours-after-the-first-candidate).
+| Length | Suites | Result |
+|---|---|---|
+| **two hours**, [51859747816](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859747816) | `gateway`, `apps` | **pass**. Gateway: 28 of 28 expectations, 102 heartbeats and none missing in 9 sessions; 200 texts waited at the kill and **none was sent by itself**; no gap in 58,845 events; memory +2.1 MB/h |
+| 30 minutes, [51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487) | `gateway`, `lease`, `apps`, `storage`, `sdr` | **pass**, nothing skipped or left unchecked; SDR 839 of 839 texts, 154 of 154 voice |
+
+`lease` and `sdr` ran for two hours on the first candidate only. In the two-hour run the heartbeat interval is two minutes; the service's 60 minutes were not run through.
+
+No two-hour `gateway` run had passed on an earlier source. Earlier runs, each with its cause: [VALIDATION](VALIDATION.md#two-hours-after-the-first-candidate).
 
 ## Known limits
 
