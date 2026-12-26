@@ -168,6 +168,7 @@ export function SdrTab({ tick }: { tick: number }) {
     <div className="space-y-4">
       <section className="card p-3 text-sm">
         <h3 className="mb-2 font-semibold">{t('sdrProviders')}</h3>
+        <p className="mb-2 text-faint" data-testid="sdr-restart-note">{t('sdrRestartNote')}</p>
         <ul>{providers?.providers.map((p) => <li key={p.id}>{t(`sdr.${p.id}`)}</li>)}</ul>
         <p className="mt-2 text-muted">{t('uncalibrated')}</p>
       </section>
