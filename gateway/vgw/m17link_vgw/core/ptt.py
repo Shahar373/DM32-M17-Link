@@ -79,6 +79,8 @@ class PttService:
                 dst = "@ALL" if dst.strip().upper() == "@ALL" else norm_callsign(dst)
             except ValueError:
                 raise PttRefused("bad_callsign", "choose a station, or @ALL") from None
+            if not gw.stations.tx_allowed(dst):
+                raise PttRefused("station_blocked", f"transmission to {dst} is disabled for this station")
             if self.active:
                 raise PttRefused("busy", f"{self.active['by']} is speaking")
             if gw.scheduler.tx_active or gw.scheduler.depth:
@@ -153,8 +155,11 @@ class PttService:
                     checked = now
                     d = gw.scheduler.check()
                     if not d.allowed:
-                        why = f"gate:{d.reason}"
-                        self.stats["gate_closed"] += 1
+                        said = gw.backend.live_status()
+                        # a call the radio has already ended keeps the radio's reason: the gate only closed after it
+                        if not said or said["state"] in ("asked", "accepted", "on_air"):
+                            why = f"gate:{d.reason}"
+                            self.stats["gate_closed"] += 1
                         break
                 unit = enc.encode(np.frombuffer(pcm, "<i2"))
                 await gw.backend.live_frame(unit)

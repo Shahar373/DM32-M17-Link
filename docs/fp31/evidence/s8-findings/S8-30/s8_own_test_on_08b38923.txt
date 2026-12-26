@@ -1,0 +1,16 @@
+which folders does the direct-mode updater of an ordinary user lock?
+  updater -> HELD 16521 uid 12345 locked+open
+   lock files: ['/tmp/m17link/m17link-0.lock']
+vehicle gateway service (m17gw, /run/m17link) starts while the updater has the port:
+  gateway -> BUSY TransportError cannot open /dev/pts/0: [Errno 11] Could not exclusively lock port /dev/pts/0: [Errno 11] Resource temporarily unavailable
+an SDK command of the service user while the updater has the port:
+  sdk     -> HELD 16600 uid 991 ['/run/m17link/m17link-0.lock']
+  => TWO PROGRAMS HAVE THE PORT OPEN; cable received b'KISS\nSTUB\n'
+reverse: gateway service holds, updater of an ordinary user starts:
+  gateway -> HELD 16607 uid 991 /run/m17link
+  updater -> BUSY UpdateError port_unavailable: [Errno 11] Could not exclusively lock port /dev/pts/1: [Errno 11] Resource temporarily unavailable
+   (refused by the tty flock AFTER opening, not by the lock)
+reverse: an SDK command holds, updater starts:
+  sdk     -> HELD 16658 uid 991 ['/run/m17link/m17link-2.lock']
+  updater -> HELD 16664 uid 12345 locked+open
+  => TWO PROGRAMS HAVE THE PORT OPEN; cable received b'KISS\nSTUB\n'

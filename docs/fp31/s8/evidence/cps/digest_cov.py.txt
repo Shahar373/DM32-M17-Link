@@ -1,0 +1,24 @@
+from h import *
+so=lib(); EE=T.EE; r=T.Radio(so); T.full(r)
+r.so.c_tones; r.so.c_kv(0x8D17,b"\x01\x02\x03",3); r.so.c_kv(0x7777,b"unknown",7)
+r.so.s8_set_contact(9,b"TG ts1",0,777,1)
+img=r.flash(EE,0xF0000); base=N.decode(img)["digest"]
+def dig(a,x=1):
+    m=bytearray(img); m[a]^=x
+    if 0xE000<=a<0xF000 and a>=0xE010:
+        n=N.le(m,0xE006); m[0xE008:0xE00C]=zlib.crc32(m[0xE010:0xE010+n]).to_bytes(4,"little")
+    return N.decode(bytes(m))["digest"]
+def show(name,a,n,x=1):
+    miss=[i for i in range(n) if dig(a+i,x)==base]; print(f"{name:32s} bytes {n:3d} not in digest: {[hex(i) for i in miss]}")
+show("channel 1 record",0x3790,56); show("channel bitmap",0x3780,1)
+c=0x20000+0x87620; show("group contact 1",c,24); show("contact with timeslot 9",c+24*8,24); show("contact 9 timeslot bit1",c+24*8+0x17,1,2)
+show("m17 contact 7",c+24*6,24); show("zone 0",0x8030,176); show("rx list 2",0x20000+0x8D6A0+80,80)
+show("general E0..108",0xE0,40); show("boot text",0x7540,32); show("quick keys",0x7524,20); show("VFO A",0x7590,56)
+_,h,_,e=N.settings_area(img[0xE000:0xF000])
+for k,o,l in e: show("settings key %#x"%k,0xE000+o,l)
+# timeslot end-to-end
+r2=T.Radio(so); T.full(r2)
+r2.so.s8_set_contact(9,b"TG ts1",0,777,1); a,_=S.read_snapshot(r2.exchange)
+r2.so.s8_set_contact(9,b"TG ts1",0,777,2); b,_=S.read_snapshot(r2.exchange)
+cmp=S.compare(a,b); print("timeslot 1->2: digest equal",a.config["digest"]==b.config["digest"],"compare empty",cmp["empty"],"other_blocks",[hex(x) for x in cmp["other_blocks"]])
+doc,notes=I.convert(b); print([t for t in doc.codeplug.talkgroups if t["name"]=="TG ts1"], [n["code"] for n in notes])

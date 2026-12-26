@@ -22,6 +22,12 @@ class StationService:
     def __init__(self, db: Database, bus: EventBus):
         self.db, self.bus = db, bus
 
+    def tx_allowed(self, sid: str) -> bool:
+        """The operator's consent to transmit *to* a station. Asked when something is queued and again before it is
+        sent: what waited must not go to a station that has been blocked since. ``@ALL`` is not a station."""
+        st = None if sid == "@ALL" else self.get(sid)
+        return not (st and not st["allow_tx"])
+
     def touch(self, callsign: str, *, kind: str = "", rssi_dbm=None, snr_db=None, battery_pct=None,
               simulated: bool = False, at: float | None = None, message: bool = False, rssi_basis: str | None = None,
               signal_at: float | None = None) -> dict:

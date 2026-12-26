@@ -141,6 +141,7 @@ export interface VoiceItem {
   updated_at: number; expires_at: number | null; duration_s: number | null; codec_mode: number | null;
   frames?: number; peaks: number[]; author: string; held: boolean; error: string; simulated: boolean;
   attempts?: number; has_audio: boolean; tg_chat_id?: number | null;
+  evidence?: Record<string, unknown>;
   loss?: { measured_frames: number | null; inferred_frames: number | null; lead_missing_frames: number | null; tail_unknown: boolean;
     metadata_valid: boolean; clamped_frames: number; untrusted_frames: number; basis: string | null } | null;
 }
@@ -302,4 +303,17 @@ export interface Rc23Reports { station_id: string; reports: Rc23Report[] }
 export interface Rc23Stats {
   own: string; field_station: string | null; counters: Record<string, number>; rejected: Record<string, number>;
   recent_rejects: { at: number; src: string; dst: string; path: string; kind: string | null; reason: string; detail: string }[];
+}
+
+/** GET /operations (core/operations.py): the operator's view. An unknown value is 'unknown' or null, never zero. */
+export interface Operations {
+  radios: { id: 'vehicle' | 'field'; callsign: string; kind: string; state: string | null; heard_age_s: number | null;
+    position_status: 'valid' | 'stale' | 'lost' | 'missing' | null; position_age_s: number | null }[];
+  role: { requested: string; effective: 'handheld' | 'gateway' | 'terminal' | 'unknown'; source: string;
+    evidence: { host_session: boolean; host_role_declared: boolean; callsign_match: boolean | null } };
+  link_mode: { requested: string; effective: string; reason: string; voice: string; data: string };
+  tx_refusal: { code: string; detail: string } | null;
+  ptt_priority: { policy: string; immediate_during_host_tx: boolean; hardware_verified: boolean };
+  pending: Record<'messages' | 'voice', { queued: number; held: number; unknown: number }>;
+  at: number;
 }

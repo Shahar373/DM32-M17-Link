@@ -1,0 +1,16 @@
+(a) oldsdr user unit (uid 12345, no M17LINK_RUN_DIR) + updater service --standalone (M17LINK_RUN_DIR=/run/m17link)
+  gateway -> HELD 26405 uid 12345 /tmp/m17link
+  updater -> BUSY UpdateError port_unavailable: [Errno 11] Could not exclusively lock port /dev/pts/1: [Errno 11] Resource temporarily unavailable
+  => excluded
+
+(b) oldsdr user unit + SDK/diagnostic command run with sudo (root -> /run/m17link)
+  gateway -> HELD 26409 uid 12345 /tmp/m17link
+  sdk     -> HELD 26411 uid 0 ['/run/m17link/m17link-3.lock']
+  => TWO PROGRAMS HAVE THE PORT OPEN
+     cable received: b'A\nB\n'
+
+(c) same user, same defaults
+  gateway -> HELD 26413 uid 12345 /tmp/m17link
+  sdk     -> BUSY TransportError /dev/pts/5 was not opened: 5 is already in use by 26413 m17link-vgw (/tmp/m17link/m17link-5.lock)
+  => excluded
+

@@ -41,4 +41,4 @@ def test_one_alert_per_outage(gw):
         gw._radio_state("reconnecting", f"attempt {i}")
     gw._radio_state("connected", "")
     gw._radio_state("connected", "")
-    assert len(sent) == 2 and sent[0].startswith("Radio reconnecting") and "connected again" in sent[1]
+    assert len(sent) == 2 and sent[0] == "הרדיו מתחבר מחדש" and "חזר להתחבר" in sent[1]

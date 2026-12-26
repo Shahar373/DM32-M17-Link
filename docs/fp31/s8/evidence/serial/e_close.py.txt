@@ -1,0 +1,19 @@
+import os, subprocess, sys
+from lib import Cable
+D = "/tmp/cl"; os.makedirs(D); os.environ["M17LINK_RUN_DIR"] = D
+import serial
+from m17link.transport import SerialTransport
+from m17link.portlock import port_key
+from m17link.devlock import holder, lock_path
+from m17link_gateway.radio import ExclusiveSerialTransport
+from m17link_vgw.radio.dm32.portguard import PortGuard, open_in_this_process
+real = serial.Serial.close
+def bad(self): raise OSError(5, "Input/output error")
+for name, mk in (("SDK SerialTransport", lambda p: SerialTransport(p)), ("gateway ExclusiveSerialTransport", lambda p: ExclusiveSerialTransport(p, lock_dir=D))):
+    c = Cable(); reg = set(); t = PortGuard(mk(c.port), reg); t.open(); L = lock_path(D, port_key(c.port)); keep = t.inner._s
+    serial.Serial.close = bad
+    for n in (1, 2):
+        try: t.close(); r = "no error"
+        except OSError as e: r = f"raised {e}"
+        print(f"{name}: close #{n}: {r}; port really open: {open_in_this_process(c.port)}; lock held: {bool(holder(L))}; guard says unclosed: {bool(reg)}")
+    serial.Serial.close = real; keep.close()

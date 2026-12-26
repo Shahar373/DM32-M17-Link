@@ -1,0 +1,19 @@
+"""coverage of labstats.clustered 95% CI under bursty per-transmission loss (SYNTHETIC)."""
+import sys,random,math
+sys.path.insert(0,"copy/host/sdk/python")
+from m17link.telemetry import labstats as L
+random.seed(5)
+def beta(p,rho):
+    s=1/rho-1; return random.betavariate(p*s,(1-p)*s)
+print("Wilson check 27/30:",L.wilson(27,30),"0/10",L.wilson(0,10),"10/10",L.wilson(10,10))
+for p in (.95,.8,.5):
+  for rho in (.05,.3):
+    for m in (2,3,5,10,30):
+        N=3000; hit=0; lohit=0; wid=0
+        for _ in range(N):
+            pr=[]
+            for _ in range(m):
+                n=random.randint(40,250); q=beta(p,rho); k=sum(random.random()<q for _ in range(n)) if n<60 else min(n,max(0,round(random.gauss(n*q,math.sqrt(n*q*(1-q)+1e-9)))))
+                pr.append((k,n))
+            c=L.clustered(pr); hit+=c['lo']<=p<=c['hi']; lohit+=c['lo']>p; wid+=c['hi']-c['lo']
+        print(f"p={p} rho={rho} m={m:2d} coverage={hit/N:.3f} P(lo>truth)={lohit/N:.3f} width={wid/N:.3f}")

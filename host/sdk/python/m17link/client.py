@@ -176,6 +176,8 @@ class KissClient:
         self._wlock = threading.Lock()
         self._stop = threading.Event()
         self._cancel = threading.Event()
+        self._streaming = False
+        self.stream_stopped_by_radio = False      # the latest send_stream: the radio ended it (needs the reader to run)
         self._pending: dict[int, list] = {}
         self._pcond = threading.Condition()
         self._seq = 0
@@ -316,6 +318,9 @@ class KissClient:
         p = f.payload
         if f.port == K.PORT_STREAM:
             if len(p) == 0:
+                if getattr(self, "_streaming", False):  # the radio stopped our stream: no more frames
+                    self.stream_stopped_by_radio = True
+                    self._cancel.set()
                 return self._put(RxLoss())
             if len(p) == K.LSF_LEN:
                 if K.lsf_valid(p):
@@ -387,15 +392,21 @@ class KissClient:
     def send_stream(self, lsf: bytes, payloads: list[bytes], interval: float = 0.040, lead: int = 3) -> int:
         """Send a stream on absolute 40 ms deadlines with `lead` frames written up front (CR-001, see
         m17link.pacing). Returns frames sent; cancel() stops early (the caller then sends abort()). The last run's
-        pacing metrics are in self.last_pacing."""
+        pacing metrics are in self.last_pacing. An empty port 2 frame from the radio meanwhile (it stopped the stream)
+        ends the writing too and sets stream_stopped_by_radio; nothing is resumed."""
         from .pacing import StreamPacer
         if not K.lsf_valid(lsf) or not K.lsf_is_stream(lsf):
             raise ValueError("stream needs a valid stream LSF")
         self._cancel.clear()
+        self.stream_stopped_by_radio = False
         self.send_frame(K.PORT_STREAM, lsf)
         pacer = StreamPacer(lambda f: self.send_frame(K.PORT_STREAM, f), lead=lead, interval=interval,
                             cancelled=self._cancel.is_set)
-        sent = pacer.run(list(K.stream_frames(lsf, payloads)))
+        self._streaming = True
+        try:
+            sent = pacer.run(list(K.stream_frames(lsf, payloads)))
+        finally:
+            self._streaming = False
         self.last_pacing = pacer.stats.summary()
         return sent
 

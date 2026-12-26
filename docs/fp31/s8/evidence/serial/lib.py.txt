@@ -1,0 +1,17 @@
+import os, pty, tty, subprocess, sys, select
+H = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hold.py")
+class Cable:
+    def __init__(s):
+        s.m, s.s = pty.openpty(); tty.setraw(s.s); s.port = os.ttyname(s.s); os.chmod(s.port, 0o666)
+    def got(s):
+        return os.read(s.m, 999) if select.select([s.m], [], [], .5)[0] else b""
+class P:
+    def __init__(s, what, port, *a, env=None, uid=None):
+        e = dict(os.environ); [e.pop(k, None) for k in ("M17LINK_RUN_DIR",)]; e.update(env or {})
+        kw = {"user": uid, "group": uid, "extra_groups": []} if uid else {}
+        s.what, s.p = what, subprocess.Popen([sys.executable, H, what, port, *a], env=e, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, **kw)
+        s.ans = s.p.stdout.readline().strip(); print(f"  {what:8}-> {s.ans}")
+        s.held = s.ans.startswith("HELD")
+    def write(s, x):
+        s.p.stdin.write(x + "\n"); s.p.stdin.flush(); return s.p.stdout.readline().strip()
+    def kill(s): s.p.kill(); s.p.wait()

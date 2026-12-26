@@ -1,0 +1,78 @@
+import asyncio, json, os, socket, threading, time, http.server
+import pytest
+from vgw_fakes import text_rx_frame, location_rx_frame, FakeRadio
+from m17link_vgw.core.gateway import Gateway
+from m17link_vgw.telegram.transport import BotApiTransport, MockTransport, TelegramError
+from m17link_vgw.telegram import service as S
+TOK="1234"+"56789:"+"FAKE"*8   # not a token; put together here so that no scanner takes it for one
+CHAT=5001;USER=1001
+def cfg(make_cfg,**k):
+    t={"enabled":True,"mode":"mock","allowed_users":[USER],"admin_users":[1000],"routes":[{"chat_id":CHAT,"station":"4X1ABC"}]}
+    return make_cfg(telegram=t,**k)
+def live(tmp_path,port):
+    p=tmp_path/"tok"; p.write_text(TOK); os.chmod(p,0o600)
+    b=BotApiTransport(str(p)); b.BASE=f"http://127.0.0.1:{port}"; return b
+def closed():
+    s=socket.socket(); s.bind(("127.0.0.1",0)); p=s.getsockname()[1]; s.close(); return p
+@pytest.fixture(autouse=True)
+def noproxy(monkeypatch):
+    for k in list(os.environ):
+        if k.lower().endswith("_proxy"): monkeypatch.delenv(k)
+
+async def test_T4_connection_refused_is_uncertain(make_cfg,tmp_path):
+    g=Gateway(cfg(make_cfg),telegram_transport=live(tmp_path,closed()))
+    for i in range(5): g.messages.inbound(text_rx_frame("4X1ABC",f"radio text {i}"))
+    print("before",g.telegram.outbox_counts())
+    for i in range(5): await g.telegram.flush()
+    print("live transport, connection refused:",g.telegram.outbox_counts(),[ (r['state'],r['attempts'],r['error']) for r in g.telegram.outbox()][:2])
+    # internet returns: a real server which accepts all
+    got=[]
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(s):
+            got.append(json.loads(s.rfile.read(int(s.headers['content-length'])))); b=b'{"ok":true,"result":{"message_id":1}}'
+            s.send_response(200); s.send_header("content-length",str(len(b))); s.end_headers(); s.wfile.write(b)
+        def log_message(*a): pass
+    srv=http.server.HTTPServer(("127.0.0.1",0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
+    g.telegram.api.BASE=f"http://127.0.0.1:{srv.server_port}"
+    g.db.execute("UPDATE tg_outbox SET next_attempt_at=NULL")
+    for i in range(5): await g.telegram.flush()
+    print("after recovery delivered to server:",len(got),g.telegram.outbox_counts()); srv.shutdown()
+async def test_T4_dns(make_cfg,tmp_path):
+    b=live(tmp_path,1); b.BASE="http://api.telegram.invalid"
+    try: await b.send_message(1,"x")
+    except TelegramError as e: print("DNS failure ->",e.description,"maybe_sent=",e.maybe_sent)
+async def test_T4_mock(make_cfg,tmp_path):
+    api=MockTransport(); g=Gateway(cfg(make_cfg),telegram_transport=api); api.offline=True if hasattr(api,'offline') else None
+    for i in range(2): g.messages.inbound(text_rx_frame("4X1ABC",f"radio text {i}"))
+    for i in range(2): await g.telegram.flush()
+    print("mock offline:",g.telegram.outbox_counts())
+async def test_T3_bad_json(make_cfg,tmp_path):
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(s):
+            s.rfile.read(int(s.headers['content-length'])); b=b'<html>captive portal</html>'
+            s.send_response(200); s.send_header("content-length",str(len(b))); s.end_headers(); s.wfile.write(b)
+        def log_message(*a): pass
+    srv=http.server.HTTPServer(("127.0.0.1",0),H); threading.Thread(target=srv.serve_forever,daemon=True).start()
+    g=Gateway(cfg(make_cfg),telegram_transport=live(tmp_path,srv.server_port))
+    for i in range(3): g.messages.inbound(text_rx_frame("4X1ABC",f"radio text {i}"))
+    for i in range(3):
+        try: await g.telegram.flush()
+        except Exception as e: print("flush raised",type(e).__name__)
+    print("captive portal:",g.telegram.outbox_counts(), "alerts:",[a for a in g.alerts() if 'elegram' in str(a)]); srv.shutdown()
+async def test_T1_consent(make_cfg):
+    api=MockTransport(); g=Gateway(cfg(make_cfg,location={"sharing_enabled":True}),telegram_transport=api)
+    g.location.ingest(location_rx_frame("4X1ABC",31.9,35.0)) if hasattr(g.location,'ingest') else await g._dispatch(location_rx_frame("4X1ABC",31.9,35.0))
+    api.user_says(USER,"/location 4X1ABC",chat_id=CHAT)
+    for u in await api.get_updates(0,0): await g.telegram.handle_update(u)
+    g.messages.inbound(text_rx_frame("4X1ABC","private text"))
+    print("queued:",[(r['kind'],r['state']) for r in g.telegram.outbox()])
+    g.stations.update("4X1ABC",{"allow_location":False,"allow_telegram":False})
+    for i in range(5): await g.telegram.flush()
+    print("SENT after revocation:",[(s['method'],s.get('lat'),s.get('text')) for s in api.sent])
+async def test_requeue_expired(make_cfg):
+    api=MockTransport(); g=Gateway(cfg(make_cfg),telegram_transport=api)
+    g.messages.inbound(text_rx_frame("4X1ABC","x")); oid=g.telegram.outbox()[0]['id']
+    g.db.execute("UPDATE tg_outbox SET state='UNCERTAIN', expires_at=?",(time.time()-1,))
+    print("requeue ->",g.telegram.requeue(oid)); await g.telegram.flush(); print(g.telegram.outbox()[0]['state'])
+async def test_poison(make_cfg,monkeypatch):
+    pass

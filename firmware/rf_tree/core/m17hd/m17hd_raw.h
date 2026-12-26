@@ -46,6 +46,9 @@ typedef struct {
 void m17hd_raw_env(m17hd_raw_env_t *out);
 bool m17hd_raw_owns(uint64_t serial);	// radio task: this request of the message slot is a computer's burst or call
 uint32_t m17hd_raw_given_ms(void);	// any task: when received HD frames were last handed to it
+#if CONFIG_M17LINK_ROLE_AUTO
+void m17hd_raw_starved(void);	// m17link_rf.c: a computer's call on the air ended while its data was missing
+#endif
 void m17hd_raw_abort(void);	// host link task: ABORT on the KISS port or on the radio; the burst ends as TX_ABORT ends it
 #endif
 

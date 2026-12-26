@@ -1,0 +1,37 @@
+import asyncio, json, os, time
+import pytest
+from vgw_fakes import text_rx_frame, location_rx_frame, FakeRadio, wait_for
+from m17link_vgw.core.gateway import Gateway
+from m17link_vgw.telegram.transport import MockTransport, TelegramError
+CHAT=5001;USER=1001
+def cfg(make_cfg,sub="gw",**k):
+    t={"enabled":True,"mode":"mock","allowed_users":[USER],"admin_users":[1000],"routes":[{"chat_id":CHAT,"station":"4X1ABC"}]}
+    return make_cfg(sub,telegram=t,**k)
+async def test_live_stop_429(make_cfg):
+    api=MockTransport(); g=Gateway(cfg(make_cfg,location={"sharing_enabled":True}),telegram_transport=api)
+    await g._dispatch(location_rx_frame("4X1ABC",31.9,35.0)); lv=g.telegram.live if hasattr(g.telegram,'live') else g.live
+    await lv.reconcile(); print("live started:",dict(api.live))
+    g.stations.update("4X1ABC",{"allow_location":False}); api.fail_next(1,kind="429")
+    await lv.reconcile(); await lv.reconcile()
+    print("DB:",[(e['state'],e['error']) for e in lv.entries()],"Telegram still live:",[not v['stopped'] for v in api.live.values()])
+async def test_poison_voice(make_cfg):
+    api=MockTransport(); g=Gateway(cfg(make_cfg),telegram_transport=api)
+    api.user_voice(USER,b"not an ogg at all",2,chat_id=CHAT)
+    api.user_says(USER,"/inhibit",chat_id=CHAT)
+    ups=await api.get_updates(0,0)
+    for u in ups:
+        try: await g.telegram.handle_update(u); print("ok",u['message'].get('text'))
+        except Exception as e: print("RAISED",type(e).__name__,e)
+async def test_cancel_race(make_cfg):
+    g=Gateway(cfg(make_cfg),telegram_transport=MockTransport(),backend=FakeRadio(tx_time=0.8)) if 'backend' in Gateway.__init__.__code__.co_varnames else None
+    if g is None: print("no backend kw",Gateway.__init__.__code__.co_varnames[:8]); return
+    await g.start()
+    try:
+        a=g.messages.create("4X1ABC","first",origin="web"); b=g.messages.create("4X1ABC","second",origin="web"); c=g.messages.create("4X1ABC","third",origin="web"); g.messages.kick()
+        await wait_for(lambda: g.messages.get(a['id'])['state']=="TRANSMITTING",timeout=5)
+        g.messages.cancel(b['id']); g.db.execute("UPDATE messages SET held=1 WHERE id=?",(c['id'],))
+        await asyncio.sleep(4)
+        for x in (a,b,c):
+            m=g.messages.get(x['id']); print(m['text'],m['state'],"held",m['held'],"attempts",m['attempts'])
+        print("transmitted refs:",[f for f in g.backend.refs if f in (a['id'],b['id'],c['id'])]==[a['id']], len(g.backend.refs))
+    finally: await g.stop()

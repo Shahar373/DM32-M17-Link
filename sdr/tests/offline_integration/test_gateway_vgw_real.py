@@ -136,9 +136,9 @@ def test_a_repeated_text_is_shown_once_and_acknowledged_again(tmp_path):
             heard = hear([t, t])                                      # report mode: the copy reaches the Gateway
             assert [f.kind for _, f in heard] == ["text", "text"] and heard[1][0]["vd_repeat"] is True
             await gw._dispatch(heard[0][1])
-            await until(lambda: sum(x.kind == "ack" for x in frames) == 1)
+            await until(lambda: gw.reliable.responder.counters["sent"] == 1)
             await gw._dispatch(heard[1][1])
-            await until(lambda: sum(x.kind == "ack" for x in frames) == 2)
+            await until(lambda: gw.reliable.responder.counters["sent"] == 2)
             results = [x.payload[0] for x in frames if x.kind == "ack"]
             assert results == [0, 1]                                  # ok, then duplicate
             shown = gw.messages.db.all("SELECT id FROM messages WHERE direction='in' AND text='again'")
@@ -310,7 +310,7 @@ def test_gateway_own_wrapper_default_cannot_reacknowledge_a_retry_and_report_mod
             texts = [f for f in got if f.kind == "text"]
             for i, f in enumerate(texts):
                 await gw._dispatch(f)
-                await until(lambda: sum(x.kind == "ack" for x in frames) == i + 1)   # the first receipt is out before the retry
+                await until(lambda: gw.reliable.responder.counters["sent"] == i + 1)   # the first receipt is out before the retry
             await asyncio.sleep(0.3)
             return len(texts), [x.payload[0] for x in frames if x.kind == "ack"]
         finally:

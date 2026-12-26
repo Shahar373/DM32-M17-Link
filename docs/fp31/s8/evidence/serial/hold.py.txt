@@ -1,0 +1,29 @@
+"""hold.py WHAT PORT [ARGS]: one program in its own process; prints HELD/BUSY, really opens the port; stays until stdin closes."""
+import json, os, sys, time
+what, port, *a = sys.argv[1:]
+try:
+    if what == "gateway":            # exactly the factory of vgw Dm32SerialBackend for an empty lock_dir
+        from m17link_vgw.config import Config
+        from m17link_vgw.radio.devlocks import shared_dir
+        from m17link_gateway.radio import ExclusiveSerialTransport
+        d = shared_dir(None); os.makedirs(d, exist_ok=True)
+        t = ExclusiveSerialTransport(port, 115200, lock_dir=d, owner="m17link-vgw"); t.open(); info = d
+    elif what == "phase10":
+        from m17link_gateway.radio import ExclusiveSerialTransport
+        os.makedirs(a[0], exist_ok=True)       # as m17link_gateway does on start (DeviceLock.acquire makes it)
+        t = ExclusiveSerialTransport(port, 115200, lock_dir=a[0]); t.open(); info = a[0]
+    elif what == "sdk":
+        from m17link.transport import SerialTransport
+        t = SerialTransport(port); t.open(); info = t._locked
+    elif what == "updater":          # updater --standalone: LocalLease() and the real flasher's port
+        from m17link_updater.lease import LocalLease
+        from m17link_updater.tool import FlashTool
+        if a: 
+            from m17link_updater import lease as L; L.PHASE10_LOCK_DIR = a[0]
+        l = LocalLease().acquire(port, "firmware update"); t = FlashTool(os.environ["M17LINK_RF_TOOL"]).serial_port(l.port); info = "locked+open"
+except Exception as e:
+    print("BUSY", type(e).__name__, str(e)[:230], flush=True); sys.exit(0)
+print("HELD", os.getpid(), "uid", os.getuid(), info, flush=True)
+for line in sys.stdin:
+    t.write(line.encode())
+    print("wrote", flush=True)

@@ -393,6 +393,8 @@ class HdDataService:
                 raise MessageError("bad_destination", "HD DATA goes to one other station; there is no broadcast", 422)
             if self.cfg.hddata.source == "simulator" and to != self.cfg.hddata.partner.upper():
                 raise MessageError("bad_destination", f"the simulation has one partner, {self.cfg.hddata.partner}", 422)
+            if self.gw and not self.gw.stations.tx_allowed(to):
+                raise MessageError("station_blocked", f"transmission to {to} is disabled for this station", 403)
             return {"id": s.send(o, to, mcs=mcs), "bytes": len(o.pack()), "to": to}
         except voice.CodecUnavailable as e:
             raise MessageError("codec_unavailable", str(e), 503) from None

@@ -1,0 +1,24 @@
+from common import *
+w = W(); dev = w.record["device_id"]
+w.radio.fault = (WRITE, 2, "power"); j = w.run(); print("interrupted:", j.state, "unresolved:", bool(w.journal.unresolved(dev)))
+p = w.data/"jobs"/f"{j.id}.jsonl"; good = p.read_bytes()
+w.radio.fault = None
+for name, bad in (("NUL-filled", b"\0"*len(good)), ("truncated to 0", b""), ("cut inside the last 12 lines", None)):
+    if bad is None:
+        rows = good.split(b"\n"); i = next(k for k, r in enumerate(rows) if b'"WRITING"' in r); bad = b"\n".join(rows[:i]) + b"\n" + b"\0"*sum(map(len, rows[i:]))
+    p.write_bytes(bad); c = ctl(w); s = c.status()
+    print(f"{name:30}: unresolved={bool(w.journal.unresolved(dev))} needs_recovery={s['needs_recovery']} shown={s['job'] and s['job']['state_he']} files_in_jobs={len(list((w.data/'jobs').iterdir()))}")
+j2 = w.run(sha="v1"); print("routine update then:", j2.state, j2.error and j2.error["code"])
+# torn last line then recover_jobs
+w = W(restart=None); job = w.engine.create("update", w.record["device_id"], "COM4", w.sha2)
+class Crash(BaseException): pass
+real = w.engine._emit
+def emit(j, t, journal=True):
+    real(j, t, journal)
+    if j.state == "WAIT_RESTART": raise Crash()
+w.engine._emit = emit
+try: w.engine.run(job)
+except Crash: pass
+with open(w.data/"jobs"/f"{job.id}.jsonl", "ab") as f: f.write(b'{"seq": 1, "ts": 17, "type": "upd')
+print("torn tail + restart: recover_jobs ->", w.new_engine().recover_jobs(), "state now:", w.journal.summary(job.id)["state"])
+c = ctl(w); print("  second restart state:", w.journal.summary(job.id)["state"])

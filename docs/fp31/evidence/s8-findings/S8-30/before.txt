@@ -1,0 +1,2 @@
+S8-30  updater: HELD | gateway-side: HELD
+S8-30  gateway-side: HELD | updater: HELD

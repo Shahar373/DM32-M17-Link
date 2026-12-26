@@ -94,7 +94,7 @@ RadioFoundry's own two buffers there need the same decision. A change in b alone
 | 5.5 | DATA ONLY from a computer to radio B | text shown, one receipt if allowed |
 | 5.6 | HD LIVE to the computer, no transmission by the computer: ten calls of 30 s | no lost unit; the PTT works after every call; the line never latches |
 | 5.7 | HD LIVE from the computer, 30 s; press PTT in the middle; switch TX inhibit on in the middle | the call ends within 1 s of the PTT and at once with TX inhibit; the PTT works afterwards |
-| 5.8 | Pull the cable, and stop the program, in the middle of a call each way | carrier ends within 0.7 s; nothing keys after reconnecting; the PTT works |
+| 5.8 | Pull the cable, and stop the program, in the middle of a call each way | the carrier ends by itself: 0.9 to 1.1 s expected from simulation ([PTT_TIMING](../fp31/PTT_TIMING.md); first written as 0.7 s), record it; over 1.9 s fails; nothing keys after reconnecting; the PTT works |
 | 5.9 | Abort and disarm while an M17 packet waits for a busy channel; start a second program within 30 s | nothing goes out; the second program has no permission |
 
 ## Stage 6: on air (**approval T-E**)

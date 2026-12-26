@@ -16,6 +16,8 @@ import { ReadinessCard } from '../components/ReadinessCard';
 import { Icon, type IconName } from '../components/Icon';
 import { cls, fmtAgo, fmtDur, fmtMB, fmtNum, fmtPct, fmtTime, fmtDist, fmtBearing } from '../lib/format';
 import { label } from '../lib/labels';
+import { codeText } from '../lib/errors';
+import { OperationsCard } from '../components/OperationsCard';
 import type { Key } from '../i18n/en';
 
 function Tile({ icon, label: name, value, sub, tone, testid, to }: { icon: IconName; label: string; value: ReactNode;
@@ -37,7 +39,7 @@ const Figure = ({ k, v, tone }: { k: string; v: ReactNode; tone?: Tone }) => (
 );
 
 export function Dashboard() {
-  const { t, locale } = usePrefs();
+  const { t, level, locale } = usePrefs();
   const lv = useLive();
   const nav = useNavigate();
   useTick(5000);
@@ -65,9 +67,11 @@ export function Dashboard() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title={t('cc.title')} sub={s ? <><Ltr>{s.gateway.callsign}</Ltr> · <bdi>{s.gateway.name}</bdi></> : undefined}
+      <PageHeader title={t(level === 'normal' ? 'nav.link' : 'cc.title')} sub={s ? <><Ltr>{s.gateway.callsign}</Ltr> · <bdi>{s.gateway.name}</bdi></> : undefined}
         actions={<>{rxOnly && <Chip tone="warn">{t('tx.rxOnly')}</Chip>}{sim && <SimBadge />}</>} />
       <ErrorNote error={d.error} />
+
+      <OperationsCard />
 
       <div className="grid gap-3 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-5 2xl:col-span-4">
@@ -84,6 +88,7 @@ export function Dashboard() {
         </Card>
       </div>
 
+      {level === 'advanced' && (<>
       <ReadinessCard />
 
       <section aria-label={t('cc.health')}>
@@ -94,7 +99,7 @@ export function Dashboard() {
             sub={<><bdi dir="ltr">{s?.radio.backend ?? '—'}</bdi>{s && !s.radio.physical ? ` · ${t('dash.notPhysical')}` : ''}</>} />
           <Tile icon="signal" label={t('dash.activity')} tone={act === 'tx' ? 'bad' : act === 'rx' ? 'ok' : 'idle'} value={t(actKey)} />
           <Tile icon="power" label={t('dash.txGate')} tone={tx.tone} value={t(tx.key)} to="/radio" testid="tile-tx"
-            sub={s && !rxOnly ? (s.radio.tx_check.allowed ? t('tx.allowed') : <>{t('tx.blocked')}: <bdi dir="ltr">{s.radio.tx_check.reason}</bdi></>) : undefined} />
+            sub={s && !rxOnly ? (s.radio.tx_check.allowed ? t('tx.allowed') : <>{t('tx.blocked')}: {codeText(t, s.radio.tx_check.reason)}</>) : undefined} />
           <Tile icon="telegram" label={t('dash.telegram')} tone={svcTone(s?.telegram)} value={svcLabel(t, s?.telegram)} to="/telegram"
             sub={s?.telegram_simulated ? t('tg.mock') : undefined} />
           <Tile icon="globe" label={t('dash.internet')} tone={svcTone(s?.internet)} value={svcLabel(t, s?.internet)} to="/network"
@@ -200,6 +205,7 @@ export function Dashboard() {
           </ul>
         )}
       </Card>
+      </>)}
     </div>
   );
 }

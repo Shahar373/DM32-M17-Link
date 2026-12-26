@@ -6,6 +6,8 @@ import { he } from '../i18n/he';
 
 export type Lang = 'en' | 'he';
 export type Theme = 'dark' | 'night';
+/** `normal` is the operator's view and is Hebrew only (PD-80); `advanced` is the engineering view. */
+export type Level = 'normal' | 'advanced';
 
 const DICTS: Record<Lang, Record<Key, string>> = { en, he };
 
@@ -19,19 +21,23 @@ function load<T extends string>(k: string, allowed: readonly T[], dflt: T): T {
 export type TFn = (k: Key, vars?: Record<string, string | number>) => string;
 
 interface Prefs { lang: Lang; setLang: (l: Lang) => void; theme: Theme; setTheme: (t: Theme) => void; t: TFn;
+  level: Level; setLevel: (l: Level) => void;
   dir: 'ltr' | 'rtl'; locale: string }
 
 const Ctx = createContext<Prefs | null>(null);
 
 export function PrefsProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangS] = useState<Lang>(() => load('m17gw.lang', ['en', 'he'] as const, document.documentElement.dataset.defaultLang === 'he' ? 'he' : 'en'));
+  const [stored, setLangS] = useState<Lang>(() => load('m17gw.lang', ['en', 'he'] as const, 'he'));
+  const [level, setLevel] = useState<Level>(() => load('m17gw.level', ['normal', 'advanced'] as const, 'normal'));
+  const lang: Lang = level === 'advanced' ? stored : 'he';
+  useEffect(() => { try { localStorage.setItem('m17gw.level', level); } catch { /* private mode */ } }, [level]);
   const [theme, setThemeS] = useState<Theme>(() => load('m17gw.theme', ['dark', 'night'] as const, 'dark'));
   const dir = lang === 'he' ? 'rtl' : 'ltr';
   useEffect(() => {
     const h = document.documentElement;
     h.lang = lang; h.dir = dir;
-    try { localStorage.setItem('m17gw.lang', lang); } catch { /* private mode */ }
-  }, [lang, dir]);
+    try { localStorage.setItem('m17gw.lang', stored); } catch { /* private mode */ }
+  }, [lang, stored, dir]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'night' ? '#05070c' : '#0b1220');
@@ -44,8 +50,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       if (vars) for (const [n, v] of Object.entries(vars)) s = s.split(`{${n}}`).join(String(v));
       return s;
     };
-    return { lang, setLang: setLangS, theme, setTheme: setThemeS, t, dir, locale: lang === 'he' ? 'he-IL' : 'en-GB' };
-  }, [lang, theme, dir]);
+    return { lang, setLang: setLangS, theme, setTheme: setThemeS, level, setLevel, t, dir, locale: lang === 'he' ? 'he-IL' : 'en-GB' };
+  }, [lang, theme, dir, level]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import { cls } from '../lib/format';
-import { useT } from '../lib/prefs';
+import { useT, usePrefs } from '../lib/prefs';
+import { errorText } from '../lib/errors';
 import { useAuth } from '../lib/auth';
 import { Icon } from './Icon';
 import type { Key } from '../i18n/en';
@@ -71,9 +72,9 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function ErrorNote({ error }: { error: { detail?: string; code?: string; message?: string } | null | undefined }) {
-  const t = useT();
+  const { t, lang, level } = usePrefs();
   if (!error) return null;
-  return <p role="alert" className="rounded border border-bad/40 bg-bad/10 px-2.5 py-1.5 text-[13px] text-bad">{t('err.load')}: <bdi>{error.detail || error.message || error.code}</bdi></p>;
+  return <p role="alert" className="rounded border border-bad/40 bg-bad/10 px-2.5 py-1.5 text-[13px] text-bad">{t('err.load')}: <bdi>{errorText(t, lang, level, error)}</bdi></p>;
 }
 
 export function Loading() {
@@ -184,7 +185,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 /** Run an API action with a success/failure toast. */
 export function useAction() {
   const toast = useToast();
-  const t = useT();
+  const { t, lang, level } = usePrefs();
   return useCallback(async <T,>(fn: () => Promise<T>, ok?: Key): Promise<T | undefined> => {
     try {
       const r = await fn();
@@ -192,10 +193,10 @@ export function useAction() {
       return r;
     } catch (e) {
       const err = e as { detail?: string; code?: string; message?: string };
-      toast('bad', `${t('err.action')}: ${err.detail || err.code || err.message}`);
+      toast('bad', `${t('err.action')}: ${errorText(t, lang, level, err)}`);
       return undefined;
     }
-  }, [toast, t]);
+  }, [toast, t, lang, level]);
 }
 
 export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: Tone }) {

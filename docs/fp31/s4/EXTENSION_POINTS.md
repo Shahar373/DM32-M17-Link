@@ -69,3 +69,8 @@ must hold it around the tool (S1).
 - **Rolling back to an FP3 gateway while a lease is open:** that gateway does not know the lease and opens the port.
   Resume (or finish the job) before rolling back.
 - An FP3 radio (`5ea1b0d`) reports none of the FP3.1 capability bits (20–22); those functions read as unavailable.
+
+## Since revision 2
+
+The lease snapshot has `extra_lock_dirs` and `problem`; new errors `resume_failed` and `close_failed`; a `releasing` lease
+with a `problem` accepts `resume` and `cancel`. A module without `build(ctx)` can be wired in `api/adapters.py`.

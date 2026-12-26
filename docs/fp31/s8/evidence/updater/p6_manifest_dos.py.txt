@@ -1,0 +1,16 @@
+"""a package whose manifest lacks 'name' / 'reproduced', or has wrong capability types"""
+from common import *
+import traceback, zipfile
+for drop in ("name", "reproduced"):
+    w = W(); c = ctl(w); app = sim.fixture_app(w.radio.st, seed=12, size=900); man, app = sim.artifact(app, 9); del man[drop]
+    z = w.tmp/"p.zip"
+    with zipfile.ZipFile(z, "w") as f: f.writestr("manifest.json", json.dumps(man)); f.writestr("app.bin", app)
+    print(f"no {drop}: add_package ->", c.add_package(str(z))[:12], end=" | ")
+    try: c.status(); print("status ok")
+    except Exception as e: print("status():", type(e).__name__, e)
+    try: ctl(w).status()
+    except Exception as e: print("   after a restart, again:", type(e).__name__, e)
+for caps in ([-1], ["9"], "9"):
+    w = W(); man, app = sim.artifact(sim.fixture_app(w.radio.st, seed=8, base=w.v1, changed_sectors=2), 3); man["capabilities"] = caps
+    sha = w.store.add(man, app); w.store.authorize(sha, w.record["device_id"], sha[-8:]); j = w.run(sha=sha); print("capabilities", repr(caps), "->", j.state, j.next, j.error, {k: j.facts[k] for k in ("flash","boot","identity")})
+    j = w.run("check"); print("   check:", j.state, j.error["code"], j.error["detail"])

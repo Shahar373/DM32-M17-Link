@@ -1,0 +1,2 @@
+S8-41 order of an 'identify': CREATED -> LEASED -> PORT OPENED -> WAIT_POWER (power_on) -> first byte sent -> WAIT_POWER -> IDENTIFIED -> DONE -> DONE
+S8-41 lines at opening: ['DTR=raised', 'RTS=raised']

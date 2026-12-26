@@ -15,6 +15,7 @@ from m17link.ports import PortBusy
 
 from . import shared_link
 from .messenger_view import serial_ports
+from .port_guard import REGISTRY
 from .panels import _banner
 
 COLS = ["#", "Dir", "Name", "Peer", "Bytes", "State", "Progress", "Confirmed", "Missing", "Sent / resent",
@@ -38,7 +39,7 @@ class FileTransferView(QtWidgets.QWidget):
     def __init__(self, parent=None, output_dir: str | None = None, timer_ms: int = 250):
         super().__init__(parent)
         self.output_dir = output_dir or os.path.join(os.path.expanduser("~"), ".m17link", "received")
-        self.session = FileTransferSession(owner="FILES", output_dir=self.output_dir,
+        self.session = FileTransferSession(owner="FILES", registry=REGISTRY, output_dir=self.output_dir,
                                            on_event=lambda k, d: self.event.emit(k, d))
         self.event.connect(self._on_event)
         self._data: bytes = b""

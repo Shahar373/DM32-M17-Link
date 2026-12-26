@@ -13,6 +13,7 @@ URLs are built inside :meth:`BotApiTransport._call` and errors are re-raised wit
 from __future__ import annotations
 
 import asyncio
+import http.client
 import itertools
 import json
 import os
@@ -221,7 +222,28 @@ class MockTransport(Transport):
 
 
 # ---- live -----------------------------------------------------------------------------------------------------------
-class BotApiTransport(Transport):  # pragma: no cover - needs a real token and the network; never used by the tests
+def _open(req: urllib.request.Request, timeout: float, connected: list):
+    """urlopen that notes in ``connected`` that a connection was made. Until then (name lookup, TCP, TLS, a proxy's
+    CONNECT) not one byte of the request can have left; after it, it may have."""
+    def noting(base):
+        class Connection(base):
+            def connect(self):
+                super().connect()
+                connected.append(True)
+        return Connection
+
+    class Http(urllib.request.HTTPHandler):
+        def http_open(self, r):
+            return self.do_open(noting(http.client.HTTPConnection), r)
+
+    class Https(urllib.request.HTTPSHandler):
+        def https_open(self, r):
+            return self.do_open(noting(http.client.HTTPSConnection), r, context=self._context)
+
+    return urllib.request.build_opener(Http, Https).open(req, timeout=timeout)
+
+
+class BotApiTransport(Transport):  # tested against a local server only: no real token, never the real Bot API
     simulated = False
     BASE = "https://api.telegram.org"
 
@@ -244,11 +266,12 @@ class BotApiTransport(Transport):  # pragma: no cover - needs a real token and t
         else:
             req = urllib.request.Request(url, data=json.dumps(params or {}).encode(),
                                          headers={"Content-Type": "application/json"})
-        sent = False
+        connected: list = []
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                sent = True
+            with _open(req, timeout, connected) as r:
                 d = json.loads(r.read().decode("utf-8"))
+            if not isinstance(d, dict) or (d.get("ok") and "result" not in d):
+                raise ValueError("not a Bot API answer")
         except urllib.error.HTTPError as e:
             try:
                 d = json.loads(e.read().decode("utf-8"))
@@ -257,8 +280,11 @@ class BotApiTransport(Transport):  # pragma: no cover - needs a real token and t
         except (urllib.error.URLError, OSError, TimeoutError) as e:
             # the token is in the URL: never chain the original exception
             reason = type(getattr(e, "reason", e)).__name__
-            raise TelegramError(f"network error ({reason})", network=True, maybe_sent=sent or method != "getUpdates")\
+            raise TelegramError(f"network error ({reason})", network=True, maybe_sent=bool(connected) and method != "getUpdates")\
                 from None
+        except (http.client.HTTPException, ValueError) as e:       # an answer cut short, or not one at all
+            raise TelegramError(f"damaged answer ({type(e).__name__})",
+                                maybe_sent=bool(connected) and method != "getUpdates") from None
         if not d.get("ok"):
             ra = (d.get("parameters") or {}).get("retry_after")
             raise TelegramError(str(d.get("description", "error"))[:200], int(d.get("error_code", 0)), retry_after=ra)

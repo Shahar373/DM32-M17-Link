@@ -1,0 +1,21 @@
+"""E2 different users / lock folders. Runs in its own mount namespace: private /run and /tmp/m17link."""
+import os, subprocess
+from lib import Cable, P
+U = 12345
+def both(title, a, b):
+    ok = a.held and b.held
+    print("  =>", "TWO PROGRAMS HAVE THE PORT OPEN" if ok else "excluded")
+    if ok: a.write("A"); b.write("B"); print("     cable received:", c.got())
+    a.kill(); b.kill(); print()
+c = Cable()
+print("(a) oldsdr user unit (uid 12345, no M17LINK_RUN_DIR) + updater service --standalone (M17LINK_RUN_DIR=/run/m17link)")
+os.makedirs("/run/m17link", mode=0o775, exist_ok=True)
+both("", P("gateway", c.port, uid=U), P("updater", c.port, env={"M17LINK_RUN_DIR": "/run/m17link"}))
+c = Cable()
+print("(b) oldsdr user unit + SDK/diagnostic command run with sudo (root -> /run/m17link)")
+both("", P("gateway", c.port, uid=U), P("sdk", c.port))
+c = Cable()
+print("(c) same user, same defaults")
+
+import shutil; shutil.rmtree("/run/m17link")
+both("", P("gateway", c.port, uid=U), P("sdk", c.port, uid=U))

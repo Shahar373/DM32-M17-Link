@@ -6,7 +6,7 @@ with the reason; unknown bits are ignored. FP3 (source 5ea1b0d) reports none of 
 of the radio are off with it and everything else works as before."""
 from __future__ import annotations
 
-CONTRACTS = {"fp31": 1}
+CONTRACTS = {"fp31": 2}
 
 # name -> capability bit (host/sdk/python/m17link/kiss.py; 16-19: host contract; 20-22: reserved for FP3.1 firmware)
 RADIO_BITS = {"hd_data_rx": 16, "hd_data_tx": 17, "hd_live_rx": 18, "hd_live_tx": 19,

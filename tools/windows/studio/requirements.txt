@@ -1,0 +1,7 @@
+# What the packaged Studio needs, and the tool that packages it. No Qt: the window is Microsoft Edge in app mode
+# (see docs/fp31/s2/WINDOWS.md for why, and for the QtWebEngine option).
+fastapi>=0.110,<1
+uvicorn>=0.29,<1
+pydantic>=2.5,<3
+pyserial>=3.5,<4
+pyinstaller>=6.6,<7

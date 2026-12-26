@@ -59,9 +59,17 @@ def studio(port, shared, phase10):
 
 
 def updater(port, shared, phase10):
-    """S1: LocalLease, direct mode, with the folders the gateway names (contract C3, rule 3)."""
+    """S1: LocalLease as the product makes it, without arguments (S8-30). Only where the gateways' folders are is replaced."""
+    from m17link import portlock
+    portlock.GATEWAY_LOCK_DIRS = (shared, phase10)
     from m17link_updater.lease import LocalLease
-    return LocalLease(shared, (phase10,)).acquire(port, "test")
+    return LocalLease().acquire(port, "test")
+
+
+def updater_own_default(port, shared, phase10):
+    """The same, started by a user whose own default folder is another one than the gateway's."""
+    os.environ["M17LINK_RUN_DIR"] = shared + "-of-the-user"
+    return updater(port, shared, phase10)
 
 
 def cps_managed(port, shared, phase10):
@@ -84,7 +92,8 @@ MANAGED = {"cps_managed": "cps", "updater_managed": "updater"}
 
 NEEDS = {"lease": "host/sdk/python/m17link/lease.py", "phase10": "gateway/m17link_gateway/radio.py",
          "diagnostics": "tools/diagnostics/port_lock.py", "cps": "host/sdk/python/m17link/domain/lease.py",
-         "studio": "studio/m17link_studio/port_guard.py", "updater": "updater/m17link_updater/lease.py"}
+         "studio": "studio/m17link_studio/port_guard.py", "updater": "updater/m17link_updater/lease.py",
+         "updater_own_default": "updater/m17link_updater/lease.py"}
 
 
 def present() -> list[str]:

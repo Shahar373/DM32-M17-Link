@@ -1,0 +1,12 @@
+before {'QUEUED': 5}
+live transport, connection refused: {'QUEUED': 5} [('QUEUED', 0, ''), ('QUEUED', 0, '')]
+after recovery delivered to server: 5 {'SENT': 5}
+.DNS failure -> network error (gaierror) maybe_sent= False
+.mock offline: {'SENT': 2}
+.captive portal: {'UNCERTAIN': 3} alerts: [{'level': 'warning', 'code': 'telegram', 'text': 'Telegram degraded'}, {'level': 'warning', 'code': 'telegram_uncertain', 'text': '3 Telegram send(s) uncertain'}]
+.queued: [('text', 'QUEUED'), ('location', 'QUEUED'), ('text', 'QUEUED')]
+SENT after revocation: []
+.requeue -> False
+UNCERTAIN
+..
+7 passed in 1.27s

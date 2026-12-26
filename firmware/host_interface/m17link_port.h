@@ -126,6 +126,12 @@ typedef struct {
     bool (*withdraw)(void *ctx);
     uint8_t (*packet_state)(void *ctx);
 #endif
+#if M17L_ROLE_AUTO
+    /* optional, both or neither: m17_tnc_hal_t role_op, role_hold. Set, the TNC offers M17L_CAP_ROLE_AUTO, and M17L_CAP_IDENT when
+     * the binding claimed it in its capabilities (it has an identity to answer with) */
+    size_t (*role_op)(void *ctx, uint8_t opcode, const uint8_t *args, const uint8_t **out);
+    bool (*role_hold)(void *ctx);
+#endif
 } m17l_ops_t;
 
 typedef struct {

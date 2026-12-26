@@ -139,8 +139,8 @@ class LiveLocationManager:
         try:
             await self.tg.api.stop_live_location(e["chat_id"], e["message_id"])
         except TelegramError as err:
-            if err.network:
-                return                                 # try again at the next reconcile
+            if err.network or err.maybe_sent or err.code == 429 or err.code >= 500:
+                return                                 # not stopped, or not known: try again at the next reconcile
         self._save(e["station_id"], e["chat_id"], state="stopped", error=why)
         self.counters["stopped"] += 1
 

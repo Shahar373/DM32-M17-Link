@@ -243,7 +243,9 @@ def test_nothing_of_hd_data_reaches_telegram(dm32):
         wait_until(lambda: "32.5" in repr(api.sent), what="the M17 position in Telegram", timeout=15)
         for text in ("/location N0HD", "/stations"):
             api.user_says(1000, text)
-        wait_until(lambda: "N0HD: no position" in repr(api.sent) and "N0HD: heard" in repr(api.sent), what="the bot's answers", timeout=15)
+        # (callsigns are isolated with U+2066/2069 inside Hebrew; repr shows them as escapes)
+        said = lambda: repr(api.sent).replace("\\u2066", "").replace("\\u2069", "")      # noqa: E731
+        wait_until(lambda: "N0HD: אין מיקום" in said() and "N0HD: נשמעה" in said(), what="the bot's answers", timeout=15)
         time.sleep(6)                                                       # one more round of the live-location loop
         sent = repr(api.sent) + repr(gw.db.all("SELECT * FROM tg_outbox"))
         assert "32.08" not in sent and "34.78" not in sent and "HD example" not in sent and "example-simulation" not in sent and "hd-voice" not in sent

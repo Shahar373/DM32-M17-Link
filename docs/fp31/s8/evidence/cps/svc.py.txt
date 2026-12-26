@@ -1,0 +1,40 @@
+from h import *
+import tempfile,hashlib
+from m17link import cps
+from m17link.domain import service as V, adapters as A, model as M
+from m17link.domain.model import Document
+d=tempfile.mkdtemp(dir=str(R/"s8"))
+s=V.CpsService(d,simulated=True)
+# load the synthetic stored configuration (has DCS?), then write preview
+import time
+s.codeplug_read("a")
+for _ in range(200):
+    st=s.codeplug_status("a")
+    if st["job"]["state"] in("done","failed"): break
+    time.sleep(.05)
+snap=[x["id"] for x in st["snapshots"]][0]
+v=s.draft("a")["version"]; res=s.codeplug_load("a",v,snap,apply=True)
+doc=s._drafts["a"]["session"].doc
+dcs={n:{k:e[k] for k in e if k.startswith("dcs")} for n,e in doc.channel_ext.items() if any(k.startswith("dcs") for k in e)}
+print("dcs channels in editor:",dcs)
+p=s.write_preview("a","op"); print("preview local_only:",p["local_only"],"token",bool(p["token"]),"issues",[ (i["code"],i["params"]) for i in p["issues"]][:6])
+from m17link.domain.edit import OpError
+if not p["token"]:
+    # drop the channels with errors to reach the write
+    pass
+# token computed by anybody, without preview, twice
+s2=V.CpsService(tempfile.mkdtemp(dir=str(R/"s8")),simulated=True)
+dr=s2.draft("a"); 
+r0=s2.read_radio("a",dr["version"]); doc=s2._drafts["a"]["session"].doc
+nm=doc.codeplug.channels[0].name
+print(nm,"mode",doc.codeplug.channels[0].mode)
+info=s2.adapters["a"].info(); dig=s2.adapters["a"].read()[0].codeplug.digest()
+# set DCS + power level on it as ext only
+doc.channel_ext[nm]={"dcs_tx":"D023N","power_level":"1"}
+doc2=doc
+forged=hashlib.sha256((hashlib.sha256(f"approve-write:mallory:{doc.codeplug.digest()}".encode()).hexdigest()+f":{info.device_id}:{dig}").encode()).hexdigest()
+print("forged==real",forged==A.approval_token(doc,"mallory",info.device_id,dig))
+v=s2.draft("a")["version"]
+for k in range(2):
+    print("write",k,s2.write("a",v,device_id=info.device_id,device_digest=dig,token=forged,operator="mallory"))
+print("preview now local_only:",s2.write_preview("a","op")["local_only"],"diff empty",s2.write_preview("a","op")["diff"]["empty"])

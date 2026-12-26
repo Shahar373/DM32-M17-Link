@@ -22,8 +22,10 @@ export function nativeZoom(map: L.Map, offline: MapSource | null): number | null
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-export function createTileStack(map: L.Map, { offline, online, onState }: { offline: MapSource | null;
-  online: OnlineSource | null; onState: (s: TileState) => void }) {
+export function createTileStack(map: L.Map, { offline, online, onState, onMissing }: { offline: MapSource | null;
+  online: OnlineSource | null; onState: (s: TileState) => void;
+  /** offline tiles the package does not hold, in the view being drawn */
+  onMissing?: (n: number) => void }) {
   const layers: L.TileLayer[] = [];
   let onlineLayer: L.TileLayer | null = null, good = 0, bad = 0;
   let state: TileState = online ? 'loading' : offline ? 'offline' : 'none';
@@ -38,6 +40,13 @@ export function createTileStack(map: L.Map, { offline, online, onState }: { offl
     if (partial) layers.push(L.tileLayer(url, { ...common, maxZoom: offline.full_zoom! + ENLARGE_ZOOMS + 1, maxNativeZoom: offline.full_zoom!, zIndex: 1 }));
     layers.push(L.tileLayer(url, { ...common, maxZoom: offline.maxzoom + ENLARGE_ZOOMS, maxNativeZoom: offline.maxzoom, zIndex: 2,
       attribution: online ? '' : esc(offline.attribution || offline.name) }));
+  }
+  if (onMissing) {
+    let missing = 0;
+    layers.forEach((l) => {
+      l.on('loading', () => { missing = 0; onMissing(0); });
+      l.on('tileerror', () => onMissing(++missing));
+    });
   }
   if (online) {
     onlineLayer = L.tileLayer(online.url, {

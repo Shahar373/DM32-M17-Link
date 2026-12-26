@@ -3,14 +3,14 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { api, API } from '../api/client';
 import { live, useResource } from '../api/live';
 import type { SettingsResp } from '../api/types';
-import { usePrefs, type Lang, type Theme } from '../lib/prefs';
+import { usePrefs, type Lang, type Level, type Theme } from '../lib/prefs';
 import { useAuth } from '../lib/auth';
 import { ActionButton, Card, Confirm, ErrorNote, Ltr, PageHeader, Segmented, Toggle, useAction, useToast } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { fmtFreq, utf8Bytes } from '../lib/format';
 
 export default function Settings() {
-  const { t, lang, setLang, theme, setTheme } = usePrefs();
+  const { t, lang, setLang, theme, setTheme, level, setLevel } = usePrefs();
   const { me, isAdmin, logout } = useAuth();
   const s = useResource<SettingsResp>('/settings', { events: ['status'], debounce: 3000 });
   const run = useAction();
@@ -41,8 +41,10 @@ export default function Settings() {
       <div className="grid gap-3 lg:grid-cols-2">
         <Card title={t('set.display')}>
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-3"><span className="w-28 text-[13px] text-muted">{t('set.language')}</span>
-              <Segmented<Lang> value={lang} onChange={setLang} label={t('set.language')} options={[{ value: 'en', label: 'English' }, { value: 'he', label: 'עברית' }]} /></div>
+            <div className="flex flex-wrap items-center gap-3" data-testid="view-level"><span className="w-28 text-[13px] text-muted">{t('set.level')}</span>
+              <Segmented<Level> value={level} onChange={setLevel} label={t('set.level')} options={[{ value: 'normal', label: t('set.levelNormal') }, { value: 'advanced', label: t('set.levelAdvanced') }]} /></div>
+            {level === 'advanced' && <div className="flex flex-wrap items-center gap-3"><span className="w-28 text-[13px] text-muted">{t('set.language')}</span>
+              <Segmented<Lang> value={lang} onChange={setLang} label={t('set.language')} options={[{ value: 'en', label: 'English' }, { value: 'he', label: 'עברית' }]} /></div>}
             <div className="flex flex-wrap items-center gap-3"><span className="w-28 text-[13px] text-muted">{t('set.theme')}</span>
               <Segmented<Theme> value={theme} onChange={setTheme} label={t('set.theme')} options={[{ value: 'dark', label: t('set.dark') }, { value: 'night', label: t('set.night') }]} /></div>
             <p className="text-[11px] text-faint">{t('set.localNote')}</p>

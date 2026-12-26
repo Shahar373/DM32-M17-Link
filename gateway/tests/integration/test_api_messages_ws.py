@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 
-from vgw_fakes import wait_until
+from vgw_fakes import wait_sent, wait_until
 
 
 def send(c, station="4X1ABC", text="שלום עולם", **kw):
@@ -26,11 +26,11 @@ def state_of(c, mid):
 def test_hebrew_message_reaches_transmitted(client):
     m = send(client, text="שלום, אני בדרך")
     assert m["state"] == "QUEUED" and m["origin"] == "web" and m["simulated"] is True
-    wait_until(lambda: state_of(client, m["id"]) == "TRANSMITTED", what="TRANSMITTED")
-    d = client.get(f"/api/v1/messages/{m['id']}").json()
+    d = wait_sent(client, m["id"])
     assert d["text"] == "שלום, אני בדרך"
     assert d["evidence"]["transmitted"] == "simulated" and d["evidence"]["simulated"] is True
-    assert [h["state"] for h in d["history"]] == ["CREATED", "QUEUED", "TRANSMITTING", "TRANSMITTED"]
+    states = [h["state"] for h in d["history"]]
+    assert states[:4] == ["CREATED", "QUEUED", "TRANSMITTING", "TRANSMITTED"] and states[4:] in ([], ["ACKNOWLEDGED"])
     tx = client.gw.backend.tx_log
     assert [(t["dst"], t["text"]) for t in tx] == [("4X1ABC", "שלום, אני בדרך")]
     heard = client.gw.backend.world.stations["4X1ABC"].heard
@@ -76,7 +76,7 @@ def test_cancel_and_retry_over_api(sim_app):
         assert c.post(f"/api/v1/messages/{m['id']}/cancel").status_code == 409
         c.post("/api/v1/radio/inhibit", params={"on": "false"})
         assert c.post(f"/api/v1/messages/{m['id']}/retry").json()["state"] == "QUEUED"
-        wait_until(lambda: state_of(c, m["id"]) == "TRANSMITTED", what="TRANSMITTED after retry")
+        wait_sent(c, m["id"], what="sent after retry", gw=gw)
         assert c.post(f"/api/v1/messages/{m['id']}/confirm-sent").status_code == 409
 
 
@@ -110,7 +110,7 @@ def test_websocket_events_and_replay(client):
         last = seqs[-1]
     # while disconnected
     m2 = send(client, text="פספסת אותי")
-    wait_until(lambda: state_of(client, m2["id"]) == "TRANSMITTED", what="second TRANSMITTED")
+    wait_sent(client, m2["id"], what="second sent")
     with client.websocket_connect(f"/api/v1/ws?since={last}") as ws:
         assert ws.receive_json()["type"] == "hello"
 

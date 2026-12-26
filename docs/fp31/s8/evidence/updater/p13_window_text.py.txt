@@ -1,0 +1,8 @@
+from common import *
+from PySide6.QtWidgets import QApplication
+from m17link_updater.qtui import UpdatePanel
+app = QApplication([]); w = W(); c = ctl(w); p = UpdatePanel(c); p.timer.stop(); dev = w.record["device_id"]
+w.radio.fault = (WRITE, 2, "power"); c.start("update", dev, w.sha2, w.sha2[-8:]); finish(c); w.radio.fault = None
+c.engine.emit_cb = lambda t, d: d["state"] == "WAIT_POWER" and c.engine.jobs[d["job_id"]].cancel_flag.set()
+c.start("recover", dev, w.sha2, w.sha2[-8:]); finish(c); p.refresh()
+print("state   :", p.state.text()); print("recovery:", p.recovery.text())

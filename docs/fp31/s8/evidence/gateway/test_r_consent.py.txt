@@ -1,0 +1,10 @@
+import time
+from vgw_fakes import location_rx_frame
+async def _x(): pass
+def test_location_switch_off_still_stored_exported(client):
+    c=client; gw=c.gw
+    gw.stations.ensure("4X1ABC",simulated=True); r=c.patch("/api/v1/stations/4X1ABC",json={"allow_location":False}); print("patch",r.status_code, gw.stations.get("4X1ABC")["allow_location"])
+    c.portal.call(gw._dispatch,location_rx_frame("4X1ABC",31.95,35.05))
+    print("stored rows:",gw.db.scalar("SELECT COUNT(*) FROM positions WHERE station_id='4X1ABC'"))
+    for u in ("/api/v1/tracks/4X1ABC/export?fmt=csv","/api/v1/tracks/4X1ABC/export?fmt=gpx","/api/v1/stations/4X1ABC/telemetry/export?fmt=csv","/api/v1/positions"):
+        r=c.get(u); print(u,r.status_code,"coordinates present:","31.95" in r.text, "| simulated marked:", "imulat" in r.text)

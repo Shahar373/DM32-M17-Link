@@ -1,0 +1,34 @@
+import os, sys, subprocess, shutil, time, json
+from lib import Cable, P
+ENV = {"M17LINK_RUN_DIR": "/run/m17link"}
+def judge(a, b, c):
+    if a.held and b.held:
+        print("  => TWO PROGRAMS HAVE THE PORT OPEN"); a.write("A"); b.write("B"); print("     cable received:", c.got())
+    else: print("  => excluded")
+    a.kill(); b.kill(); print()
+os.makedirs("/run/m17link", exist_ok=True)
+print("(d) Phase 10 lock folder does not exist yet when the updater locks; the Phase 10 service then starts")
+c = Cable(); d = "/var_p10/run"; os.makedirs("/tmp/p10", exist_ok=True); d = "/tmp/p10/run"
+a = P("updater", c.port, d, env=ENV); b = P("phase10", c.port, d); judge(a, b, c)
+print("(d2) the same with an SDK program as the first holder (GATEWAY_LOCK_DIRS default; folder made under the real name)")
+c = Cable()
+code = """import sys;from m17link import portlock as L;L.GATEWAY_LOCK_DIRS=('/run/m17link','/tmp/p10b/run')
+from m17link.transport import SerialTransport as T;t=T(sys.argv[1]);t.open();print('HELD',t._locked,flush=True)
+for l in sys.stdin: t.write(l.encode());print('w',flush=True)"""
+q = subprocess.Popen([sys.executable, "-c", code, c.port], env=dict(os.environ, **ENV), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+print("  sdk     ->", q.stdout.readline().strip()); b = P("phase10", c.port, "/tmp/p10b/run")
+print("  =>", "TWO PROGRAMS HAVE THE PORT OPEN" if b.held else "excluded"); q.kill(); b.kill(); print()
+print("(e) lock file removed under a live holder (tmp cleaner / 'rm the stale lock')")
+c = Cable(); a = P("sdk", c.port, env=ENV); 
+for n in os.listdir("/run/m17link"): os.remove("/run/m17link/" + n)
+b = P("sdk", c.port, env=ENV); judge(a, b, c)
+print("(f) names of one cable: /dev/pts/N, a symlink under /dev, a symlink elsewhere, //dev/..")
+c = Cable(); os.symlink(c.port, "/tmp/radio"); os.makedirs("/dev/m17t", exist_ok=True)
+os.symlink(c.port, "/dev/m17t/by-id-x")
+for alias in ("/dev/m17t/by-id-x", "/tmp/radio", "/" + c.port):
+    a = P("sdk", c.port, env=ENV); print("   second name:", alias); b = P("sdk", alias, env=ENV); judge(a, b, c)
+shutil.rmtree("/dev/m17t")
+print("(g) root made the lock file first; the service user is locked out")
+shutil.rmtree("/run/m17link"); os.makedirs("/run/m17link"); os.chown("/run/m17link", 0, 12345); os.chmod("/run/m17link", 0o775)
+c = Cable(); a = P("sdk", c.port, env=ENV); a.kill()
+print("   ", oct(os.stat("/run/m17link/" + os.listdir("/run/m17link")[0]).st_mode), "root"); b = P("gateway", c.port, env=ENV, uid=12345); b.kill()

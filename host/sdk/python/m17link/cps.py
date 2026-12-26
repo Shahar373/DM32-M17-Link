@@ -27,6 +27,10 @@ READABLE_VERSIONS = (1, 2)
 BACKUP_SCHEMA = "m17link-cps-backup"
 MODES = ("FM", "DMR", "M17", "AM-RX", "WFM-RX")
 RX_ONLY_MODES = ("AM-RX", "WFM-RX")
+# the firmware's own limits (core/ui/ui_menus.c CT_PRIVATE_MAX and CT_GROUP_MAX; CODEPLUG_DMR_ID_MAX in cps_limits)
+DMR_ID_MAX = 16_776_415             # the station and a private contact
+DMR_GROUP_MAX = 0xFFFFFE            # a talkgroup
+DMR_ALL_CALL = 0xFFFFFF             # only as a contact of the all-call type ("all_call": true)
 AIRBAND = (108_000_000, 136_000_000)
 BCAST = (65_000_000, 108_000_000)
 # DM-32UV transmit ranges (radio limits; the licence may be narrower). VHF 136-174, UHF 400-480 MHz.
@@ -93,7 +97,7 @@ class Codeplug:
         w = csv.DictWriter(out, fieldnames=self.CSV_FIELDS, lineterminator="\n")
         w.writeheader()
         for c in self.channels:
-            w.writerow({k: ("" if v is None else v) for k, v in asdict(c).items()})
+            w.writerow({k: ("" if v is None else csv_safe(v)) for k, v in asdict(c).items()})
         return out.getvalue()
 
     def channels_from_csv(self, text: str) -> list[str]:
@@ -105,7 +109,7 @@ class Codeplug:
             try:
                 kw = {}
                 for k in self.CSV_FIELDS:
-                    v = (row.get(k) or "").strip()
+                    v = csv_text((row.get(k) or "").strip())
                     kw[k] = None if v == "" and k not in ("name", "mode", "power") else (conv[k](v) if k in conv else v)
                 if not kw["name"] or kw["rx_hz"] is None:
                     raise ValueError("name and rx_hz are required")
@@ -127,14 +131,14 @@ class Codeplug:
         w = csv.DictWriter(out, fieldnames=self.LIST_FIELDS[kind], lineterminator="\n", extrasaction="ignore")
         w.writeheader()
         for row in getattr(self, kind):
-            w.writerow({k: ("" if row.get(k) is None else row.get(k)) for k in self.LIST_FIELDS[kind]})
+            w.writerow({k: ("" if row.get(k) is None else csv_safe(row.get(k))) for k in self.LIST_FIELDS[kind]})
         return out.getvalue()
 
     def list_from_csv(self, kind: str, text: str) -> list[str]:
         """Replace contacts or talkgroups from CSV; returns per-row errors (bad rows skipped)."""
         errs, rows = [], []
         for i, row in enumerate(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))), start=2):
-            r = {k: (row.get(k) or "").strip() for k in self.LIST_FIELDS[kind]}
+            r = {k: csv_text((row.get(k) or "").strip()) for k in self.LIST_FIELDS[kind]}
             if not r["name"]:
                 errs.append(f"line {i}: name is required")
                 continue
@@ -183,6 +187,33 @@ class Issue:
     params: dict = field(default_factory=dict)
 
 
+_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value):
+    """A text cell that a spreadsheet would run as a formula gets a leading apostrophe (`@ALL` is left readable)."""
+    if isinstance(value, str) and value != "@ALL" and value.lstrip("'")[:1] in _FORMULA:
+        return "'" + value
+    return value
+
+
+def csv_text(value: str) -> str:
+    """The inverse of `csv_safe`."""
+    rest = value[1:]
+    return rest if value[:1] == "'" and rest != "@ALL" and rest.lstrip("'")[:1] in _FORMULA else value
+
+
+def _dmr_target(value, highest: int) -> bool:
+    """A talkgroup or private ID as stored: whole, and never rounded or cut to fit."""
+    if isinstance(value, bool):                             # true is an int to Python, not an ID
+        return False
+    if isinstance(value, float):
+        value = int(value) if value.is_integer() else None
+    elif isinstance(value, str):
+        value = int(value) if value.isascii() and value.isdigit() else None
+    return isinstance(value, int) and 1 <= value <= highest
+
+
 def _issue(level: str, where: str, code: str, message: str, kind: str = "", name: str | None = None, **params) -> Issue:
     if kind:
         params.update(object=kind, name=name or "")
@@ -203,6 +234,8 @@ def validate(cp: Codeplug) -> list[Issue]:
         out.append(_issue("error", "callsign", "callsign_invalid", "callsign must be 1-9 characters of A-Z 0-9 - / .", "callsign", cp.callsign))
     names = set()
     m17_names = {x.get("name") for x in cp.contacts if x.get("kind") == "M17"}
+    if cp.dmr_id is not None and not _dmr_target(cp.dmr_id, DMR_ID_MAX):
+        out.append(_issue("error", "station", "dmr_id_range", f"the station's DMR ID must be 1-{DMR_ID_MAX}"))
     for i, c in enumerate(cp.channels):
         w = f"channel {i + 1} '{c.name}'"
         if not c.name or len(c.name) > 16:
@@ -243,8 +276,11 @@ def validate(cp: Codeplug) -> list[Issue]:
                 out.append(_issue("error", w, "m17_destination_invalid", "M17 destination is not a valid callsign", "channel", c.name))
         if c.mode == "FM":
             for t in (c.ctcss_tx, c.ctcss_rx):
-                if t is not None and not 67.0 <= t <= 254.1:
-                    out.append(_issue("error", w, "ctcss_range", "CTCSS tone must be 67.0-254.1 Hz", "channel", c.name))
+                # a radio may hold 30-300 Hz: refused only outside that, said when outside the usual tones
+                if t is not None and not 30.0 <= t <= 300.0:
+                    out.append(_issue("error", w, "ctcss_range", "CTCSS tone must be 30.0-300.0 Hz", "channel", c.name))
+                elif t is not None and not 67.0 <= t <= 254.1:
+                    out.append(_issue("warning", w, "ctcss_unusual", "CTCSS tone outside the usual 67.0-254.1 Hz", "channel", c.name))
         if c.power not in ("Low", "Mid", "High"):
             out.append(_issue("error", w, "power_invalid", "power must be Low, Mid or High", "channel", c.name))
     for z in cp.zones:
@@ -254,12 +290,8 @@ def validate(cp: Codeplug) -> list[Issue]:
     tg_names = set()
     for t in cp.talkgroups:
         w = f"talkgroup '{t.get('name')}'"
-        try:
-            tid = int(t.get("id", 0))
-        except (TypeError, ValueError):
-            tid = 0
-        if not 1 <= tid <= 16_777_215:
-            out.append(_issue("error", w, "talkgroup_id", "talkgroup id must be 1-16777215", "talkgroup", t.get("name")))
+        if not _dmr_target(t.get("id"), DMR_GROUP_MAX):
+            out.append(_issue("error", w, "talkgroup_id", f"talkgroup id must be 1-{DMR_GROUP_MAX}", "talkgroup", t.get("name")))
         if t.get("timeslot") not in (None, 1, 2):
             out.append(_issue("error", w, "talkgroup_timeslot", "talkgroup timeslot must be 1 or 2", "talkgroup", t.get("name")))
         if t.get("name") in tg_names:
@@ -278,8 +310,9 @@ def validate(cp: Codeplug) -> list[Issue]:
             if not (addr.upper() == "@ALL" or valid_callsign(addr) or (addr.startswith("#") and valid_callsign(addr[1:]))):
                 out.append(_issue("error", w, "contact_m17_address", "M17 destination must be a callsign, @ALL or #NAME", "contact", c.get("name")))
         elif kind == "DMR":
-            if not addr.isdigit() or not 1 <= int(addr) <= 16_777_215:
-                out.append(_issue("error", w, "contact_dmr_address", "DMR contact address must be a DMR ID 1-16777215", "contact", c.get("name")))
+            all_call = c.get("all_call") is True
+            if not (addr == str(DMR_ALL_CALL) if all_call else _dmr_target(addr, DMR_ID_MAX)):
+                out.append(_issue("error", w, "contact_dmr_address", f"a private DMR contact's DMR ID must be 1-{DMR_ID_MAX}; {DMR_ALL_CALL} is the all call only", "contact", c.get("name")))
         else:
             out.append(_issue("error", w, "contact_kind", "contact kind must be M17 or DMR", "contact", c.get("name")))
     for c in cp.channels:

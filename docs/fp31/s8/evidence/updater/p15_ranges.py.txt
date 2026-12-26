@@ -1,0 +1,14 @@
+"""addresses of every flash write request in update / recover / restore_stock"""
+from common import *
+w = W(); w.registry.import_kit(w.radio.kit_folder(str(w.tmp/"kit2"), stock=True), "B", codec_valid=w.tool.codec_slot_valid); addr = {}
+P = type(w.radio.port())
+real = w.radio.port
+def port(path=None):
+    p = real(path); rs = p.write
+    def write(b):
+        if len(b) > 16 and b[0] == 2 and b[1] == WRITE: addr.setdefault(cur[0], []).append((int.from_bytes(b[6:10], "big"), int.from_bytes(b[12:16], "big")))
+        return rs(b)
+    p.write = write; return p
+w.engine.port_factory = port; cur = [""]
+for k, s in (("update", "v2"), ("recover", "v1"), ("restore_stock", None)):
+    cur[0] = k; j = w.run(k, s); a = addr[k]; print(k, j.state, "mem base", {hex(x) for x, _ in a}, "from", hex(min(y for _, y in a)), "to", hex(max(y for _, y in a) + 4095), len(a), "sectors")

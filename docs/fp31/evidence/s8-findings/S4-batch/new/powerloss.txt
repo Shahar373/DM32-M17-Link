@@ -1,0 +1,34 @@
+
+before the cut: held, generation 1 wal bytes 135992 main unchanged: True
+after the reboot: state gateway generation 0 bytes written to the radio 50 radio connected
+F
+=================================== FAILURES ===================================
+________________________ test_power_loss_after_release _________________________
+
+gateway = <rig.Gateway object at 0x7f39c47acc20>
+program = <function program.<locals>.start at 0x7f39c47a3920>
+cable = <rig.Cable object at 0x7f39c5ab6cf0>
+
+    def test_power_loss_after_release(gateway, program, cable):
+        gateway.start().connected()
+        g0 = gateway.lease()["generation"]
+        # what a power cut can keep: everything that SQLite had synced. Snapshot of the main file (checkpointed at the last start).
+        gateway.p.terminate(); gateway.p.wait(30)
+        gateway.start().connected()
+        db = next(p for p in gateway.data.rglob("*.sqlite3")); synced = db.read_bytes()
+        code, s = gateway.call("POST", "/radio/lease/release", {"owner": "updater", "purpose": "firmware update"})
+        assert code == 200
+        h = program("lease"); assert h.held; gateway.lease("held")
+        print("\nbefore the cut: held, generation", s["generation"], "wal bytes", os.path.getsize(str(db) + "-wal"), "main unchanged:", db.read_bytes() == synced)
+        h.kill(); gateway.kill()                                    # the power goes: updater and gateway die
+        os.remove(str(db) + "-wal"); os.path.exists(str(db) + "-shm") and os.remove(str(db) + "-shm")     # commits that were never synced
+        before = cable.written
+        gateway.start(); time.sleep(4)
+        l = gateway.lease(); print("after the reboot: state", l["state"], "generation", l["generation"], "bytes written to the radio", cable.written - before, "radio", gateway.get("/status")["radio"]["state"])
+>       assert l["state"] != "gateway"
+E       AssertionError: assert 'gateway' != 'gateway'
+
+tests/fp31_integration/test_s8_powerloss.py:18: AssertionError
+=========================== short test summary info ============================
+FAILED tests/fp31_integration/test_s8_powerloss.py::test_power_loss_after_release
+1 failed in 7.30s

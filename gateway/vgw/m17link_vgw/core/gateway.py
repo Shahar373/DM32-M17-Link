@@ -24,6 +24,7 @@ from ..radio.scheduler import RadioScheduler
 from ..radio.txgate import TxGate
 from ..services.system import NetworkMonitor, SystemMonitor
 from ..storage import Database
+from ..telegram import he as tg_he
 from .messages import MessageError, MessageService
 from .stations import StationService
 from .stopwords import stop_words
@@ -93,6 +94,7 @@ class Gateway:
                 (self.gate.armed or self.gate.autonomous, "TX was disarmed")
         self.gate.on_close = self.backend.request_stop       # closing the gate is not enough: the radio itself has to be told (GW-13)
         self.backend.on_stop = self._radio_stop
+        self.backend.on_permission_ended = self._permission_ended
         self._stop_told = 0                                  # the request whose missing confirmation Telegram was told of
         self.scheduler = RadioScheduler(self.backend, self.gate, self.bus, max_tx_seconds=cfg.radio.max_tx_seconds,
                                         max_voice_seconds=cfg.radio.max_voice_tx_seconds,
@@ -214,11 +216,13 @@ class Gateway:
             return                       # stopped already
         self.running = False
         self.gate.disarm("gateway_stopping")     # first of all, while everything still works
+        # in the same step, nothing awaited between: or the watcher finds the gate closed and records that somebody disarmed
+        self.autonomy.stop("gateway_stopping", detail="the gateway service stopped", disarm=False)
         if self.monitor:
             await self.monitor.stop()
             await self.diversity.stop()
         await self.lease.stop()
-        await self.autonomy.stop_loop()          # a session never outlives the service
+        await self.autonomy.stop_loop()
         await self.return_telemetry.stop()
         for t in self._tasks:
             await stop_task(t)
@@ -235,7 +239,7 @@ class Gateway:
         if self._claim_task:
             self._claim_task.cancel()
         try:
-            if not self.lease.active:            # a lent cable is closed already
+            if not self.lease.active or self.lease.stuck:            # a lent cable is closed already
                 await self.backend.stop()
         except Exception:  # noqa: BLE001
             pass
@@ -390,7 +394,7 @@ class Gateway:
             self.log("warning", "radio", f"radio {state}: {detail}")
             # Telegram hears about the outage once, not about every reconnect attempt (one per back-off step)
             if self.telegram and self._radio_down_since is None:
-                self.telegram.notify(f"Radio {state}: {detail}")
+                self.telegram.notify(f"הרדיו {tg_he.radio_state(state)}")
             if self._radio_down_since is None:
                 self._radio_down_since = time.time()
         elif state == "connected":
@@ -398,7 +402,7 @@ class Gateway:
                 mins = (time.time() - self._radio_down_since) / 60
                 self.log("info", "radio", f"radio connected again after {mins:.1f} min")
                 if self.telegram:
-                    self.telegram.notify(f"Radio connected again after {mins:.0f} min")
+                    self.telegram.notify(f"הרדיו חזר להתחבר אחרי {mins:.0f} דקות")
                 self._radio_down_since = None
             self.messages.kick()
 
@@ -419,9 +423,21 @@ class Gateway:
         if r["state"] != "pending":
             self.log("info" if ok else "error", "tx", f"stop ({r['reason']}): {words[0]}", r)
         if ok and self._stop_told == r["id"] and self.telegram:
-            self.telegram.notify(" / ".join(words))          # the good news after "not confirmed"
+            self.telegram.notify(words[1])          # the good news after "not confirmed"
         if not ok:
             self._stop_told = r["id"]
+
+    def _permission_ended(self, why: str) -> None:
+        """The radio ended a call whose data stopped, and the permission to send with it (S8-01). Disarmed here as well,
+        so nothing asks for the permission again; what waits is held, so a new arming does not send it by itself."""
+        if self.db.closed:
+            return
+        self.log("warning", "tx", f"the radio ended the permission to send ({why}): arm again when it is wanted")
+        self.hold_queued()
+        # also what is being handed over this moment: the stop takes it back, and it must not come back ready to go
+        for table in ("messages", "voice"):
+            self.db.execute(f"UPDATE {table} SET held=1 WHERE state='TRANSMITTING' AND direction='out'")
+        self.disarm_tx("the radio")
 
     async def stop_report(self, timeout: float = 2.0) -> dict | None:
         """The radio's word on the stop that was just asked for. ``state`` is "confirmed" only when the radio said so."""
@@ -630,8 +646,9 @@ class Gateway:
         self.db.execute("DELETE FROM metrics WHERE at < ?", (now - 7 * day,))
         self.db.execute("DELETE FROM connectivity WHERE at < ?", (now - 7 * day,))
         self.db.execute("DELETE FROM tx_log WHERE at < ?", (now - 2 * day,))
-        self.db.execute("DELETE FROM tg_outbox WHERE updated_at < ? AND state IN ('SENT','FAILED','EXPIRED')",
+        self.db.execute("DELETE FROM tg_outbox WHERE updated_at < ? AND state IN ('SENT','FAILED','UNCERTAIN','EXPIRED')",
                         (now - 7 * day,))
+        self.db.execute("DELETE FROM kv WHERE key LIKE 'tgabout:%' AND substr(key, 9) NOT IN (SELECT id FROM tg_outbox)")
         old = self.db.all("SELECT id, ogg_path, c2_path FROM voice WHERE created_at < ? AND state NOT IN "
                           "('QUEUED','TRANSMITTING','CONVERTING')", (now - r.voice_days * day,))
         for v in old:

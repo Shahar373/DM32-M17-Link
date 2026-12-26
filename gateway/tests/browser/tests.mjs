@@ -29,6 +29,7 @@ const openPages = new Set();
 const OUT = path.join(HERE, 'out');
 async function page(opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...opts.ctx });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.level')) localStorage.setItem('m17gw.level', 'advanced'); });
   if (opts.lang) await ctx.addInitScript((l) => localStorage.setItem('m17gw.lang', l), opts.lang);
   else await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.lang')) localStorage.setItem('m17gw.lang', 'en'); });
   const p = await ctx.newPage();
@@ -158,6 +159,37 @@ test('language switch to Hebrew sets <html dir=rtl lang=he> and mirrors the navi
   await p.getByRole('radio', { name: 'English' }).click();
   await until(async () => (await p.evaluate(() => document.documentElement.dir)) === 'ltr', 'back to ltr');
   await close(p);
+});
+
+test('normal view: Hebrew and RTL by default, the four daily entries, no language switch, refusals explained in Hebrew', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });      // nothing stored: a first visit
+  const p = await ctx.newPage();
+  openPages.add(p);
+  ctx.on('close', () => openPages.delete(p));
+  p.errors = [];
+  p.on('pageerror', (e) => p.errors.push(e.message));
+  await p.goto(BASE + '/');
+  await p.getByTestId('operations').waitFor();
+  assert(await p.evaluate(() => document.documentElement.dir === 'rtl' && document.documentElement.lang === 'he'), 'Hebrew, right to left');
+  const nav = (await p.getByTestId('bottom-nav').locator('li').allInnerTexts()).map((x) => x.trim());
+  assert(JSON.stringify(nav) === JSON.stringify(['קשר', 'מיקום', 'הודעות', 'הגדרות']), `daily menu: ${nav}`);
+  assert(!(await p.getByTestId('health-tiles').count()), 'no engineering tiles');
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no horizontal overflow');
+  const inhibit = (on) => p.evaluate(async (v) => {
+    const me = await (await fetch('/api/v1/auth/me')).json();
+    await fetch(`/api/v1/radio/inhibit?on=${v}`, { method: 'POST', headers: { 'X-CSRF-Token': me.csrf ?? '' } });
+  }, on);
+  await inhibit(true);
+  try {
+    await until(async () => /אי אפשר לשדר/.test(await p.getByTestId('ops-tx').innerText()), 'the refusal');
+    const why = await p.getByTestId('ops-tx').innerText();
+    assert(!/[A-Za-z]{4,}/.test(why), `an English refusal: ${why}`);
+  } finally { await inhibit(false); }
+  await p.goto(BASE + '/settings');
+  await p.getByTestId('view-level').waitFor();
+  assert(!(await p.getByText('English', { exact: true }).count()), 'no language switch in the normal view');
+  assert(p.errors.length === 0, `page errors: ${p.errors.join('; ')}`);
+  await ctx.close();
 });
 
 test('map: a marker per located station, none for a station whose position is missing', async () => {

@@ -141,6 +141,28 @@ def test_client_send_stream_uses_the_pacer():
     assert c.last_pacing["frames"] == 3 and c.last_pacing["lead"] == 3
 
 
+def test_send_stream_stops_writing_when_the_radio_stops_the_stream():
+    class Sink:
+        def __init__(self):
+            self.frames = []
+
+        def write(self, data):
+            self.frames.append(data)
+            if len(self.frames) == 6:             # the radio's empty port 2 frame: it stopped the stream
+                c._dispatch(K.Frame(K.PORT_STREAM, K.CMD_DATA, b""))
+
+    sink = Sink()
+    c = KissClient(sink, keepalive=None)
+    from m17link.bearer import make_lsf, stream_frame_payloads
+    lsf = make_lsf("N0BBB", "N0AAA", stream=True)
+    payloads = stream_frame_payloads(bytes(400))
+    n = c.send_stream(lsf, payloads, interval=0.001, lead=3)
+    assert n == 5 and len(sink.frames) == 6 and c.stream_stopped_by_radio       # LSF + 5 frames, then nothing
+    c._dispatch(K.Frame(K.PORT_STREAM, K.CMD_DATA, b""))                          # later, with no stream of ours: a lost reception
+    sink.write = sink.frames.append
+    assert c.send_stream(lsf, payloads, interval=0.001, lead=3) == len(payloads) and not c.stream_stopped_by_radio
+
+
 def test_status_parser_is_backward_compatible():
     v1 = bytes([1, 0, 1]) + b"".join(i.to_bytes(4, "big") for i in range(6))
     d = K.parse_status(v1)

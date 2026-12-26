@@ -20,7 +20,7 @@
 - **Never run on hardware.** Not on the Pi, not with either DM32, not with the RSP1B. The RSP1B receive path that is in use today is the only part with hardware evidence.
 - `m17gw` was rehearsed with a stand-in for systemctl. The unit was checked by tests, not by a running systemd.
 - The RSP1B beside a transmitting DM32 has not been measured: overload, recovery time, and whether the input survives. See the acceptance list, D4.
-- While the gateway's HD LIVE call or HD DATA burst is on air, a press of the radio's PTT is noticed only when the audio runs out: about 0.7 s for a call, up to 2.6 s for a burst. TX inhibit and
+- While the gateway's HD LIVE call or HD DATA burst is on air, a press of the radio's PTT is not noticed. A call ends for lack of audio, 0.9 to 1.1 s later in simulation; a burst goes on to its end, up to 2.6 s. The PTT may need a release and a new press ([PTT_TIMING](../fp31/PTT_TIMING.md)). TX inhibit and
   Disarm in the radio's menu work at once.
 - During a call that the radio hands over, the gateway writes nothing. Messages wait for its end, and so does a stop.
 - FP2.1 and `m17link-fp3-base` are disarmed by the gateway but do not take back a text that they already have. The page warns for as long as it may still leave.

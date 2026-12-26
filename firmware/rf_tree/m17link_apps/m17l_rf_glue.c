@@ -463,6 +463,15 @@ static bool g_host_gateway(void *ctx)
 	(void)ctx;
 	return m17link_host_gateway();
 }
+#if M17L_RCPT_OWNER
+// A computer owns the receipts now: ours that still waits for a free channel ends. One on the air is finished
+static void g_withdraw(void *ctx, uint32_t token)
+{
+	(void)ctx;
+	if (slot.serial != 0 && token == m17l_slot_token(slot.serial) && !radio_m17_hd_tx_started(slot.serial))
+		radio_m17_hd_tx_cancel(slot.serial);
+}
+#endif
 #endif
 
 static bool g_voice_tx(void *ctx)
@@ -695,6 +704,9 @@ static __attribute__((noinline)) void apps_start(void)
 	o.voice_tx_1600 = g_voice_tx;
 #if CONFIG_M17LINK_RELIABLE
 	o.host_gateway = g_host_gateway;
+#if M17L_RCPT_OWNER
+	o.withdraw = g_withdraw;
+#endif
 #endif
 	o.rssi = g_rssi;
 #if CONFIG_M17LINK_POSREP

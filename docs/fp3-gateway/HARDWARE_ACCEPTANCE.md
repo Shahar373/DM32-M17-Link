@@ -81,7 +81,7 @@ gateway's side of that plan's stage 5 and need the same approval. Start with eve
 | E10 | Pull the cable during the file; put it back; Resume | "interrupted" or "unknown"; nothing keys by itself; Resume sends the rest | |
 | E11 | `[hdlive] transmit` and `real_transmit = true`: push-to-talk for 5 s, then 30 s | "asking", then "on air"; heard at SHAHAR-1; it ends with the key | |
 | E12 | During a push-to-talk: the radio's own PTT; in another one TX inhibit; in another one close the browser | ends within 1 s; at once; within 1 s | |
-| E13 | Pull the cable in the middle of a call, each way | carrier ends within 0.7 s; the radio's PTT works; nothing keys after reconnecting | |
+| E13 | Pull the cable in the middle of a call, each way | the carrier ends by itself: 0.9 to 1.1 s expected from simulation ([PTT_TIMING](../fp31/PTT_TIMING.md); first written as 0.7 s), record it; over 1.9 s fails; the radio's PTT works; nothing keys after reconnecting | |
 | E14 | Speak while SHAHAR-1 is talking | refused, "channel busy"; nothing is sent later | |
 
 ## F. Stopping the radio from the gateway

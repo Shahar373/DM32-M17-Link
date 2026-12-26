@@ -1,0 +1,14 @@
+import os, time, rig, pytest
+@pytest.mark.parametrize("kind", ["path_is_a_file", "lockfile_unopenable"])
+def test_lock_dir_bad_at_start_then_good(gateway, dirs, cable, kind):
+    d = dirs[0]
+    from m17link.devlock import key_for, lock_path
+    L = lock_path(str(d), key_for(cable.port))
+    if kind == "path_is_a_file": d.rmdir(); d.write_text("")
+    else: os.mkdir(L)                       # opening it fails with an OSError that is not DeviceBusy
+    gateway.start(); time.sleep(5)
+    r = gateway.get("/status")["radio"]; print(f"\n{kind}: while bad: {r['state']} | {str(r.get('last_error') or r.get('detail') or '')[:120]}")
+    if kind == "path_is_a_file": d.unlink(); d.mkdir()
+    else: os.rmdir(L)
+    time.sleep(20)
+    r = gateway.get("/status")["radio"]; print(f"{kind}: 20 s after it was repaired: {r['state']}; lease state {gateway.lease()['state']}")

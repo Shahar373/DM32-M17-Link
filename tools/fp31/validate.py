@@ -188,7 +188,7 @@ class Suite:
         self.a, self.d, self.out = a, Path(a.candidate).resolve(), Path(a.out).resolve()
         self.out.mkdir(parents=True, exist_ok=True)
         # the candidate's own code, whatever is installed
-        py = [self.d / p for p in ("host/sdk/python", "gateway/vgw", "gateway", "station_map", "home_station", "sdr", "hddata", "datavoice")]
+        py = [self.d / p for p in ("host/sdk/python", "gateway/vgw", "gateway", "updater", "station_map", "home_station", "sdr", "hddata", "datavoice")]
         self.env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, py)), PYTHONDONTWRITEBYTECODE="1")
         self.checks: list = []
 

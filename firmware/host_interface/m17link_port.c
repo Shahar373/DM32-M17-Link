@@ -244,6 +244,20 @@ static uint8_t hal_packet_state(void *ctx)
 }
 #endif
 
+#if M17L_ROLE_AUTO
+static size_t hal_role_op(void *ctx, uint8_t opcode, const uint8_t *args, const uint8_t **out)
+{
+    m17l_port_t *p = ctx;
+    return p->ops.role_op(p->ops.ctx, opcode, args, out);
+}
+
+static bool hal_role_hold(void *ctx)
+{
+    m17l_port_t *p = ctx;
+    return p->ops.role_hold(p->ops.ctx);
+}
+#endif
+
 void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_t *cfg)
 {
     memset(p, 0, sizeof *p);
@@ -296,6 +310,16 @@ void m17l_port_init(m17l_port_t *p, const m17l_ops_t *ops, const m17_tnc_config_
 #if M17L_TX_WITHDRAW
     if (ops->withdraw) hal.tx_withdraw = hal_withdraw;
     if (ops->packet_state) hal.packet_state = hal_packet_state;
+#endif
+#if M17L_ROLE_AUTO
+    c.capabilities &= ~M17L_CAP_ROLE_AUTO;
+    if (ops->role_op && ops->role_hold) {
+        hal.role_op = hal_role_op;
+        hal.role_hold = hal_role_hold;
+        c.capabilities |= M17L_CAP_ROLE_AUTO;
+    } else {
+        c.capabilities &= ~M17L_CAP_IDENT;
+    }
 #endif
 #if defined(M17L_RELIABLE) && M17L_RELIABLE   /* CONFIG_M17LINK_RELIABLE: other images never claim the bit */
     c.capabilities |= M17L_CAP_RELIABLE;
@@ -777,6 +801,9 @@ uint8_t m17l_port_host_role(const m17l_port_t *p) { return p->session ? p->tnc.h
 #if M17L_TX_WITHDRAW
 bool m17l_port_host_acks(const m17l_port_t *p)
 {
+#if M17L_ROLE_AUTO
+    if (p->ops.role_hold != NULL && p->ops.role_hold(p->ops.ctx)) return false;     /* after the operator's PTT it is refused (13): it cannot answer */
+#endif
     return m17l_port_host_role(p) == M17L_ROLE_GATEWAY && (uint32_t)(p->ops.now_ms(p->ops.ctx) - p->own_ms) <= M17L_OWNER_MS;
 }
 #endif

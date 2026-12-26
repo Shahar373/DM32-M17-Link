@@ -3,7 +3,8 @@
 
 Every state change is published as an :class:`Event` ``{seq, ts, type, data}``. Subscribers (the WebSocket hub, the
 Telegram service, tests) get a bounded queue each; a slow subscriber loses its *oldest* events and is told how many
-(``dropped``), it never blocks the publisher or grows memory. ``seq`` is monotonic for the process, so a WebSocket
+(``dropped``), it never blocks the publisher or grows memory. ``seq`` is monotonic for the process and given where the
+event is fanned out, so the ring and every subscriber see events in ``seq`` order, and a WebSocket
 client that reconnects can ask for what it missed from the ring buffer (``since``).
 
 Event types are listed in :data:`TYPES` (the API documentation's event catalogue is generated from it).
@@ -102,7 +103,8 @@ class EventBus:
         self._loop = loop
 
     def publish(self, type_: str, data: dict | None = None) -> Event:
-        """Safe from any thread: a call from outside the event loop's thread is handed to the loop."""
+        """Safe from any thread: a call from outside the event loop's thread is handed to the loop. The returned event's
+        ``seq`` is 0 until the loop has fanned it out."""
         loop = getattr(self, "_loop", None)
         if loop is not None:
             try:
@@ -110,14 +112,15 @@ class EventBus:
             except RuntimeError:
                 running = None
             if running is not loop and not loop.is_closed():
-                ev = Event(next(self._seq), time.time(), type_, data or {})
+                ev = Event(0, time.time(), type_, data or {})
                 loop.call_soon_threadsafe(self._fanout, ev)
                 return ev
-        ev = Event(next(self._seq), time.time(), type_, data or {})
+        ev = Event(0, time.time(), type_, data or {})
         self._fanout(ev)
         return ev
 
     def _fanout(self, ev: Event) -> Event:
+        ev.seq = next(self._seq)        # numbered here, not at publish: another thread's event is not overtaken in seq
         self.ring.append(ev)
         self.published += 1
         for s in list(self._subs):

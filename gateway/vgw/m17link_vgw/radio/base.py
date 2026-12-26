@@ -214,6 +214,7 @@ class TxResult:
     ambiguous: bool = False     # the radio had the frame and the outcome is unknown: never repeat it automatically
     # the radio never put anything of it on air, and that is certain: "cancelled", "channel_busy", or why the gate was closed. Not an attempt
     withheld: str = ""
+    filled: int = 0             # HD LIVE: 40 ms units the radio replaced with silence because they did not reach it in time
 
 
 RxHandler = Callable[[RxFrame], Awaitable[None] | None]
@@ -244,6 +245,7 @@ class RadioBackend(abc.ABC):
         self._state_listeners: list[Callable[[str, str], None]] = []
         self.config_values: dict = {}
         self.on_stop = lambda rec: None              # what the radio said to a stop request (event loop)
+        self.on_permission_ended = lambda why: None  # (event loop) the radio ended a call and the permission to send with it
         self.live_wanted = lambda: False             # does anybody listen? (only the simulator asks)
         self.live_rx = lambda kind, **k: None        # audio while it is received (core/live.py): start, frame, end; any thread
 

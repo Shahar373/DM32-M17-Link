@@ -34,6 +34,7 @@ This file is for Claude Code, Codex and any other agent working in this reposito
 | `station_map/` | Station Map (positions; FastAPI + vanilla JS) |
 | `home_station/` | Home Station dashboard (FastAPI + vanilla JS) |
 | `studio/` | desktop Studio (PySide6) |
+| `updater/` | firmware updater: engine, Windows window, Pi agent (FP3.1; tests in `tests/fp31_updater`) |
 | `tests/` | one folder per component; `tests/system` = end-to-end scenarios |
 | `tools/` | build matrix, stack gate, demo launcher, repo tools, performance runs |
 | `docs/` | start at [docs/INDEX.md](docs/INDEX.md) |
@@ -44,7 +45,7 @@ Each Python suite runs in its own pytest process (their `conftest.py` modules sh
 
 ```bash
 python -m pytest -q tests/gateway; python -m pytest -q tests/home_station; python -m pytest -q tests/station_map
-python -m pytest -q tests/system
+python -m pytest -q tests/system; python -m pytest -q tests/fp31_updater      # M17LINK_RF_TOOL = the pinned flasher
 ```
 
 The native library must be built first (`cmake -S . -B build && cmake --build build --target m17link_core`).

@@ -23,6 +23,7 @@
 #include "m17link/m17link_hd_ui.h"
 #include "m17link/m17link_prefs.h"
 #include "m17link/m17link_rf.h"
+#include "m17link/m17link_role_ui.h"
 #include "m17link_apps/m17l_rf_apps.h"
 #include "radio/m17link_tx_guard.h"
 #include "radio/radio_m17_msg_tx.h"
@@ -108,8 +109,22 @@ static m17l_set_t kept;			// settings, as the radio's flash would keep them unti
 void m17a_prefs_get(m17l_set_t *s) { *s = kept; }
 void m17a_prefs_put(const m17l_set_t *s) { kept = *s; }
 void m17a_prefs_failed(void) { }
-int m17l_prefs_port_read(uint8_t *b, size_t n) { (void)b; (void)n; return 0; }
-bool m17l_prefs_port_write(const uint8_t *b, size_t n) { (void)b; (void)n; return true; }
+// the settings record in the "flash": its bytes and how often it was written
+static uint8_t flash[M17L_SET_MAX_BYTES];
+static size_t flash_n;
+static uint32_t flash_writes;
+int m17l_prefs_port_read(uint8_t *b, size_t n) { memcpy(b, flash, flash_n < n ? flash_n : n); return (int)flash_n; }
+bool m17l_prefs_port_write(const uint8_t *b, size_t n) { memcpy(flash, b, n); flash_n = n; flash_writes++; return true; }
+int rc_flash(int put, uint8_t *b, int n)	// before rc_open: what an earlier start left; later: what is there now
+{
+	if (put) {
+		memcpy(flash, b, (size_t)n);
+		flash_n = (size_t)n;
+	} else {
+		memcpy(b, flash, flash_n);
+	}
+	return (int)flash_n;
+}
 bool m17l_prefs_port_failed(void) { return false; }
 #if !CONFIG_M17LINK_HD_TX	// with it, radioCoreTest.c (included above) has the same stand-in
 bool m17link_prefs_forget(void);
@@ -119,7 +134,8 @@ bool m17link_prefs_forget(void) { return true; }
 // ---- what the image has and this file does not need ----
 uint32_t hal_micros(void) { return now * 1000u; }
 uint32_t hal_cycles(void) { return now * 192000u; }
-input_source_t input_last_source(void) { return (input_source_t)0; }
+static input_source_t last_source = INPUT_SRC_KEYS;
+input_source_t input_last_source(void) { return last_source; }
 uint32_t input_injected_keys(void) { return 0; }
 bool codeplug_channel_used(uint16_t n) { return n <= NCH && used[n]; }
 void dlog(const char *f, ...) { (void)f; }
@@ -247,15 +263,23 @@ int rc_run(const uint8_t *rx, const int8_t *soft, uint8_t *tx, const int16_t *mi
 		}
 	}
 	m17l_rf_apps_poll();		// the UI task
+	m17l_prefs_poll(m17l_rf_apps(), now, sm.view.state != RS_TX);	// ... as m17link_ui.c calls it
 	return sent;
 }
 
-void rc_ptt(int on) { req(RREQ_PTT, on); }
+void rc_ptt(int on)
+{
+#if CONFIG_M17LINK_ROLE_AUTO
+	m17link_local_ptt(on != 0);	// the input task, before it forwards the key (overlay 3300)
+#endif
+	req(RREQ_PTT, on);
+}
 void rc_channel(int pos) { req(RREQ_ZONE_POS, pos); }
 void rc_vfo_mode(int mode) { req(RREQ_MODE, mode); }
 void rc_queue_full(int on) { queue_full = on != 0; }
-void rc_key(int host) { m17link_input_seen(host != 0, now); }		// the operator's own key, or one a computer injected
+void rc_key(int host) { last_source = host != 0 ? INPUT_SRC_HOST : INPUT_SRC_KEYS; m17link_input_seen(host != 0, now); }		// the operator's own key, or one a computer injected
 void rc_inhibit(int on) { radio_settings_t s = sm.set; s.tx_inhibit = on != 0; radio_sm_set_settings(&sm, &s, now); }
+void rc_tot(int s) { radio_settings_t t = sm.set; t.tot_s = (uint16_t)s; radio_sm_set_settings(&sm, &t, now); }	// the transmit time-out
 void rc_serial_in(const uint8_t *p, unsigned n) { tnc_of->feed(p, n, now); }
 unsigned rc_serial_out(uint8_t *p, unsigned max) { return (unsigned)tnc_of->output(p, max); }
 
@@ -265,7 +289,7 @@ uint32_t rc_get(const char *k)
 	const struct { const char *k; uint32_t v; } v[] = {
 		{ "state", sm.view.state }, { "deny", sm.view.tx_deny }, { "keyed", hw.keyed }, { "tx_calls", (uint32_t)hw.tx_calls },
 		{ "violations", fair[0].keyed_violations }, { "air_underruns", fair[0].underruns }, { "failures", (uint32_t)failures },
-		{ "m17", (uint32_t)radio_m17_running() }, { "now", now }, { "generation", sm.view.m17_selected.generation },
+		{ "m17", (uint32_t)radio_m17_running() }, { "now", now }, { "flash_writes", flash_writes }, { "generation", sm.view.m17_selected.generation },
 		{ "calls", t->calls }, { "frames", t->frames }, { "bursts", t->bursts }, { "underruns", t->underruns }, { "rekeys", (uint32_t)rekeys },
 	};
 	for (unsigned i = 0; i < sizeof v / sizeof *v; i++)
@@ -349,6 +373,19 @@ int rc_station(const char *call, double *lat, double *lon)
 	return 0;
 }
 void rc_role(int r) { m17r_svc_restore_role((uint8_t)r); }
+int rc_policy(int p) { return m17r_svc_set_role((uint8_t)p); }	// the operator's choice in the menu
+unsigned rc_role_now(void)	// role in force | policy << 4 | why << 8
+{
+	m17l_gwstat_t s;
+	unsigned v = m17r_svc_status(&s) ? s.role : 0xFu;
+
+#if CONFIG_M17LINK_ROLE_AUTO
+	m17r_auto_t a;
+	m17r_svc_auto(&a);
+	v |= (unsigned)a.policy << 4 | (unsigned)a.why << 8;
+#endif
+	return v;
+}
 void rc_host_cancel(void) { m17link_host_cancel(); }
 int rc_send_display(const char *dst, const char *text)	// the radio's ready-made replies: display text, as ui_menus.c sends it
 {

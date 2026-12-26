@@ -49,12 +49,23 @@ therefore not carried through the firmware chain in CI.
 | G-9 | Tests skipped for a missing Python package: `scipy` (SDR, gateway receivers), `bidi` (SDK) | **closed:** installed |
 | G-10 | 2 tests of `test_get_device.py` in `system_integration` want local firmware trees (`/home/user/dm32-c10`, `-c12`) that no job has | open, low |
 | G-11 | `sdr-modem`, job `gateway-integration`, tested the gateway of **`develop`**, not of the commit: a changed gateway was never tested there | **closed** |
-| G-12 | The same job has `continue-on-error`: it failed on `29f77959` while the workflow says "success". A green `sdr-modem` is **no evidence** for this job; look at the job | open until S6 takes [the fix of the race](s7/requests/001-s6-ack-race.md) |
+| G-12 | The job `gateway-integration` of `sdr-modem` had `continue-on-error`: it failed on `29f77959` while the workflow said "success" | **closed**: S6 fixed the race and reproduces it without timing; the exception is removed, the job is binding |
 | G-13 | `tests/fp31_studio` and `tests/fp31_firmware` would have run nowhere | **closed** |
 | G-14 | A newer push cancels a run that is still **waiting**. With seven branches and full queues most `ci` runs end as "cancelled" | few pushes; cancelled is not passed |
 | G-15 | Nothing checked every Python file against 3.11, the oldest version in use. S4's syntax error was found only because `gateway-ci` imports that file | **closed**: `tests/fp31/test_python311.py`, run with 3.11 in `memory-and-docs` |
+| G-16 | S6's lab screens (`tools/station_map/lab_screens.mjs`) run in no job. Run by hand on the merged tree: map, graphs, events, comparison and report pass; the research tab waits for S5's result files, which are not on this branch on purpose, so the script ends with an error there and the later screens were not run | open: S6 makes that tab optional in the script, then S7 adds it to the `browser` job |
 
 ## Runs of the integration branch
+
+2026-12-25, 16:15 UTC, the candidate `4f96ed84`:
+
+| Commit | Passed |
+|---|---|
+| `8d52d25e`, tests and documents after the candidate | `ci` [51797126669](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51797126669), `gateway-ci` [51797126622](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51797126622) |
+| `4f96ed84` | `fp31-s3-firmware` [51790227205](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51790227205), `hddata` [51790227152](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51790227152), `fp31-validation` [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
+| `622a01de` | `ci` [51787700172](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700172), `gateway-ci` [51787700229](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700229), `sdr-modem` [51787700168](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700168), `fp31-s1-updater` [51787700179](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700179), `fp31-s2-studio` [51787700202](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51787700202) |
+
+Red runs of the day, by cause: [COORDINATION](COORDINATION.md#red-runs-since-phase-2-by-class). Before that:
 
 Read on 2026-12-25, 00:26 UTC, job by job. Waiting, running and cancelled are **not** passed.
 

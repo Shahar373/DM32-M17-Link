@@ -58,7 +58,8 @@ take back a standard packet that still waits for a clear channel, a raw burst an
 - **These take the permission away**, with everything that waits: any request whose number is more than 8 ahead or behind (a program that starts counts from its own beginning), and after more
   than 4 s of silence any number but the next. Requests 2 to 8 ahead are taken as "some were lost": they allow nothing and cost nothing. The same number again allows nothing, and as a GET_INFO it disarms.
 - On opening the port send **TX_DISARM, then GET_INFO**. That ends what an earlier program was allowed, whatever the numbers say.
-- What this cannot see: a program whose first request happens to have exactly the next number, or one up to 8 ahead and then the next, within 4 s of the last one. TX_DISARM on opening closes that.
+- What this cannot see: a program whose first request happens to have exactly the **next** number, at any time while the permission lives (30 s of silence; 12 s for an attached program), or one up to 8
+  ahead and then the next, within 4 s of the last one. TX_DISARM on opening closes both. So does a random first number, almost: it leaves 1 in 256.
 
 **What waits through a reception can still be taken back** (revision 4). A computer must not write while a reception is handed to it, so it could not stop its own packet, burst or call that waits for the channel
 to clear. Such a request now waits until **1.0 s** after the last byte handed over. A TX_DISARM or ABORT that arrives by then takes it back unsent (result 3, state 5 or, for a refusal, 4). Requests made after
@@ -133,7 +134,8 @@ check refused, 10 HD DATA mode is off or no M17 channel, 11 time-out timer, 12 t
 ### Who acknowledges standard messages
 
 A computer that declared the Gateway role acknowledges in the radio's place while it is there. **After 12 s without a valid frame from it the radio acknowledges again** (revision 4; it was 30 s), and the computer
-takes over with its next frame. `ack_owner` in GET_DEVICE says who it is now. The role itself still ends with the session, after 30 s.
+takes over with its next frame. `ack_owner` in GET_DEVICE says who it is now. In an FP3.1 radio
+with the automatic role the radio also takes the receipts at the operator's own PTT, and keeps them until the computer attaches again. The role itself still ends with the session, after 30 s.
 
 ## Objects
 

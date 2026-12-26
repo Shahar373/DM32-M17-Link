@@ -1,0 +1,58 @@
+"""S8-20 closure: where exactly does the live class think a request may have left? Local TLS servers and a local proxy; made-up token."""
+import os, socket, ssl, sys, threading, time, json
+for k in list(os.environ):
+    if k.lower().endswith("_proxy"): del os.environ[k]
+sys.path[:0] = [os.environ["FIX"] + p for p in ("/gateway/vgw", "/host/sdk/python", "/gateway")]
+from m17link_vgw.telegram import transport as T
+T.read_token = lambda p: "1234" + "56789:" + "FAKE" * 8
+HERE = os.path.dirname(os.path.abspath(__file__))
+got = []
+def server(fn):
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(8)
+    def run():
+        while True:
+            c, _ = s.accept(); threading.Thread(target=fn, args=(c,), daemon=True).start()
+    threading.Thread(target=run, daemon=True).start(); return s.getsockname()[1]
+def tls(after):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(HERE + "/c.pem", HERE + "/k.pem")
+    def f(c):
+        try: t = ctx.wrap_socket(c, server_side=True)
+        except OSError: return
+        after(t)
+    return f
+def answer(t):
+    b = b""
+    while b"\r\n\r\n" not in b or b"hello" not in b: b += t.recv(4096)
+    got.append(b); r = json.dumps({"ok": True, "result": {"message_id": 7}}).encode()
+    t.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(r) + r); t.close()
+def silent(t):
+    b = t.recv(4096); got.append(b); time.sleep(5)
+def reset(t): t.close()
+def connect_refused(c): c.recv(4096); c.sendall(b"HTTP/1.1 503 no way out\r\n\r\n"); c.close()
+def tunnel(port):
+    def f(c):
+        c.recv(4096); u = socket.create_connection(("127.0.0.1", port)); c.sendall(b"HTTP/1.1 200 ok\r\n\r\n")
+        def pump(a, b):
+            try:
+                while d := a.recv(4096): b.sendall(d)
+            except OSError: pass
+        threading.Thread(target=pump, args=(u, c), daemon=True).start(); pump(c, u)
+    return f
+def trust(on): os.environ.update(SSL_CERT_FILE=HERE + "/c.pem") if on else os.environ.pop("SSL_CERT_FILE", None)
+def go(name, base, trusted=True, proxy=None):
+    trust(trusted); os.environ.pop("https_proxy", None)
+    if proxy: os.environ["https_proxy"] = proxy
+    got.clear(); a = T.BotApiTransport("none"); a.BASE = base
+    try: r = a._call_sync("sendMessage", {"text": "hello"}, 1.5)
+    except T.TelegramError as e: r = f"{e.description} | network={e.network} maybe_sent={e.maybe_sent}"
+    print(f"{name:46} {r} | reached the server: {bool(got)}")
+ok = server(tls(answer))
+go("TLS, good answer", f"https://127.0.0.1:{ok}")
+go("TLS, certificate not trusted (portal)", f"https://127.0.0.1:{ok}", trusted=False)
+go("TLS, server says nothing during the handshake", f"https://127.0.0.1:{server(lambda c: time.sleep(5))}")
+go("TLS, closed during the handshake", f"https://127.0.0.1:{server(lambda c: c.close())}")
+go("TLS, plain page where TLS is expected", f"https://127.0.0.1:{server(lambda c: (c.sendall(b'<html>'), c.close()))}")
+go("TLS, request read, no answer", f"https://127.0.0.1:{server(tls(silent))}")
+go("TLS, closed right after the handshake", f"https://127.0.0.1:{server(tls(reset))}")
+go("proxy refuses CONNECT", f"https://127.0.0.1:{ok}", proxy=f"http://127.0.0.1:{server(connect_refused)}")
+go("through a proxy, good answer", f"https://127.0.0.1:{ok}", proxy=f"http://127.0.0.1:{server(tunnel(ok))}")

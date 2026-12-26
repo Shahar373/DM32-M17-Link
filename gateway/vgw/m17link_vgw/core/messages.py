@@ -157,10 +157,8 @@ class MessageService:
                 return _row(ex)
         else:
             key = None
-        if dst != "@ALL":
-            st = self.stations.get(dst)
-            if st and not st["allow_tx"]:
-                raise MessageError("station_blocked", f"transmission to {dst} is disabled for this station", 403)
+        if not self.stations.tx_allowed(dst):
+            raise MessageError("station_blocked", f"transmission to {dst} is disabled for this station", 403)
         depth = self.db.scalar("SELECT COUNT(*) FROM messages WHERE direction='out' AND state=?", (QUEUED,))
         if depth >= self.cfg.messaging.queue_limit:
             raise MessageError("queue_full", f"{depth} messages are already queued", 429)
@@ -288,8 +286,8 @@ class MessageService:
         for fn in self.inbound_hooks:
             try:
                 fn(m)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
         self._answer(f, duplicate=False)
         return m
 
@@ -460,6 +458,9 @@ class MessageService:
                            "AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY priority, created_at "
                            "LIMIT 5", (QUEUED, now))
         for m in rows:
+            if not self.stations.tx_allowed(m["station_id"]):
+                self._fail(m["id"], f"station_blocked: transmission to {m['station_id']} was disabled while this waited")
+                continue
             d = self.sched.check(channel=True)
             if d.allowed and m.get("priority", 5) > 0:
                 ok, why = self.sched.gate.headroom(self.cfg.messaging.urgent_reserve)
@@ -627,8 +628,8 @@ class MessageService:
             for fn in self.outcome_hooks:
                 try:
                     fn(full)
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                    self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
 
     def _log(self, mid: str, state: str, detail: str) -> None:
         self.db.insert("message_log", {"message_id": mid, "at": _now(), "state": state, "detail": detail[:300]})

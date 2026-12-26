@@ -1,0 +1,4 @@
+Local FM 145500000
+1 forged, no preview asked: not_started
+2 same token again: {'outcome': 'not_started', 'code': 'approval_required', 'backup_id': None}
+3 same token after the owner restored: not_started

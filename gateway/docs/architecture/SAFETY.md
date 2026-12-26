@@ -17,7 +17,7 @@ the test ran on a development machine, never on the Pi or on hardware.
 | Nothing is sent automatically after a restart: queued items are held, in-flight items become DELIVERY_UNKNOWN | `recover()` in messages, voice, Telegram outbox | `test_messages.py`, `test_voice.py`, `test_telegram_service.py` |
 | A simulator can never become a physical transmitter by accident: the backend is chosen only from the configuration file; `/api/v1/sim` works only with the simulator; a device that says it is simulated is refused unless configured | `core/gateway.make_backend`, API, Phase 10 check | `test_backends.py`, `test_api_sim.py` |
 | Pluto TX refused when `tx_enabled` is false even if called directly; TX attenuated to −89.75 dB and LO off between bursts | `radio/pluto` | `test_backends.py` (fake device) |
-| DM32: the operator must confirm host TX on the radio; the gateway never drives DTR/RTS (PTT line) | firmware + Phase 10 serial transport | simulation only |
+| DM32: the operator must confirm host TX on the radio; the gateway opens the port with DTR/RTS inactive and never raises them (the cable shares the PTT line). Linux may raise them for an instant while it opens a port; whether that keys a radio is not known (HW-G2) | firmware + Phase 10 serial transport | simulation only |
 | Frequency, power and mode are never changed over the DM32 link | not implemented by design | — |
 | The Pluto +3600 Hz correction seen on one lab unit is **not** a default (all corrections 0) | `config` | `test_config.py` |
 

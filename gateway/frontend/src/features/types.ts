@@ -17,7 +17,9 @@ export interface FeatureRoute {
   path: string;
   component: ComponentType | LazyExoticComponent<ComponentType>;
 }
-export interface FeatureNav { to: string; icon: IconName; label: string; simOnly?: boolean }
+export interface FeatureNav { to: string; icon: IconName; label: string; simOnly?: boolean;
+  /** Also in the normal (operator) view. Without it the entry is engineering and shows in the advanced view only. */
+  normal?: boolean }
 
 export interface FeatureModule {
   /** Lower case, unique; also the folder's name. */
@@ -41,5 +43,5 @@ export interface RadioLease {
   schema: 'fp31.lease'; version: number; available: boolean; why_not: string;
   state: 'gateway' | 'releasing' | 'released' | 'held' | 'returned' | 'expired' | 'resuming' | string;
   generation: number; owner: string; purpose: string; requested_by: string; since: number | null; claim_by: number | null;
-  held_by: { owner: string; pid: number | null } | null; key: string | null; port: string | null; lock_dir: string | null;
+  held_by: { owner: string; pid: number | null } | null; key: string | null; port: string | null; lock_dir: string | null; extra_lock_dirs: string[]; problem: string;
 }

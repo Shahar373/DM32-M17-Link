@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 import type { Status } from '../api/types';
 import type { Key } from '../i18n/en';
 import { label } from '../lib/labels';
+import { codeText } from '../lib/errors';
 
 export function txView(s: Status | null, statusAt: number): { tone: Tone; key: Key; remaining: number | null } {
   if (!s) return { tone: 'idle', key: 'tx.unknown', remaining: null };
@@ -94,7 +95,7 @@ export function StatusBar() {
             data-testid="activity" aria-live="off">{act || '··'}</span>
         </Item>
 
-        <Item testid="tx-state" title={s?.radio.tx_check && !s.radio.tx_check.allowed ? `${t(tx.key)} · ${t('tx.blocked')}: ${s.radio.tx_check.reason} ${s.radio.tx_check.detail}` : t(tx.key)}>
+        <Item testid="tx-state" title={s?.radio.tx_check && !s.radio.tx_check.allowed ? `${t(tx.key)} · ${t('tx.blocked')}: ${codeText(t, s.radio.tx_check.reason)}` : t(tx.key)}>
           <Chip tone={tx.tone} className={tx.key === 'tx.onAir' || tx.key === 'tx.simOnAir' ? 'blink' : ''} dot>
             {/* phones: a short "TX" for every state; the chip's colour, its blinking while on air and the SIM badge tell the
                 state, and the full label is in the title */}
@@ -150,8 +151,9 @@ export function svcLabel(t: ReturnType<typeof useT>, v: string | null | undefine
 
 /** The gateway's alert texts are English; the code gives a translated headline, the text stays as the detail. */
 export function AlertText({ code, text }: { code: string; text: string }) {
-  const t = useT();
+  const { t, level } = usePrefs();
   const known = label(t, 'al', code);
+  if (level === 'normal') return <span className="min-w-0 flex-1 font-medium">{known !== code ? known : t('err.alert', { c: code })}</span>;
   return (
     <span className="min-w-0 flex-1">
       {known !== code && <span className="block font-medium">{known}</span>}

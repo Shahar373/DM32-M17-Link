@@ -1,0 +1,14 @@
+S8-31  fw_identify.py         identify  port held: 0 bytes written, exit 2   last: not read: /dev/ttyACM97 was not opened: 2 is already in use by 28240 m17link-gateway (/run/m17link/m17link-2.lock)
+S8-31  fw_identify.py         identify  port free: 24 bytes written, exit 1
+S8-31  hw_collect.py          collect   port held: 0 bytes written, exit 2   last: not read: /dev/ttyACM97 was not opened: 4 is already in use by 28246 m17link-gateway (/run/m17link/m17link-4.lock)
+S8-31  hw_collect.py          collect   port free: 80 bytes written, exit 0
+S8-31  m17_packet_report.py   --port    port held: 0 bytes written, exit 2   last: not read: /dev/ttyACM97 was not opened: 6 is already in use by 28260 m17link-gateway (/run/m17link/m17link-6.lock)
+S8-31  m17_packet_report.py   --port    port free: 24 bytes written, exit 1
+S8-31  devdiag.py             collect   port held: 0 bytes written, exit 2   last: collect: BLOCKED: /dev/ttyACM97 was not opened: 8 is already in use by 28266 m17link-gateway (/run/m17link/m17link-8.lock)
+S8-31  devdiag.py             collect   port free: 56 bytes written, exit 0
+S8-31  fwval.py               stack     port held: 0 bytes written, exit 2   last: stack: BLOCKED: /dev/ttyACM97 was not opened: 10 is already in use by 28276 m17link-gateway (/run/m17link/m17link-10.lock)
+S8-31  fwval.py               stack     port free: 16 bytes written, exit 2
+S8-31  fwval.py               identify  port held: 0 bytes written, exit 2   last: identify: BLOCKED: not read: /dev/ttyACM97 was not opened: 12 is already in use by 28285 m17link-gateway (/run/m17link/m17link-12.lock)
+S8-31  fwval.py               identify  port free: 24 bytes written, exit 1
+S8-31  PREFLIGHT_ID           /mnt/tree port held: 0 bytes written, exit 0   last: > ('device', 'FAIL', 'nothing was sent: 14 is already in use by 28295 m17link-gateway (/run/m17link/m17link-14.lock)')
+S8-31  PREFLIGHT_ID           /mnt/tree port free: 24 bytes written, exit 0

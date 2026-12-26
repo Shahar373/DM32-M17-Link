@@ -143,8 +143,8 @@ def test_missing_package_is_not_fatal(make_cfg):
 
 def test_contracts_and_the_shipped_lease_module(client):
     f = client.get("/api/v1/features").json()
-    assert f["contracts"] == {"fp31": 1} and {"name": "lease", "available": True, "problem": ""} in f["modules"]
-    assert client.get("/api/v1/system").json()["contracts"] == {"fp31": 1}
+    assert f["contracts"] == {"fp31": 2} and {"name": "lease", "available": True, "problem": ""} in f["modules"]
+    assert client.get("/api/v1/system").json()["contracts"] == {"fp31": 2}
 
 
 def test_event_socket_checks_the_origin(client):

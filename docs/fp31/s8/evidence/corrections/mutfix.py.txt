@@ -1,0 +1,23 @@
+import subprocess, sys, os, pathlib
+M = pathlib.Path(sys.argv[1]); env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=f"{M}/host/sdk/python:{M}/gateway/vgw:{M}/gateway:{M}/updater")
+G = ("gateway", ["tests/unit/test_fp31_s4_telegram_live.py", "tests/unit/test_telegram_service.py"]); U = (".", ["tests/fp31_updater/test_advice.py", "tests/fp31_updater/test_direct_folders.py", "tests/fp31_updater/test_lock_folders.py"]); D = (".", ["tests/fp31_integration/test_diagnostic_tools.py"])
+t, s, v, l = "gateway/vgw/m17link_vgw/telegram/transport.py", "gateway/vgw/m17link_vgw/telegram/service.py", "updater/m17link_updater/view.py", "updater/m17link_updater/lease.py"
+X = [("T1 connected noted before TLS and TCP", t, "                super().connect()\n                connected.append(True)", "                connected.append(True)\n                super().connect()", G),
+ ("T2 a lost answer counts as not sent", t, "raise TelegramError(f\"network error ({reason})\", network=True, maybe_sent=bool(connected) and method", "raise TelegramError(f\"network error ({reason})\", network=True, maybe_sent=False and method", G),
+ ("T3 only HTTPS not noted", t, "do_open(noting(http.client.HTTPSConnection)", "do_open(http.client.HTTPSConnection", G),
+ ("T4 waiting tries count to the limit", s, "            if e.network:\n", "            if False:\n", G),
+ ("T5 no hold of the queue", s, "WAITING + \"%\", SLOW_DOWN + \"%\")):\n            return 0", "WAITING + \"%\", SLOW_DOWN + \"%\")):\n            pass", G),
+ ("U1 the old folder list", l, "extra = direct_dirs() if", "extra = installed_dirs() if", U),
+ ("U2 advice from the last job", v, "if unresolved and not running else recovery(summary)", "if False else recovery(summary)", U),
+ ("U3 verified but unconfirmed -> recover", v, "return \"check\" if", "return \"recover\" if", U)]
+for f in ("diagnostics/fw_identify.py", "diagnostics/hw_collect.py", "diagnostics/m17_packet_report.py", "device-diagnostics/devdiag.py", "firmware-validation/fwval.py"):
+    n = {"diagnostics/fw_identify.py": 'with hold(a.port, "fw_identify"):', "diagnostics/hw_collect.py": 'with hold(a.port, "hw_collect"):', "diagnostics/m17_packet_report.py": 'with hold(a.port, "m17_packet_report"):', "device-diagnostics/devdiag.py": 'with hold(a.port, "devdiag collect"):', "firmware-validation/fwval.py": 'with hold(a.port, "fwval stack"):'}[f]
+    X.append((f"D lock removed: {f}", "tools/" + f, n, "if True:", D))
+for f in ("fp3-kit/kit/fp3_kit.py", "preflight/m17link_preflight.py"):
+    X.append((f"D guard not entered: {f}", "tools/" + f, "held.enter_context(port_guard(a.port))", "port_guard", D))
+for name, f, a, b, (cwd, tests) in X:
+    p = M / f; o = p.read_text(); assert o.count(a) == 1, (name, o.count(a))
+    p.write_text(o.replace(a, b))
+    try: r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *tests], cwd=M / cwd, env=env, capture_output=True, text=True, timeout=100); print("caught  " if r.returncode == 1 else "SURVIVED" if r.returncode == 0 else f"?? {r.returncode}", name, "|", r.stdout.strip().splitlines()[-1][:90], flush=True)
+    except subprocess.TimeoutExpired: print("timeout ", name, flush=True)
+    finally: p.write_text(o)

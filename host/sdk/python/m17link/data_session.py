@@ -48,6 +48,15 @@ FRAME_S = 0.040
 PREAMBLE_LSF_S = 0.080          # preamble + LSF before the first data frame
 
 
+def _close(*opened) -> None:
+    for x in opened:
+        if x is not None:
+            try:
+                x.close()
+            except Exception:  # noqa: BLE001  the error that brought us here is the one to report
+                pass
+
+
 class XState(str, enum.Enum):
     IDLE = "IDLE"
     PREPARING = "PREPARING"
@@ -385,6 +394,7 @@ class DataOnlySession:
         from .data_only import DataOnly
         self.target, self.own, self.can = target, own, can
         self.simulated = target.lower() == "simulation"
+        client = link = None
         try:
             if transport_factory is not None:
                 factory = transport_factory
@@ -406,7 +416,6 @@ class DataOnlySession:
             try:
                 self.info = client.get_info()
             except Exception as e:  # noqa: BLE001
-                client.close()
                 raise SessionError(f"the radio did not answer the M17Link control extension ({e}). Is it in KISS "
                                    "host mode, and is this the right port?") from None
             link = DataOnly(client, own, can).open()
@@ -416,6 +425,7 @@ class DataOnlySession:
                 self._emit("log", {"message": f"{link.can_note} (the radio's CAN is authoritative)."})
             link.on_receive(lambda d: self._rx.append(d))
         except Exception as e:  # noqa: BLE001  shown to the user
+            _close(link, client)               # the port first: nobody else may get it while it is open
             self.registry.release(target, self.owner)
             self._teardown_sim()
             with self._lock:

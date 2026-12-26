@@ -57,6 +57,20 @@ def safe_id(value: str) -> str:
     return value
 
 
+def verify(rev) -> None:
+    """A revision is used whole or not at all. Anything a newer program added, which this one would drop on the way
+    to the radio, is `version_newer`; content that does not match its digests is `revision_corrupt`."""
+    if not isinstance(rev, dict) or rev.get("schema") != "fp31.config" or not isinstance(rev.get("version"), int):
+        raise DocumentError("revision_corrupt", "not a configuration revision")
+    if rev["version"] > 1:
+        raise DocumentError("version_newer", "a newer configuration revision format")
+    doc = Document.from_dict(rev)
+    if set(rev["codeplug"]) - set(doc.codeplug_dict()) or rev.get("ext") != doc.ext_dict():
+        raise DocumentError("version_newer", "the revision holds settings this program does not know")
+    if doc.codeplug.digest() != rev.get("digest") or doc.ext_digest() != rev.get("ext_digest"):
+        raise DocumentError("revision_corrupt", "digest mismatch")
+
+
 class RevisionStore:
     """One directory per configuration target (for example radio `a` and radio `b`)."""
 
@@ -88,11 +102,9 @@ class RevisionStore:
                 rev = json.load(f)
         except FileNotFoundError:
             raise DocumentError("not_found", "no such revision") from None
-        except (OSError, json.JSONDecodeError) as e:
+        except (OSError, ValueError, RecursionError) as e:
             raise DocumentError("revision_corrupt", str(e)) from e
-        doc = Document.from_dict(rev)
-        if doc.codeplug.digest() != rev.get("digest"):
-            raise DocumentError("revision_corrupt", "digest mismatch")
+        verify(rev)
         return rev
 
     def head(self, target: str) -> dict | None:
@@ -100,13 +112,15 @@ class RevisionStore:
         return self.get(target, h) if h else None
 
     def commit(self, target: str, doc: Document, *, parent_id: str | None, origin: str,
-               device_id: str | None = None, note: str = "") -> dict:
+               device_id: str | None = None, note: str = "", synthetic: bool = False) -> dict:
         lock = self._lock(target)
         try:
             head = self.head_id(target)
             if head != parent_id:
                 raise Conflict(parent_id, head)
             rev = envelope(doc, parent_id=parent_id, origin=origin, device_id=device_id, note=note)
+            if synthetic:
+                rev["synthetic"] = True
             _atomic(os.path.join(self._dir(target, "revisions"), rev["revision_id"] + ".json"),
                     json.dumps(rev, ensure_ascii=False))
             _atomic(os.path.join(self._dir(target), "HEAD"), rev["revision_id"])

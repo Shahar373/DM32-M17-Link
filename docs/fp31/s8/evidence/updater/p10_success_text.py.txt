@@ -1,0 +1,14 @@
+"""what success says when nothing identified the radio; and get_info:false in a manifest changed after the approval"""
+from common import *
+w = W(); w.registry.import_kit(w.radio.kit_folder(str(w.tmp/"kit2"), stock=True), "B", codec_valid=w.tool.codec_slot_valid)
+c = ctl(w); dev = w.record["device_id"]; d = c.status()["device"]
+c.start("restore_stock", dev, None, d["stock_confirm"]); s = finish(c); j = s["job"]
+print(j["kind"], j["state"], {k: j["facts"][k] for k in ("boot", "identity", "boot_evidence")}, "| success_he:", j["success_he"], "| GET_INFO asked:", w.asked)
+w = W(); dev = w.record["device_id"]
+w.engine.post_check = lambda p: (_ for _ in ()).throw(UpdateError("post_check_no_answer", "silent", "unknown"))
+p = w.data/"artifacts"/w.sha2/"manifest.json"; m = json.loads(p.read_text()); m["get_info"] = False; p.write_text(json.dumps(m))
+print("authorized:", w.store.authorized(w.sha2, dev)); j = w.run(); print("silent radio, manifest edited after approval:", j.state, j.facts)
+w = W(); man, app = sim.artifact(w.v2, 2); man["capabilities"] = [1, 2]; print("same image, corrected manifest: add ->", w.store.add(man, app)[:8], "stored capabilities:", w.store.load(w.sha2)[0]["capabilities"])
+# capabilities claimed although the package names none
+c = ctl(w); c.engine.post_check = lambda p: dict(w.answer(p), capabilities=0); c.start("update", w.record["device_id"], w.sha2, w.sha2[-8:]); s = finish(c); j = s["job"]
+print("GET_INFO capabilities=0, package names none:", j["state"], "|", [l["text_he"] for l in j["lines"] if l["key"] == "identity"])

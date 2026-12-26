@@ -1,0 +1,4 @@
+SDK SerialTransport: close #1: raised [Errno 5] Input/output error; port really open: True; lock held: True; guard says unclosed: True
+SDK SerialTransport: close #2: no error; port really open: True; lock held: False; guard says unclosed: False
+gateway ExclusiveSerialTransport: close #1: raised [Errno 5] Input/output error; port really open: True; lock held: False; guard says unclosed: True
+gateway ExclusiveSerialTransport: close #2: no error; port really open: True; lock held: False; guard says unclosed: False

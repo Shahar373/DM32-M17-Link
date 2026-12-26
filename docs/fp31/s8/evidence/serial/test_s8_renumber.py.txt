@@ -1,0 +1,22 @@
+import os, sys, rig
+sys.path.insert(0, str(rig.ROOT / "updater"))
+def test_replug_with_a_new_number_during_a_kept_lease(gateway, cable, dirs, tmp_path, monkeypatch):
+    link = "/dev/m17s8-by-id"
+    if os.path.lexists(link): os.remove(link)
+    os.symlink(cable.port, link); other = rig.Cable()
+    try:
+        gateway.conf.write_text(gateway.conf.read_text().replace(f'port = "{cable.port}"', f'port = "{link}"'))
+        gateway.start().connected()
+        from m17link_updater.lease import GatewayLease, GatewayClient
+        a = gateway.access(); monkeypatch.setenv("M17LINK_RUN_DIR", str(dirs[0]))
+        def lease(): return GatewayLease(GatewayClient(a["FP31_GATEWAY"], a["FP31_TOKEN"]), str(tmp_path), (str(dirs[1]),))
+        l = lease().acquire(link, "firmware update"); print("\nfirst job: held", gateway.lease("held")["key"])
+        print("write failed, cable kept ->", l.release(resume=False)); gateway.lease("returned")
+        os.remove(link); os.symlink(other.port, link)                       # unplugged and plugged in: the next number
+        for n in ("recovery job", "after restarting the gateway too"):
+            try: lease().acquire(link, "firmware recover"); print(n, "-> held")
+            except Exception as e: print(n, "->", e)
+            if n == "recovery job": gateway.kill(); gateway.start()
+        s = gateway.lease(); print("gateway says:", {k: s[k] for k in ("state", "key", "port", "generation")})
+    finally:
+        os.remove(link); other.close()

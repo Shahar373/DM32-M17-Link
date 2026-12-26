@@ -1,0 +1,16 @@
+"""the Windows window is closed while the radio is being written"""
+from common import *
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer
+from m17link_updater.qtui import UpdatePanel
+app = QApplication([]); w = W(); c = ctl(w, restart_wait_s=3); p = UpdatePanel(c); p.show(); seen = {}
+def hook(op, n):
+    if op == WRITE and n == 2 and not seen:
+        seen["at"] = c.current_job.state; time.sleep(1.0)           # a slow sector: the user closes now
+w.radio.on_request = hook
+c.start("update", w.record["device_id"], w.sha2, w.sha2[-8:])
+def tick():
+    if seen: print("close() during", seen["at"], "accepted without a question:", p.close()); t.stop()
+t = QTimer(); t.timeout.connect(tick); t.start(50)
+app.exec(); print("the event loop ended; job is still", c.current_job.state, "busy", c.busy())
+c.wait(60); print("result with no window to answer in:", c.current_job.state, c.current_job.error["code"])

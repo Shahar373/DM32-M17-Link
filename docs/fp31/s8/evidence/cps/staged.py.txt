@@ -1,0 +1,28 @@
+from h import *
+so=lib("gate",True)
+import test_staged_recovery as Q
+EE=T.EE
+def mk():
+    r=G.Radio(so,staged=True); r.ch3=G.changed(r); r.start=Q.save(r); return r
+r=mk()
+# 1 transient read error at the restart after one block was copied; staged data is intact
+st=Q.committed(r,applied=1)
+for a,b in st: r.poke(a,b)
+print("at power loss applied:",G.is_new(r,r.ch3))
+r.so.c_bad(Q.STAGE+Q.SLOT*3,64,1); r.so.c_boot(0); r.so.c_bad(0,0,1)
+print("one failed READ of staged slot at start:",G.is_new(r,r.ch3),"record:",r.flash(Q.STAGE,4).hex(),"staged slots intact:",all(r.flash(Q.STAGE+Q.SLOT*(k+1),4096)==n for k,(_,_,n) in enumerate(r.ch3)))
+r.so.c_boot(0); print("next start, flash healthy:",G.is_new(r,r.ch3),"gate last:",r.gate().last)
+# 2 transient read error of record itself
+r=mk(); st=Q.committed(r,applied=1)
+for a,b in st: r.poke(a,b)
+r.so.c_bad(Q.STAGE,4,1); r.so.c_boot(0); print("read failure of record:",G.is_new(r,r.ch3)); r.so.c_bad(0,0,1); r.so.c_boot(0); print("  next start:",G.is_new(r,r.ch3))
+# 3 direct mode power cut + gate memory
+r=G.Radio(so); r.ch3=G.changed(r); assert r.allow()
+bl=G.new(r.ch3); r.cmd(bytes([G.BEGIN,0]))
+for q in G.steps(*bl[0]): r.cmd(q)
+print("direct: after 1 of 3 blocks",G.is_new(r,r.ch3)); r.so.c_boot(0); so.c_gate_reset() if hasattr(so,'c_gate_reset') else 0
+r.wait(11000); print("after restart",G.is_new(r,r.ch3))
+print("---- record state")
+r=mk(); st=Q.committed(r,applied=1)
+for a,b in st: r.poke(a,b)
+r.so.c_bad(Q.STAGE,4,1); r.so.c_boot(0); print("record after failed read:",r.flash(Q.STAGE,16).hex())

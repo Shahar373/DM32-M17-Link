@@ -103,6 +103,8 @@ def test_a_received_call_is_kept_bit_exact_and_nothing_is_written_during_it(rig,
         assert row(c)["rx"] == {"state": "simulated", "why": ""}
         r, f = gw.backend.live_radio, units(60)
         r.drop_units = {7, 8}
+        # a late answer to a start-up request counts as the radio talking on its own; only writes from here on are the call's
+        before = gw.backend.watch.counters["writes_while_radio_sending"]
         r.hear(f, src="4X1ABC", dst="@ALL")
         wait_until(lambda: gw.backend.hdvoice.receiving, what="the call", timeout=5)
         assert gw.backend.line_decision().may_write is False
@@ -116,7 +118,7 @@ def test_a_received_call_is_kept_bit_exact_and_nothing_is_written_during_it(rig,
             got = h.read()
         assert got[:7 * 22] == f[:7 * 22] and got[9 * 22:] == f[9 * 22:] and got[7 * 22:9 * 22] == bytes(44)
         assert c.get(f"/api/v1/voice/{v['id']}/audio?format=wav").status_code == 200
-        assert r.stats["writes_while_handing_over"] == 0 and gw.backend.watch.counters["writes_while_radio_sending"] == 0
+        assert r.stats["writes_while_handing_over"] == 0 and gw.backend.watch.counters["writes_while_radio_sending"] - before == 0
         # the radio still holds the session, and the next call is heard as well
         r.drop_units = set()
         r.hear(units(30, 2))
@@ -247,6 +249,21 @@ def test_no_other_codec_takes_its_place(rig, codec, monkeypatch):
         assert gw.backend.live_radio.stats["begins"] == 0
 
 
+class SteadyClock:
+    """The simulated radio's time, in small steps: a runner that stops the process for longer than the radio's buffer holds
+    does not move the radio ahead of the gateway, which would make it fill in silence."""
+    STEP = .02
+
+    def __init__(self):
+        self.real = self.now = time.monotonic()
+
+    def __call__(self):
+        real = time.monotonic()
+        self.now += min(real - self.real, self.STEP)
+        self.real = real
+        return self.now
+
+
 def test_a_recorded_message_goes_out_as_hd_live(rig, codec):
     import numpy as np
 
@@ -255,6 +272,7 @@ def test_a_recorded_message_goes_out_as_hd_live(rig, codec):
     with TestClient(app) as c:
         ready(gw, c)
         gw.backend.live_radio.echo = False
+        gw.backend.live_radio.clock = SteadyClock()
         sim(c, "hd_mode", "hd_data")
         wait_until(lambda: gw.backend.hdvoice.state_problem() == "radio_mode", what="the radio's new mode", timeout=15)
         r = c.post("/api/v1/voice", data={"station": "4X1ABC"}, files={"audio": ("a.wav", wav_bytes(np.arange(16000, dtype=np.int16)))})
@@ -330,3 +348,33 @@ def test_the_configuration(make_cfg):
                      (dm, {"enabled": True, "outbound": "imbe_4400"}), ({"backend": "simulator"}, {"enabled": True})):
         with pytest.raises(ValueError, match="hdlive"):
             make_cfg("b", radio=radio, hdlive=h)
+
+
+def test_units_the_radio_filled_with_silence_are_on_the_voice_item(rig, codec):
+    """S4-10: some of the data never reaches the simulated radio, which fills their places. Sent, but not whole, and said so."""
+    import numpy as np
+    from m17link_hd import liveif
+
+    from m17link_vgw.audio import wav_bytes
+    gw, app = rig("filled", hdlive={"outbound": "imbe_4400"})
+    with TestClient(app) as c:
+        ready(gw, c)
+        radio = gw.backend.live_radio
+        radio.echo, radio.clock = False, SteadyClock()
+        take, lost = radio.message, []
+
+        def lossy(op, body):
+            if op == liveif.DATA and len(lost) < 1 and int.from_bytes(body[2:4], "big") >= 10:
+                lost.append((len(body) - 4) // liveif.UNIT)
+                return
+            take(op, body)
+        radio.message = lossy
+        r = c.post("/api/v1/voice", data={"station": "4X1ABC"}, files={"audio": ("a.wav", wav_bytes(np.arange(16000, dtype=np.int16)))})
+        i = r.json()["id"]
+
+        def now():
+            return next(v for v in voices(c, "out") if v["id"] == i)
+        wait_until(lambda: now()["state"] not in ("QUEUED", "TRANSMITTING"), what="the end", timeout=30)
+        v = now()
+        assert lost and v["state"] == "TRANSMITTED", v
+        assert v["evidence"]["filled_units"] == lost[0], (v["evidence"], lost)

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1 shared interface contracts
 
-**Revision `fp31-contracts 3`**, 2026-12-24. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
+**Revision `fp31-contracts 5`**, 2026-12-25. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
 [`tests/fp31`](../../tests/fp31/test_contracts.py).
 
 Implemented so far: C3 on the gateway side. Each contract says what **exists** (with its path) and what FP3.1 **adds**.
@@ -115,14 +115,22 @@ session after 30 s. `vgw` shows `role` and `role_source` (`mgmt.py`).
 
 | Field | Values |
 |---|---|
-| `requested` | `auto` \| `handheld` \| `gateway` \| `terminal` |
+| `requested` | `auto` \| `handheld` \| `gateway` \| `terminal` \| `unknown` (revision 5: the radio has no role record, or did not answer) |
 | `effective` | `handheld` \| `gateway` \| `terminal` \| `unknown` |
-| `source` | `radio_key` \| `manual_setting` \| `auto` \| `default` |
+| `source` | `radio_key` \| `manual_setting` \| `auto` \| `default` \| `unknown` (revision 5) |
 | `evidence` | list: `host_session`, `host_role_declared`, `callsign_match`, `host_heartbeat_age_s` |
 
 - `auto` may select `gateway` only with **all of**: a live session from a host that declared the gateway role, a callsign match,
   and the radio's own setting allowing auto. **A connected cable is never enough.**
+  The radio's own automatic role asks for more: HOST_ATTACH with an unused nonce, the program's three required promises, and a sign of life in the last 12 s.
 - A manual choice beats auto. A choice made on the radio's keys beats every host setting.
+- **Standalone is temporary (revision 5, decision S3-6).** "Standalone" on the radio (`requested` = `handheld`, by hand) holds until the radio restarts; then the
+  choice is `auto` again. The radio says so: **"עצמאי עד להפעלה מחדש"**, or **"עצמאי זמני"** where the room is short. A UI that shows this choice uses the same words.
+  - It is kept in RAM only. No settings write is added for it: chosen from Automatic it writes nothing. Leaving a **stored** Gateway writes the record once, as
+    before, because otherwise the restart would bring Gateway back.
+  - After the restart, `auto` starts without a session, an attach or a permission. It becomes `gateway` only with all the evidence above, from a session that is
+    live **after** the restart. A restart never permits a transmission, and nothing that waited before it is sent.
+  - `gateway` chosen by hand is kept over a restart, as before. It gives no permission either.
 - Losing the evidence returns to `handheld` and drops host TX permission. Changing role ends the permission and what waits (host contract revision 3).
 - Automatic role on the radio itself is new firmware (S3, bit 21). Until then `auto` exists only on the host side and shows `effective` as the radio reports it.
 
@@ -144,10 +152,13 @@ TX_DISARM (port 0), TX_ABORT, V_ABORT. UIs show the stop **state**, never "stopp
 ```
 IDLE ─host job─▶ HOST_PENDING ─checks+permission─▶ HOST_TX
 HOST_TX ─PTT seen, or TX ends with PTT/unknown reason─▶ LOCAL_PTT      (job: interrupted, never resumed)
-IDLE/HOST_PENDING ─PTT─▶ LOCAL_PTT                                     (waiting burst refused, reason 7)
+IDLE/HOST_PENDING ─PTT─▶ LOCAL_PTT                                     (waiting HD burst refused, reason 7; a waiting M17 packet also ends, with the general reason)
 LOCAL_PTT ─release─▶ REVALIDATE ─session live, TX_DISARM→GET_INFO, status fresh, channel clear─▶ IDLE
 any ─cable lost, silence, restart, sequence break─▶ UNKNOWN            (permission gone; job: delivery_unknown)
 ```
+
+An **attached** program needs more on the way back: after the press it stays refused (13) until a new HOST_ATTACH with an unused nonce, and then the operator's yes again.
+TX_DISARM → GET_INFO is enough only for a program that never attached.
 
 - From REVALIDATE only **new** jobs start. An interrupted or uncertain job is never restarted by the program; the user may
   send it again as a new action.
@@ -155,8 +166,9 @@ any ─cable lost, silence, restart, sequence break─▶ UNKNOWN            (pe
   firmware owns it. Until S3 defines otherwise, `host` only means the gateway does not pause its queue.
 - `dedicated_modem` (no operator at radio B) is a **stored gateway setting**, shown permanently while on.
 - **Limit (not verified on hardware):** while a computer transmits, the DM32 does **not see** its operator's PTT; a held PTT
-  corrupts the data and the call ends about 0.7 s later ([R18](../fp3/RISKS.md), simulation). Simultaneous traffic can latch the
-  line (R17). So "immediate" local priority during host TX is **not available** on this cable as far as the repository shows.
+  corrupts the data and a call ends for lack of it, 0.9 to 1.1 s later in simulation (more with a longer look-ahead; a packet or burst goes on to its
+  end). The held key may then need a release and a new press. Simultaneous traffic can latch the line (R17). So "immediate" local priority during host TX is
+  **not available** on this cable, and nobody promises it. Every part and what needs hardware: [PTT_TIMING.md](PTT_TIMING.md).
 
 ## C7. Update progress, verification and rollback — `fp31.update` v1
 
@@ -233,6 +245,12 @@ As `cps.py` v2 has them today: zones and scan lists hold **channel names**; a ch
 refused or removes the references explicitly and shows them; `scan_list.priority` is one of its channels or `null`. Radio limits
 (counts, name bytes, Hebrew bytes) come from a per-device limits table that S2 extracts from the firmware with S3; no limit is guessed.
 
+**Revision 4: what is reserved for C8 and C9, and not in use.** Debug link `0x1C` refusal reason 11 = "not authorized on the radio"; `0x1C` INFO from
+offset 26 = discovery record with its own marker, version and length; in it the name encoding (0 ASCII, 1 ISO 8859-8). Not the KISS refusal list, where
+11 is "stream queue full". Reading (`0x1C` operations 0, 1, 2) exists in the installed firmware by its source; every program of ours refuses to
+write. Its results are the formats `m17link.radio_config` 1 (S3) and `m17link.codeplug_backup` 1 (S2); neither holds a secret, so neither can restore one.
+Names that were **read** from a radio may repeat; references to them are record numbers. All rules: [CPS_ARCHITECTURE](CPS_ARCHITECTURE.md).
+
 ## C10. Link mode — `fp31.linkmode` v1
 
 One enum for every UI and API (today there is none):
@@ -263,6 +281,37 @@ and is not used for a decision. Example: [linkq.json](examples/linkq.json).
 `ACKNOWLEDGED`, `FAILED`, `EXPIRED`, `CANCELLED`, `DELIVERY_UNKNOWN`, `RECEIVED`. `TRANSMITTED` is not delivery;
 only `ACKNOWLEDGED` is. `DELIVERY_UNKNOWN` is never resent automatically. The Phase 10 gateway's different names are not used
 in FP3.1 work.
+
+**Who sends the receipt of a received standard M17 message (revision 5, decision S3-3).** There is one owner at a time, decided in the radio:
+
+| Situation | Owner |
+|---|---|
+| A program that declares the gateway role, heard in the last 12 s, and not put aside by the operator's PTT | the computer |
+| The operator's own PTT took the priority, until the program attaches again | **the radio** |
+| No such program, silence, restart, another program | the radio |
+
+After the operator's PTT the radio may send its own receipt only when **all** of this is true:
+
+1. the message is valid and addressed to this radio;
+2. the radio owns the receipts at the moment the receipt goes out, not only when the message came;
+3. the computer sends none for the same message: its transmissions are refused with reason 13 until it attaches again, and the gateway does not queue
+   the refused receipt for later;
+4. the operator's PTT is released;
+5. TX inhibit, receive-only channel, busy channel, battery, temperature and every other check pass, as for any transmission;
+6. the receipt still helps: it starts at most 18 s after the latest copy of the message, the longest that a sender waits. A late one is dropped, never kept for a later call;
+7. nothing of the computer's interrupted or older transmissions goes out with it or after it.
+
+When the computer becomes the owner again, a radio receipt that has not started is withdrawn; one on the air is finished. In a doubt **no** receipt is sent:
+the sender asks again, and a missing receipt is `DELIVERY_UNKNOWN`, never a wrong `ACKNOWLEDGED`. The receipt is the radio's own; it gives the computer no
+permission. A repeated copy of a message may be answered again, by whoever owns the receipts then.
+
+The hold after the operator's PTT exists for an **attached** program only. A program that declared the role and never attached (FP3's gateway, and today's) is not refused after a
+PTT and goes on answering, as in FP3: owner and permission still agree, and one side answers.
+
+**Automatic and today's gateway.** The gateway (`vgw`) declares its role but does not send HOST_ATTACH, so a radio in Automatic stays "עצמאי" with it; "שער" by hand works
+as before. The two rules do not meet yet: the attach needs a declared role and drops the permission, and the gateway declares its role only while it has the
+permission, so that receipts never go silent. A direction, **approved in principle and not implemented** (D-1): the radio owns the receipts whenever the program has no
+valid permission to transmit. It waits for Session 8 and will be a revision of its own: [D1_DIRECTION](D1_DIRECTION.md).
 
 ## C13. GPS validity, age and privacy
 
@@ -312,3 +361,6 @@ A new TOML section is refused by older programs: state it in the upgrade notes.
 |---|---|---|
 | 1 | 2026-12-24 | first |
 | 2 | 2026-12-24 | C3: wire form of the lease, `extra_lock_dirs`, fail-closed rules for a requester. C7: `facts`, final states, `check` job, `update.gateway`. C15: form of the confirmation. All additions |
+| 3 | 2026-12-24 | C7: `firmware_installed` and `gateway_next`, five status lines. Additions; the managed minimum stays `contracts.fp31 >= 2` |
+| 4 | 2026-12-25 | C8, C9: reservations for the CPS and the round-trip rule for equal names. Nothing on the wire is in use; no program has to report 4 |
+| 5 | 2026-12-25 | C5: Standalone is temporary (S3-6). C12: one owner of the receipts after the operator's PTT (S3-3). C6: the time until a call ends, corrected. No field, code or value changes; no program has to report 5 |

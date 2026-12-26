@@ -38,11 +38,16 @@ import logging
 import time
 import uuid
 
+from ..telegram import he as tg_he
 from ..radio.txgate import PHYSICAL_AUTONOMY_AUTHORIZED, GateDecision
 
 log = logging.getLogger("m17link_vgw.autonomy")
 
 UP_STATES = ("connected", "rx", "tx")
+
+
+# how every heartbeat to the admins begins; the endurance harness counts them by it
+HEARTBEAT_PREFIX = "סשן אוטונומי: נותרו"
 
 
 class AutonomyError(Exception):
@@ -151,20 +156,23 @@ class AutonomyManager:
         self.gw.log("warning", "autonomy",
                     f"autonomous session started by {by} ({source}) for {hours:g} h"
                     + (" [SIMULATION]" if not self.gw.backend.physical else ""))
-        self._notify(f"Autonomous session started by {by} for {hours:g} h"
-                     + (" [SIMULATION]" if not self.gw.backend.physical else "") + ". STOP: /inhibit or /autonomy stop")
+        self._notify(f"הסשן האוטונומי התחיל, על ידי {tg_he.ltr(by)}, ל-{hours:g} שעות"
+                     + (" [סימולציה]" if not self.gw.backend.physical else "")
+                     + f". עצירה: {tg_he.ltr('/inhibit')} או {tg_he.ltr('/autonomy stop')}")
         self._publish("started")
         self.gw.messages.kick()
         return self.status()
 
-    def stop(self, reason: str, by: str = "", detail: str = "") -> dict | None:
-        """End the session (if any). Always leaves TX disarmed. Safe to call more than once."""
+    def stop(self, reason: str, by: str = "", detail: str = "", *, disarm: bool = True) -> dict | None:
+        """End the session (if any). Always leaves TX disarmed. Safe to call more than once.
+        ``disarm=False``: the caller has just disarmed the gate with its own reason, which the radio's stop status keeps."""
         s = self.session
         self.session = None
-        try:
-            self.gate.disarm("autonomy_ended" if s else "disarmed")      # arming and session both: back to not transmitting
-        except Exception:  # noqa: BLE001
-            log.exception("disarm")
+        if disarm:
+            try:
+                self.gate.disarm("autonomy_ended" if s else "disarmed")  # arming and session both: back to not transmitting
+            except Exception:  # noqa: BLE001
+                log.exception("disarm")
         if s is None:
             return None
         held = self._hold_queue()
@@ -181,7 +189,9 @@ class AutonomyManager:
                + f". {s['tx']} transmissions, {s['airtime_s']:.0f} s on air. TX is disarmed"
                + (f"; {held} queued item(s) held for an operator" if held else "") + ".")
         self.gw.log("warning", "autonomy", txt, {"reason": reason, "session": s["id"]})
-        self._notify(txt)
+        self._notify(f"הסשן האוטונומי הסתיים: {tg_he.ENDED.get(reason) or tg_he.why(reason)}. {s['tx']} שידורים, "
+                     f"{s['airtime_s']:.0f} שניות באוויר. השידור לא דרוך"
+                     + (f"; {held} פריטים בתור מוחזקים לאישור" if held else "") + ".")
         self._publish("ended", reason=reason, detail=detail, by=by, held=held)
         return {"reason": reason, "held": held}
 
@@ -209,7 +219,7 @@ class AutonomyManager:
         if n:
             self.gw.log("warning", "autonomy", "the gateway restarted during an autonomous session: the session is "
                                                "ended and TX is disarmed")
-            self._notify("Gateway restarted during an autonomous session: session ended, TX disarmed.")
+            self._notify("השער הופעל מחדש בזמן סשן אוטונומי: הסשן הסתיים והשידור לא דרוך.")
         return n
 
     def start_loop(self) -> None:
@@ -310,7 +320,9 @@ class AutonomyManager:
                + (f"; CPU {m['temp_c']:.0f} °C" if m.get("temp_c") is not None else "")
                + (" [SIMULATION]" if not self.gw.backend.physical else ""))
         self.counters["heartbeats"] += 1
-        self._notify(txt)
+        self._notify(f"{HEARTBEAT_PREFIX} {left / 3600:.1f} שעות; {s['tx']} שידורים, {s['airtime_s']:.0f} שניות באוויר, "
+                     f"{s['tx_failed']} כשלים; בתור {self.gw.messages.queue_depth()} טקסט, {self.gw.voice.queue_depth()} קול; "
+                     f"רדיו {tg_he.radio_state(self.gw.backend.state)}" + (" [סימולציה]" if not self.gw.backend.physical else ""))
         self._publish("heartbeat", text=txt)
 
     # ---- traffic limits and the TX hooks -------------------------------------------------------------------------

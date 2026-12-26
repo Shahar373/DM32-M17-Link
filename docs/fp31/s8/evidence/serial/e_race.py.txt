@@ -1,0 +1,25 @@
+"""Natural race, unmodified code: A re-opens (take_port) while B (hold_port/DeviceLock) takes the same lock.
+Owner flags in shared memory; A holds its port longer than B needs, so an overlap means two processes each believe they own it."""
+import multiprocessing as mp, os, sys, time
+D = "/tmp/race"; os.makedirs(D, exist_ok=True); os.environ["M17LINK_RUN_DIR"] = D
+from m17link import portlock as L; L.GATEWAY_LOCK_DIRS = ()
+from m17link.devlock import DeviceBusy, DeviceLock, key_for
+PORT = "/dev/ttyRACE0"; SEC = float(sys.argv[1])
+def a(f, n, end):
+    while time.time() < end:
+        try: t = L.take_port(PORT)
+        except L.LockUnavailable: continue
+        # t == [] : "this process holds it already" though it does not
+        n[0] += 1
+        if not t: n[1] += 1; n[2] += f[1]
+        L.give_port(t)
+def b(f, n, end):
+    lk = DeviceLock(D, key_for(PORT), "m17link-updater")
+    while time.time() < end:
+        try: lk.acquire()
+        except DeviceBusy: continue
+        f[1] = 1; n[3] += 1; time.sleep(0.0002); f[1] = 0; lk.release()
+if __name__ == "__main__":
+    f, n = mp.Array("i", 2, lock=False), mp.Array("i", 4, lock=False); end = time.time() + SEC
+    ps = [mp.Process(target=x, args=(f, n, end)) for x in (a, b)]; [p.start() for p in ps]; [p.join() for p in ps]
+    print(f"A opened {n[0]} times; B held the lock {n[3]} times; A was told 'yours already' while B held it: {n[1]} times")

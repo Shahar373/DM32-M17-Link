@@ -1,0 +1,16 @@
+before {'QUEUED': 5}
+live transport, connection refused: {'UNCERTAIN': 5} [('UNCERTAIN', 1, 'network error (ConnectionRefusedError)'), ('UNCERTAIN', 1, 'network error (ConnectionRefusedError)')]
+after recovery delivered to server: 0 {'UNCERTAIN': 5}
+.DNS failure -> network error (gaierror) maybe_sent= True
+.mock offline: {'SENT': 2}
+.flush raised JSONDecodeError
+flush raised JSONDecodeError
+flush raised JSONDecodeError
+captive portal: {'SENDING': 3} alerts: []
+.queued: [('text', 'QUEUED'), ('location', 'QUEUED'), ('text', 'QUEUED')]
+SENT after revocation: [('sendMessage', None, '\u20664X1ABC\u2069: מיקום עדכני, המיקום בן 0 שניות'), ('sendLocation', 31.9, None), ('sendMessage', None, '📻 4X1ABC (4X1ABC) [SIM]:\nprivate text')]
+.requeue -> True
+EXPIRED
+..internet_ok True state degraded outbox after 15 s {'UNCERTAIN': 12} alerts ['Telegram degraded', '12 Telegram send(s) uncertain']
+.
+8 passed, 1 warning in 17.52s

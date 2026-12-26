@@ -1,0 +1,9 @@
+"""BACKED_UP with a damaged file of the same name"""
+from common import *
+w = W(); dev = w.record["device_id"]
+other = sim.fixture_app(w.radio.st, seed=77, size=50000); pm = w.radio.images["progmem"]
+w.radio.images["progmem"] = pm[:layout.APP_BASE] + layout.pad_app(other) + pm[layout.CODEC_SLOT:]
+sha = layout.sha256(layout.pad_app(other)); p = w.data/"images"/dev/(sha + ".app-region.bin"); p.parent.mkdir(parents=True)
+p.write_bytes(b"\0" * 100)                    # e.g. left by a bad disk after an earlier backup
+j = w.run(); print("update:", j.state, "BACKED_UP announced:", "BACKED_UP" in w.states(), "| file holds", p.stat().st_size, "bytes")
+j = w.engine.create("recover", dev, "COM4", "before"); w.engine.run(j); print("back to what was before:", j.state, j.error["code"], j.error["detail"])

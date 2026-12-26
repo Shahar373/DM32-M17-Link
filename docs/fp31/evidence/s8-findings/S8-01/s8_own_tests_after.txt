@@ -1,0 +1,53 @@
+F.................................................................       [100%]
+=================================== FAILURES ===================================
+_ test_after_a_break_in_the_radio_did_not_see_the_permission_is_still_there[False] _
+
+pair = <function pair.<locals>.make at 0x7f912c50d6c0>
+units = [b'\xd8\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xd8\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', b'\xd8\x00\x00\x00\x00\x...\xfez_\xec\xd0ON\x92\xff \xda\xfe\x1d\xc0\x19l', b'N\xee\x94\x03\x17)\xfef/\xe9\x98J\xcb\xebx@\x1e\xfe{\xc0%\xf6', ...]
+seen = False
+
+    @pytest.mark.parametrize("seen", [False, True])
+    def test_after_a_break_in_the_radio_did_not_see_the_permission_is_still_there(pair, units, seen):
+        a, x, y = pair(R.LIVE, R.IMBE)
+        p = R.LivePort(a, x, arm=False)
+        assert attach(p, 1)[0] == "ok"
+        p.arm()
+        p.h.begin(b"\xff" * 6)
+        t = a.t
+        while a.t - t < 1.8:
+            while len(p.h.units) < 3 + (a.t - t) / .04:
+                p.h.unit(units[len(p.h.units) % len(units)])
+            a.run(two.STEP)
+        assert x.on == 3
+        write, p.write = p.write, lambda b: None                # the key is down
+        if seen:                                                # a contact of its own, for comparison
+            x.ptt(1)
+        a.run(2.5)
+        assert seen or not x.on
+        if seen:
+            x.ptt(0)
+            a.run(1)
+        p.write = write                                         # released, without a new press
+        a.run(.3)
+        n = x.get("tx_calls")
+        st = p.status()
+        print(f"\n  press seen={seen}: role={now(x)[0]} armed={st['armed']}")
+        p.ask(kiss.OP_GET_STATUS)
+        R.m17_packet(p, b"the computer again")
+        a.run(4)
+        more = x.get("tx_calls") - n
+        print(f"  the computer's next request: transmissions={more} refusal={p.status()['last_refusal_code']}")
+>       assert (now(x)[0], bool(st["armed"]), more) == ((0, False, 0) if seen else (1, True, 1))
+E       assert (0, False, 0) == (1, True, 1)
+E         
+E         At index 0 diff: 0 != 1
+E         Use -v to get more diff
+
+docs/fp31/s8/evidence/test_break_in.py:51: AssertionError
+----------------------------- Captured stdout call -----------------------------
+
+  press seen=False: role=0 armed=False
+  the computer's next request: transmissions=0 refusal=13
+=========================== short test summary info ============================
+FAILED docs/fp31/s8/evidence/test_break_in.py::test_after_a_break_in_the_radio_did_not_see_the_permission_is_still_there[False]
+1 failed, 65 passed in 3.99s

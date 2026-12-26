@@ -100,13 +100,46 @@ jobs:
           python -m m17link_vgw check-config --config gateway/vgw/m17link_vgw/config/demo.toml > /dev/null
       - name: Phase 10 gateway suite still passes (the vehicle gateway reuses its DM32 adapter)
         run: python -m pytest -q tests/gateway
-      - name: "FP3.1: one program at a time on the radio's port (real processes, a pseudo-terminal as the cable); a skip is a failure"
+
+  fp31-ownership:
+    # a job of its own, beside `backend`: together they had grown to the 30 minutes a job may take
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: System packages (ffmpeg with libopus for voice messages)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Native core library and Codec 2 (pinned, LGPL, loaded at run time)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DM17LINK_TESTS=OFF && cmake --build build --target m17link_core -j
+          tools/scripts/build_codec2.sh
+      - name: Python packages
+        run: |
+          pip install -e host/sdk/python
+          pip install -r gateway/vgw/requirements.txt -r sdr/requirements.txt scipy pytest pytest-asyncio httpx
+          pip install --no-deps -e gateway -e station_map -e gateway/vgw
+      - name: The pinned flasher for the updater scenarios (it only drives its own simulated radio)
+        run: |
+          rev=$(python -c 'import json;print(json.load(open("updater/m17link_updater/tool_pin.json"))["commit"])')
+          git init -q "$RUNNER_TEMP/rf"
+          git -C "$RUNNER_TEMP/rf" fetch -q --depth 1 https://github.com/RadioFoundry/RadioFoundry "$rev"
+          git -C "$RUNNER_TEMP/rf" checkout -q FETCH_HEAD
+          echo "M17LINK_RF_TOOL=$RUNNER_TEMP/rf" >> "$GITHUB_ENV"
+      - name: "FP3.1: the 17 updater scenarios, and one program at a time on the radio's port (real processes, a pseudo-terminal as the cable); a skip is a failure"
         env:
-          FP31_EXPECT: lease,phase10,diagnostics
+          FP31_EXPECT: lease,phase10,diagnostics,cps,studio,updater
         run: |
           set -o pipefail
           pip install -q pyserial
           python -m pytest -q -rs -p no:cacheprovider tests/fp31_integration | tee ownership.txt
+          PYTHONPATH=updater python -m pytest -q -rs -p no:cacheprovider gateway/tests/integration/test_fp31_s4_contention.py | tee -a ownership.txt
           if grep -q "skipped" ownership.txt; then echo "::error::an ownership test was skipped"; exit 1; fi
 
   sdr-modem:

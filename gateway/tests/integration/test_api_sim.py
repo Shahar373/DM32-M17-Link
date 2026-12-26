@@ -9,7 +9,7 @@ back -> flushed; voice reception; unknown action / station; /sim refused on a no
 """
 from __future__ import annotations
 
-from vgw_fakes import wait_until
+from vgw_fakes import wait_sent, wait_until
 
 
 def sim(c, **body):
@@ -73,12 +73,10 @@ def test_radio_link_down_and_back(client):
     assert not [a for a in client.get("/api/v1/status").json()["alerts"] if a["code"] == "radio"]
     assert client.gw.backend.counters["reconnects"] >= 1
     # the waiting message goes out once the radio is back, on its first attempt
-    wait_until(lambda: client.get(f"/api/v1/messages/{m['id']}").json()["state"] == "TRANSMITTED",
-               what="waiting message sent after reconnect")
+    wait_sent(client, m["id"], what="waiting message sent after reconnect")
     assert client.get(f"/api/v1/messages/{m['id']}").json()["attempts"] == 1
     m2 = client.post("/api/v1/messages", json={"station": "4X1ABC", "text": "after"}).json()
-    wait_until(lambda: client.get(f"/api/v1/messages/{m2['id']}").json()["state"] == "TRANSMITTED",
-               what="sent after reconnect")
+    wait_sent(client, m2["id"], what="sent after reconnect")
 
 
 def test_internet_down_outbox_waits_then_flushes(client):

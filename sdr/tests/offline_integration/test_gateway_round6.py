@@ -106,7 +106,7 @@ def test_firmware_retry_and_duplicate_receipts_through_the_wrapper_and_the_real_
             frames = spy(gw)
             for i, f in enumerate(ft):
                 await gw._dispatch(f)
-                await until(lambda: sum(x.kind == "ack" for x in frames) == i + 1)
+                await until(lambda: gw.reliable.responder.counters["sent"] == i + 1)
             await asyncio.sleep(0.2)
             return [x.payload[0] for x in frames if x.kind == "ack"]
         finally:
@@ -133,7 +133,7 @@ def test_host_owned_radio_retries_are_seen_as_repeats_and_the_gateway_is_the_onl
             frames = spy(gw)
             for i, f in enumerate(ft):
                 await gw._dispatch(f)
-                await until(lambda: sum(x.kind == "ack" for x in frames) == i + 1)
+                await until(lambda: gw.reliable.responder.counters["sent"] == i + 1)
             await asyncio.sleep(0.2)
             return [x.payload[0] for x in frames if x.kind == "ack"]
         finally:

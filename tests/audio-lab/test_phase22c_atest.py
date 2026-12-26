@@ -209,7 +209,8 @@ def test_overlay_defaults_off_and_no_profile_turns_it_on():
     # m17link-preview case, and every profile's --vars but m17link-preview's is free of it
     bp = (ROOT / "firmware" / "scripts" / "build_profiles.sh").read_text()
     hits = [ln for ln in bp.splitlines() if "AUDIO_TEST" in ln and not ln.lstrip().startswith("#")]
-    assert len(hits) == 1 and "M17LINK_PREVIEW_RC1" in hits[0], hits
+    # FP3.1: m17link-dedicated is m17link-engineering with the Audio Test turned off again: the one other line, and it only removes
+    assert len(hits) == 2 and "M17LINK_PREVIEW_RC1" in hits[0] and "s/CONFIG_M17LINK_AUDIO_TEST=3/CONFIG_M17LINK_AUDIO_TEST=0/" in hits[1], hits
     names = set(re.findall(r"^\t([a-z0-9][a-z0-9-]*)\)", bp, re.M))
     assert "m17link-preview" in names and len(names) > 10
     for name in sorted(names):
@@ -218,7 +219,7 @@ def test_overlay_defaults_off_and_no_profile_turns_it_on():
         # m17link-preview-next is the RC1 Preview plus post-RC1 fixes (tests/preview checks it adds only those)
         # m17link-preview-rc21 is m17link-preview-reliable-roles plus RC2.1 (tests/preview checks it adds only that)
         assert ("CONFIG_M17LINK_AUDIO_TEST=3" in v) == (name in ("m17link-preview", "m17link-preview-next", "m17link-preview-reliable", "m17link-preview-reliable-dataonly", "m17link-preview-reliable-roles", "m17link-preview-rc21", "m17link-rc23-telemetry", "m17link-rc23-field", "m17link-rc23-c2",
-                                                  "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", "m17link-fp3-hd-lab-ref", "m17link-fp3-hd-lab", "m17link-fp3-full")), name
+                                                  "m17link-rc23-c4", "m17link-preview-rc2-fp2", "m17link-preview-rc2-fp21", "m17link-fp3-base", "m17link-fp3-hd-lab-ref", "m17link-fp3-hd-lab", "m17link-fp3-full", "m17link-engineering")), name
     files = set(re.findall(r"^diff --git a/(\S+)", ov, re.M))
     # the overlay touches only what the Audio Test needs: no profile, no codec or limiter default, no upstream pin
     assert not {f for f in files if "miclimit" in f or "c2fx" in f or f.startswith("config/profiles")}

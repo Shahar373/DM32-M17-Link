@@ -12,6 +12,9 @@ airtime and voice limits hold traffic without dropping it; heartbeat; persisted 
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import asyncio
 import json
 
@@ -19,7 +22,7 @@ import pytest
 from vgw_fakes import FakeRadio, text_rx_frame, wait_for
 
 from m17link_vgw.config import AutonomyCfg, Config, load
-from m17link_vgw.core.autonomy import AutonomyError
+from m17link_vgw.core.autonomy import HEARTBEAT_PREFIX, AutonomyError
 from m17link_vgw.core.gateway import Gateway
 from m17link_vgw.radio import txgate
 from m17link_vgw.radio.base import Identity, TxFrame, TxResult
@@ -273,6 +276,45 @@ async def test_radio_stop_sms_inhibits_only_from_listed_callsigns(make_cfg):
         await gw.stop()
 
 
+async def test_a_slow_shutdown_is_not_recorded_as_a_disarm(make_cfg, monkeypatch):
+    """The watcher ticks while the service is still stopping: the session is already closed as gateway_stopping."""
+    cfg = auto_cfg(make_cfg, "slow", autonomy={"check_interval_s": 0.01})
+    gw, _ = make_gw(cfg)
+    await gw.start()
+    start(gw)
+    sid, closed, told = gw.autonomy.session["id"], [], gw.gate.on_close
+    gw.gate.on_close = lambda why: (closed.append((why, gw.autonomy.session is not None)), told(why))
+    real_check, real_stop, ticks = gw.autonomy.check, gw.lease.stop, []
+    monkeypatch.setattr(gw.autonomy, "check", lambda: (ticks.append(1), real_check())[1])
+
+    async def slow_stop():
+        n = len(ticks)
+        while len(ticks) < n + 2:                        # until the watcher has looked, however long that takes
+            await asyncio.sleep(0)
+        await real_stop()
+    monkeypatch.setattr(gw.lease, "stop", slow_stop)
+    await gw.stop()
+    assert closed[0] == ("gateway_stopping", True)       # the disarm comes first, with the session still open
+    assert "autonomy_ended" not in [why for why, _ in closed]
+    gw2, _ = make_gw(cfg)
+    row = gw2.db.one("SELECT end_reason FROM autonomy_sessions WHERE id=?", (sid,))
+    assert row["end_reason"] == "gateway_stopping"
+    gw2.db.close()
+
+
+async def test_an_operators_disarm_is_recorded_as_disarmed(make_cfg):
+    gw, _ = make_gw(auto_cfg(make_cfg, "op"))
+    await gw.start()
+    try:
+        start(gw)
+        sid = gw.autonomy.session["id"]
+        gw.disarm_tx("admin")
+        row = gw.db.one("SELECT end_reason, ended_by FROM autonomy_sessions WHERE id=?", (sid,))
+        assert (row["end_reason"], row["ended_by"]) == ("disarmed", "admin")
+    finally:
+        await gw.stop()
+
+
 async def test_restart_ends_an_open_session_and_never_resumes(make_cfg):
     cfg = auto_cfg(make_cfg, "rs")
     gw, _ = make_gw(cfg)
@@ -353,10 +395,38 @@ async def test_heartbeat_reaches_the_admins(make_cfg):
         gw.autonomy.check()
         assert gw.autonomy.counters["heartbeats"] == 1
         texts = [r["text"] for r in gw.db.all("SELECT body AS text FROM tg_outbox WHERE chat_id=?", (ADMIN,))]
-        assert any("Autonomous session started" in t for t in texts)
-        assert any("h left" in t and "SIMULATION" in t for t in texts)
+        assert any("הסשן האוטונומי התחיל" in t for t in texts)
+        beats = [t for t in texts if HEARTBEAT_PREFIX in t]           # the text the endurance harness counts
+        assert len(beats) == 1 and "[סימולציה]" in beats[0]
+        assert not any(HEARTBEAT_PREFIX in t for t in ("הסשן האוטונומי התחיל", "סשן אוטונומי פעיל [סימולציה]: נותרו 1.0 שעות"))
     finally:
         await gw.stop()
+
+
+def test_the_endurance_run_counts_only_real_heartbeats():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("run_vehicle12h", Path(__file__).parents[1] / "endurance" / "run_vehicle12h.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(Path(spec.origin).parent))
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.path.pop(0)
+    sessions = [{"id": "long", "started_at": 100.0, "ended_at": 400.0}, {"id": "short", "started_at": 500.0, "ended_at": 530.0}]
+    row = lambda chat, text, at: {"chat_id": chat, "body": f"🛰 {text}", "created_at": at}
+    others = [row(1, "השער הופעל מחדש בזמן סשן אוטונומי: הסשן הסתיים והשידור לא דרוך.", 200.0),
+              row(1, "Gateway restarted during an autonomous session: session ended, TX disarmed.", 200.0),
+              row(1, "הסשן האוטונומי התחיל", 100.0)]
+    beat = f"{HEARTBEAT_PREFIX} 1.0 שעות"
+    judge = lambda rows: mod.judge_heartbeats(rows, sessions, [1, 2], 60.0)
+    none = judge(others)
+    assert none["ok"] is False and none["heartbeats"] == 0 and len(none["missing"]) == 2
+    one_chat = judge(others + [row(1, beat, 161.0)])
+    assert one_chat["ok"] is False and one_chat["missing"] == ["session long chat 2"]
+    good = [row(1, beat, 161.0), row(2, beat, 161.0)]
+    assert judge(others + good)["ok"] is True and judge(others + good)["heartbeats"] == 2
+    assert judge(good + [row(1, beat, 450.0)])["ok"] is False                       # outside every session
+    assert mod.judge_heartbeats(others, sessions[1:], [1, 2], 60.0)["ok"] is None   # nothing lived long enough
 
 
 async def test_telegram_two_step_start_and_inhibit_for_any_user(make_cfg):
@@ -375,7 +445,7 @@ async def test_telegram_two_step_start_and_inhibit_for_any_user(make_cfg):
         await flush_all(gw)
         assert gw.autonomy.session is None
         terms = replies(gw, ADMIN)[-1]
-        assert "terms" in terms and "/autonomy confirm" in terms
+        assert "תנאי הסשן" in terms and "/autonomy confirm" in terms
         code = terms.split("/autonomy confirm ")[1].split()[0]
         api.user_says(ADMIN, f"/autonomy confirm {code} GW1XXX")       # wrong callsign: consumed, refused
         await pump(gw)
@@ -394,7 +464,7 @@ async def test_telegram_two_step_start_and_inhibit_for_any_user(make_cfg):
         await flush_all(gw)
         assert gw.gate.inhibited is True and gw.autonomy.session is None
         assert _ended(gw)["end_reason"] == "inhibited"
-        assert any("ACTIVE" in r for r in replies(gw, USER))
+        assert any("סשן אוטונומי פעיל" in r for r in replies(gw, USER))
         api.user_says(ADMIN, "/uninhibit")
         await pump(gw)
         assert gw.gate.inhibited is False and gw.gate.autonomous is False   # cleared, still disarmed

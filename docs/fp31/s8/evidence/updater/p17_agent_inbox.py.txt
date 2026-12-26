@@ -1,0 +1,9 @@
+"""the real agent process, standalone, one inbox package whose manifest lacks 'name'"""
+from common import *
+import subprocess, zipfile
+w = W(); (w.tmp/"in").mkdir(); man, app = sim.artifact(sim.fixture_app(w.radio.st, seed=12, size=900), 9); del man["name"]
+with zipfile.ZipFile(w.tmp/"in"/"p.zip", "w") as f: f.writestr("manifest.json", json.dumps(man)); f.writestr("app.bin", app)
+env = dict(os.environ, PYTHONPATH=C+"/updater:"+C+"/host/sdk/python", M17LINK_RUN_DIR=str(w.tmp/"run"))
+for i in (1, 2):
+    r = subprocess.run([sys.executable, "-m", "m17link_updater", "--data", str(w.data), "--tool", RF, "agent", "--spool", str(w.tmp/"spool"), "--standalone", "--inbox", str(w.tmp/"in")], env=env, capture_output=True, text=True, timeout=30)
+    print("start", i, "-> exit", r.returncode, r.stderr.strip().splitlines()[-3:])

@@ -3,9 +3,10 @@
 name: fp31-s1-updater
 on:
   push:
-    branches: [feature/fp31-quick-updater]
+    branches: ["**", "!validation/**"]
+    paths: ["updater/**", "tests/fp31_updater/**", "gateway/vgw/**", "host/sdk/python/**", "gateway/deployment/updater/**", ".github/workflows/fp31-s1-*"]
   pull_request:
-    paths: ["updater/**", "tests/fp31_updater/**", "gateway/**/update*/**", "gateway/**/routers/update.py", ".github/workflows/fp31-s1-*"]
+    paths: ["updater/**", "tests/fp31_updater/**", "gateway/vgw/**", "host/sdk/python/**", "gateway/deployment/updater/**", ".github/workflows/fp31-s1-*"]
 permissions:
   contents: read
 jobs:
@@ -26,18 +27,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: python -m pip install pytest pyserial fastapi httpx uvicorn PySide6 ./host/sdk/python -e gateway/vgw
       - run: cmake -S . -B build && cmake --build build --target m17link_core
-      - run: python -m pytest -q -rs tests/fp31_updater
-      - name: Again over Session 4's current head (its branch is not merged here; laid over a temporary copy)
+      - name: S1's suite (one skip is expected, the test of an old gateway)
         run: |
-          rev=39d0f8549ab7f8f0834e662649f5e5b4b59d098b
-          git fetch -q --depth 1 origin "$rev"
-          git worktree add -q --detach "$RUNNER_TEMP/s4" "$rev"
-          tar --exclude=__pycache__ -cf - updater tests/fp31_updater tests/fp31_integration docs/fp31/examples \
-            docs/fp31/UPDATE_ARCHITECTURE.md gateway/vgw/m17link_vgw/update \
-            gateway/vgw/m17link_vgw/api/routers/update.py | tar -xf - -C "$RUNNER_TEMP/s4"
-          python -m pip install -e "$RUNNER_TEMP/s4/gateway/vgw"
-          cd "$RUNNER_TEMP/s4"
-          PYTHONPATH="$PWD/host/sdk/python" M17LINK_LIB="$(find "$GITHUB_WORKSPACE/build" -name libm17link.so | head -1)" \
-            python -m pytest -q -rs tests/fp31_updater/test_s4_integration.py tests/fp31_integration/test_updater_scenarios.py | tee out.txt
-          # the one expected skip is the "today's gateway is refused" test; anything else skipped fails the step
-          grep -q " passed" out.txt && ! grep "^SKIPPED" out.txt | grep -qv "S4 reports contracts 2 now"
+          set -o pipefail
+          python -m pytest -q -rs tests/fp31_updater | tee out.txt
+          ! grep "^SKIPPED" out.txt | grep -v "S4 reports contracts 2 now"

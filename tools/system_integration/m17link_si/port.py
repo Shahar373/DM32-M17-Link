@@ -10,6 +10,7 @@ import asyncio
 import ctypes as C
 import hashlib
 import random
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -34,15 +35,17 @@ def load(reliable: bool, gw_meta: bool = True, role: bool = False, tree=None):
         return _libs[key]
     tag = hashlib.sha1(str(key).encode()).hexdigest()[:8]
     out = pathlib.Path(tempfile.gettempdir()) / f"fwport_{tag}.so"
+    part = out.with_name(f"{out.name}.{os.getpid()}")      # built aside, then moved in one step: test processes run side by side
     defs = [f"-DM17L_RELIABLE={int(reliable)}", f"-DM17L_GW_META={int(gw_meta)}", f"-DM17L_ROLE={int(role)}"]
     extra = [str(t / "firmware/host_interface/m17link_role.c")] if role else []
     cmd = ["gcc", "-shared", "-fPIC", "-O1", "-std=gnu11", *defs, "-I", str(t / "firmware/host_interface"),
            "-I", str(t / "host/kiss/include"), "-I", str(t / "firmware/apps"), str(HERE / "fwport.c"),
            str(t / "firmware/host_interface/m17link_port.c"), str(t / "firmware/host_interface/m17_tnc.c"),
-           str(t / "host/kiss/src/kiss.c"), *extra, "-o", str(out)]
+           str(t / "host/kiss/src/kiss.c"), *extra, "-o", str(part)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError("fwport build failed:\n" + r.stderr[-1500:])
+    os.replace(part, out)
     lib = C.CDLL(str(out))
     lib.fp_new.restype = C.c_void_p
     lib.fp_new.argtypes = [C.c_uint64, C.c_uint8, C.c_uint32, C.c_int, C.c_int]

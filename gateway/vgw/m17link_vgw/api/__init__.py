@@ -791,7 +791,10 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.post("/api/v1/telegram/outbox/{oid}/retry")
     async def tg_retry(oid: str, _=Depends(admin)):
-        return {"requeued": gw.telegram.requeue(oid) if gw.telegram else False}
+        done = gw.telegram.requeue(oid) if gw.telegram else False
+        if not done and gw.telegram and gw.telegram.expired(oid):
+            raise HTTPException(409, {"error": "expired", "detail": "it has expired and would not be sent"})
+        return {"requeued": done}
 
     @app.post("/api/v1/telegram/outbox/{oid}/dismiss")
     async def tg_dismiss(oid: str, _=Depends(admin)):

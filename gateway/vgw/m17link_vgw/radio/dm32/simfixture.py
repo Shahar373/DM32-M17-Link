@@ -11,7 +11,8 @@ from m17link import kiss as K
 
 
 def install(radio, *, reliable: bool = True, gateway_meta: bool = True, role_echo: bool = True, gw_ext: int = 1,
-            device_status: bool = False, device_role: int = 1, identity: bool = False) -> None:
+            device_status: bool = False, device_role: int = 1, identity: bool = False,
+            role_policy: int | None = None) -> None:
     """``reliable=False, gateway_meta=False`` is an older firmware (bits absent); ``role_echo=False`` is a radio that has the bits
     but never echoes the role (a broken build): the Gateway must not claim ownership then."""
     radio.host_role = 0
@@ -62,6 +63,8 @@ def install(radio, *, reliable: bool = True, gateway_meta: bool = True, role_ech
             c |= K.CAP_RELIABLE
         if device_status:
             c |= 1 << 13
+        if role_policy is not None:
+            c |= K.CAP_ROLE_AUTO
         return c
 
     def control(req, now):  # noqa: ANN001
@@ -75,6 +78,10 @@ def install(radio, *, reliable: bool = True, gateway_meta: bool = True, role_ech
             info.channel_can, info.own_src = radio.cfg.can, radio.own_addr
             info.gw_ext_version, info.host_role = gw_ext, radio.host_role
             return radio._reply(req, info.pack())
+        if req.opcode == K.OP_ROLE_GET and role_policy is not None:      # the role record only; no attach is simulated
+            effective = {1: 0, 2: 1, 3: 2}.get(role_policy, 0)
+            source = 0 if role_policy == 0 else 1
+            return radio._reply(req, bytes([1, role_policy, effective, source, 1, 0, 0, 0, 0, 0, 0xFF, 0xFF]) + bytes(8))
         if req.opcode == 0x0A and device_status:
             return device(req)
         return base_ctl(req, now)

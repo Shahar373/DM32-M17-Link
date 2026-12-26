@@ -1,0 +1,8 @@
+dcs channels in editor: {'Repeater': {'dcs_tx': 'D023N', 'dcs_rx': 'D023I'}}
+preview local_only: {'alias': 0, 'note': 0, 'power_level': 7, 'link_mode': 0, 'profiles': 0, 'scan_lists': 0} token False issues [('unwritable_setting', {'field': 'dcs_tx', 'object': 'channel', 'name': 'Repeater'}), ('unwritable_setting', {'field': 'dcs_rx', 'object': 'channel', 'name': 'Repeater'}), ('unwritable_setting', {'field': 'native_power', 'object': 'channel', 'name': 'Simplex'}), ('unwritable_setting', {'field': 'device_name', 'object': 'channel', 'name': 'Simplex~7'})]
+Local FM mode FM
+Traceback (most recent call last):
+  File "C/s8/svc.py", line 36, in <module>
+    print("forged==real",forged==A.approval_token(doc,"mallory",info.device_id,dig))
+                                 ^^^^^^^^^^^^^^^^
+AttributeError: module 'm17link.domain.adapters' has no attribute 'approval_token'

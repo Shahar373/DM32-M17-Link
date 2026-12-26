@@ -71,6 +71,10 @@ static bool mm_built(uint8_t e)
 	if (e == MM_CHATS || e == MM_LINKQ || e == MM_ROLE || e == MM_ATEST || e == MM_DIAG)
 		return false;
 #endif
+#if CONFIG_M17LINK_NAV4
+	if (e == MM_STATIONS)
+		return false;	// FP3.1: on the Communication menu
+#endif
 	switch (e) {
 	case MM_MODE: return CONFIG_M17LINK_C2_1600 && CONFIG_M17LINK_KISS;
 	case MM_LINKQ: return CONFIG_M17LINK_LINKQ;
@@ -160,11 +164,15 @@ static void mm_item(uint16_t i, ui_item_t *it)
 #endif
 #if CONFIG_M17LINK_ROLE
 	case MM_ROLE: {	// Experimental: the role in force now, Handheld after every power-up (overlay 1680)
-		m17l_gwstat_t g;
 		str_copy(it->label, sizeof it->label, TR(M17R_TITLE_ROLE, "Device role"));
+#if CONFIG_M17LINK_NAV4
+		m17r_role_value(it);
+#else
+		m17l_gwstat_t g;
 		if (m17r_svc_status(&g))
 			sb_str(&b, g.role == M17L_DEVROLE_GATEWAY ? TR(M17R_ROLE_GATEWAY, "Gateway") :
 				   g.role == M17L_DEVROLE_PC ? TR(M17R_ROLE_PC, "PC / Terminal") : TR(M17R_ROLE_HANDHELD, "Handheld"));
+#endif
 		break;
 	}
 #endif
@@ -197,6 +205,25 @@ static void mm_item(uint16_t i, ui_item_t *it)
 	default: break;
 	}
 }
+
+#if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS
+#if CONFIG_M17LINK_NAV4
+void m17p_inhibit_toggle(void);			// also Settings > TX inhibit (m17link_rc21.c)
+#else
+static
+#endif
+void m17p_inhibit_toggle(void)
+{
+	// On by any key; off only from the radio's own (the radio core refuses a host's too, m17link_tx_guard.c)
+	bool on = !m17link_inhibit_set();
+	if (!m17link_inhibit(on))
+		ui_toast(TR(M17L_TOAST_REMOTE_KEYS, "Use the radio's own keys"));
+	else
+		ui_toast(on ? TR(M17L_TOAST_INHIBIT_ON, "TX inhibit on: no new transmission starts") :
+			TR(M17L_TOAST_INHIBIT_OFF, "TX inhibit off"));
+	ui_dirty();
+}
+#endif
 
 static void mm_select(uint16_t i, bool hold)
 {
@@ -242,17 +269,7 @@ static void mm_select(uint16_t i, bool hold)
 	case MM_ROLE: m17r_open_role(); return;
 #endif
 #if CONFIG_M17LINK_RC23_TX && CONFIG_M17LINK_KISS
-	case MM_INHIBIT: {
-		// On by any key; off only from the radio's own (the radio core refuses a host's too, m17link_tx_guard.c)
-		bool on = !m17link_inhibit_set();
-		if (!m17link_inhibit(on))
-			ui_toast(TR(M17L_TOAST_REMOTE_KEYS, "Use the radio's own keys"));
-		else
-			ui_toast(on ? TR(M17L_TOAST_INHIBIT_ON, "TX inhibit on: no new transmission starts") :
-				TR(M17L_TOAST_INHIBIT_OFF, "TX inhibit off"));
-		ui_dirty();
-		return;
-	}
+	case MM_INHIBIT: m17p_inhibit_toggle(); return;
 #endif
 #if CONFIG_M17LINK_HD_DATA
 	case MM_HD: m17hs_open(); return;

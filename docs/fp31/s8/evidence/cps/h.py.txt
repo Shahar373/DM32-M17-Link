@@ -1,0 +1,12 @@
+import sys,os,pathlib,random,struct,ctypes,json,zlib
+R=pathlib.Path(os.environ["S8_ROOT"])   # a private copy of the repository, with the prepared tree as fwtree (see ../README.md)
+os.environ["M17LINK_FW_TREE"]=str(R/"fwtree")
+sys.path[:0]=[str(R/"tests/fp31_firmware"),str(R/"host/sdk/python"),str(R/"tools/fp3")]
+import test_cps as T, test_write_gate as G
+from m17link.domain import codeplug_native as N, codeplug_snapshot as S, codeplug_import as I
+from m17link.domain.codeplug_wire import BLOCKS,BLOCK
+T.ROOT=R/"s8/root"
+def lib(name="plus",gate=False):
+    p=R/f"s8/{name}.so"
+    if gate: return T.build(p,*(f"-D{f}" for f in G.FLAGS),extra=("radio/m17link_tx_guard","debuglink/debuglink_cpkv"))
+    return T.build(p)

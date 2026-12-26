@@ -1,0 +1,12 @@
+from common import *
+w = W(); c = ctl(w, restart_wait_s=0.2); dev = w.record["device_id"]
+c.start("update", dev, w.sha2, w.sha2[-8:]); s = finish(c, None); print(s["job"]["state"], s["job"]["state_he"])
+c.engine.restart_wait_s = 20
+c.start("check", dev)
+while c.current_job.state != "WAIT_RESTART": time.sleep(.02)
+print("can_cancel shown:", c.status()["job"]["can_cancel"]); c.cancel(c.current_job.id); s = finish(c, None); j = s["job"]
+print(j["state"], "|", j["state_he"], "|", j["recovery_he"], "|", j["error_he"], "| flash:", j["facts"]["flash"], [(l["key"], l["state"]) for l in j["lines"]])
+# identity unknown title
+c.engine.post_check = lambda p: dict(w.answer(p), callsign=None)
+c.start("check", dev); s = finish(c); j = s["job"]
+print(j["facts"]["boot"], j["facts"]["identity"], "->", j["state_he"], "|", j["error_he"])

@@ -1,0 +1,20 @@
+"""half-written radio, then a recover that stops before writing: what does the operator read?"""
+from common import *
+w = W(); c = ctl(w); dev = w.record["device_id"]
+def show(tag, s):
+    j = s["job"]; print(f"\n== {tag}\n state={j['state']} err={j['error_code']} kind={j['kind']} needs_recovery={s['needs_recovery']} flash={j['facts']['flash']}")
+    print(" state_he   :", j["state_he"]); print(" recovery_he:", j["recovery_he"]); print(" needs_he   :", s["needs_recovery_he"])
+    print(" lines      :", [(l["key"], l["text_he"]) for l in j["lines"]])
+w.radio.fault = (WRITE, 2, "power")
+c.start("update", dev, w.sha2, w.sha2[-8:]); show("update interrupted while writing", finish(c))
+half = w.app_region(); print(" radio half written:", half not in (layout.pad_app(w.v1), layout.pad_app(w.v2)))
+w.radio.fault = (CRC, 1, "silent")
+c.start("recover", dev, w.sha2, w.sha2[-8:]); show("recover, cable lost before writing", finish(c))
+print(" radio still half written:", w.app_region() == half)
+w.radio.fault = None
+orig = w.engine
+c.engine.emit_cb = lambda t, d: d["state"] == "WAIT_POWER" and c.engine.jobs[d["job_id"]].cancel_flag.set()
+c.start("recover", dev, w.sha2, w.sha2[-8:]); show("recover, cancelled while waiting for power", finish(c))
+c.engine.emit_cb = None
+c.start("check", dev); show("check (web API) on a half-written radio", finish(c))
+c.start("update", dev, w.sha2, w.sha2[-8:]); show("routine update refused", finish(c))

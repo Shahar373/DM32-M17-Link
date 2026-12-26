@@ -1,0 +1,530 @@
+{
+ "cases": {
+  "new_zones": {
+   "args": {},
+   "decoded": {
+    "callsign": "SHAHAR-1",
+    "channels": [
+     {
+      "bandwidth_khz": 25,
+      "mode": "fm",
+      "name": "Local FM",
+      "name_raw": "4c6f63616c20464d",
+      "number": 1,
+      "power_level": 2,
+      "power_name": "2.5W",
+      "power_stored": 6,
+      "record": "4c6f63616c20464dffffffffffffffff00005514000055140006000400000000850885080000000000000000010000000000000200000000",
+      "rx_hz": 145500000,
+      "rx_only": false,
+      "rx_tone": "88.5",
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 145500000,
+      "tx_tone": "88.5"
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "mode": "fm",
+      "name": "Repeater",
+      "name_raw": "5265706561746572",
+      "number": 2,
+      "power_level": 3,
+      "power_name": "5W",
+      "power_stored": 8,
+      "record": "5265706561746572ffffffffffffffff0000884300001243000800040000000023c0238000000000005a0000010000000000000000000000",
+      "rx_hz": 438800000,
+      "rx_only": false,
+      "rx_tone": "D023I",
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 431200000,
+      "tx_tone": "D023N"
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "color_code": 1,
+      "contact": 1,
+      "mode": "dmr",
+      "name": "DMR TG 425",
+      "name_raw": "444d5220544720343235",
+      "number": 3,
+      "power_level": 0,
+      "power_name": "500mW",
+      "power_stored": 1,
+      "record": "444d5220544720343235ffffffffffff00008543000009430101000400000000ffffffff0000000000000001010001000040000000000000",
+      "rx_hz": 438500000,
+      "rx_list": 1,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "timeslot": 2,
+      "tot_s": 60,
+      "tx_hz": 430900000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "mode": "fm",
+      "name": "Airband",
+      "name_raw": "41697262616e64",
+      "number": 4,
+      "power_level": null,
+      "power_name": null,
+      "power_stored": 0,
+      "record": "41697262616e64ffffffffffffffffff00001512000015120000000400000000ffffffff0000000000000000010000000000000400000000",
+      "rx_hz": 121500000,
+      "rx_only": true,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 121500000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 25,
+      "mode": "fm",
+      "name": "Radio 88",
+      "name_raw": "526164696f203838",
+      "number": 5,
+      "power_level": null,
+      "power_name": null,
+      "power_stored": 0,
+      "record": "526164696f203838ffffffffffffffff00008008000080080000000400000000ffffffff0000000000000000010000000000000600000000",
+      "rx_hz": 88000000,
+      "rx_only": true,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 88000000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "mode": "fm",
+      "name": "Simplex",
+      "name_raw": "53696d706c6578",
+      "number": 6,
+      "power_level": 4,
+      "power_name": "8W",
+      "power_stored": 255,
+      "record": "53696d706c6578ffffffffffffffffff005034430050344300ff000400000000ffffffff0000000000000000010000000000000000000000",
+      "rx_hz": 433450000,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 433450000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "mode": "fm",
+      "name": "Simplex",
+      "name_raw": "53696d706c6578",
+      "number": 7,
+      "power_level": 1,
+      "power_name": "1W",
+      "power_stored": 3,
+      "record": "53696d706c6578ffffffffffffffffff00255214002552140003000400000000ffffffff0000000000000000010000000000000000000000",
+      "rx_hz": 145225000,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 145225000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "can": 3,
+      "can_squelch": true,
+      "destination": "N0CALL",
+      "kind": 6,
+      "mode": "m17",
+      "name": "M17 Home",
+      "name_raw": "4d313720486f6d65",
+      "number": 129,
+      "power_level": 4,
+      "power_name": "8W",
+      "power_stored": 10,
+      "record": "4d313720486f6d65ffffffffffffffff0075344300753443010a000400000000ffffffff0000000000000000010000000000000400000000",
+      "rx_hz": 433475000,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tag": "06000f6c030300004b13d106",
+      "tot_s": 60,
+      "tx_hz": 433475000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "can": 0,
+      "can_squelch": true,
+      "destination": "ALL",
+      "kind": 6,
+      "mode": "m17",
+      "name": "M17 All",
+      "name_raw": "4d313720416c6c",
+      "number": 130,
+      "power_level": 1,
+      "power_name": "1W",
+      "power_stored": 3,
+      "record": "4d313720416c6cffffffffffffffffff00003543000035430103000400000000ffffffff0000000000000000010000000000000400000000",
+      "rx_hz": 433500000,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tag": "06006b1c0300000000000000",
+      "tot_s": 60,
+      "tx_hz": 433500000,
+      "tx_tone": null
+     }
+    ],
+    "contacts": [
+     {
+      "id": 425,
+      "index": 1,
+      "name": "Israel",
+      "name_raw": "49737261656c",
+      "type": "group"
+     },
+     {
+      "id": 1234567,
+      "index": 2,
+      "name": "Demo Friend",
+      "name_raw": "44656d6f20467269656e64",
+      "type": "private"
+     },
+     {
+      "address": "N0CALL",
+      "index": 3,
+      "kind": 6,
+      "name": "Hub",
+      "name_raw": "487562",
+      "type": "m17"
+     }
+    ],
+    "digest": "b7d346c3a6760cb64a0bec14aa5302ba50efd3b2b73208f0cbc793ae2b0c3aa6",
+    "dmr_id": 4250001,
+    "format": "m17link.radio_config",
+    "radio_name": "SHAHAR-1",
+    "records": {
+     "bad": 0,
+     "good": 12
+    },
+    "rx_lists": [
+     {
+      "contacts": [
+       1
+      ],
+      "index": 1,
+      "name": "DMR list"
+     }
+    ],
+    "settings_area": {
+     "bytes": 66,
+     "max": 4080,
+     "secrets": 1,
+     "state": "valid"
+    },
+    "shown_by_radio": true,
+    "source": "stored bytes; host-decoded",
+    "version": 1,
+    "zone_channels_max": 80,
+    "zones": [
+     {
+      "channels": [
+       129,
+       130,
+       1,
+       2
+      ],
+      "missing": [],
+      "name": "Home",
+      "name_raw": "486f6d65",
+      "slot": 0
+     },
+     {
+      "channels": [
+       4,
+       5,
+       6,
+       7
+      ],
+      "missing": [],
+      "name": "Listen",
+      "name_raw": "4c697374656e",
+      "slot": 1
+     }
+    ]
+   }
+  },
+  "old_zones": {
+   "args": {
+    "legacy_zones": true,
+    "variant": "b"
+   },
+   "decoded": {
+    "callsign": "SHAHAR-1",
+    "channels": [
+     {
+      "bandwidth_khz": 25,
+      "mode": "fm",
+      "name": "Local FM",
+      "name_raw": "4c6f63616c20464d",
+      "number": 1,
+      "power_level": 2,
+      "power_name": "2.5W",
+      "power_stored": 6,
+      "record": "4c6f63616c20464dffffffffffffffff00005514000055140006000400000000850885080000000000000000010000000000000200000000",
+      "rx_hz": 145500000,
+      "rx_only": false,
+      "rx_tone": "88.5",
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 145500000,
+      "tx_tone": "88.5"
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "mode": "fm",
+      "name": "Repeater",
+      "name_raw": "5265706561746572",
+      "number": 2,
+      "power_level": 3,
+      "power_name": "5W",
+      "power_stored": 8,
+      "record": "5265706561746572ffffffffffffffff0025884300001243000800040000000023c0238000000000005a0000010000000000000000000000",
+      "rx_hz": 438825000,
+      "rx_only": false,
+      "rx_tone": "D023I",
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 431200000,
+      "tx_tone": "D023N"
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "color_code": 1,
+      "contact": 1,
+      "mode": "dmr",
+      "name": "DMR TG 425",
+      "name_raw": "444d5220544720343235",
+      "number": 3,
+      "power_level": 0,
+      "power_name": "500mW",
+      "power_stored": 1,
+      "record": "444d5220544720343235ffffffffffff00008543000009430101000400000000ffffffff0000000000000001010001000040000000000000",
+      "rx_hz": 438500000,
+      "rx_list": 1,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "timeslot": 2,
+      "tot_s": 60,
+      "tx_hz": 430900000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "mode": "fm",
+      "name": "Airband",
+      "name_raw": "41697262616e64",
+      "number": 4,
+      "power_level": null,
+      "power_name": null,
+      "power_stored": 0,
+      "record": "41697262616e64ffffffffffffffffff00001512000015120000000400000000ffffffff0000000000000000010000000000000400000000",
+      "rx_hz": 121500000,
+      "rx_only": true,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 121500000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 25,
+      "mode": "fm",
+      "name": "Radio 88",
+      "name_raw": "526164696f203838",
+      "number": 5,
+      "power_level": null,
+      "power_name": null,
+      "power_stored": 0,
+      "record": "526164696f203838ffffffffffffffff00008008000080080000000400000000ffffffff0000000000000000010000000000000600000000",
+      "rx_hz": 88000000,
+      "rx_only": true,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 88000000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "mode": "fm",
+      "name": "Simplex",
+      "name_raw": "53696d706c6578",
+      "number": 6,
+      "power_level": 4,
+      "power_name": "8W",
+      "power_stored": 255,
+      "record": "53696d706c6578ffffffffffffffffff005034430050344300ff000400000000ffffffff0000000000000000010000000000000000000000",
+      "rx_hz": 433450000,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 433450000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "mode": "fm",
+      "name": "Simplex",
+      "name_raw": "53696d706c6578",
+      "number": 7,
+      "power_level": 1,
+      "power_name": "1W",
+      "power_stored": 3,
+      "record": "53696d706c6578ffffffffffffffffff00255214002552140003000400000000ffffffff0000000000000000010000000000000000000000",
+      "rx_hz": 145225000,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tot_s": 60,
+      "tx_hz": 145225000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "can": 3,
+      "can_squelch": true,
+      "destination": "N0CALL",
+      "kind": 6,
+      "mode": "m17",
+      "name": "M17 Home",
+      "name_raw": "4d313720486f6d65",
+      "number": 129,
+      "power_level": 4,
+      "power_name": "8W",
+      "power_stored": 10,
+      "record": "4d313720486f6d65ffffffffffffffff0075344300753443010a000400000000ffffffff0000000000000000010000000000000400000000",
+      "rx_hz": 433475000,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tag": "06000f6c030300004b13d106",
+      "tot_s": 60,
+      "tx_hz": 433475000,
+      "tx_tone": null
+     },
+     {
+      "bandwidth_khz": 12.5,
+      "can": 0,
+      "can_squelch": true,
+      "destination": "ALL",
+      "kind": 6,
+      "mode": "m17",
+      "name": "M17 All",
+      "name_raw": "4d313720416c6c",
+      "number": 130,
+      "power_level": 1,
+      "power_name": "1W",
+      "power_stored": 3,
+      "record": "4d313720416c6cffffffffffffffffff00003543000035430103000400000000ffffffff0000000000000000010000000000000400000000",
+      "rx_hz": 433500000,
+      "rx_only": false,
+      "rx_tone": null,
+      "scan_skip": false,
+      "tag": "06006b1c0300000000000000",
+      "tot_s": 60,
+      "tx_hz": 433500000,
+      "tx_tone": null
+     }
+    ],
+    "contacts": [
+     {
+      "id": 425,
+      "index": 1,
+      "name": "Israel",
+      "name_raw": "49737261656c",
+      "type": "group"
+     },
+     {
+      "id": 1234567,
+      "index": 2,
+      "name": "Demo Friend",
+      "name_raw": "44656d6f20467269656e64",
+      "type": "private"
+     },
+     {
+      "address": "N0CALL",
+      "index": 3,
+      "kind": 6,
+      "name": "Hub",
+      "name_raw": "487562",
+      "type": "m17"
+     }
+    ],
+    "digest": "924e989f0e3028ee46b157d31e3cb8b8ef33d4a2830b0bf2a9e78f149e320919",
+    "dmr_id": 4250002,
+    "format": "m17link.radio_config",
+    "radio_name": "SHAHAR-1",
+    "records": {
+     "bad": 0,
+     "good": 12
+    },
+    "rx_lists": [
+     {
+      "contacts": [
+       1
+      ],
+      "index": 1,
+      "name": "DMR list"
+     }
+    ],
+    "settings_area": {
+     "bytes": 66,
+     "max": 4080,
+     "secrets": 1,
+     "state": "valid"
+    },
+    "shown_by_radio": true,
+    "source": "stored bytes; host-decoded",
+    "version": 1,
+    "zone_channels_max": 16,
+    "zones": [
+     {
+      "channels": [
+       129,
+       130,
+       1,
+       2
+      ],
+      "missing": [],
+      "name": "Home",
+      "name_raw": "486f6d65",
+      "slot": 0
+     },
+     {
+      "channels": [
+       4,
+       5,
+       6,
+       7
+      ],
+      "missing": [],
+      "name": "Listen",
+      "name_raw": "4c697374656e",
+      "slot": 1
+     }
+    ]
+   }
+  }
+ },
+ "reference": "tools/fp3/radio_config.py at 94806081ddeafdafeb779a8ebe1754a6bcf93a62"
+}

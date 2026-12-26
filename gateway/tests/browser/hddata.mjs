@@ -14,6 +14,7 @@ const problems = [];
 
 async function open(b, { lang = 'en', width = 1280, height = 900 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+  await ctx.addInitScript(() => { if (!localStorage.getItem('m17gw.level')) localStorage.setItem('m17gw.level', 'advanced'); });
   await ctx.addInitScript((l) => localStorage.setItem('m17gw.lang', l), lang);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => problems.push(String(e)));

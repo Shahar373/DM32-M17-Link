@@ -1,0 +1,22 @@
+import sys,json,time,tempfile,copy
+B="S8_COPY/"
+sys.path[:0]=[B+"gateway/vgw",B+"host/sdk/python",B+"sdr"]
+import m17link_vgw
+from m17link.telemetry import measure as M, reconcile as R, counterdelta as C
+from m17link_vgw.lab import LabService,LabStore
+T=1.7e9
+def att(i,t,traffic="voice",tx=None): return M.Record(event_id=f"a{i}",experiment_id="e",type="attempt",utc=T+t,observer="A",link=M.A_TO_B,source="a-log",category="HARDWARE",traffic=traffic,tx_id=tx)
+def heard(i,t): return M.Record(event_id=f"b{i}",experiment_id="e",type="voice",utc=T+t,observer="B",link=M.A_TO_B,source="b-log",category="HARDWARE",metrics=(M.metric("frames_expected",100,source="b"),M.metric("frames_received",100,source="b")))
+# calls every 30 s; the receiver heard calls 1,3,5 (exact clock). One text arrives 30 s late (queue/retry), same id
+def run(late):
+    rs=[att(i,30*i) for i in range(1,7)]+[heard(i,30*i+.2) for i in (1,3,5)]
+    rs+= [att("m",500,"message","m1"), M.Record(event_id="bm",experiment_id="e",type="message",utc=T+500+late,observer="B",link=M.A_TO_B,source="b-log",category="HARDWARE",tx_id="m1",delivery=M.Delivery("m1","RECEIVED",None))]
+    o=R.reconcile(rs); return o.get("clocks"),[(round(x.t-T),x.outcome,bool(x.observations)) for x in o["transmissions"] if x.traffic=="voice"]
+print("S6-7 prompt text:",*run(0.3)); print("S6-7 text 30 s late:",*run(30))
+# S6-9
+d=tempfile.mkdtemp(dir="."); st=LabStore(d+"/l.sqlite3",min_free_bytes=0); sv=LabService(st); st.create("e",T,{"name":"x"})
+base=heard(1,1).to_dict()
+for name,mod in {"nan utc":{"utc":float("nan")},"huge utc":{"utc":1e300},"nan metric":{"metrics":[{**base["metrics"][0],"value":float("nan")}]},"text fix":{"position":{"validity":"valid","lat":1,"lon":2,"fix_time":"yesterday"}},"deep note":{"note":"x"*100000}}.items():
+    try: r=sv.ingest("e",[{**base,"event_id":name.replace(" ","-"),**mod}]); print("S6-9",name,{k:r[k] for k in("added","invalid")})
+    except Exception as e: print("S6-9",name,"RAISES",type(e).__name__,e)
+print("views still work:",sv.summary("e")["records"])

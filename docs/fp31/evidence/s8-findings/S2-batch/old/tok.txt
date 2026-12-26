@@ -1,0 +1,4 @@
+Local FM 145500000
+1 forged, no preview asked: done
+2 same token again: {'outcome': 'not_started', 'code': 'conflict', 'backup_id': None}
+3 same token after the owner restored: done

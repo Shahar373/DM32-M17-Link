@@ -210,8 +210,8 @@ class VoiceService:
         for fn in self.inbound_hooks:
             try:
                 fn(v)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
         return v
 
     def ogg_bytes(self, vid: str) -> bytes | None:
@@ -359,8 +359,8 @@ class VoiceService:
             for fn in self.inbound_hooks:
                 try:
                     fn(v)
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                    self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
             return v
         try:
             pcm = self.codec.decode(f.voice_frames, mode)
@@ -387,8 +387,8 @@ class VoiceService:
         for fn in self.inbound_hooks:
             try:
                 fn(v)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
         return v
 
     # ---- outbound -------------------------------------------------------------------------------------------
@@ -401,6 +401,8 @@ class VoiceService:
             dst = norm_callsign(station) if station.upper() != "@ALL" else "@ALL"
         except ValueError:
             raise MessageError("bad_callsign", f"not a valid callsign: {station!r}", 422) from None
+        if not self.stations.tx_allowed(dst):
+            raise MessageError("station_blocked", f"transmission to {dst} is disabled for this station", 403)
         if len(data) > self.cfg.voice.max_upload_bytes:
             raise MessageError("too_large", "audio file too large", 413)
         if not data:
@@ -533,6 +535,9 @@ class VoiceService:
                         (QUEUED,))
         if not v:
             return
+        if not self.stations.tx_allowed(v["station_id"]):
+            self._set(v["id"], FAILED, f"station_blocked: transmission to {v['station_id']} was disabled while this waited")
+            return
         if v["codec_mode"] == IMBE_MODE:                          # never sent as something else
             why = self.hd_live()
             if why in HD_WAIT or not why and (why := self.hd_live_now()):
@@ -575,14 +580,15 @@ class VoiceService:
             self.counters["failed"] += 1
             self._set(v["id"], FAILED, f"{e.code}: {e.detail}")
             return
+        gaps = {"filled_units": res.filled} if res.filled else {}       # silence went out where the recording should have
         if res.ok:
             self.counters["sent"] += 1
             self._set(v["id"], TRANSMITTED, res.detail, {"transmitted": res.evidence,
                                                         "airtime_s": round(res.airtime_s, 2),
-                                                        "simulated": res.simulated})
+                                                        "simulated": res.simulated, **gaps})
         elif res.ambiguous:
             self._set(v["id"], DELIVERY_UNKNOWN, f"outcome unknown, part or all may have been transmitted: {res.detail}",
-                      {"delivery_unknown": "transmission"})
+                      {"delivery_unknown": "transmission", **gaps})
         else:
             self.counters["failed"] += 1
             self._set(v["id"], FAILED, res.detail)
