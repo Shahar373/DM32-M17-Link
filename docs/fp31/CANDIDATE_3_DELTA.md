@@ -70,7 +70,7 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-07](s8/FINDINGS.md#s8-07) | P3 | The workflow for composites was never green | S7 | – | open: used for the owners' corrections together; removed if it is not green then |
 | [S8-09](s8/FINDINGS.md#s8-09) | P3 | A second program can inherit the permission for longer than documented | S3 (K14: S7) | – | **closed** as a document: K14 and HOST_CONTRACT give the true times, S3 `317570d2` holds them; the firmware cannot tell the two programs apart |
 | [S8-15](s8/FINDINGS.md#s8-15) | P3 | The approval of a write can be computed by anyone and used again | S2 | yes | **closed** by S7's run of Session 8's script: S2 `c61d7a0a`, [before/after](evidence/s8-findings/S2-batch/README.md) |
-| [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | partly: S2 `79c7fc04`; S3's reference reads a damaged tag as the radio does (`c9df9943`), S2's copy follows; a note about the DTMF codes is open |
+| [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | partly: S2 `79c7fc04`; a damaged tag is read as the radio does, S3 `c9df9943` and S2 `25270b4d`. **Open:** a note about the DTMF codes |
 | [S8-24](s8/FINDINGS.md#s8-24) | P3 | Small gateway points | S4 | yes | **closed** by S7's run of Session 8's script: S4 `bce828ad`, [before/after](evidence/s8-findings/S4-batch/README.md) |
 | [S8-28](s8/FINDINGS.md#s8-28) | P3 | Exports lose the label "synthetic", and records above 50,000 | S6, S4 | – | waits for S6's user |
 | [S8-29](s8/FINDINGS.md#s8-29) | P3 | Bad map files, and two labels | S6 | – | waits for S6's user |
