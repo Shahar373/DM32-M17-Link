@@ -79,9 +79,9 @@ def test_history_linkq_and_exports(client):
     r = client.get("/api/v1/stations/N0FIELD/telemetry/export?fmt=csv")
     assert r.status_code == 200 and r.text.startswith("# m17link.telemetry.v1") and "telemetry-N0FIELD.csv" in \
         r.headers["content-disposition"]
-    g = json.loads(client.get("/api/v1/stations/N0FIELD/telemetry/export?fmt=geojson&include_positions=true").text)
+    g = json.loads(client.get("/api/v1/stations/N0FIELD/telemetry/export?fmt=geojson").text)
     assert g["schema"] == "m17link.telemetry.v1" and g["units"]
-    x = client.get("/api/v1/stations/N0FIELD/telemetry/export?fmt=gpx&include_positions=true").text
+    x = client.get("/api/v1/stations/N0FIELD/telemetry/export?fmt=gpx").text
     assert x.count("<trkpt") >= 58
     assert client.get("/api/v1/stations/N0FIELD/telemetry/export?fmt=kml").status_code == 422
 
@@ -110,7 +110,7 @@ def test_existing_location_endpoints_are_unchanged(client):
     p = client.get("/api/v1/positions").json()
     assert p["gateway"]["source"] == "configured" and any(s["station_id"] == "N0FIELD" for s in p["stations"])
     assert client.get("/api/v1/tracks/N0FIELD").json()
-    assert client.get("/api/v1/tracks/N0FIELD/export?fmt=gpx&include_positions=true").status_code == 200
+    assert client.get("/api/v1/tracks/N0FIELD/export?fmt=gpx").status_code == 200
     assert client.get("/api/v1/stations/N0FIELD").json()["position"]["lat"]
 
 

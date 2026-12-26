@@ -63,7 +63,7 @@ def test_coordinates_leave_in_a_file_only_under_the_switch_and_when_asked(make_c
         for base in (f"/api/v1/tracks/{FIELD}/export", f"/api/v1/stations/{FIELD}/telemetry/export"):
             for fmt in ("gpx", "geojson"):
                 r = c.get(f"{base}?fmt={fmt}{q}")
-                if on and asked:
+                if on:                                  # choosing the format is the asking
                     assert r.status_code == 200 and "32.085" in r.text
                 else:
                     assert (r.status_code, r.json()["error"]) == (409, "location_export_off")

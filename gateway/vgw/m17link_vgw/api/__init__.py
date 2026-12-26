@@ -635,7 +635,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.get("/api/v1/tracks/{sid}/export")
     async def track_export(sid: str, fmt: str = Query("gpx", pattern="^(gpx|geojson|csv)$"), since: float | None = None,
                            until: float | None = None, include_positions: bool = False, _=Depends(viewer)):
-        allowed = locpriv.export_allowed(gw, sid, include_positions)
+        # choosing GPX or GeoJSON is the asking: they hold nothing but coordinates (C13 rule 7)
+        allowed = locpriv.export_allowed(gw, sid, include_positions or fmt != "csv")
         if fmt != "csv" and not allowed:
             raise locpriv.refuse()
         try:
@@ -673,7 +674,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     @app.get("/api/v1/stations/{sid}/telemetry/export")
     async def telemetry_export(sid: str, fmt: str = Query("csv", pattern="^(csv|geojson|gpx)$"), include_positions: bool = False,
                                _=Depends(viewer)):
-        allowed = locpriv.export_allowed(gw, sid, include_positions)
+        # choosing GPX or GeoJSON is the asking: they hold nothing but coordinates (C13 rule 7)
+        allowed = locpriv.export_allowed(gw, sid, include_positions or fmt != "csv")
         if fmt != "csv" and not allowed:
             raise locpriv.refuse()
         body, ctype, ext = fieldtelemetry.export(gw, sid, fmt)
