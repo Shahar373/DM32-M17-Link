@@ -10,11 +10,13 @@
 **After Session 8** ([HARDWARE_READINESS](s8/HARDWARE_READINESS.md), a recommendation; each step still needs the owner):
 
 - **Order:** records, read-only inspection, fresh backups, **ST-02, and only then the first install**. ST-02 accepts the installed image alone, and `m17link-dedicated` has neither debug memory writes nor the HD self-test (S8-05).
-- **Stage 1 on a PC**, with the cable moved there and the gateway stopped. With candidate 2 no diagnostic tool runs on the Pi (S8-31), and the updater opens no port, not for `identify` either (S8-41). `st02.py` never runs beside a gateway.
+- **Stage 1 on a PC**, with the cable moved there and the gateway stopped. With candidate 2 no diagnostic tool runs on the Pi (S8-31), and the updater opens no port, not for `identify` either (S8-41). Candidate 3 corrects both in software (S8-41 closed by Session 8); DTR and RTS still go up at opening, so HW-G2 comes first. `st02.py` never runs beside a gateway.
 - **One updating computer for each radio**, always the same: another one does not know of an interrupted write (S8-44).
 - HW-G1 and HW-G2 come before the gateway's first connection (S8-33). The dummy load stays on until then.
 - HW-G5, one more case: the operator holds PTT through a computer's call and releases **once**. With candidate 2 the computer may transmit again at once (S8-01); with S3 `02ffb1fe` its permission must be gone.
-- First install: no, until S8-40 to 43, 46, 48 and 50 are closed and the way back was rehearsed.
+- **Before the first update of a radio with the updater:** add the package of the program that runs in it **now** to the updating computer (`import-fp3` for the FP3 kit) and approve it, and see it in the list. Otherwise a new version that does
+  not start leaves no way back on the screen, although the old program was saved (S8-60). If its package cannot be found, there is no first update.
+- First install: S8-40 to 43, 46, 48 and 50 are closed in software. Still no, until S8-60 is closed, HW-G2 is measured, ST-02 has passed and the way back was rehearsed.
 
 ## Stage 0: records (no radio)
 

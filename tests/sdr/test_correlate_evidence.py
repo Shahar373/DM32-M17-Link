@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: MIT
 """S6-7: an SDR clock offset is stated only with enough agreeing evidence (SYNTHETIC)."""
+import pathlib
+import sys
+
 import pytest
 
 pytest.importorskip("numpy")
-from m17link.telemetry import measure as M
-from m17link_sdr import provider as P
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "sdr"), str(ROOT / "host" / "sdk" / "python")]
+from m17link.telemetry import measure as M  # noqa: E402
+from m17link_sdr import provider as P  # noqa: E402
 
 
 def rec(eid, utc, observer, snr=None):
