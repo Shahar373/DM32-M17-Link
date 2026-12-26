@@ -44,6 +44,7 @@ CASES = [
     ("... at once", RF, "	live_starved++;\n	m17l_port_disarm(&port);", "	live_starved++;", "break_in and HD and False"),
     ("a starved M17 stream too", TNC, "if (t->hal.role_hold) m17_tnc_disarm(t);", "", "break_in and M17 and False"),
     ("and it ends the attach", ROLE, "|| env->ptt || starved) {", "|| env->ptt) { (void)starved;", "break_in and True"),
+    ("an attach drops an older permission", ROLE, "    m17l_port_disarm(port);              /* a permission given before", "    ;              /* a permission given before", "older_permission"),
     ("a message is shown once", MSGR, "    if (dup) {\n        m->c.rx_dup++;\n        return;", "    if (dup) {\n        m->c.rx_dup++;", "the_radio_answers_and_the_computer_cannot"),
     ("Standalone is not written", UI, ": M17L_DEVROLE_HANDHELD;\n}", ": policy == M17L_POLICY_STANDALONE ? M17L_DEVROLE_GATEWAY : M17L_DEVROLE_HANDHELD;\n}", "is_not_written"),
 ]
@@ -56,7 +57,7 @@ def main():
         tree = Path(d) / "pr"
         shutil.copytree(TREE, tree, symlinks=True, ignore=shutil.ignore_patterns(".git", "build"))
         env["M17LINK_FW_TREE"] = str(tree)
-        for name, file, old, new, test, *more in [("(nothing taken out)", MSGR, "", "", "receipt or time_out or standalone or gone or takes_over or attach_gives or operators_ptt or data_only or owns_the or never_attached or break_in or starve")] + CASES:
+        for name, file, old, new, test, *more in [("(nothing taken out)", MSGR, "", "", "receipt or time_out or standalone or gone or takes_over or attach_gives or operators_ptt or data_only or owns_the or never_attached or break_in or starve or older_permission")] + CASES:
             for f, a, b in [(file, old, new), *more] if old else []:
                 text = (tree / f).read_text(encoding="utf-8")
                 assert text.count(a) == 1, (name, a, text.count(a))

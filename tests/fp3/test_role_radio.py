@@ -654,3 +654,21 @@ def test_a_call_that_did_not_starve_keeps_them(pair, units, how):
     n = x.get("tx_calls")
     send(a, p, b"next")
     assert x.get("tx_calls") == n + 1
+
+
+# --- permission: what an attach drops (S8-03) and what the next number inherits (S8-09) --------------------------------------------------------------
+
+def test_an_attach_drops_an_older_permission_also_with_gateway_chosen_by_hand(pair):
+    """In Automatic the change of role drops it as well. Here the role does not change: only the attach itself can."""
+    a, x, y = pair()
+    p = Port(a, x)
+    x.key(0)
+    assert x.policy(BY_HAND)
+    a.run(.1)
+    p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    p.arm()
+    assert p.status()["armed"] and now(x)[0] == GATEWAY
+    assert attach(p, 1)[0] == "ok"
+    assert now(x)[0] == GATEWAY and not p.status()["armed"]
+    send(a, p, b"allowed before")
+    assert x.get("tx_calls") == 0 and p.status()["last_refusal_code"] == 1

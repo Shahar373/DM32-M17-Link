@@ -178,7 +178,7 @@ next to a second one: attach, PTT, cable out, a new program, channel change, man
 The 175 two-radio tests of FP3 pass on the same dedicated radio. How to build it is at the top of that file. Its three `RADIO_EXTRA` switches
 are not in the image: RadioFoundry's fake board needs two of them and 64-bit pointers need a larger audio block.
 It also has who answers (a held PTT, both directions of the hand-over, cable out, a new attach, repeated copies, TX inhibit, a late receipt) and the
-count of settings writes. `tests/fp3/mutate_receipts.py` takes twenty-three rules out one at a time and checks that a test fails each time.
+count of settings writes. `tests/fp3/mutate_receipts.py` takes twenty-four rules out one at a time and checks that a test fails each time.
 The PTT there is the input task's event. How the real key and the cable behave together is not shown (HW-R3 to HW-R5).
 
 **A limit the tests show**: the radio notices a missing computer after 12 s of silence, and a reception does not count as silence. A
