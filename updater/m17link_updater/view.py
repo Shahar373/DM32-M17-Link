@@ -116,6 +116,7 @@ def job(summary, unresolved=None):
             "installed_he": he.INSTALLED_GATEWAY_BEHIND if installed and not success and not pending else None,
             "lines": lines(state, f, running, pending) if firmware else [],
             "gateway": None if running or pending else f.get("gateway"), "gateway_next": after, "gateway_next_he": next_he,
+            "warning_he": he.UNKNOWN_PROGRAM if result.get("unknown_program") else None,
             "sectors_written": result.get("sectors_written")}
 
 

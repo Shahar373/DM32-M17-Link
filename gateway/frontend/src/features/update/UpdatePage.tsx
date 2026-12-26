@@ -121,6 +121,7 @@ export default function UpdatePage() {
                       ))}
                     </dl>
                   )}
+                  {job.warning_he && <p className="rounded border border-warn/45 bg-warn/10 px-2.5 py-2 font-semibold text-warn">{job.warning_he}</p>}
                   {job.gateway_next_he && <p className="font-semibold text-warn">{job.gateway_next_he}</p>}
                 </div>
               )}

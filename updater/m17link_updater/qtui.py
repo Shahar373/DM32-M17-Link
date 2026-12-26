@@ -171,7 +171,7 @@ class UpdatePanel(QWidget):
             said += "\n" + ltr(job["error_detail"])          # which folder: the operator has to fix that one
         self.error.setText(said)
         self.final.setText("" if not job else "\n".join(x for x in (
-            job["success_he"], job["installed_he"], *(f"{n['label_he']}: {n['text_he']}" for n in job["lines"]),
+            job["success_he"], job["installed_he"], job["warning_he"], *(f"{n['label_he']}: {n['text_he']}" for n in job["lines"]),
             job["gateway_next_he"]) if x))
         tool = v["tool"]["problem_he"]
         self.recovery.setText("\n".join(x for x in (tool, v["needs_recovery_he"], (job or {}).get("recovery_he")) if x))

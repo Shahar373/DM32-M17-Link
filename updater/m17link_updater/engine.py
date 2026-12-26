@@ -17,6 +17,7 @@ What a job may claim is in ``facts`` (:mod:`.facts`, C7); the final state of a w
 The gateway is taken back after the final state, by itself only where C7 says so and no installation of the radio is
 unresolved; its fact comes in a later ``update.gateway`` event.
 """
+import contextlib
 import os
 import shutil
 import threading
@@ -33,6 +34,7 @@ from .tool import Session
 KINDS = ("update", "recover", "restore_stock", "check", "config_backup", "identify")
 WRITES = ("update", "recover", "restore_stock")
 FIRMWARE = WRITES + ("check",)          # their outcome is read from the facts
+MIN_FREE = 8 << 20                      # room for the journal, the images kept and the registry
 
 
 class Job:
@@ -43,6 +45,7 @@ class Job:
         self.user_action, self.error, self.result = None, None, {}
         self.verified, self.touched = False, False
         self.lease, self.facts, self.next = None, facts.initial(False), "none"
+        self.settles_damaged = []       # unreadable journal files that a DONE write of this radio answers for
         self.settles = None             # a check: the unresolved job it looks at
         self.lock = threading.Lock()
         self.cancel_flag, self.writing = threading.Event(), False
@@ -53,7 +56,8 @@ class Job:
         return {"kind": self.kind, "device_id": self.device_id, "artifact_sha256": self.sha, "state": self.state,
                 "step": self.step, "done_bytes": self.done, "total_bytes": self.total, "user_action": self.user_action,
                 "verified": self.verified, "touched": self.touched, "error": self.error, "result": self.result or None,
-                "facts": dict(self.facts), "next": self.next, **facts.answers(self.state, self.facts)}
+                "facts": dict(self.facts), "next": self.next, **facts.answers(self.state, self.facts),
+                **({"settles_damaged": self.settles_damaged} if self.settles_damaged else {})}
 
 
 class Engine:
@@ -159,7 +163,8 @@ class Engine:
             for s in self.journal.jobs():
                 if s["state"] in TERMINAL:
                     continue
-                maybe_written = s.get("touched")
+                # a record that cannot be read may have been the one that said "writing"
+                maybe_written = s.get("touched") or (s.get("damaged") and s.get("kind") in WRITES)
                 f = dict(s.get("facts") or facts.initial(False))
                 code, state, next_ = "interrupted", "ABORTED", "none"
                 if maybe_written:
@@ -188,6 +193,10 @@ class Engine:
         session, end = None, None
         try:
             record = self.registry.get(job.device_id)
+            if job.kind in WRITES:
+                if shutil.disk_usage(self.data_dir).free < MIN_FREE:
+                    raise UpdateError("disk_full", "not enough room to record a write; nothing was opened")
+                job.settles_damaged = self.journal.unreadable()
             man, app = self._prepare(job, record)
             job.lease = self.leases.acquire(job.port, f"firmware {job.kind}")
             if self.leases.managed:
@@ -228,16 +237,32 @@ class Engine:
                     session.close()
                 if end is not None:
                     job.state, job.user_action, job.step = end, None, None
-                    self._emit(job, "update.state" if end in ("DONE", "ABORTED") else "update.failed")
-                if job.lease:
-                    self._hand_back(job, end)
-            finally:
-                engine_lock.release()
+                    try:
+                        self._emit(job, "update.state" if end in ("DONE", "ABORTED") else "update.failed")
+                    except OSError as e:
+                        end = self._unrecorded(job, e)
+            finally:                        # the port and the cable are given back whatever failed above (S8-45)
+                try:
+                    if job.lease:
+                        self._hand_back(job, end)
+                finally:
+                    engine_lock.release()
+        return job.state
+
+    def _unrecorded(self, job, e):
+        """The result could not be put on disk, so it is not claimed: after a restart the journal would not say it."""
+        if job.kind in FIRMWARE and job.state != "ABORTED":
+            job.state, job.next = "UNKNOWN", "recover"
+            job.facts["recovery_required"] = True
+        job.error = UpdateError("disk_full", f"the result could not be recorded: {e}", UNKNOWN if job.touched else NOT_STARTED).as_dict()
         return job.state
 
     def _hand_back(self, job, end):
         """After the final state (C7). ``end`` is None when something that is not an Exception passes through."""
-        resume = end is not None and not self.journal.unresolved(job.device_id)
+        try:
+            resume = end is not None and job.state != "UNKNOWN" and not self.journal.unresolved(job.device_id)
+        except OSError:
+            resume = False
         if resume and job.kind in FIRMWARE:
             resume = facts.outcome(job.facts)[2]
         try:
@@ -246,7 +271,8 @@ class Engine:
             job.facts["gateway"] = "unknown"
             job.result["gateway_detail"] = f"{type(e).__name__}: {e}"[:200]
         if end is not None:
-            self._emit(job, "update.gateway")
+            with contextlib.suppress(OSError):
+                self._emit(job, "update.gateway")
 
     def _fail(self, job, e):
         job.state, job.user_action = self._classify(job, e), None
@@ -362,10 +388,14 @@ class Engine:
             data = session.read("progmem", layout.APP_BASE, layout.CODEC_SLOT, self._progress(job, "backup_read"))
             if data[:4] == layout.VENDOR_WORD:
                 raise UpdateError("initial_install_required", "the radio holds the maker's firmware: the first install is the FP3 kit's")
+        sha = layout.sha256(data)
+        unknown = not current and not library.seen(record, sha)
         sha = library.keep(self.data_dir, record, data)
         last = library.of(record)["installed"]
-        # an image that was never seen to start does not become "what to go back to"
-        if not (record.get("previous_app") and last and last["image"] == sha and not library.works(last)):
+        if unknown:         # another computer may have left it half written: it is kept, and said (S8-44)
+            job.result["unknown_program"] = True
+        # an image that was never seen to start, or that nobody here knows, does not become "what to go back to"
+        if not (record.get("previous_app") and (unknown or last and last["image"] == sha and not library.works(last))):
             record["previous_app"] = {"sha256": sha, "at": time.time(), "artifact": current and current["sha256"]}
         self.registry.save(record)
         self._state(job, "BACKED_UP")

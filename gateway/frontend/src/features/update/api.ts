@@ -10,7 +10,7 @@ export interface Device { device_id: string; label: string; callsign: string; cu
   recovery_confirm: string | null; working_he: string; unconfirmed_he: string | null }
 export interface Line { key: string; label_he: string; state: string; tone: 'ok' | 'bad' | 'warn' | 'none'; text_he: string }
 export interface Job { job_id: string; kind_he: string; state_he: string; step_he: string | null; percent: number | null;
-  action: string | null; action_he: string | null; running: boolean; can_cancel: boolean; waiting_restart: boolean; waiting_off: boolean;
+  action: string | null; action_he: string | null; running: boolean; can_cancel: boolean; waiting_restart: boolean; waiting_off: boolean; warning_he: string | null;
   error_he: string | null; error_detail: string | null; recovery: string; recovery_he: string;
   success_he: string | null; installed_he: string | null; lines: Line[]; gateway: string | null; gateway_next: string;
   gateway_next_he: string | null; firmware_installed: boolean; sectors_written: number | null }
