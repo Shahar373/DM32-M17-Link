@@ -1,0 +1,13 @@
+
+clock back 2 h, line is up again; after 1 h: [('new', 'SENT', 1, None, ''), ('old', 'SENT', 2, -3600, '')]
+after 2.5 h: [('new', 'SENT', 1, None, ''), ('old', 'SENT', 2, -9000, '')]
+.
+429 for an hour on one chat: [('group A', 'QUEUED', 1, 3600, 'Telegram asks to slow down: Too Many Request'), ('help, other chat', 'SENT', 1, None, '')]
+.
+line back, before the next try: [('a', 'QUEUED', 1, 4, 'not sent, waiting for the connection: networ'), ('b', 'QUEUED', 0, None, '')]
+requeue -> False
+after Retry: [('a', 'QUEUED', 1, 4, 'not sent, waiting for the connection: networ'), ('b', 'QUEUED', 0, None, '')]
+.
+recover: ['recover', 'start']
+.
+4 passed in 0.29s

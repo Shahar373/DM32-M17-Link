@@ -1,0 +1,10 @@
+live started: {(5001, 1000): {'lat': 31.9, 'lon': 35.0, 'until': 1798318282.536251, 'stopped': False, 'edits': 0}}
+DB: [('stopped', 'not shared with this chat')] Telegram still live: [False]
+.ok None
+ok /inhibit
+.first TRANSMITTED held False attempts 1
+second CANCELLED held False attempts 1
+third QUEUED held True attempts 0
+transmitted refs: True 1
+.
+3 passed in 4.26s

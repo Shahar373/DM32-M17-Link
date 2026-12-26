@@ -38,7 +38,7 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | the same scenario, six processes started at once, local | S7-4: they compiled one library into one file and one loaded it half written. Now built aside and moved | harness, existing; fixed after the candidate, 36 of 36 |
 | `fp31-validation` 2 h, `gateway`, `df859f2b` ([51832001067](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51832001067)) and `f3a4cf64` ([51836079532](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836079532)) | S4-20: the heartbeat check counted a restart notice and passed for it; since the texts are Hebrew it counts none. In two hours none is due | harness, existing; earlier passes of this one check were false; fixed `13bdbdc1` |
 
-| `gateway-ci` job `backend` x64, `545f104f` ([51942413840](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51942413840)) | S4-21: `test_simulator_arm_and_inhibit` waits for `TRANSMITTED`, which the receipt of the simulated station ends after 0.25 s. 75 of 75 messages went out; an observer that looks every 0.9 s fails with the same text, 3 of 3. The state in CI itself was not printed. ARM passed | test race, existing; sent to S4. The run stays red |
+| `gateway-ci` job `backend` x64, `545f104f` ([51942413840](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51942413840)) | S4-21: `test_simulator_arm_and_inhibit` waits for `TRANSMITTED`, which the receipt of the simulated station ends after 0.25 s. 75 of 75 messages went out; an observer that looks every 0.9 s fails with the same text, 3 of 3. The state in CI itself was not printed. ARM passed | test race, existing. **Corrected**: S4 `c76f6320`, stricter than before (sent exactly once). The run stays red |
 
 Nothing was reverted.
 

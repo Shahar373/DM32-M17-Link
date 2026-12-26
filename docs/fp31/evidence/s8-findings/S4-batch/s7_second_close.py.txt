@@ -1,0 +1,24 @@
+# close() that reports an error after the kernel has let go of the descriptor, as Linux documents it
+import os, sys, tty
+sys.path.insert(0,"tests/fp31_integration/pty_lines"); sys.path.insert(0,"host/sdk/python")
+os.environ["M17LINK_RUN_DIR"]=sys.argv[1]
+import pty; m,s=os.openpty(); tty.setraw(s)
+import serial.serialposix as sp
+from m17link.transport import SerialTransport
+t=SerialTransport(os.ttyname(s)); t.open(); fd=t._s.fd
+real=os.close; bad=[1]
+class O:
+    def __getattr__(self,n): return getattr(os,n)
+    def close(self,f):
+        real(f)
+        if f==fd and bad: bad.pop(); raise OSError(5,"EIO")
+sp.os=O()
+try: t.close()
+except OSError as e: print("first close:",e)
+other=os.open("/dev/null",os.O_RDONLY); print("another file now has the same number:",other==fd)
+try: t.close(); print("second close: ok")
+except OSError as e: print("second close:",e)
+try: os.fstat(other); print("the other file is still open")
+except OSError as e: print("THE OTHER FILE WAS CLOSED:",e)
+try: t.open(); print("reopened")
+except Exception as e: print("reopen:",e)

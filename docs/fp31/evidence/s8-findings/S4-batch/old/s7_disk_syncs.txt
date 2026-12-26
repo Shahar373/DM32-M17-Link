@@ -1,0 +1,2 @@
+kv_set: syncs to disk 0
+kv_set_durable: not there | afterwards synchronous = 1

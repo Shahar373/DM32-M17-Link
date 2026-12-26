@@ -1,0 +1,8 @@
+
+path_is_a_file: while bad: reconnecting | 
+path_is_a_file: 20 s after it was repaired: connected; lease state gateway
+.
+lockfile_unopenable: while bad: reconnecting | 
+lockfile_unopenable: 20 s after it was repaired: connected; lease state gateway
+.
+2 passed in 52.40s

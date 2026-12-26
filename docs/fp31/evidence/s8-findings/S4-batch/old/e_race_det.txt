@@ -1,0 +1,2 @@
+A re-opened the port; locks A took: []
+B has the lock -> file says: 26465 m17link-updater | A still open: True

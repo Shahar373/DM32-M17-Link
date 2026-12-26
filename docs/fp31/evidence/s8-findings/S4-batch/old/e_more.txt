@@ -1,0 +1,38 @@
+(d) Phase 10 lock folder does not exist yet when the updater locks; the Phase 10 service then starts
+  updater -> HELD 26836 uid 0 locked+open
+  phase10 -> BUSY TransportError cannot open /dev/pts/0: [Errno 11] Could not exclusively lock port /dev/pts/0: [Errno 11] Resource temporarily unavailable
+  => excluded
+
+(d2) the same with an SDK program as the first holder (GATEWAY_LOCK_DIRS default; folder made under the real name)
+  sdk     -> HELD ['/run/m17link/m17link-1.lock']
+  phase10 -> HELD 26839 uid 0 /tmp/p10b/run
+  => TWO PROGRAMS HAVE THE PORT OPEN
+
+(e) lock file removed under a live holder (tmp cleaner / 'rm the stale lock')
+  sdk     -> HELD 26840 uid 0 ['/run/m17link/m17link-2.lock']
+  sdk     -> HELD 26841 uid 0 ['/run/m17link/m17link-2.lock']
+  => TWO PROGRAMS HAVE THE PORT OPEN
+     cable received: b'A\nB\n'
+
+(f) names of one cable: /dev/pts/N, a symlink under /dev, a symlink elsewhere, //dev/..
+  sdk     -> HELD 26842 uid 0 ['/run/m17link/m17link-3.lock']
+   second name: /dev/m17t/by-id-x
+  sdk     -> BUSY TransportError /dev/m17t/by-id-x was not opened: 3 is already in use by 26842 m17link-sdk (/run/m17link/m17link-3.lock)
+  => excluded
+
+  sdk     -> HELD 26844 uid 0 ['/run/m17link/m17link-3.lock']
+   second name: /tmp/radio
+  sdk     -> HELD 26845 uid 0 ['/run/m17link/m17link-_tmp_radio.lock']
+  => TWO PROGRAMS HAVE THE PORT OPEN
+     cable received: b'A\nB\n'
+
+  sdk     -> HELD 26846 uid 0 ['/run/m17link/m17link-3.lock']
+   second name: //dev/pts/3
+  sdk     -> HELD 26847 uid 0 ['/run/m17link/m17link-_dev_pts_3.lock']
+  => TWO PROGRAMS HAVE THE PORT OPEN
+     cable received: b'A\n'
+
+(g) root made the lock file first; the service user is locked out
+  sdk     -> HELD 26848 uid 0 ['/run/m17link/m17link-4.lock']
+    0o100640 root
+  gateway -> BUSY PermissionError [Errno 13] Permission denied: '/run/m17link/m17link-4.lock'

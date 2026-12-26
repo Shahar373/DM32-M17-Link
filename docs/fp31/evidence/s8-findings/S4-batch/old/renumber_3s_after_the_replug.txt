@@ -1,0 +1,8 @@
+
+first job: held 0
+write failed, cable kept -> not_restored
+recovery job -> gateway_bad_answer: the key 0 is not that of /dev/m17s8-by-id; gateway: not_restored
+after restarting the gateway too -> gateway_bad_answer: the key 0 is not that of /dev/m17s8-by-id; gateway: not_restored
+gateway says: {'state': 'returned', 'key': '0', 'port': '/dev/m17s8-by-id', 'generation': 1}
+.
+1 passed in 5.86s

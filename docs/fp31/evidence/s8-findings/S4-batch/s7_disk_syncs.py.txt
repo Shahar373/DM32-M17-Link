@@ -1,0 +1,9 @@
+import ctypes,sys,tempfile
+c=ctypes.CDLL(None)
+from m17link_vgw.storage import Database
+db=Database(tempfile.mkdtemp()+"/x.sqlite3"); db.migrate() if hasattr(db,"migrate") else None
+db.kv_set("warm",0)
+def n(f):
+    a=c.syncs(); f(); return c.syncs()-a
+print("kv_set: syncs to disk",n(lambda:db.kv_set("a",1)))
+print("kv_set_durable:",n(lambda:db.kv_set_durable("a",2)) if hasattr(db,"kv_set_durable") else "not there", "| afterwards synchronous =",db.scalar("PRAGMA synchronous"))

@@ -35,8 +35,9 @@
 | X-28 | A profile that nobody builds locally stops building (S3-1) | M | **handled**: S3-1 fixed at its cause; S3's workflow builds all profiles, and a host test makes the language tables of each | S3, S7 |
 | X-29 | A codeplug backup carries passwords or the serial number to other people | M | the radio's passwords and keys are erased before a snapshot exists (S2-12); the serial number stays in; the read and the export say so | S2 |
 | X-30 | A change meant for a prototype moves bytes in the frozen `full` image | M | found in review of the write gate, which is not merged. **handled**: `tools/fwmatrix/frozen_images.sh` compares 39 images byte for byte in S3's workflow | S3, S7 |
-| X-28 | The updater says that a half-written radio starts as usual (S8-40), forgets an interrupted write (S8-42, 43, 44), and opens the port before the radio is off (S8-41) | **H** | no write and no port opening with it until S1's corrections are closed; one updating computer for each radio | S1 |
-| X-29 | DTR and RTS are raised when a port is opened; nobody has measured what that does on this cable (S8-33, S8-41) | **H** | HW-G2 on a dummy load before the first connection; lines inactive where the software can do it | S4, S1, owner |
+| X-33 | The updater says that a half-written radio starts as usual (S8-40), forgets an interrupted write (S8-42, 43, 44), and opens the port before the radio is off (S8-41) | **H** | no write and no port opening with it until S1's corrections are closed; one updating computer for each radio | S1 |
+| X-31 | DTR and RTS are raised when a port is opened; nobody has measured what that does on this cable (S8-33, S8-41) | **H** | HW-G2 on a dummy load before the first connection; lines inactive where the software can do it | S4, S1, owner |
+| X-32 | On one Pi with the Home Station and the vehicle gateway, both services want to own `/run/m17link` with different rights; the Home Station's file wins by name and the vehicle gateway cannot lock (S8-38) | L | it fails on the safe side: the gateway does not open the port. Which accounts share a group is decided at the installation; not changed here | S7, owner |
 
 ## Contradictions and infeasible assumptions
 

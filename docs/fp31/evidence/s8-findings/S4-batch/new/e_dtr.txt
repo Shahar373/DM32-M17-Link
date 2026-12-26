@@ -1,0 +1,3 @@
+gateway ExclusiveSerialTransport: ['os.open(port)', 'CLEAR DTR', 'CLEAR RTS']
+SDK SerialTransport            : ['os.open(port)', 'CLEAR DTR', 'CLEAR RTS']
+updater flasher open_port      : ['os.open(port)', 'SET DTR', 'SET RTS'] dtr True rts True

@@ -1,0 +1,8 @@
+
+first job: held 0
+write failed, cable kept -> not_restored
+recovery job -> held
+after restarting the gateway too -> lease_busy: the cable is not the gateway's: held, for updater (generation 1)
+gateway says: {'state': 'held', 'key': '1', 'port': '/dev/m17s8-by-id', 'generation': 1}
+.
+1 passed in 6.54s

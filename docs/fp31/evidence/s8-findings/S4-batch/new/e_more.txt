@@ -1,0 +1,35 @@
+(d) Phase 10 lock folder does not exist yet when the updater locks; the Phase 10 service then starts
+  updater -> HELD 26888 uid 0 locked+open
+  phase10 -> BUSY TransportError cannot open /dev/pts/0: [Errno 11] Could not exclusively lock port /dev/pts/0: [Errno 11] Resource temporarily unavailable
+  => excluded
+
+(d2) the same with an SDK program as the first holder (GATEWAY_LOCK_DIRS default; folder made under the real name)
+  sdk     -> HELD ['/run/m17link/m17link-1.lock']
+  phase10 -> BUSY TransportError cannot open /dev/pts/1: [Errno 11] Could not exclusively lock port /dev/pts/1: [Errno 11] Resource temporarily unavailable
+  => excluded
+
+(e) lock file removed under a live holder (tmp cleaner / 'rm the stale lock')
+  sdk     -> HELD 26892 uid 0 ['/run/m17link/m17link-2.lock']
+  sdk     -> BUSY TransportError cannot open /dev/pts/2: [Errno 11] Could not exclusively lock port /dev/pts/2: [Errno 11] Resource temporarily unavailable
+  => excluded
+
+(f) names of one cable: /dev/pts/N, a symlink under /dev, a symlink elsewhere, //dev/..
+  sdk     -> HELD 26894 uid 0 ['/run/m17link/m17link-3.lock']
+   second name: /dev/m17t/by-id-x
+  sdk     -> BUSY TransportError /dev/m17t/by-id-x was not opened: 3 is already in use by 26894 m17link-sdk (/run/m17link/m17link-3.lock)
+  => excluded
+
+  sdk     -> HELD 26896 uid 0 ['/run/m17link/m17link-3.lock']
+   second name: /tmp/radio
+  sdk     -> BUSY TransportError /tmp/radio was not opened: 3 is already in use by 26896 m17link-sdk (/run/m17link/m17link-3.lock)
+  => excluded
+
+  sdk     -> HELD 26898 uid 0 ['/run/m17link/m17link-3.lock']
+   second name: //dev/pts/3
+  sdk     -> BUSY TransportError //dev/pts/3 was not opened: 3 is already in use by 26898 m17link-sdk (/run/m17link/m17link-3.lock)
+  => excluded
+
+(g) root made the lock file first; the service user is locked out
+  sdk     -> HELD 26900 uid 0 ['/run/m17link/m17link-4.lock']
+    0o100640 root
+  gateway -> BUSY TransportError /dev/pts/4 was not opened, its lock cannot be taken: [Errno 13] Permission denied: '/run/m17link/m17link-4.lock'

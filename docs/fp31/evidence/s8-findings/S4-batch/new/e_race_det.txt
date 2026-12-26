@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/mnt/t/e_race_det.py", line 14, in <module>
+    t.open(); print("A re-opened the port; locks A took:", t._locked)
+    ~~~~~~^^
+  File "/mnt/copy/host/sdk/python/m17link/transport.py", line 56, in open
+    raise TransportError(f"{self.port} was not opened: {e}") from None
+m17link.transport.TransportError: /dev/pts/0 was not opened: 0 is already in use by 26441 m17link-sdk (/tmp/rd/m17link-0.lock)
