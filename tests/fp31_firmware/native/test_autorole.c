@@ -194,7 +194,8 @@ static void local_ptt(void)
     /* the operator breaks into a transmission: the wire is grounded, so the data stops and no press is seen (S8-01). E.starved is the binding's sum */
     gateway(62); allow();
     status(); host(M17KISS_PORT_STREAM, lsf, 30, KISS_CMD_DATA); CHECK(P.tnc.state == M17_TNC_STREAM);
-    R.now += 100; m17l_port_poll(&P);
+    R.now += 80; m17l_port_poll(&P); CHECK(m17l_port_armed(&P) && P.tnc.state == M17_TNC_STREAM);          /* 80 ms: a slow program keeps it */
+    R.now += 1; m17l_port_poll(&P);
     CHECK(P.tnc.stream_result == M17_TNC_RESULT_UNDERRUN && !m17l_port_armed(&P));                      /* at once, not at the role's next look */
     E.starved++;
     poll(); CHECK(!A.attached && m17l_ar_hold(&A) && ROLE.role == M17L_DEVROLE_HANDHELD && A.why == M17L_ROLEWHY_LOCAL_PTT);

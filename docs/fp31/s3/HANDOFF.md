@@ -85,7 +85,7 @@ The coordinator's approval for both came through S7. Details, the condition tabl
 
 | Finding | Result |
 |---|---|
-| S8-01 | A computer's call that ends because its data stopped now ends the attach and the permission, as a local PTT does. HD LIVE and the M17 stream. No faster PTT ([ROLE](ROLE.md)) |
+| S8-01 | A computer's call that ends because its data stopped now ends the attach and the permission, as a local PTT does. HD LIVE and the M17 stream. No faster PTT, and **not** for a packet, an HD DATA burst or after the last frame ([ROLE](ROLE.md)). In S8's `test_break_in.py`, unedited, the row `seen=False` changes from Gateway, armed, 1 transmission to Handheld, not armed, 0; `seen=True` stays |
 | S8-03 | A test that an attach drops an older permission, with Gateway chosen by hand |
 | S8-09 | Not closed in the firmware. A program that is quiet and one that starts with exactly the next number look the same; to refuse the number after 4 s of silence would also take the permission from every honest program that pauses. [HOST_CONTRACT](../../fp3/HOST_CONTRACT.md) now gives the true times, a test holds them. TX_DISARM on opening closes it |
 | S8-05 | Note only: ST-02's ranges can be derived for `m17link-engineering` from its ELF symbols `__codec_tab_hi`, `__modem_bss_lo`, `__modem_bss_end` and `__modem_bss_hi`. They are the same as in FP3 Full, and so is the sector buffer. The image has debug memory writes and the HD self-test. ST-02 would also need this image's size and hash, and a new review |
