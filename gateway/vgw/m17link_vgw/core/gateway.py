@@ -412,7 +412,7 @@ class Gateway:
             self.messages.kick()
 
     # ---- the four location switches (contract C13, docs/fp31/LOCATION_POLICY.md) ---------------------------------
-    LOCATION_SINCE_KV = "location.policy_since"
+    LOCATION_SINCE_KV, LOCATION_NOTICE_KV = "location.policy_since", "location.notice"
     _KEPT = ("local_display", "store_history", "export_coordinates")      # sharing returns to the configuration's value
 
     @property
@@ -441,6 +441,8 @@ class Gateway:
             since = None
         if not isinstance(since, (int, float)):
             self.db.kv_set(self.LOCATION_SINCE_KV, time.time())
+            if self.db.scalar("SELECT (SELECT COUNT(*) FROM positions) + (SELECT COUNT(*) FROM stations)"):
+                self.db.kv_set(self.LOCATION_NOTICE_KV, True)            # used before the switches: say it once
 
     def set_location_switch(self, name: str, value: bool, by: str) -> LocationPolicy:
         """One switch, set by a person. The other three stay as they are. Raises when it could not be kept."""
@@ -452,8 +454,21 @@ class Gateway:
         else:
             location_policy.save(self.cfg.gateway.data_dir, new)            # first: not written, not changed
             setattr(self.cfg.location, name, value)
-        self.log("warning", "settings", f"location switch {name} {'ON' if value else 'off'} by {by}")
+        what, until = f"location switch {name}", ""
+        if name == "external_sharing":                  # run time only, on purpose
+            what, until = "location sharing", " (until restart; the configuration file decides after a restart)"
+        self.log("warning", "settings", f"{what} {'ON' if value else 'off'} by {by}{until}")
         return self.location_policy
+
+    def location_state(self) -> dict:
+        """The switches, what is kept from before and for how long, for the settings page and the pages that show history."""
+        r = self.db.one("SELECT COUNT(*) AS n, MAX(rx_time) AS t FROM positions")
+        return {**self.location_policy.to_dict(), "kept_points": r["n"], "kept_until": r["t"],
+                "retention_days": self.cfg.retention.positions_days,
+                "notice": bool(self.db.kv_get(self.LOCATION_NOTICE_KV, False))}
+
+    def dismiss_location_notice(self) -> None:
+        self.db.kv_set(self.LOCATION_NOTICE_KV, False)
 
     def may_store_position(self, sid: str | None = None) -> bool:
         """May a coordinate of this station (or of this gateway) be written to disk now?"""
@@ -597,6 +612,7 @@ class Gateway:
                 "telegram": (self.telegram.state if self.telegram else "disabled"),
                 "telegram_simulated": bool(self.telegram and self.telegram.api.simulated),
                 "location_sharing": self.cfg.location.sharing_enabled,
+                "location_notice": bool(self.db.kv_get(self.LOCATION_NOTICE_KV, False)),
                 "queue": {"messages": self.messages.queue_depth(), "voice": self.voice.queue_depth(),
                           "radio": self.scheduler.depth, "held": self.messages.held_count(),
                           "detail": self.messages.queue_stats()},

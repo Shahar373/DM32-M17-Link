@@ -15,7 +15,9 @@ mkdir -p "$BACKUPS"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 D=$BACKUPS/$STAMP
 mkdir -p "$D"
-"$CURRENT/venv/bin/python" -m m17link_vgw backup --config "$CONFIG" --out "$D/gateway.sqlite3" >/dev/null
+# the whole database, positions included: this copy stays here, and a rollback needs it
+WHOLE=$(vgw_whole_backup_flag)
+"$CURRENT/venv/bin/python" -m m17link_vgw backup $WHOLE --config "$CONFIG" --out "$D/gateway.sqlite3" >/dev/null
 cp "$CONFIG" "$D/vehicle-gateway.toml"
 current_release > "$D/release"
 chmod -R go-rwx "$D"

@@ -74,3 +74,20 @@ PYEOF
 wait_healthy() {  # wait_healthy SECONDS
   i=0; while [ "$i" -lt "$1" ]; do health && return 0; sleep 2; i=$((i + 2)); done; return 1
 }
+
+# --whole-local where the installed gateway knows it; an earlier one always copies everything.
+vgw_whole_backup_flag() {
+  "$CURRENT/venv/bin/python" -m m17link_vgw backup --help 2>/dev/null | grep -q -- --whole-local && echo --whole-local
+  return 0
+}
+
+# A backup without coordinates says so; restoring it brings no stored positions back.
+vgw_say_backup_without_positions() {
+  "$CURRENT/venv/bin/python" - "$1" <<'PY' || true
+import json, sqlite3, sys
+db = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+r = db.execute("SELECT value FROM kv WHERE key='backup.location'").fetchone()
+if r and not json.loads(r[0]).get("contains_coordinates", True):
+    print("WARNING: this backup holds no coordinates: the positions stored until now will not be in the restored database.")
+PY
+}

@@ -20,6 +20,7 @@ FAKE_BOT_TOKEN = "987654321:AAFakeBotTokenForRedactionTest_0123456789"
 
 
 def test_track_exports(client):
+    client.gw.set_location_switch("export_coordinates", True, "test")
     for _ in range(3):
         client.post("/api/v1/sim", json={"action": "position", "station": "4X1ABC"})
     exp = {"gpx": "application/gpx+xml", "geojson": "application/geo+json", "csv": "text/csv"}

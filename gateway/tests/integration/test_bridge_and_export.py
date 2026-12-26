@@ -154,6 +154,7 @@ def test_diagnostics_export_without_coordinates_or_tokens(make):
     gw, app, api = make("diag", gateway={"callsign": "GW1TST", "latitude": 31.896912, "longitude": 35.009534})
     with TestClient(app) as c:
         gw.log("warning", "test", "at 31.896912, 35.009534 with 123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", {"lat": 31.896912})
+        gw.set_location_switch("export_coordinates", True, "test")
         for loc in ("remove", "keep"):
             z = zipfile.ZipFile(io.BytesIO(c.get(f"/api/v1/diagnostics/export?location={loc}").content))
             text = "".join(z.read(n).decode() for n in z.namelist())

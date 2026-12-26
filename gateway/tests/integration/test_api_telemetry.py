@@ -63,6 +63,7 @@ def test_a_report_without_fix_time_or_rssi_stays_unavailable(client):
 
 
 def test_history_linkq_and_exports(client):
+    client.gw.set_location_switch("export_coordinates", True, "test")
     _demo(client)
     h = client.get("/api/v1/stations/N0FIELD/telemetry/history").json()
     pts = h["points"]
@@ -104,6 +105,7 @@ def test_demo_is_refused_on_a_radio_that_is_not_the_simulator(make_cfg):
 
 
 def test_existing_location_endpoints_are_unchanged(client):
+    client.gw.set_location_switch("export_coordinates", True, "test")
     _demo(client)
     p = client.get("/api/v1/positions").json()
     assert p["gateway"]["source"] == "configured" and any(s["station_id"] == "N0FIELD" for s in p["stations"])

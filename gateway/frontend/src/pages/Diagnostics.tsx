@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { LocationState } from '../api/types';
 import { Fragment, useState } from 'react';
 import { API } from '../api/client';
 import { useResource } from '../api/live';
@@ -25,6 +26,7 @@ export default function Diagnostics() {
   const [level, setLevel] = useState('');
   const [kind, setKind] = useState('');
   const [noLoc, setNoLoc] = useState(true);
+  const loc = useResource<LocationState>('/settings/location');
   const qs = new URLSearchParams();
   if (level) qs.set('level', level);
   if (kind) qs.set('kind', kind);
@@ -41,8 +43,8 @@ export default function Diagnostics() {
   return (
     <div className="space-y-3">
       <PageHeader title={t('nav.diagnostics')} sub={t('diag.sub')}
-        actions={<><Link className="btn btn-sm" to="/telemetry">{t('td.title')}</Link><label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={noLoc} onChange={(e) => setNoLoc(e.target.checked)} data-testid="diag-noloc" />{t('diag.noLocation')}</label>
-          <a className="btn btn-sm" href={`${API}/diagnostics/export?location=${noLoc ? 'remove' : 'keep'}`} download data-testid="diag-export"><Icon name="download" size={14} />{t('diag.export')}</a></>} />
+        actions={<><Link className="btn btn-sm" to="/telemetry">{t('td.title')}</Link><label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={noLoc || !loc.data?.export_coordinates} disabled={!loc.data?.export_coordinates} onChange={(e) => setNoLoc(e.target.checked)} data-testid="diag-noloc" />{t('diag.noLocation')}</label>
+          <a className="btn btn-sm" href={`${API}/diagnostics/export?location=${noLoc || !loc.data?.export_coordinates ? 'remove' : 'keep'}`} download data-testid="diag-export"><Icon name="download" size={14} />{t('diag.export')}</a></>} />
       <ErrorNote error={d.error} />
 
       <div className="grid gap-3 lg:grid-cols-2">

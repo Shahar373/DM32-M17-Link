@@ -7,7 +7,10 @@ CONF=/etc/m17link-gateway/gateway.toml
 BIN=/opt/m17link-gateway/venv/bin/m17link-gateway
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p /var/lib/m17link-gateway/backups
-"$BIN" --config "$CONF" backup "/var/lib/m17link-gateway/backups/pre-upgrade-$STAMP.sqlite3"
+# the whole database: this copy stays on this computer, and a rollback needs it (an earlier program has no such flag)
+WHOLE=
+"$BIN" backup --help 2>/dev/null | grep -q -- --whole-local && WHOLE=--whole-local
+"$BIN" --config "$CONF" backup $WHOLE "/var/lib/m17link-gateway/backups/pre-upgrade-$STAMP.sqlite3"
 systemctl stop m17link-gateway
 /opt/m17link-gateway/venv/bin/pip install --quiet --upgrade "$SRC/host/sdk/python" "$SRC/gateway"
 sh "$SRC/gateway/deploy/build-native.sh" /opt/m17link-gateway/venv

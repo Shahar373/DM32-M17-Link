@@ -114,7 +114,7 @@ export function FieldStation({ id, isField }: { id: string; isField: boolean }) 
           value={remote != null ? <Ltr>RSSI {fmtNum(remote)} dBm</Ltr> : <span className="text-faint">{t('cc.notReported')}</span>}
           note={remote != null ? t('cc.asOf', { d: fmtAgo(Number(c?.remote_rssi_dbm?.measured_at_rx), t) }) : undefined} />
         <Measure testid="cc-last-position" k={t('cc.lastPosition')}
-          value={p ? <Ltr>{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</Ltr> : <span className="text-faint">{t('cc.pos.missing')}</span>}
+          value={p ? (p.lat == null ? <span className="text-faint">{t('loc.hidden')}</span> : <Ltr>{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</Ltr>) : <span className="text-faint">{t('cc.pos.missing')}</span>}
           note={p ? (p.distance_m != null ? <Ltr>{fmtDist(p.distance_m)} · {fmtBearing(p.bearing_deg)}</Ltr> : undefined) : t('cc.noPosition')} />
         {val(c?.uptime_s) != null && <Measure testid="cc-uptime" k={t('tm.uptime')} value={<Ltr>{fmtDur(Number(val(c?.uptime_s)), t)}</Ltr>} />}
       </div>
