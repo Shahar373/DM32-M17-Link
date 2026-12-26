@@ -648,7 +648,8 @@ def test_a_gap_shorter_than_the_limit_keeps_them(pair, units, how, gap, keeps):
         a.run(gap)
     release()
     p.talk(.6)
-    assert (x.on == 3, bool(p.status()["armed"]), now(x)[0] == GATEWAY) == (keeps, keeps, keeps)
+    role = now(x)[0]                                                       # first: status() takes time, and nobody feeds the call meanwhile
+    assert (x.on == 3, role == GATEWAY, bool(p.status()["armed"])) == (keeps, keeps, keeps)
 
 
 @pytest.mark.parametrize("how", ["end", "abort", "short gap", "time limit"])
