@@ -1,0 +1,22 @@
+set -u
+cd S8_ROOT
+m(){ # name file py-replace-old new tests
+ cp "$2" s8/orig.bak
+ python - "$2" "$3" "$4" <<'P' || { cp s8/orig.bak "$2"; echo "$1: PATTERN NOT FOUND"; return; }
+import sys
+p,o,n=sys.argv[1:]; s=open(p).read()
+if o not in s: sys.exit(1)
+open(p,"w").write(s.replace(o,n,1))
+P
+ r=$(timeout 100 python -m pytest -q -x --timeout 90 -p no:cacheprovider --deselect tests/fp31_studio/test_port_guard.py $5 2>&1 | grep -E "^FAILED|^ERROR|passed|failed" | grep -v libEGL | tail -2 | cut -c1-170 | tr '\n' ' ')
+ cp s8/orig.bak "$2"; echo "$1 => $r"; }
+G="tests/fp31_firmware/test_write_gate.py"; Q=tests/fp31_firmware/test_staged_recovery.py; W=fwtree/core
+m "F1 quarantine 10s removed" $W/radio/m17link_tx_guard.c "now - asked_ms + M17LINK_QUIET_MS" "now - asked_ms" $G
+m "F2 window never times out" $W/cps/cps_gate.c "if (gone >= CPS_GATE_MS)" "if (0)" $G
+m "F3 CPKV not gated" $W/debuglink/debuglink_cpkv.c "&& !cps_gate_ok(CPS_GATE_ONE)" "&& 0" $G
+m "F4 session end keeps window" $W/cps/cps_gate.c "	g.on = false;
+	if (g.wrote != g.before" "	if (g.wrote != g.before" $G
+m "F5 staged CRC not checked at resume" $W/cps/cps_fast.c "staged_crc(count, &crc) && crc == get32(&r[12])" "staged_crc(count, &crc)" $Q
+m "F6 protected-area check skipped at resume" $W/cps/cps_fast.c "valid = block_ok(get16(&r[REC_HDR + 2u * k]) * CPSF_BLOCK);" "valid = true;" $Q
+m "F7 local key check removed in open" $W/cps/cps_gate.c "!m17link_local_answer(g.asked_ms) || " "" $G
+m "F8 menu gate always ok" $W/cps/cps_gate.c "if (!cps_gate_ok(CPS_GATE_ONE)) {" "if (0) {" $G

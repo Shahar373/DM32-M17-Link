@@ -1,0 +1,27 @@
+set -u
+cd S8_ROOT
+m(){ # name file py-replace-old new tests
+ cp "$2" s8/orig.bak
+ python - "$2" "$3" "$4" <<'P' || { cp s8/orig.bak "$2"; echo "$1: PATTERN NOT FOUND"; return; }
+import sys
+p,o,n=sys.argv[1:]; s=open(p).read()
+if o not in s: sys.exit(1)
+open(p,"w").write(s.replace(o,n,1))
+P
+ r=$(timeout 100 python -m pytest -q -x --timeout 90 -p no:cacheprovider --deselect tests/fp31_studio/test_port_guard.py $5 2>&1 | grep -E "^FAILED|^ERROR|passed|failed" | grep -v libEGL | tail -2 | cut -c1-170 | tr '\n' ' ')
+ cp s8/orig.bak "$2"; echo "$1 => $r"; }
+D=host/sdk/python/m17link/domain
+S="tests/fp31_studio/test_codeplug_wire.py tests/fp31_studio"
+ls tests/fp31_studio | tr '\n' ' '; echo
+F="tests/fp31_firmware/test_write_gate.py"; Q=tests/fp31_firmware/test_staged_recovery.py
+m "M1 DCS inversion swapped (py)" $D/codeplug_native.py "'I' if v & 0x4000 else 'N'" "'N' if v & 0x4000 else 'I'" tests/fp31_studio
+m "M2 secrets not blanked" $D/codeplug_native.py "out[off:off + length] = bytes(length)" "pass" tests/fp31_studio
+m "M3 PIN window dropped" $D/codeplug_native.py ", (0x751C, 0x751F))" ",)" tests/fp31_studio
+m "M4 op check in request removed" $D/codeplug_wire.py "raise PermissionError" "pass; PermissionError" tests/fp31_studio
+m "M5 digest without record" $D/codeplug_native.py '"record": r.hex(), ' '"record": "", ' tests/fp31_studio
+m "M6 serialize always returns snapshot" $D/codeplug_import.py "if now == base:" "if True:" tests/fp31_studio
+m "M7 second SUMS skipped/any change ok" $D/codeplug_wire.py 'raise ReadError("read_changed"' 'print("read_changed"' tests/fp31_studio
+m "M8 approval token ignored" $D/adapters.py "if token != approval_token(doc, operator, device_id, device_digest):" "if False:" tests/fp31_studio
+m "M9 device digest conflict ignored" $D/adapters.py "if current.codeplug.digest() != device_digest:" "if False:" tests/fp31_studio
+m "M10 dcs note dropped" $D/codeplug_import.py 'note("tone_dcs_kept", number=number, name=key, tone=t)' 'pass' tests/fp31_studio
+m "M11 power byte >10 warn dropped" $D/codeplug_import.py 'note("power_byte_full" if' 'note("power_byte_unusual" if' tests/fp31_studio

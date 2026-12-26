@@ -8,10 +8,14 @@ A switch that asks for consent is on only when it holds exactly ``True``: a miss
 Nothing here deletes anything."""
 from __future__ import annotations
 
+import json
+import os
 import re
+import tempfile
 from dataclasses import asdict, dataclass, replace
 
 SCHEMA, VERSION = "fp31.location-policy", 1
+FILE = "location_policy.json"      # beside the database, not in it: a restored or copied database must not bring consent back
 DISPLAY, STORE, SHARE, EXPORT = USES = ("local_display", "store_history", "external_sharing", "export_coordinates")
 
 # what a program answers when a switch is off (HTTP 409 where the answer would be nothing but coordinates)
@@ -56,12 +60,40 @@ class LocationPolicy:
         return {"schema": SCHEMA, "version": VERSION, **asdict(self)}
 
 
+def load(folder: str, default: LocationPolicy | None = None) -> LocationPolicy:
+    """What a person decided here; ``default`` (the configuration's word) when nobody has. A file that cannot be read: all off."""
+    try:
+        with open(os.path.join(folder, FILE), encoding="utf-8") as f:
+            return LocationPolicy.read(json.load(f) or [])
+    except FileNotFoundError:
+        return default or LocationPolicy()
+    except (OSError, ValueError):
+        return LocationPolicy(local_display=False)
+
+
+def save(folder: str, policy: LocationPolicy) -> None:
+    """Whole or not at all. Raises when it cannot be written: then the change did not happen."""
+    fd, tmp = tempfile.mkstemp(prefix=FILE + ".", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(policy.to_dict(), f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o640)            # the receiver worker reads it too
+        os.replace(tmp, os.path.join(folder, FILE))
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
 def withhold(obj):
     """A copy of ``obj`` whose coordinates are ``None``. An object that lost one says ``position_withheld``, so that nobody
     takes it for "no position". Texts are not searched (the gateway's ``redact_location`` does that)."""
     if isinstance(obj, dict):
-        out = {k: None if _COORDINATE.match(str(k)) else withhold(v) for k, v in obj.items()}
-        if any(v is not None and _COORDINATE.match(str(k)) for k, v in obj.items()):
+        # a yes or no is never a coordinate: the switch "export_coordinates" itself, "contains_coordinates"
+        gone = {k for k, v in obj.items() if v is not None and not isinstance(v, bool) and _COORDINATE.match(str(k))}
+        out = {k: None if k in gone else withhold(v) for k, v in obj.items()}
+        if gone:
             out["position_withheld"] = True
         return out
     if isinstance(obj, (list, tuple)):

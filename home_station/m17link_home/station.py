@@ -17,9 +17,10 @@ import sys
 import threading
 import time
 
+from m17link.location_policy import LocationPolicy, save, withhold
 from m17link_gateway.events import EventBus  # reused: sequence numbers, bounded ring, slow-client resync
 
-from . import PRODUCT, __version__, backup, redact, store
+from . import PRODUCT, __version__, backup, positions, redact, store
 from . import config as C
 from .adapters.base import FWD_STATES, Adapter
 from .auth import Tokens
@@ -47,6 +48,7 @@ class HomeStation:
         self.disk = DiskGuard(cfg.station.data_dir, cfg.disk.warn_pct, cfg.disk.critical_pct, cfg.disk.min_free_mb,
                               **kw)
         self.sim = None
+        self._positions_start()
         self.adapter = adapter or self._make_adapter()
         self.sup = Supervisor()
         self._last_status: dict = {}
@@ -61,6 +63,52 @@ class HomeStation:
                       {"profile": cfg.station.profile, "adapter": self.adapter.name, "simulated": cfg.simulated})
         if start:
             self.start()
+
+    # ---- the four location switches (docs/fp31/LOCATION_POLICY.md) ----------------------------------------------
+    def _positions_start(self) -> None:
+        self._held: dict[str, dict] = {}          # callsign -> its newest position, while storing is off
+        since = self.db.get_setting("location.policy_since")
+        if since is None:
+            old = self.db.scalar("SELECT COUNT(*) FROM locations WHERE latitude IS NOT NULL")
+            since = utcnow() if old or self.db.scalar("SELECT COUNT(*) FROM ingest_offsets") else ""
+            self.db.set_setting("location.policy_since", since)
+            self.db.set_setting("location.notice", bool(old))
+        self.locations_since = since
+
+    @property
+    def location_policy(self) -> LocationPolicy:
+        return positions.policy(self.cfg)
+
+    def _keep_location(self, r: dict) -> bool:
+        # a report from before this rule that is only now read from the receiver's log is one of the old records
+        return self.location_policy.store_history or (r.get("source") != "gateway" and r["received_at"] < self.locations_since)
+
+    def _hold(self, r: dict) -> None:
+        cs, lat, lon = str(r.get("callsign", "")).strip().upper(), r.get("latitude"), r.get("longitude")
+        if not cs or lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return
+        if cs in self._held and self._held[cs]["loc_at"] >= r["received_at"]:
+            return
+        self._held[cs] = {"loc_lat": lat, "loc_lon": lon, "loc_fix_valid": int(bool(r.get("fix_valid"))), "loc_source": r.get("position_source"),
+                          "loc_fix_time": r.get("fix_time"), "loc_at": r["received_at"]}
+        self.bus.publish("location.received", {"count": 1, "callsigns": [cs]})
+
+    def location_state(self) -> dict:
+        p = self.location_policy
+        n, last = self.db.one("SELECT COUNT(*) AS n, MAX(received_at) AS last FROM locations WHERE latitude IS NOT NULL").values()
+        return {**p.to_dict(), "stored_points": n, "stored_until": last, "kept_forever_before": self.locations_since or None,
+                "retention_days": self.cfg.retention.messages_days, "sends_positions_outside": False,
+                "notice": bool(self.db.get_setting("location.notice")) and not p.store_history}
+
+    def set_location_switch(self, name: str, on: bool, actor: str) -> dict:
+        with self.lock:
+            save(self.cfg.station.data_dir, self.location_policy.change(**{name: on}))
+            self.db.set_setting("location.notice", False)
+        self.db.audit(actor, "location.switch", name, {"on": on})
+        self.db.event("warning" if on and name != "local_display" else "info", "station", "location_switch",
+                      f"location switch {name}: {'ON' if on else 'off'}")
+        self.bus.publish("stations.updated", {"callsigns": []})
+        return self.location_state()
 
     # ---- wiring -----------------------------------------------------------------------------------------------
     def _make_adapter(self) -> Adapter:
@@ -87,6 +135,8 @@ class HomeStation:
             if c.simulated:
                 from .adapters.simulated import SimulatedReceiver
                 self.sim = SimulatedReceiver(c.sessions_dir(), c.status_file())
+                self.sim.gate = gate = positions.Gate(c)
+                a.live = lambda: gate.live
             return a
         return Adapter()
 
@@ -140,7 +190,7 @@ class HomeStation:
         events_ok = self.disk.level in ("ok", "warning", "unknown")
         with self.lock:
             with self.db.tx() as c:
-                changed = store.apply(c, records, events_ok=events_ok)
+                changed = store.apply(c, records, events_ok=events_ok, keep_location=self._keep_location)
                 for path, pos in cursor.items():
                     if path == "cursor":
                         c.execute("INSERT INTO settings (key, value, updated_at) VALUES ('gateway.cursor', ?, ?) "
@@ -152,6 +202,9 @@ class HomeStation:
                                   "excluded.offset, lines = excluded.lines, updated_at = excluded.updated_at",
                                   (path, pos["inode"], pos["offset"], pos["lines"], utcnow()))
             self.adapter.commit(cursor)
+            for r in records:
+                if r.get("type") == "location" and not self._keep_location(r):
+                    self._hold(r)
         self.ingested += len(changed["messages"])
         for m in changed["messages"]:
             self.bus.publish("message.received", self.public_message(m))
@@ -211,7 +264,7 @@ class HomeStation:
     def retention_once(self) -> dict:
         r = self.cfg.retention
         out = self.db.retention(messages_days=r.messages_days, events_days=r.events_days, health_days=r.health_days,
-                                max_messages=r.max_messages)
+                                max_messages=r.max_messages, locations_since=self.locations_since)
         out["sessions"] = self._prune_sessions()
         self._integrity = {"result": self.db.integrity(quick=True), "at": utcnow()}
         if self._integrity["result"] != "ok":
@@ -265,7 +318,7 @@ class HomeStation:
     def make_backup(self, actor: str) -> dict:
         if self.disk.level in ("critical", "full"):
             raise DatabaseError("not enough free disk space for a backup")
-        info = backup.create(self.db, self.cfg, self.cfg.backup_dir())
+        info = backup.create(self.db, self.cfg, self.cfg.backup_dir())     # whole: it stays in the station's own folder
         gone = backup.rotate(self.cfg.backup_dir(), self.cfg.backup.keep)
         self.db.set_setting("backup.last_at", utcnow())
         self.db.audit(actor, "backup.create", info["file"], {"bytes": info["bytes"], "rotated": gone})
@@ -419,7 +472,8 @@ class HomeStation:
         return rows
 
     def stations(self, *, q: str = "", favorites: bool = False, label: str = "",
-                 include_location: bool = True) -> list[dict]:
+                 include_location: bool | str = True) -> list[dict]:
+        """``include_location``: True, False, or "withheld" (there is a position, and the display switch is off)."""
         sql, args = ["SELECT * FROM stations WHERE 1=1"], []
         if q:
             sql.append("AND (callsign LIKE ? OR alias LIKE ? OR notes LIKE ?)")
@@ -435,10 +489,15 @@ class HomeStation:
         for r in rows:
             r["favorite"] = bool(r["favorite"])
             r["simulated"] = bool(r["labels"]) and "LIVE" not in r["labels"].split(",")
+            held = self._held.get(r["callsign"])
+            if held and (not r.get("loc_at") or r["loc_at"] <= held["loc_at"]):
+                r.update(held)
             loc = self._location_of(r, now)
             for k in ("loc_lat", "loc_lon", "loc_fix_valid", "loc_source", "loc_fix_time", "loc_at"):
                 r.pop(k, None)
-            if include_location:
+            if include_location == "withheld":
+                r["location"] = withhold(loc)
+            elif include_location:
                 r["location"] = loc
         return rows
 
@@ -463,11 +522,14 @@ class HomeStation:
 
     def location_history(self, callsign: str, limit: int = 100) -> list[dict]:
         rows = self.db.query("SELECT callsign, latitude, longitude, fix_valid, position_source, fix_time, received_at, "
-                             "protocol, label FROM locations WHERE callsign = ? ORDER BY received_at DESC, id DESC "
+                             "protocol, label, event LIKE '%\"position_withheld\": true%' AS position_withheld FROM locations WHERE callsign = ? ORDER BY received_at DESC, id DESC "
                              "LIMIT ?", (callsign.strip().upper(), max(1, min(1000, int(limit)))))
         for r in rows:
             r["fix_valid"] = bool(r["fix_valid"])
             r["simulated"] = r["label"] != "LIVE"
+            if not r.pop("position_withheld"):
+                continue
+            r["position_withheld"] = True          # a report came, its position was not kept; not "no fix"
         return rows
 
     def update_station(self, callsign: str, body: dict, actor: str) -> dict:

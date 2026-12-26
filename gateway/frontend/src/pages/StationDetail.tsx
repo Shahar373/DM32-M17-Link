@@ -50,7 +50,7 @@ export default function StationDetail() {
             {s.position ? (
               <dl className="kv">
                 <dt>{t('st.position')}</dt><dd><PosChip status={s.position.status ?? 'valid'} pos={s.position} /></dd>
-                <dt>{t('map.coords')}</dt><dd><Ltr>{s.position.lat.toFixed(5)}, {s.position.lon.toFixed(5)}</Ltr></dd>
+                <dt>{t('map.coords')}</dt><dd>{s.position.lat == null ? t('loc.hidden') : <Ltr>{s.position.lat.toFixed(5)}, {s.position.lon.toFixed(5)}</Ltr>}</dd>
                 <dt>{t('map.lastUpdate')}</dt><dd>{fmtTime(s.position.time, locale)} ({fmtAgo(s.position.time, t)})</dd>
                 <dt>{t('map.fromGw')}</dt><dd><Ltr>{fmtDist(s.position.distance_m)} · {fmtBearing(s.position.bearing_deg)}</Ltr></dd>
                 <dt>{t('map.speed')}</dt><dd><Ltr>{fmtSpeed(s.position.speed_mps)}</Ltr></dd>

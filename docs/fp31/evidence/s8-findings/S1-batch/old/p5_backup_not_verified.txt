@@ -1,0 +1,3 @@
+update: DONE BACKED_UP announced: True | file holds 100 bytes
+back to what was before: ABORTED integrity_mismatch a saved application image changed
+exit 0

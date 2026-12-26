@@ -1,0 +1,11 @@
+no name: add_package -> 25473022747d | status(): KeyError 'name'
+   after a restart, again: KeyError 'name'
+no reproduced: add_package -> 25473022747d | status(): KeyError 'reproduced'
+   after a restart, again: KeyError 'reproduced'
+capabilities [-1] -> UNKNOWN check {'code': 'internal', 'detail': 'ValueError: negative shift count', 'retryable': False, 'outcome': 'unknown'} {'flash': 'verified', 'boot': 'confirmed', 'identity': 'unknown'}
+   check: ABORTED internal ValueError: negative shift count
+capabilities ['9'] -> UNKNOWN check {'code': 'internal', 'detail': "TypeError: unsupported operand type(s) for >>: 'int' and 'str'", 'retryable': False, 'outcome': 'unknown'} {'flash': 'verified', 'boot': 'confirmed', 'identity': 'unknown'}
+   check: ABORTED internal TypeError: unsupported operand type(s) for >>: 'int' and 'str'
+capabilities '9' -> UNKNOWN check {'code': 'internal', 'detail': "TypeError: unsupported operand type(s) for >>: 'int' and 'str'", 'retryable': False, 'outcome': 'unknown'} {'flash': 'verified', 'boot': 'confirmed', 'identity': 'unknown'}
+   check: ABORTED internal TypeError: unsupported operand type(s) for >>: 'int' and 'str'
+exit 0

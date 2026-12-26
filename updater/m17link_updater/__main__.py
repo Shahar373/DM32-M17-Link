@@ -9,6 +9,7 @@
   import-fp3 KIT                        add the approved FP3 image from the owner's kit
   authorize SHA256 --label B            the owner's approval; asks for the last 8 digits
   build REF --profile P --work DIR      build a commit twice and store it as experimental
+  export SHA256 FILE.zip                one stored package, to copy to the Pi's inbox
 """
 import argparse
 import json
@@ -39,6 +40,9 @@ def main(argv=None):
     r.add_argument("--label", required=True, choices=("A", "B"))
     r.add_argument("--kit-folder", required=True)
     sub.add_parser("add").add_argument("package")
+    x = sub.add_parser("export")
+    x.add_argument("sha256")
+    x.add_argument("zip")
     sub.add_parser("import-fp3", help="the approved FP3 image from a kit folder or zip").add_argument("path")
     z = sub.add_parser("authorize")
     z.add_argument("sha256")
@@ -66,6 +70,8 @@ def main(argv=None):
             print(ctl.add_package(a.package))
         elif a.cmd == "import-fp3":
             print(releases.import_release(ctl.store, a.path))
+        elif a.cmd == "export":
+            print(ctl.store.export(a.sha256, a.zip))
         elif a.cmd == "authorize":
             rec = ctl.registry.by_label(a.label)
             print(f"Approve {a.sha256} for radio {a.label} ({rec['callsign']}). Type its last 8 digits:")

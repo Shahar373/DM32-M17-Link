@@ -1,0 +1,18 @@
+set -u
+cd S8_ROOT
+m(){ # name file py-replace-old new tests
+ cp "$2" s8/orig.bak
+ python - "$2" "$3" "$4" <<'P' || { cp s8/orig.bak "$2"; echo "$1: PATTERN NOT FOUND"; return; }
+import sys
+p,o,n=sys.argv[1:]; s=open(p).read()
+if o not in s: sys.exit(1)
+open(p,"w").write(s.replace(o,n,1))
+P
+ r=$(timeout 100 python -m pytest -q -x --timeout 90 -p no:cacheprovider --deselect tests/fp31_studio/test_port_guard.py $5 2>&1 | grep -E "^FAILED|^ERROR|passed|failed" | grep -v libEGL | tail -2 | cut -c1-170 | tr '\n' ' ')
+ cp s8/orig.bak "$2"; echo "$1 => $r"; }
+D=host/sdk/python/m17link/domain
+m "M12 rx/tx tone swapped" $D/codeplug_native.py '"rx_tone": tone(le(r, 0x20)), "tx_tone": tone(le(r, 0x22))' '"rx_tone": tone(le(r, 0x22)), "tx_tone": tone(le(r, 0x20))' tests/fp31_studio
+m "M13 contact order/ref by position" $D/codeplug_import.py 'contact = contact_key.get(c["contact"])' 'contact = contact_key.get(c["contact"] + 1)' tests/fp31_studio
+m "M14 local_only omits power" $D/service.py '"power_level": count("power_level"),' '' tests/fp31_studio
+m "M15 backup before write dropped" $D/adapters.py 'result["backup_id"] = store.backup(target, current, note="before write")["id"]' 'pass' tests/fp31_studio
+m "M16 readback compare dropped" $D/adapters.py 'if back.codeplug.digest() != doc.codeplug.digest():' 'if False:' tests/fp31_studio

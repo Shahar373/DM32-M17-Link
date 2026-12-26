@@ -45,6 +45,7 @@ merges the named commits in the runner and runs the S1/S4 scenarios, S1's own su
 | Suite | What | Fails on |
 |---|---|---|
 | `gateway` | vehicle gateway: the story of a long drive, and load with a SIGKILL halfway | lost or doubled messages, stale transmission after a restart, RSS above 40 MB/h, more than 20 open files or 8 threads gained |
+| `gateway`, since candidate 3 | also `tools/fp31/location_run.py`: one gateway with old points through all 16 combinations of the location switches, killed every 12 phases | a coordinate in a view, a file, the event stream or the database where a switch forbids it; none where it is allowed; an old point changed or gone; a choice lost by a kill |
 | `lease` | hand-over, restart and recovery in rounds | any failure or skip |
 | `apps` | Station Map, Home Station, messenger | the same limits; heap above 20 KB a round |
 | `storage` | campaigns of `long.yml` | any failure |

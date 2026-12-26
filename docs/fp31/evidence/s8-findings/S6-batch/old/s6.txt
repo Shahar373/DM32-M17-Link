@@ -1,0 +1,9 @@
+S6-7 prompt text: {'B|b-log': {'offset_s': 0.3, 'drift_ppm': 0.0, 't0': 1700000500.0, 'anchors': 1, 'uncertainty_s': 0.0, 'basis': 'estimated'}} [(30, 'received', True), (60, 'unknown', False), (90, 'received', True), (120, 'unknown', False), (150, 'received', True), (180, 'unknown', False)]
+S6-7 text 30 s late: {'B|b-log': {'offset_s': 30.0, 'drift_ppm': 0.0, 't0': 1700000500.0, 'anchors': 1, 'uncertainty_s': 0.0, 'basis': 'estimated'}} [(0, 'received', True), (30, 'unknown', False), (60, 'received', True), (90, 'unknown', False), (120, 'received', True), (150, 'unknown', False), (180, 'unknown', False)]
+S6-9 nan utc {'added': 0, 'invalid': 1}
+S6-9 huge utc {'added': 0, 'invalid': 1}
+S6-9 nan metric {'added': 0, 'invalid': 1}
+S6-9 text fix {'added': 0, 'invalid': 1}
+S6-9 deep note {'added': 0, 'invalid': 1}
+views still work: 0
+exit 0

@@ -1,0 +1,5 @@
+This plugin does not support propagateSizeHints()
+close() during WRITING accepted without a question: True
+the event loop ended; job is still WRITING busy True
+result with no window to answer in: UNKNOWN boot_unconfirmed
+exit 0

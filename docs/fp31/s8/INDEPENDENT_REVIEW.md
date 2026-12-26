@@ -68,7 +68,7 @@ All five were reproduced and sent to Session 7 for the coordinator during the re
 [FINDINGS](FINDINGS.md) · [FIRMWARE](FIRMWARE_REVIEW.md) · [UPDATER](UPDATER_REVIEW.md) · [SERIAL OWNERSHIP](SERIAL_OWNERSHIP_REVIEW.md) · [D-1](D1_DECISION.md) · [CPS](CPS_REVIEW.md) · [GATEWAY AND MAPS](GATEWAY_MAPS_REVIEW.md) ·
 [VALIDATION](VALIDATION_REVIEW.md) · [HARDWARE READINESS](HARDWARE_READINESS.md) · [evidence](evidence/README.md)
 
-After this report: [CORRECTIONS_REVIEW](CORRECTIONS_REVIEW.md) of `545f104f`. This page and FINDINGS stay as they were for `08b38923`.
+After this report: [CORRECTIONS_REVIEW](CORRECTIONS_REVIEW.md) of `545f104f` and [part 2](CORRECTIONS_REVIEW_2.md), the updater at `9b35bd87`. This page and FINDINGS stay as they were for `08b38923`.
 
 ## How it was done
 

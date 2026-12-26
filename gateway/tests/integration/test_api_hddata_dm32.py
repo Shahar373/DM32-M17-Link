@@ -167,6 +167,7 @@ def test_radio_restart_and_cable(dm32):
 # ---- the gateway's own tables ----
 def test_position_and_telemetry_are_stored_once_and_marked(dm32):
     gw, app = dm32()
+    gw.set_location_switch("store_history", True, "test")       # with it off a restart has no position to read again
     with TestClient(app) as c:
         listening(c)
         receive(c, "position")

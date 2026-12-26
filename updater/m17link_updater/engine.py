@@ -4,6 +4,9 @@
     CREATED -> FETCHED -> VALIDATED -> AUTHORIZED -> LEASED -> WAIT_POWER -> IDENTIFIED -> BACKED_UP
             -> WRITING -> VERIFYING -> WAIT_RESTART -> CHECKING -> DONE
 
+WAIT_POWER is two steps (S8-41): the operator confirms that the radio is off ("radio_off"), only then is the port opened
+(opening may move the control lines), and then the radio is switched on ("power_on"). No confirmation, no open port.
+
 Identification, the look at what the radio holds, the write and the read-back are one power-on of one radio.
 
 Kinds: update (any authorized artifact, older ones too), recover (after an interrupted or failed write), restore_stock,
@@ -14,6 +17,7 @@ What a job may claim is in ``facts`` (:mod:`.facts`, C7); the final state of a w
 The gateway is taken back after the final state, by itself only where C7 says so and no installation of the radio is
 unresolved; its fact comes in a later ``update.gateway`` event.
 """
+import contextlib
 import os
 import shutil
 import threading
@@ -30,6 +34,7 @@ from .tool import Session
 KINDS = ("update", "recover", "restore_stock", "check", "config_backup", "identify")
 WRITES = ("update", "recover", "restore_stock")
 FIRMWARE = WRITES + ("check",)          # their outcome is read from the facts
+MIN_FREE = 8 << 20                      # room for the journal, the images kept and the registry
 
 
 class Job:
@@ -40,21 +45,24 @@ class Job:
         self.user_action, self.error, self.result = None, None, {}
         self.verified, self.touched = False, False
         self.lease, self.facts, self.next = None, facts.initial(False), "none"
+        self.settles_damaged = []       # unreadable journal files that a DONE write of this radio answers for
         self.settles = None             # a check: the unresolved job it looks at
         self.lock = threading.Lock()
         self.cancel_flag, self.writing = threading.Event(), False
         self.restart_answer, self.restarted = None, threading.Event()
+        self.off_answer, self.off_answered = None, threading.Event()
 
     def data(self):
         return {"kind": self.kind, "device_id": self.device_id, "artifact_sha256": self.sha, "state": self.state,
                 "step": self.step, "done_bytes": self.done, "total_bytes": self.total, "user_action": self.user_action,
                 "verified": self.verified, "touched": self.touched, "error": self.error, "result": self.result or None,
-                "facts": dict(self.facts), "next": self.next, **facts.answers(self.state, self.facts)}
+                "facts": dict(self.facts), "next": self.next, **facts.answers(self.state, self.facts),
+                **({"settles_damaged": self.settles_damaged} if self.settles_damaged else {})}
 
 
 class Engine:
     def __init__(self, data_dir, tool, store, registry, journal, *, port_factory=None, leases=None, emit=None,
-                 post_check=postcheck.kiss_info, power_wait_s=120, restart_wait_s=600, baud="off", wire_time=None):
+                 post_check=postcheck.kiss_info, power_wait_s=120, restart_wait_s=600, off_wait_s=600, baud="off", wire_time=None):
         self.data_dir, self.tool, self.store, self.registry, self.journal = os.path.abspath(data_dir), tool, store, registry, journal
         self.port_factory = port_factory or tool.serial_port
         if leases is None:
@@ -62,6 +70,7 @@ class Engine:
             leases = LocalLease()
         self.leases, self.emit_cb, self.post_check = leases, emit, post_check
         self.power_wait_s, self.restart_wait_s, self.baud, self.wire_time = power_wait_s, restart_wait_s, baud, wire_time
+        self.off_wait_s = off_wait_s
         self.jobs = {}
 
     # ---- events ----------------------------------------------------------------------------------------
@@ -113,6 +122,28 @@ class Engine:
                 raise UpdateError("cancel_refused_writing", "the radio is being written or verified; wait for the result")
             job.cancel_flag.set()
 
+    def confirm_radio_off(self, job_id, off=True):
+        """The operator's answer to "is the radio off". Only while that is being asked."""
+        job = self.jobs.get(job_id)
+        if job is None or job.user_action != "radio_off":
+            raise UpdateError("bad_request", "no job is asking whether the radio is off")
+        job.off_answer = off is True
+        job.off_answered.set()
+
+    def _ask_off(self, job):
+        """Nothing is opened until a person says the radio is off."""
+        self._state(job, "WAIT_POWER", "confirm_off", user_action="radio_off")
+        end = time.monotonic() + self.off_wait_s
+        while not job.off_answered.wait(0.05):
+            if job.cancel_flag.is_set():
+                raise Cancelled()
+            if time.monotonic() > end:
+                raise UpdateError("not_confirmed_off", "nobody confirmed that the radio is off; the port was not opened")
+        if not job.off_answer or job.cancel_flag.is_set():
+            raise Cancelled()
+        job.user_action = None
+        job.lease.confirm()                 # the cable is still ours after the wait
+
     def confirm_restarted(self, job_id, restarted=True):
         job = self.jobs.get(job_id)
         if job is None or job.state != "WAIT_RESTART":
@@ -132,7 +163,8 @@ class Engine:
             for s in self.journal.jobs():
                 if s["state"] in TERMINAL:
                     continue
-                maybe_written = s.get("touched")
+                # a record that cannot be read may have been the one that said "writing"
+                maybe_written = s.get("touched") or (s.get("damaged") and s.get("kind") in WRITES)
                 f = dict(s.get("facts") or facts.initial(False))
                 code, state, next_ = "interrupted", "ABORTED", "none"
                 if maybe_written:
@@ -161,6 +193,10 @@ class Engine:
         session, end = None, None
         try:
             record = self.registry.get(job.device_id)
+            if job.kind in WRITES:
+                if shutil.disk_usage(self.data_dir).free < MIN_FREE:
+                    raise UpdateError("disk_full", "not enough room to record a write; nothing was opened")
+                job.settles_damaged = self.journal.unreadable()
             man, app = self._prepare(job, record)
             job.lease = self.leases.acquire(job.port, f"firmware {job.kind}")
             if self.leases.managed:
@@ -169,6 +205,7 @@ class Engine:
                 raise Cancelled()
             self._state(job, "LEASED")
             if job.kind != "check":
+                self._ask_off(job)
                 port = self.port_factory(job.lease.port)
                 try:
                     session = Session(self.tool, port, cancelled=job.cancel_flag.is_set, baud=self.baud, wire_time=self.wire_time)
@@ -188,7 +225,7 @@ class Engine:
             else:
                 end = "DONE"
         except Cancelled:
-            job.error = UpdateError("cancelled", "cancelled by the operator; the radio was not written").as_dict()
+            job.error = UpdateError("cancelled", "cancelled by the operator; this action wrote nothing").as_dict()
             end = "ABORTED"
         except UpdateError as e:
             end = self._classify(job, e)
@@ -200,16 +237,32 @@ class Engine:
                     session.close()
                 if end is not None:
                     job.state, job.user_action, job.step = end, None, None
-                    self._emit(job, "update.state" if end in ("DONE", "ABORTED") else "update.failed")
-                if job.lease:
-                    self._hand_back(job, end)
-            finally:
-                engine_lock.release()
+                    try:
+                        self._emit(job, "update.state" if end in ("DONE", "ABORTED") else "update.failed")
+                    except OSError as e:
+                        end = self._unrecorded(job, e)
+            finally:                        # the port and the cable are given back whatever failed above (S8-45)
+                try:
+                    if job.lease:
+                        self._hand_back(job, end)
+                finally:
+                    engine_lock.release()
+        return job.state
+
+    def _unrecorded(self, job, e):
+        """The result could not be put on disk, so it is not claimed: after a restart the journal would not say it."""
+        if job.kind in FIRMWARE and job.state != "ABORTED":
+            job.state, job.next = "UNKNOWN", "recover"
+            job.facts["recovery_required"] = True
+        job.error = UpdateError("disk_full", f"the result could not be recorded: {e}", UNKNOWN if job.touched else NOT_STARTED).as_dict()
         return job.state
 
     def _hand_back(self, job, end):
         """After the final state (C7). ``end`` is None when something that is not an Exception passes through."""
-        resume = end is not None and not self.journal.unresolved(job.device_id)
+        try:
+            resume = end is not None and job.state != "UNKNOWN" and not self.journal.unresolved(job.device_id)
+        except OSError:
+            resume = False
         if resume and job.kind in FIRMWARE:
             resume = facts.outcome(job.facts)[2]
         try:
@@ -218,7 +271,8 @@ class Engine:
             job.facts["gateway"] = "unknown"
             job.result["gateway_detail"] = f"{type(e).__name__}: {e}"[:200]
         if end is not None:
-            self._emit(job, "update.gateway")
+            with contextlib.suppress(OSError):
+                self._emit(job, "update.gateway")
 
     def _fail(self, job, e):
         job.state, job.user_action = self._classify(job, e), None
@@ -257,6 +311,7 @@ class Engine:
                 raise UpdateError("recovery_required", "the flash was not verified: a check cannot settle that")
             job.settles, job.sha = stuck, stuck.get("artifact_sha256")
             job.result["of_kind"] = (stuck.get("result") or {}).get("of_kind") or stuck["kind"]
+            job.result["written_image"] = (stuck.get("result") or {}).get("written_image")
             return (self.store.load(job.sha)[0] if job.sha else None), None
         if job.kind == "restore_stock":
             if not record.get("stock_app_sha256"):
@@ -334,10 +389,14 @@ class Engine:
             data = session.read("progmem", layout.APP_BASE, layout.CODEC_SLOT, self._progress(job, "backup_read"))
             if data[:4] == layout.VENDOR_WORD:
                 raise UpdateError("initial_install_required", "the radio holds the maker's firmware: the first install is the FP3 kit's")
+        sha = layout.sha256(data)
+        unknown = not current and not library.seen(record, sha)
         sha = library.keep(self.data_dir, record, data)
         last = library.of(record)["installed"]
-        # an image that was never seen to start does not become "what to go back to"
-        if not (record.get("previous_app") and last and last["image"] == sha and not library.works(last)):
+        if unknown:         # another computer may have left it half written: it is kept, and said (S8-44)
+            job.result["unknown_program"] = True
+        # an image that was never seen to start, or that nobody here knows, does not become "what to go back to"
+        if not (record.get("previous_app") and (unknown or last and last["image"] == sha and not library.works(last))):
             record["previous_app"] = {"sha256": sha, "at": time.time(), "artifact": current and current["sha256"]}
         self.registry.save(record)
         self._state(job, "BACKED_UP")
@@ -369,6 +428,7 @@ class Engine:
             job.facts["flash"] = "mismatch"
             raise UpdateError("readback_mismatch", "program flash differs: " + ", ".join(wrong), FAILED)
         job.verified = True
+        job.result["written_image"] = layout.sha256(expected_app)     # what a later restart is evidence about (S1-15)
         job.facts["flash"] = "verified"
         facts.settle(job.facts)
 
@@ -445,7 +505,7 @@ class Engine:
         finally:
             facts.settle(f)
             if not stock:
-                library.observed(record, f["boot"], f["identity"])
+                library.observed(record, f["boot"], f["identity"], job.result.get("written_image"))
                 self.registry.save(record)
                 if job.sha and man is not None:
                     self.store.record_install(job.sha, job.device_id, job.id, bytes=f["flash"], boot=f["boot"],
@@ -481,6 +541,7 @@ class Engine:
         job.result["radio_reports"] = info
         f.update(boot="confirmed", boot_evidence="get_info")
         f["identity"], why = postcheck.judge(info, record, man)
+        job.result["capabilities_compared"] = len((man or {}).get("capabilities") or [])
         return why
 
 

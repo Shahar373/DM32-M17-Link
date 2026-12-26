@@ -17,6 +17,7 @@ Telegram files and Tailscale are never edited. Profiles: rsp1b, dm32, dual, sim 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import glob
 import hashlib
@@ -372,6 +373,16 @@ def config(profile: str) -> None:
 
 
 # ---- backup, switch, roll back ----
+def holds_coordinates(database: Path) -> bool:
+    """False only for a copy that says it was made without them (the gateway's `backup` without --whole-local)."""
+    try:
+        with contextlib.closing(sqlite3.connect(f"file:{database}?mode=ro", uri=True)) as c:
+            r = c.execute("SELECT value FROM kv WHERE key='backup.location'").fetchone()
+        return not r or json.loads(r[0]).get("contains_coordinates", True) is not False
+    except (sqlite3.Error, ValueError, AttributeError):
+        return True
+
+
 def backup(profile: str, reason: str) -> Path:
     """A consistent copy of the database (while it is in use, read only), the configurations and the units. No recordings and no secrets."""
     cfg = read_config(config_of(profile))
@@ -389,7 +400,7 @@ def backup(profile: str, reason: str) -> Path:
             die("the backup of the database is not readable. Nothing was changed")
     for f in [*BASE.glob("*-gateway.toml"), *(UNITS.glob("m17link-*.service") if UNITS.exists() else [])]:
         shutil.copy2(f, d / f.name)
-    (d / "ABOUT.json").write_text(json.dumps({"profile": profile, "database": str(db) if db.exists() else None, "release": release_name(), "units": active_units()}, indent=1))
+    (d / "ABOUT.json").write_text(json.dumps({"profile": profile, "contains_coordinates": True, "database": str(db) if db.exists() else None, "release": release_name(), "units": active_units()}, indent=1))
     for f in d.iterdir():
         f.chmod(0o600)
     out("OK", f"backup in {d}")
@@ -500,6 +511,8 @@ def rollback(start: bool, database: bool, old_config: bool = False) -> None:
         saved = Path(b["backup"]) / "gateway.sqlite3"
         if not saved.exists():
             die(f"no database in {b['backup']}")
+        if not holds_coordinates(saved):
+            out("WARN", "this backup holds no coordinates: the positions stored until now will not be in the restored database")
     put_back = []
     for u in b["units"]:
         why, f = refuses(u, b["release"])

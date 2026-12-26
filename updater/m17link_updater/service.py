@@ -11,7 +11,7 @@ from . import texts_he as he
 from . import view
 from .engine import WRITES, Engine
 from .errors import UpdateError
-from .journal import Journal
+from .journal import Journal, TERMINAL
 from .store import Store
 from .tool import FlashTool
 
@@ -68,6 +68,9 @@ class Controller:
             latest = dict(self.current_job.data(), job_id=self.current_job.id, busy=True)
         else:
             latest = jobs[-1] if jobs else None
+            job_here = self.current_job
+            if latest and job_here and latest["job_id"] == job_here.id and latest["state"] not in TERMINAL:
+                latest = dict(job_here.data(), job_id=job_here.id)      # its end could not be recorded (S8-45)
         stuck = rec and self.journal.unresolved(rec["device_id"])
         tool = self.tool.describe()
         job, gateway = view.job(latest, stuck), view.gateway(self.engine.leases)
@@ -81,7 +84,8 @@ class Controller:
                          "problem_he": None if tool["available"] else he.error("tool_unavailable")},
                 "artifacts": [view.artifact(m, rec, self.store) for m in self.store.list()],
                 "job": job, "needs_recovery": bool(stuck), "gateway": gateway,
-                "needs_recovery_he": (he.UNCONFIRMED_BLOCKS if can_check else he.error("unresolved_job")) if stuck else None,
+                "needs_recovery_he": (he.UNCONFIRMED_BLOCKS if can_check else he.JOURNAL_LOST if stuck.get("lost")
+                                      else he.error("unresolved_job")) if stuck else None,
                 "can_check": can_check, "can_give_back": can_give_back,
                 # after a good installation whose gateway is behind, no screen offers another write
                 "offer_recovery": not (job and job["firmware_installed"] and job["gateway_next"] != "none" and not stuck)}
@@ -154,6 +158,9 @@ class Controller:
 
     def cancel(self, job_id):
         self.engine.cancel(job_id)
+
+    def radio_off(self, job_id, ok=True):
+        self.engine.confirm_radio_off(job_id, ok)
 
     def restarted(self, job_id, ok=True):
         self.engine.confirm_restarted(job_id, ok)

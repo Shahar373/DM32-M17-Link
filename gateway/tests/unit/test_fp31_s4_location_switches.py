@@ -2,8 +2,10 @@
 """HOST. gw.location_policy (contract C13): the four switches, where they are kept, and what a restart makes of them."""
 from __future__ import annotations
 
-import pytest
+import os
 
+import pytest
+from m17link import location_policy
 from m17link.location_policy import LocationPolicy
 from m17link_vgw.core.gateway import Gateway
 
@@ -45,18 +47,40 @@ def test_the_file_is_a_persons_word_too(make_cfg):
     stop(gw)
 
 
-@pytest.mark.parametrize("damaged", ["on", [], 1, {"store_history": "true", "export_coordinates": 1}, "{not json"])
+@pytest.mark.parametrize("damaged", ['"on"', "[]", "1", '{"store_history": "true", "export_coordinates": 1}', "{not json"])
 def test_a_damaged_value_is_off(make_cfg, damaged):
     gw = make(make_cfg)
-    if damaged == "{not json":
-        gw.db.execute("INSERT OR REPLACE INTO kv(key,value) VALUES('location.switches', ?)", (damaged,))
-    else:
-        gw.db.kv_set("location.switches", damaged)
+    path = os.path.join(gw.cfg.gateway.data_dir, location_policy.FILE)
     stop(gw)
-    again = make(make_cfg, store_history=True, export_coordinates=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(damaged)
+    again = make(make_cfg, store_history=True, export_coordinates=True, sharing_enabled=True)
     p = again.location_policy
-    assert not (p.store_history or p.external_sharing or p.export_coordinates)
+    assert not (p.store_history or p.export_coordinates)
+    assert p.external_sharing is damaged.startswith('{"')       # not readable at all: sharing is off too
     stop(again)
+
+
+def test_a_copied_database_brings_no_consent(make_cfg):
+    gw = make(make_cfg)
+    gw.set_location_switch("store_history", True, "test")
+    os.remove(os.path.join(gw.cfg.gateway.data_dir, location_policy.FILE))     # the database alone
+    stop(gw)
+    again = make(make_cfg)
+    assert again.location_policy == LocationPolicy()
+    stop(again)
+
+
+def test_a_switch_that_cannot_be_kept_did_not_change(make_cfg, monkeypatch):
+    gw = make(make_cfg)
+
+    def full(*a):
+        raise OSError(28, "no space left on device")
+    monkeypatch.setattr(location_policy, "save", full)
+    with pytest.raises(OSError):
+        gw.set_location_switch("store_history", True, "test")
+    assert gw.location_policy == LocationPolicy()
+    stop(gw)
 
 
 @pytest.mark.parametrize("name,value", [("store_history", 1), ("share", True), ("export_coordinates", "true")])

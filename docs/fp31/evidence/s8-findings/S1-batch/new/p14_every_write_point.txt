@@ -1,0 +1,3 @@
+76 cases; {('WRITING', 'UNKNOWN', 'recover'): 32, ('WAIT_POWER', 'ABORTED', 'none'): 16, ('BACKED_UP', 'ABORTED', 'none'): 4, ('WRITING', 'ABORTED', 'none'): 8, ('VERIFYING', 'UNKNOWN', 'recover'): 16}
+violations: []
+exit 0

@@ -139,7 +139,7 @@ def test_interval_counts_transmissions_not_frames():
     same = S.clustered([(125, 125), (0, 125)] * 2)                      # all or nothing: 4 samples, not 500
     spread = S.clustered([(60, 125), (65, 125)] * 20)
     assert same["n"] == 500 and same["n_effective"] < 5 and same["hi"] - same["lo"] > 0.6
-    assert same["hi"] - same["lo"] > 3 * (spread["hi"] - spread["lo"])
+    assert same["hi"] - same["lo"] > 2 * (spread["hi"] - spread["lo"])      # 4 calls against 40 (S8-25)
 
 
 def test_sequence_loss_with_wrap_duplicate_and_reordering():
@@ -176,8 +176,11 @@ def test_compare_needs_enough_transmissions():
     few = [voice(f"f{i}", 100, 100, T + i, mode_requested="m17_3200") for i in range(5)]
     few += [voice(f"a{i}", 10, 100, T + i, mode_requested="auto") for i in range(5)]
     assert [v["verdict"] for v in S.compare(few)["verdicts"]] == ["insufficient", "insufficient"]
-    assert S.compare(few, min_n=5)["verdicts"][0] == {"link": M.A_TO_B, "metric": "frames", "verdict": "better",
-                                                     "policy": "fixed:m17_3200"}
+    assert S.compare(few, min_n=5)["verdicts"][0]["verdict"] == "no_difference_shown"     # 5 calls overlap (S8-25)
+    ten = few + [voice(f"g{i}", 100, 100, T + 10 + i, mode_requested="m17_3200") for i in range(5)]
+    ten += [voice(f"b{i}", 10, 100, T + 10 + i, mode_requested="auto") for i in range(5)]
+    assert S.compare(ten, min_n=10)["verdicts"][0] == {"link": M.A_TO_B, "metric": "frames", "verdict": "better",
+                                                       "policy": "fixed:m17_3200"}
 
 
 def test_ranges_are_separate_and_never_field_evidence_from_simulation():

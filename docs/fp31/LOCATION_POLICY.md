@@ -15,12 +15,12 @@ They are independent: none switches another on or off, and every combination is 
 ## Rules
 
 1. **Consent is a person's act.** Only an admin switches on storing, sharing or export, one at a time, each with its own confirmation and an audit entry (who, when, which). An upgrade, a restart, a restored backup, an import, a missing key or a damaged value never switches one on.
-2. **They survive a restart**, except external sharing: on the gateway it returns to the configuration file's value, as before, and the page says so.
+2. **They survive a restart**, except external sharing: on the gateway it returns to the configuration file's value, as before, and the page says so. They are kept in `location_policy.json` beside the database, not in it (`load()`, `save()` in the module): a restored or copied database must not bring consent back. If it cannot be written, the change did not happen; if it cannot be read, all four are off.
 3. **Storing off:** the newest position of each station is in memory only, and is gone after a restart ("missing", never invented). Nothing on disk holds the coordinate: `positions`, `rc23_reports` (`fields` and `raw`), the HD DATA store, the lab's records, events, logs, `live_locations`. What is not a coordinate is kept: that a report came, its time, signal and battery. A queued Telegram position may wait on disk only when sharing is on, and is emptied when it was sent, refused or expired.
 4. **No deletion.** No switch deletes a record, and no upgrade does. What was stored before this rule is not removed by age or by size either (`policy_since`, written once). What is stored after a person switched storing on follows the retention that the page shows beside the switch. Deleting is an act of its own, by a person, with a confirmation.
 5. **Old records can still be looked at** when storing is off: that is display. The page says "ההיסטוריה כבויה; יש N נקודות שמורות עד <date>".
 6. **Display off:** the pages, the API and the socket carry no coordinate for anybody, admin included. The answer keeps its shape: the fields are `null` and `position_withheld` is `true`. Never "no position".
-7. **Export off:** a file that is nothing but coordinates (GPX, GeoJSON) is refused with 409 `location_export_off`. A file with other content is written without them, and says how many were withheld. **Export on** does not include them by itself: the person also asks for it at each export, as in the lab today. The switch is checked by the server, not by the page.
+7. **Export off:** a file that is nothing but coordinates (GPX, GeoJSON) is refused with 409 `location_export_off`. A file with other content is written without them, and says how many were withheld. **Export on** does not include them by itself: the person also asks for it at each export, as in the lab today (`include_positions=true`; choosing GPX or GeoJSON is the asking, they have nothing else). The switch is checked by the server, not by the page.
 8. **A station's own switch** (`allow_location`) stays, below the four: off, its position is shown live, and is not stored, shared or exported; what was stored of it before is not shown, as in the lab. It never opens what one of the four closes.
 9. **Distance and bearing** from the gateway are a position. They go with the coordinates.
 10. **The gateway's own typed position** is the operator's setting: it stays in the configuration, and leaves in a file only under export. Sending it by radio stays under its own settings (GWS1, D1).
@@ -45,7 +45,7 @@ Storing was on without asking until now. After the upgrade it is off until someb
 | Gateway: `location/`, `fieldtelemetry.py`, `lab/`, map and telemetry pages; Station Map; SDR receiver's `[location] jsonl` | S6 |
 
 The gateway keeps one object, `gw.location_policy`, with the current `LocationPolicy`; S4 makes it, S6 only asks it. Until it is there, S6 uses `getattr(gw, "location_policy", LocationPolicy())`.
-No database migration: the switches and `policy_since` go into the existing `kv` table, and schema 7 stays (a rollback to candidate 2 must open the database).
+No database migration: `policy_since` goes into the existing `kv` table, the switches into their file, and schema 7 stays (a rollback to candidate 2 must open the database).
 
 ## Accepted when
 
@@ -54,3 +54,12 @@ No database migration: the switches and `policy_since` go into the existing `kv`
 3. Upgrade from candidate 2 with stored points: the same number of points after a start, a retention run, all 16 combinations and a restart.
 4. Session 8's `test_r_consent`: with the switch off, 0 rows and no coordinate in any answer.
 5. A backup with all opt-ins on, restored on a fresh gateway: all three stay off.
+
+## Home Station and HD DATA store (S7, done; HOST and SIMULATION)
+
+- Page: Settings, "מיקום". API: `GET/POST /api/v1/location-policy`; switching on the last three needs an admin and `confirm: true`.
+- **Display starts as `[integrations] station_map` says**, which is off without configuration. It was off before, and an upgrade does not show positions to viewers who did not see them. One click on the page switches it on.
+- The Home Station sends no position outside. Its third switch is there and kept, and the page says that nothing uses it yet.
+- The receiver worker writes its log to disk, so with storing off the coordinate is not in the log. It goes to the page through the heartbeat file, and only when that is on a file system in memory (`/run` on the Raspberry Pi). Elsewhere there is no live position with storing off, and the heartbeat says why.
+- `backup` in the station's own folder is whole. `backup --dir` elsewhere is without coordinates; `--include-locations` needs the fourth switch; `--whole-local` is for scripts.
+- HD DATA with storing off: a position is in memory until a restart, sent or received. The note that one was here stays, so a repeat is not shown as new. An unfinished transfer of up to 200 bytes is not kept over a restart, because nobody knows yet whether it is a position; it is then sent again.

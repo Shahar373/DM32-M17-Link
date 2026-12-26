@@ -18,12 +18,29 @@ def _path(data_dir, record, image):
 
 
 def keep(data_dir, record, data):
-    """File an application area of this radio. Returns its SHA-256."""
+    """File an application area of this radio. Returns its SHA-256, after the file was read back and found equal: a
+    backup is not announced on the strength of a name (S8-50). A damaged file of that name is replaced."""
     sha = layout.sha256(data)
     p = _path(data_dir, record, sha)
-    if not os.path.isfile(p):
+    if _digest(p) != sha:
         layout.write_atomic(p, data)
+        if _digest(p) != sha:
+            raise UpdateError("integrity_mismatch", "the saved application image does not read back")
     return sha
+
+
+def _digest(path):
+    try:
+        with open(path, "rb") as f:
+            return layout.sha256(f.read())
+    except OSError:
+        return None
+
+
+def seen(record, image):
+    """Whether this computer has ever had this application area of this radio: written here, or saved before a write."""
+    known = [e["image"] for e in of(record).values() if e]
+    return image in known or (record.get("previous_app") or {}).get("sha256") == image
 
 
 def read(data_dir, record, sha):
@@ -51,10 +68,11 @@ def installed(record, image, *, man, artifact, job_id):
     lib["installed"] = new
 
 
-def observed(record, boot, identity):
-    """What became of the installed one after the restart."""
+def observed(record, boot, identity, image=...):
+    """What became of ``image``, the one that was written (default: the installed one), after the restart. An installed entry
+    that names another image (the record of the last write could not be saved) is credited with nothing (S1-15)."""
     entry = of(record)["installed"]
-    if not entry:
+    if not entry or image is not ... and entry["image"] != image:
         return
     entry.update(boot=boot, identity=identity)
     if works(entry):

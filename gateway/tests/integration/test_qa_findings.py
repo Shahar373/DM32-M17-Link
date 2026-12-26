@@ -119,6 +119,7 @@ def test_gw06_and_gw10_the_newest_rows_count_and_stay(gw):
     assert len(r) == 5000 and r[-1]["rx_time"] == pytest.approx(now) and r[0]["rx_time"] < r[-1]["rx_time"]
     assert gw.location.track("4X1ABC")[-1]["time"] == pytest.approx(now)
     gw.cfg.retention.max_db_mb = 0
+    gw.db.kv_set("location.policy_since", 0)          # these rows count as stored under the switches, so they age out
     gw.db.used_mb = lambda: 1.0
     gw.retention()
     left = gw.db.one("SELECT COUNT(*) n, MAX(rx_time) t FROM positions")

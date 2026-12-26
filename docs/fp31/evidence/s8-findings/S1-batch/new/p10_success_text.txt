@@ -1,0 +1,6 @@
+restore_stock DONE {'boot': 'confirmed', 'identity': 'not_applicable', 'boot_evidence': 'operator'} | success_he: העדכון הושלם: הקושחה אומתה, ודיווחת שהמכשיר עלה. המכשיר לא נשאל מי הוא. | GET_INFO asked: []
+authorized: False
+silent radio, manifest edited after approval: ABORTED {'flash': 'not_written', 'boot': 'not_applicable', 'identity': 'not_applicable', 'gateway': 'not_applicable', 'boot_evidence': None, 'recovery_required': False}
+same image, corrected manifest: add -> ee515e95 stored capabilities: None
+GET_INFO capabilities=0, package names none: DONE | ['המכשיר ענה; אות הקריאה תואם. לחבילה אין רשימת יכולות להשוות.']
+exit 0

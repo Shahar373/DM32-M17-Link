@@ -1,0 +1,25 @@
+nan          rescan  [(True, '')]
+nan          tile    b'\x89PNG\r\n\x1a\n00000000000000000000'
+nan          verify  RAISES ValueError: cannot convert float NaN to integer
+inf          rescan  [(True, '')]
+inf          tile    b'\x89PNG\r\n\x1a\n00000000000000000000'
+inf          verify  RAISES OverflowError: cannot convert float infinity to integer
+hugezoom     rescan  [(True, '')]
+hugezoom     tile    None
+hugezoom     verify  ['no attribution stated', 'no licence stated']
+textzoom     rescan  [(False, 'cannot read: ValueError: invalid literal for int()')]
+textzoom     tile    None
+textzoom     verify  ["cannot read: ValueError: invalid literal for int() with base 10: 'abc'"]
+maxzoomtext  rescan  [(False, 'cannot read: ValueError: invalid literal for int()')]
+maxzoomtext  tile    None
+maxzoomtext  verify  ["cannot read: ValueError: invalid literal for int() with base 10: 'zzz'"]
+inttile      rescan  [(True, '')]
+inttile      tile    b'\x00\x00\x00\x00\x00'
+inttile      verify  RAISES TypeError: string argument without an encoding
+texttile     rescan  [(True, '')]
+texttile     tile    RAISES TypeError: string argument without an encoding
+texttile     verify  RAISES TypeError: string argument without an encoding
+negzoom      rescan  [(False, 'cannot read: ValueError: negative shift count')]
+negzoom      tile    None
+negzoom      verify  ['cannot read: ValueError: negative shift count']
+exit 0

@@ -6,7 +6,7 @@
                                no Telegram credentials; Telegram is the in-memory mock)
   check-config --config FILE   validate a configuration file and print the effective, non-secret values
   token create NAME --role admin|viewer | token list | token revoke NAME
-  backup --config FILE --out F  online database backup (SQLite backup API)
+  backup --config FILE --out F  online database backup, without coordinates (--include-positions, --whole-local)
   migrate --config FILE        apply database migrations and exit
 """
 from __future__ import annotations
@@ -167,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("backup")
     b.add_argument("--config", required=True)
     b.add_argument("--out", required=True)
+    b.add_argument("--include-positions", action="store_true", help="with coordinates; only when exporting them is on")
+    b.add_argument("--whole-local", action="store_true",
+                   help="everything, for a copy this computer keeps for itself (daily, before an update or removal)")
     m = sub.add_parser("migrate")
     m.add_argument("--config", required=True)
     a = p.parse_args(argv)
@@ -272,9 +275,18 @@ def main(argv: list[str] | None = None) -> int:
         from .storage import Database
         cfg = load(a.config)
         db = Database(os.path.join(cfg.gateway.data_dir, "gateway.sqlite3"))
-        db.backup(a.out)
-        db.close()
+        from . import locbackup
+        try:
+            about = locbackup.write(cfg, db, a.out, include_positions=a.include_positions, whole=a.whole_local)
+        except PermissionError as e:
+            print(f"{e}: exporting coordinates is switched off. Without --include-positions the backup has none.",
+                  file=sys.stderr)
+            return 2
+        finally:
+            db.close()
         print(a.out)
+        print(f"contains_coordinates: {str(about['contains_coordinates']).lower()}"
+              + (f" ({about['points_left_out']} stored points left out)" if about["points_left_out"] else ""), file=sys.stderr)
         return 0
     if a.cmd == "migrate":
         from .storage import Database

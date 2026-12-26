@@ -193,13 +193,13 @@ class HdVoice:
         if not self.sending:
             return
         on_air = self.tx["state"] == "on_air"
+        if reason == "audio_too_late" and self.on_late:
+            self.on_late()                                  # first: while the call still counts as ours, nothing else is written
         self.tx.update(state=state, reason=reason, units=units, filled=filled, on_air=on_air or units > 0)
         self.counters["sent" if state == "done" else "refused" if state in ("refused", "expired") else "aborted"] += 1
         self.counters["silence_filled"] += filled
         self.last_tx = {k: self.tx[k] for k in ("state", "reason", "units", "filled", "dst", "at")}
-        if reason == "audio_too_late" and self.on_late:
-            self.on_late()
-        elif state not in ("done", "refused") and self.on_unclean:
+        if not (reason == "audio_too_late" and self.on_late) and state not in ("done", "refused") and self.on_unclean:
             self.on_unclean(f"an HD LIVE call ended as {reason or state}")
 
     def alive_at(self) -> float:

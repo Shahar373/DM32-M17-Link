@@ -1,0 +1,13 @@
+journal fails from WAIT_POWER: busy=False shown state=ABORTED running=False step/he=הופסק. בפעולה הזאת לא נכתב דבר sectors written to radio=0
+   port lock still held by: None
+   next job in the same process: update DONE None None
+journal fails from WRITING: busy=False shown state=UNKNOWN running=False step/he=התוצאה לא ידועה sectors written to radio=0
+   port lock still held by: None
+   next job in the same process: update DONE None None
+journal fails from VERIFYING: busy=False shown state=UNKNOWN running=False step/he=התוצאה לא ידועה sectors written to radio=5
+   port lock still held by: None
+   next job in the same process: recover DONE None None
+journal fails from DONE: busy=False shown state=UNKNOWN running=False step/he=הצריבה אומתה והמכשיר עלה, הזהות לא אושרה sectors written to radio=5
+   port lock still held by: None
+   next job in the same process: recover DONE None None
+exit 0

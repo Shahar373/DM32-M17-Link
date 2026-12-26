@@ -1,0 +1,32 @@
+Wilson check 27/30: {'p': 0.9, 'lo': 0.743789, 'hi': 0.9654, 'n': 30, 'k': 27} 0/10 {'p': 0.0, 'lo': 0.0, 'hi': 0.277533, 'n': 10, 'k': 0} 10/10 {'p': 1.0, 'lo': 0.722467, 'hi': 1.0, 'n': 10, 'k': 10}
+p=0.95 rho=0.05 m= 2 coverage=0.743 P(lo>truth)=0.159 width=0.126
+p=0.95 rho=0.05 m= 3 coverage=0.776 P(lo>truth)=0.146 width=0.100
+p=0.95 rho=0.05 m= 5 coverage=0.829 P(lo>truth)=0.122 width=0.085
+p=0.95 rho=0.05 m=10 coverage=0.881 P(lo>truth)=0.083 width=0.064
+p=0.95 rho=0.05 m=30 coverage=0.924 P(lo>truth)=0.051 width=0.039
+p=0.95 rho=0.3 m= 2 coverage=0.770 P(lo>truth)=0.160 width=0.380
+p=0.95 rho=0.3 m= 3 coverage=0.729 P(lo>truth)=0.213 width=0.271
+p=0.95 rho=0.3 m= 5 coverage=0.698 P(lo>truth)=0.260 width=0.176
+p=0.95 rho=0.3 m=10 coverage=0.776 P(lo>truth)=0.191 width=0.133
+p=0.95 rho=0.3 m=30 coverage=0.873 P(lo>truth)=0.095 width=0.088
+p=0.8 rho=0.05 m= 2 coverage=0.743 P(lo>truth)=0.137 width=0.199
+p=0.8 rho=0.05 m= 3 coverage=0.786 P(lo>truth)=0.112 width=0.180
+p=0.8 rho=0.05 m= 5 coverage=0.855 P(lo>truth)=0.081 width=0.155
+p=0.8 rho=0.05 m=10 coverage=0.904 P(lo>truth)=0.055 width=0.117
+p=0.8 rho=0.05 m=30 coverage=0.935 P(lo>truth)=0.034 width=0.071
+p=0.8 rho=0.3 m= 2 coverage=0.648 P(lo>truth)=0.245 width=0.350
+p=0.8 rho=0.3 m= 3 coverage=0.732 P(lo>truth)=0.193 width=0.349
+p=0.8 rho=0.3 m= 5 coverage=0.831 P(lo>truth)=0.120 width=0.329
+p=0.8 rho=0.3 m=10 coverage=0.886 P(lo>truth)=0.080 width=0.263
+p=0.8 rho=0.3 m=30 coverage=0.931 P(lo>truth)=0.040 width=0.164
+p=0.5 rho=0.05 m= 2 coverage=0.750 P(lo>truth)=0.121 width=0.246
+p=0.5 rho=0.05 m= 3 coverage=0.812 P(lo>truth)=0.093 width=0.226
+p=0.5 rho=0.05 m= 5 coverage=0.859 P(lo>truth)=0.070 width=0.192
+p=0.5 rho=0.05 m=10 coverage=0.899 P(lo>truth)=0.051 width=0.147
+p=0.5 rho=0.05 m=30 coverage=0.938 P(lo>truth)=0.031 width=0.089
+p=0.5 rho=0.3 m= 2 coverage=0.681 P(lo>truth)=0.159 width=0.449
+p=0.5 rho=0.3 m= 3 coverage=0.781 P(lo>truth)=0.116 width=0.448
+p=0.5 rho=0.3 m= 5 coverage=0.859 P(lo>truth)=0.069 width=0.414
+p=0.5 rho=0.3 m=10 coverage=0.911 P(lo>truth)=0.042 width=0.330
+p=0.5 rho=0.3 m=30 coverage=0.938 P(lo>truth)=0.032 width=0.206
+exit 0

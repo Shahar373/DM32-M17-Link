@@ -18,6 +18,8 @@ import socket
 import sys
 import threading
 
+from m17link import location_policy
+from m17link.location_policy import LocationPolicy
 from . import __version__
 from . import auth as A
 from . import config as C
@@ -176,10 +178,18 @@ def cmd_token(a) -> int:
 
 
 def cmd_backup(a) -> int:
-    db = _db(_cfg(a.config))
-    info = db.backup(a.dest)
+    cfg = _cfg(a.config)
+    if a.include_positions and not a.whole_local:
+        said = LocationPolicy(export_coordinates=cfg.location.export_coordinates is True)
+        if not location_policy.load(cfg.gateway.data_dir, default=said).export_coordinates:
+            print("location_export_off: exporting coordinates is switched off. Without --include-positions the backup has none.",
+                  file=sys.stderr)
+            return 2
+    db = _db(cfg)
+    info = db.backup(a.dest, positions=a.whole_local or a.include_positions)
     db.close()
-    print(f"backup {a.dest}: {info['bytes']} bytes, integrity {info['integrity']}")
+    print(f"backup {a.dest}: {info['bytes']} bytes, integrity {info['integrity']}, "
+          f"contains_coordinates {str(info['contains_coordinates']).lower()}")
     return 0
 
 
@@ -219,6 +229,8 @@ def main(argv: list[str] | None = None) -> int:
     t.set_defaults(fn=cmd_token)
     b = sub.add_parser("backup")
     b.add_argument("dest")
+    b.add_argument("--include-positions", action="store_true", help="with coordinates; only when exporting them is on")
+    b.add_argument("--whole-local", action="store_true", help="everything, for a copy this computer keeps for itself")
     b.set_defaults(fn=cmd_backup)
     r = sub.add_parser("restore")
     r.add_argument("src")

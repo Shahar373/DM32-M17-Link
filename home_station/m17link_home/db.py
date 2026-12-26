@@ -235,7 +235,9 @@ class Database:
                               "data": json.dumps(data or {}, ensure_ascii=False)})
 
     # ---- maintenance -------------------------------------------------------------------------------------------
-    def retention(self, *, messages_days: int, events_days: int, health_days: int, max_messages: int) -> dict:
+    def retention(self, *, messages_days: int, events_days: int, health_days: int, max_messages: int,
+                  locations_since: str = "") -> dict:
+        """Locations from before ``locations_since`` are never removed here: nobody had agreed to that (LOCATION_POLICY.md, rule 4)."""
         out = {}
         with self.tx() as c:
             out["messages"] = c.execute("DELETE FROM messages WHERE received_at < ? AND src NOT IN (SELECT callsign "
@@ -247,12 +249,12 @@ class Database:
                                              "received_at LIMIT ?)", (n - max_messages,)).rowcount
             out["events"] = c.execute("DELETE FROM events WHERE at < ?", (utc_before(events_days * 86400),)).rowcount
             # location history follows the message retention (the last position stays on the station row)
-            out["locations"] = c.execute("DELETE FROM locations WHERE received_at < ?",
-                                         (utc_before(messages_days * 86400),)).rowcount
-            n = c.execute("SELECT COUNT(*) FROM locations").fetchone()[0]
+            out["locations"] = c.execute("DELETE FROM locations WHERE received_at < ? AND received_at >= ?",
+                                         (utc_before(messages_days * 86400), locations_since)).rowcount
+            n = c.execute("SELECT COUNT(*) FROM locations WHERE received_at >= ?", (locations_since,)).fetchone()[0]
             if n > max_messages:
-                out["locations"] += c.execute("DELETE FROM locations WHERE id IN (SELECT id FROM locations ORDER BY "
-                                              "received_at LIMIT ?)", (n - max_messages,)).rowcount
+                out["locations"] += c.execute("DELETE FROM locations WHERE id IN (SELECT id FROM locations WHERE received_at >= ? "
+                                              "ORDER BY received_at LIMIT ?)", (locations_since, n - max_messages)).rowcount
             out["audit"] = c.execute("DELETE FROM audit WHERE at < ?", (utc_before(max(events_days, 90) * 86400),)
                                      ).rowcount
             out["health_samples"] = c.execute("DELETE FROM health_samples WHERE at < ?",

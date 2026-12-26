@@ -39,6 +39,8 @@ class World:
     def new_engine(self, restart="yes", post_check=None):
         def emit(type_, data):
             self.events.append((type_, data))
+            if data["user_action"] == "radio_off" and data["state"] == "WAIT_POWER":
+                e.confirm_radio_off(data["job_id"])         # the operator: the radio is off
             if data["state"] == "WAIT_RESTART" and restart:
                 e.confirm_restarted(data["job_id"], restart == "yes")
         e = Engine(str(self.data), self.tool, self.store, self.registry, self.journal, port_factory=self.radio.port,

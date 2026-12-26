@@ -81,6 +81,7 @@ class SimulatedReceiver:
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.log = None
+        self.gate = None                       # positions.Gate, from the station
         self.bridge = None
         self.connected = True
         self.state = "stopped"
@@ -103,6 +104,8 @@ class SimulatedReceiver:
             self.stop_event.clear()
             self.log = SessionLog(self.sessions_dir, "SIMULATED", self.cfg.public(),
                                   {"kind": "simulated", "device": "Simulated RSP1A (SIMULATED)"})
+            if self.gate is not None:
+                self.gate.wrap(self.log)
             self.bridge = Bridge(self.cfg, self.api, log=self.log, source_kind="simulated",
                                  device="Simulated RSP1A (SIMULATED)", backoff_max_s=8.0)
             self.log.event("DEVICE", device="Simulated RSP1A (SIMULATED)", serial="SIM-0001", source="simulated",

@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import json
 import time
 
-from m17link.location_policy import LocationPolicy
+from m17link import location_policy
+from m17link.location_policy import STORE, LocationPolicy
 
 from .. import __version__
 from ..aio import stop_task
@@ -410,8 +412,8 @@ class Gateway:
             self.messages.kick()
 
     # ---- the four location switches (contract C13, docs/fp31/LOCATION_POLICY.md) ---------------------------------
-    LOCATION_KV, LOCATION_SINCE_KV = "location.switches", "location.policy_since"
-    _KEPT = ("local_display", "store_history", "export_coordinates")      # sharing returns to the file's value
+    LOCATION_SINCE_KV, LOCATION_NOTICE_KV = "location.policy_since", "location.notice"
+    _KEPT = ("local_display", "store_history", "export_coordinates")      # sharing returns to the configuration's value
 
     @property
     def location_policy(self) -> LocationPolicy:
@@ -420,29 +422,58 @@ class Gateway:
                               loc.export_coordinates is True)
 
     def _load_location_switches(self) -> None:
-        try:
-            kept = self.db.kv_get(self.LOCATION_KV)
-        except ValueError:                       # not readable: damaged, so nothing that needs a person's word is on
-            kept = {k: False for k in self._KEPT}
-        if kept is not None:
-            p = LocationPolicy.read(kept) if isinstance(kept, dict) else LocationPolicy(local_display=False)
+        folder, loc = self.cfg.gateway.data_dir, self.cfg.location
+        path = os.path.join(folder, location_policy.FILE)
+        if os.path.lexists(path):                                        # somebody decided here
+            p = location_policy.load(folder)
             for k in self._KEPT:
-                setattr(self.cfg.location, k, getattr(p, k))
-        if self.db.kv_get(self.LOCATION_SINCE_KV) is None:
+                setattr(loc, k, getattr(p, k))
+            try:
+                with open(path, encoding="utf-8") as f:
+                    readable = isinstance(json.load(f), dict)
+            except (OSError, ValueError):
+                readable = False
+            if not readable:                                             # damaged: all four are off
+                loc.sharing_enabled = False
+        try:
+            since = self.db.kv_get(self.LOCATION_SINCE_KV)
+        except ValueError:
+            since = None
+        if not isinstance(since, (int, float)):
             self.db.kv_set(self.LOCATION_SINCE_KV, time.time())
+            if self.db.scalar("SELECT (SELECT COUNT(*) FROM positions) + (SELECT COUNT(*) FROM stations)"):
+                self.db.kv_set(self.LOCATION_NOTICE_KV, True)            # used before the switches: say it once
 
     def set_location_switch(self, name: str, value: bool, by: str) -> LocationPolicy:
-        """One switch, set by a person. The other three stay as they are."""
-        self.location_policy.change(**{name: value})          # refuses anything but a switch and true or false
+        """One switch, set by a person. The other three stay as they are. Raises when it could not be kept."""
+        new = self.location_policy.change(**{name: value})    # refuses anything but a switch and true or false
         if name == "external_sharing":
             if self.live:
                 self.live.set_enabled(value)
             self.cfg.location.sharing_enabled = value
         else:
+            location_policy.save(self.cfg.gateway.data_dir, new)            # first: not written, not changed
             setattr(self.cfg.location, name, value)
-            self.db.kv_set_durable(self.LOCATION_KV, {k: getattr(self.cfg.location, k) for k in self._KEPT})
-        self.log("warning", "settings", f"location switch {name} {'ON' if value else 'off'} by {by}")
+        what, until = f"location switch {name}", ""
+        if name == "external_sharing":                  # run time only, on purpose
+            what, until = "location sharing", " (until restart; the configuration file decides after a restart)"
+        self.log("warning", "settings", f"{what} {'ON' if value else 'off'} by {by}{until}")
         return self.location_policy
+
+    def location_state(self) -> dict:
+        """The switches, what is kept from before and for how long, for the settings page and the pages that show history."""
+        r = self.db.one("SELECT COUNT(*) AS n, MAX(rx_time) AS t FROM positions")
+        return {**self.location_policy.to_dict(), "kept_points": r["n"], "kept_until": r["t"],
+                "retention_days": self.cfg.retention.positions_days,
+                "notice": bool(self.db.kv_get(self.LOCATION_NOTICE_KV, False))}
+
+    def dismiss_location_notice(self) -> None:
+        self.db.kv_set(self.LOCATION_NOTICE_KV, False)
+
+    def may_store_position(self, sid: str | None = None) -> bool:
+        """May a coordinate of this station (or of this gateway) be written to disk now?"""
+        st = self.stations.get(sid) if sid else None
+        return self.location_policy.allows(STORE, station_allows=not st or bool(st["allow_location"]))
 
     def arm_tx(self, by: str):
         d = self.gate.arm(by)
@@ -581,6 +612,7 @@ class Gateway:
                 "telegram": (self.telegram.state if self.telegram else "disabled"),
                 "telegram_simulated": bool(self.telegram and self.telegram.api.simulated),
                 "location_sharing": self.cfg.location.sharing_enabled,
+                "location_notice": bool(self.db.kv_get(self.LOCATION_NOTICE_KV, False)),
                 "queue": {"messages": self.messages.queue_depth(), "voice": self.voice.queue_depth(),
                           "radio": self.scheduler.depth, "held": self.messages.held_count(),
                           "detail": self.messages.queue_stats()},
@@ -675,11 +707,14 @@ class Gateway:
                                           "('RECEIVED','TRANSMITTED','ACKNOWLEDGED','FAILED','EXPIRED','CANCELLED')",
                                           (now - r.messages_days * day,)).rowcount
         self.db.execute("DELETE FROM message_log WHERE message_id NOT IN (SELECT id FROM messages)")
-        out["positions"] = self.db.execute("DELETE FROM positions WHERE rx_time < ?",
-                                           (now - r.positions_days * day,)).rowcount
+        # what was stored before the four switches is kept until a person deletes it (C13 rule 4)
+        since = self.db.kv_get(self.LOCATION_SINCE_KV)
+        since = now if since is None else since
+        out["positions"] = self.db.execute("DELETE FROM positions WHERE rx_time < ? AND rx_time >= ?",
+                                           (now - r.positions_days * day, since)).rowcount
         # RC2.3 C3: the raw v1 / D1 / DT1 reports follow the positions' retention (they are its source records)
-        out["rc23_reports"] = self.db.execute("DELETE FROM rc23_reports WHERE rx_time < ?",
-                                              (now - r.positions_days * day,)).rowcount
+        out["rc23_reports"] = self.db.execute("DELETE FROM rc23_reports WHERE rx_time < ? AND rx_time >= ?",
+                                              (now - r.positions_days * day, since)).rowcount
         out["events"] = self.db.execute("DELETE FROM events WHERE at < ?", (now - r.events_days * day,)).rowcount
         self.db.execute("DELETE FROM metrics WHERE at < ?", (now - 7 * day,))
         self.db.execute("DELETE FROM connectivity WHERE at < ?", (now - 7 * day,))
@@ -699,9 +734,9 @@ class Gateway:
         trimmed = 0
         while self.db.used_mb() > r.max_db_mb and trimmed < 20:
             # never the last day's, and never all: a history that ends today is worth more than a file below its cap
-            left = self.db.scalar("SELECT COUNT(*) FROM positions") or 0
-            n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions WHERE rx_time < ? ORDER BY rx_time LIMIT ?)",
-                                (now - day, min(5000, max(0, left - 1000)))).rowcount
+            left = self.db.scalar("SELECT COUNT(*) FROM positions WHERE rx_time >= ?", (since,)) or 0
+            n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions WHERE rx_time < ? AND rx_time >= ?"
+                                " ORDER BY rx_time LIMIT ?)", (now - day, since, min(5000, max(0, left - 1000)))).rowcount
             self.db.checkpoint()
             trimmed += 1
             if not n:
@@ -712,8 +747,10 @@ class Gateway:
     # ---- logging ------------------------------------------------------------------------------------------------
     def log(self, level: str, kind: str, message: str, data: dict | None = None) -> None:
         import json
-        from ..security import redact
+        from ..security import redact, redact_location
         data = redact(data or {})
+        if not self.location_policy.store_history:           # nothing on disk or in the journal holds a coordinate
+            data, message = redact_location(data), redact_location(message)
         self.db.insert("events", {"at": time.time(), "level": level, "kind": kind, "message": redact(message)[:500],
                                   "data": json.dumps(data, default=str)[:4000]})
         if level in ("warning", "error"):

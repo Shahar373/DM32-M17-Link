@@ -33,6 +33,8 @@ import time
 import traceback
 from typing import Callable
 
+from m17link import location_policy
+from m17link.location_policy import LocationPolicy, withhold
 from . import db as D
 from .config import Config
 from .events import EventBus
@@ -141,6 +143,9 @@ class GatewayCore:
         self._thread: threading.Thread | None = None
         self._next_expire = 0.0
         self._next_telemetry = 0.0
+        self.location_policy = location_policy.load(cfg.gateway.data_dir, default=LocationPolicy(
+            cfg.location.local_display is True, cfg.location.store_history is True, False, cfg.location.export_coordinates is True))
+        self._positions: dict[str, dict] = {}        # storing off: the newest position of each station, gone after a restart
         self._next_retention = 0.0
         self._last_radio: dict = {}
         self.loop_errors = 0
@@ -694,9 +699,15 @@ class GatewayCore:
 
     def _on_station(self, c) -> None:
         loc_heard = getattr(c, "loc_heard", None)
-        self._contact_heard(c.callsign, battery_mv=c.battery_mv or None,
-                            battery_pct=None if c.battery_pct == 255 else c.battery_pct, lat=c.lat, lon=c.lon,
-                            loc_at=_iso_utc(loc_heard) if loc_heard else None)
+        if not self.location_policy.store_history:
+            if c.lat is not None and c.lon is not None and loc_heard:
+                self._positions[c.callsign] = {"lat": c.lat, "lon": c.lon, "loc_at": _iso_utc(loc_heard)}
+            self._contact_heard(c.callsign, battery_mv=c.battery_mv or None,
+                                battery_pct=None if c.battery_pct == 255 else c.battery_pct)
+        else:
+            self._contact_heard(c.callsign, battery_mv=c.battery_mv or None,
+                                battery_pct=None if c.battery_pct == 255 else c.battery_pct, lat=c.lat, lon=c.lon,
+                                loc_at=_iso_utc(loc_heard) if loc_heard else None)
         self.bus.publish("device.heard", {"callsign": c.callsign, "at": D.utcnow(), "simulated": self.simulated})
 
     def _on_radio_connection(self, state: str, detail: str) -> None:
@@ -845,7 +856,10 @@ class GatewayCore:
         rows = self.db.query("SELECT * FROM contacts ORDER BY last_heard DESC NULLS LAST, callsign")
         for r in rows:
             r["simulated"] = bool(r["simulated"])
+            r.update(self._positions.get(r["callsign"], {}))      # newer than anything stored
             r["location_v1"] = self._location_v1(r)
+            if not self.location_policy.local_display:
+                r.update(withhold(r))
         return rows
 
     def _location_v1(self, r: dict) -> dict | None:

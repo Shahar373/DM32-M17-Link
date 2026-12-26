@@ -17,3 +17,9 @@
 - Hardware checks needed: [ACCEPTANCE.md](ACCEPTANCE.md); interruption of a real write is deferred.
 - Next step: request 008 (S4); S7's independent run of the lock-folder gate; integration of S4, then S1; then read-only
   acceptance on radio B with the owner.
+
+## Hand-off 2026-12-26: Session 8's findings
+
+Every finding assigned to S1 is corrected on `feature/fp31-quick-updater` ([table](REVIEW_RESPONSE.md)). Open for others:
+S7 adds the "radio_off" step to C7 in `SHARED_CONTRACTS.md`; S8 reviews the final commit; the whole-local backup of the
+location policy (S8-22, `--whole-local`) is not wired into the updater and was not part of this batch.
