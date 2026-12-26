@@ -8,10 +8,14 @@ A switch that asks for consent is on only when it holds exactly ``True``: a miss
 Nothing here deletes anything."""
 from __future__ import annotations
 
+import json
+import os
 import re
+import tempfile
 from dataclasses import asdict, dataclass, replace
 
 SCHEMA, VERSION = "fp31.location-policy", 1
+FILE = "location_policy.json"      # beside the database, not in it: a restored or copied database must not bring consent back
 DISPLAY, STORE, SHARE, EXPORT = USES = ("local_display", "store_history", "external_sharing", "export_coordinates")
 
 # what a program answers when a switch is off (HTTP 409 where the answer would be nothing but coordinates)
@@ -54,6 +58,31 @@ class LocationPolicy:
 
     def to_dict(self) -> dict:
         return {"schema": SCHEMA, "version": VERSION, **asdict(self)}
+
+
+def load(folder: str, default: LocationPolicy | None = None) -> LocationPolicy:
+    """What a person decided here; ``default`` (the configuration's word) when nobody has. A file that cannot be read: all off."""
+    try:
+        with open(os.path.join(folder, FILE), encoding="utf-8") as f:
+            return LocationPolicy.read(json.load(f) or [])
+    except FileNotFoundError:
+        return default or LocationPolicy()
+    except (OSError, ValueError):
+        return LocationPolicy(local_display=False)
+
+
+def save(folder: str, policy: LocationPolicy) -> None:
+    """Whole or not at all. Raises when it cannot be written: then the change did not happen."""
+    fd, tmp = tempfile.mkstemp(prefix=FILE + ".", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(policy.to_dict(), f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, os.path.join(folder, FILE))
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 def withhold(obj):
