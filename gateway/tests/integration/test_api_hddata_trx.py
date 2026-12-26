@@ -66,14 +66,17 @@ def test_both_directions_and_the_steps_in_between(trx):
     with TestClient(app) as c:
         i = None
         wait_until(lambda: hd(c)["radio"]["state"] == "listening", what="HELLO", timeout=15)
+        # every stage as it is announced: looking at the transfer now and then can miss the short ones (S4-21)
+        seen, publish = set(), gw.bus.publish
+        gw.bus.publish = lambda t, d=None, *a: (seen.add((d.get("id"), d.get("stage"))) if t == "hddata.update" else None,
+                                                publish(t, d, *a))[1]
         i = send(c)
         wait_until(lambda: transfer(c, i)["blocked"] == "not_armed", what="the gate's reason", timeout=10)
         assert transfer(c, i)["stage"] == "queued" and gw.backend.hd_radio.radio.stats["bursts"] == 0       # nothing leaves before a person armed TX
         assert c.post("/api/v1/radio/arm").status_code == 200
-        seen = set()
-        wait_until(lambda: seen.add(transfer(c, i)["stage"]) or transfer(c, i)["final"], what="delivery", timeout=30)
+        wait_until(lambda: transfer(c, i)["final"], what="delivery", timeout=30)
         t = transfer(c, i)
-        assert (t["state"], t["stage"], t["percent"]) == ("DELIVERED", "delivered", 100) and "on_air" in seen
+        assert (t["state"], t["stage"], t["percent"]) == ("DELIVERED", "delivered", 100) and (i, "on_air") in seen
         # the partner's text comes back and is answered
         wait_until(lambda: len(hd(c)["received"]) == 1, what="the reply", timeout=30)
         assert "שלום מהשער" in hd(c)["received"][0]["value"]["text"]
