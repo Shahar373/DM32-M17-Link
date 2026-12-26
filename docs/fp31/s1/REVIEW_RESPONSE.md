@@ -1,6 +1,17 @@
 <!-- SPDX-License-Identifier: MIT -->
 # S1's answer to UPDATER_REVIEW
 
+## S8-40 (Session 8, 2026-12-26)
+
+| Finding | Status | What, and the evidence |
+|---|---|---|
+| S8-40 "the radio was not written" over a half-written radio | FIXED AND TESTED | the advice comes from the journal's open installation of that radio; an action that wrote nothing says only that about itself. `test_advice.py` (all 5 failed before). The journal is this computer's only (S8-44, open) |
+
+Run: this branch `tests/fp31_updater` 244 passed, 2 skipped (Qt window; 19 passed with PySide6). Integration with
+`updater/` and `tests/fp31_updater` laid over it: `tests/fp31_integration` 80 passed.
+
+**Not started:** S8-41 to S8-52 wait for the owner's word (S8-41 adds an operator confirmation and changes contract C7).
+
 ## S8-30, found by Session 8, reproduced by S7 (2026-12-26)
 
 | Finding | Status | What, and the evidence |

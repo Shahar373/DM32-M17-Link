@@ -39,6 +39,13 @@ def recovery(job):
     return "none"
 
 
+def radio_advice(unresolved):
+    """For a radio whose installation is still open: an action that wrote nothing changes nothing about it (S8-40)."""
+    if unresolved.get("next") in ("recover", "check", "operator"):
+        return unresolved["next"]
+    return "check" if (unresolved.get("facts") or {}).get("flash") == "verified" else "recover"
+
+
 def _line(key, state, tone):
     return {"key": key, "label_he": he.LINE_LABELS[key], "state": state, "tone": tone, "text_he": he.LINES[key][state]}
 
@@ -73,7 +80,8 @@ def lines(state, f, running, pending):
         _line(k, v, tones.get(v, "none")) for k, v in (("flash", flash), ("boot", boot), ("identity", identity), ("gateway", gateway))]
 
 
-def job(summary):
+def job(summary, unresolved=None):
+    """``unresolved``: the journal's open installation of this radio, if any; the advice is about that."""
     if not summary:
         return None
     state, err = summary.get("state"), summary.get("error")
@@ -85,9 +93,10 @@ def job(summary):
     installed = facts.firmware_installed(state, f)
     after = "none" if running or pending else facts.gateway_next(state, f)
     success = facts.success(state, f)
+    advice = radio_advice(unresolved) if unresolved and not running else recovery(summary)
     next_he = None
     if after != "none":
-        key = after if after == "resume" else after + ("_installed" if installed else "_radio" if summary.get("next", "none") != "none" else "")
+        key = after if after == "resume" else after + ("_installed" if installed else "_radio" if summary.get("next", "none") != "none" or unresolved else "")
         next_he = he.GATEWAY_NEXT.get(key) or he.GATEWAY_NEXT[after]
     return {"job_id": summary["job_id"], "kind": summary.get("kind"), "kind_he": he.KINDS.get(summary.get("kind"), ""),
             "state": state,
@@ -100,7 +109,7 @@ def job(summary):
             "running": running, "can_cancel": running and not summary.get("touched"),
             "waiting_restart": state == "WAIT_RESTART",
             "error_code": err and err["code"], "error_he": err and he.error(err["code"]), "error_detail": err and err["detail"],
-            "recovery": recovery(summary), "recovery_he": he.RECOVERY[recovery(summary)],
+            "recovery": advice, "recovery_he": he.RECOVERY[advice],
             "facts": f, "next": summary.get("next", "none"), "success": success, "firmware_installed": installed,
             "success_he": he.SUCCESS if success and firmware else None,
             "installed_he": he.INSTALLED_GATEWAY_BEHIND if installed and not success and not pending else None,
