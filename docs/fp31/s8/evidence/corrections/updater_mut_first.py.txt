@@ -1,0 +1,17 @@
+"""Mutations of the corrections of S8-60 at 9b044443. Run in a throw-away checkout."""
+import re, subprocess, sys, pathlib
+R = pathlib.Path("updater/m17link_updater")
+X = [("control", "engine.py", "import contextlib", "import contextlib"),
+("the unknown program is not kept by name", "engine.py", 'record["saved_unknown"] = {"sha256": sha, "at": time.time()}', "pass"),
+("the saved one is offered as the last that worked", "library.py", 'return confirmed["image"] if confirmed else None', 'return confirmed["image"] if confirmed else (record.get("saved_unknown") or {}).get("sha256")'),
+("no warning with it", "view.py", "he.SAVED_WARNING if saved else None", "None"),
+("no text before a first update", "view.py", 'None if lib.get("installed") else he.FIRST_UPDATE', "None"),
+("any digits do for the saved one", "service.py", 'else (record.get("saved_unknown") or {}).get("sha256") if sha == "saved" else sha)', 'else (confirm or "") if sha == "saved" else sha)')]
+for n, f, a, b in X:
+    p = R/f; s = p.read_text(encoding="utf-8")
+    if s.count(a) != 1: print("PATTERN", s.count(a), n); continue
+    p.write_text(s.replace(a, b), encoding="utf-8")
+    try:
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests/fp31_updater/test_first_update.py", "tests/fp31_updater/test_way_back.py"], capture_output=True, text=True, timeout=100)
+        h = re.findall(r"^FAILED (\S+)", r.stdout, re.M); print("SURVIVED" if not r.returncode else "caught  ", n, "|", h[0].split("::")[-1] if h else r.stdout.strip().splitlines()[-1], flush=True)
+    finally: p.write_text(s, encoding="utf-8")
