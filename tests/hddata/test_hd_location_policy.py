@@ -17,7 +17,7 @@ def files(folder):
 
 def stations(tmp_path, keep, link="strong"):
     w = sim.World(link, 1)
-    sa, sb = (Store(tmp_path / f"{n}.sqlite", keep_positions=lambda: keep[0]) for n in "ab")
+    sa, sb = (Store(tmp_path / f"{n}.sqlite", keep_positions=lambda src=None: keep[0]) for n in "ab")
     return w, w.station(A, sa), w.station(B, sb), sa, sb
 
 
@@ -39,11 +39,11 @@ def test_nothing_on_disk_and_everything_works(tmp_path, link):
     w.settle(a, b)
     assert len(b.inbox()) == 2 and BODY not in files(tmp_path)
     sa.close(), sb.close()
-    again = Store(tmp_path / "b.sqlite", keep_positions=lambda: False)
+    again = Store(tmp_path / "b.sqlite", keep_positions=lambda src=None: False)
     assert [O.unpack(r["data"]).kind_name for r in again.inbox()] == ["text"]    # gone, not invented
     again.close()
     w2 = sim.World("strong", 2)
-    s = w2.station(A, Store(tmp_path / "a.sqlite", keep_positions=lambda: False))
+    s = w2.station(A, Store(tmp_path / "a.sqlite", keep_positions=lambda src=None: False))
     assert [t["kind"] for t in s.transfers()] == ["text"]
     s.store.close()
 
@@ -62,6 +62,22 @@ def test_the_test_can_see_it_and_switching_off_deletes_nothing(tmp_path):
     one = b.inbox()[1]["id"]
     assert sb.inbox_delete(one) and not sb.inbox_delete(one)
     sa.close(), sb.close()
-    again = Store(tmp_path / "b.sqlite", keep_positions=lambda: False)
+    again = Store(tmp_path / "b.sqlite", keep_positions=lambda src=None: False)
     assert [O.unpack(r["data"]) for r in again.inbox()] == [POS]                 # what was stored before stays
     again.close()
+
+
+def test_one_station_says_no_for_itself(tmp_path):
+    asked = []
+    w = sim.World("strong", 1)
+    a = w.station(A, Store(tmp_path / "a.sqlite", keep_positions=lambda src=None: False))
+    b = w.station(B, Store(tmp_path / "b.sqlite", keep_positions=lambda src=None: asked.append(src) or src != A))
+    w.run(60)
+    a.send(B, POS)
+    w.settle(a, b)
+    assert [O.unpack(r["data"]) for r in b.inbox()] == [POS] and BODY not in files(tmp_path)
+    assert asked and set(asked) == {A}
+    mine = O.position(1.5, 2.5)
+    b.send(A, mine)                                                              # its own position: asked without a sender
+    assert asked[-1] is None and mine.pack()[-12:] in files(tmp_path)
+    a.store.close(), b.store.close()

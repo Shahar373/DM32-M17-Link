@@ -7,7 +7,8 @@ Rules:
   * times that decide something are the station's uptime, summed over restarts. It never runs ahead of real time, so a receiver claims less
     memory than it has, never more. Wall-clock times are for display;
   * ``keep_positions`` false (fp31.location-policy, storing off): no coordinate is written. Positions, sent or received, are in memory only and gone
-    after a restart; the note that one was here stays."""
+    after a restart; the note that one was here stays. It is asked with the sender's address for a received one (a station may have said no for
+    itself), without one for a sent one."""
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +41,7 @@ class StoreError(RuntimeError):
 
 
 class Store:
-    def __init__(self, path=":memory:", wall=lambda: 0.0, keep_positions=lambda: True):
+    def __init__(self, path=":memory:", wall=lambda: 0.0, keep_positions=lambda src=None: True):
         self.keep_positions, self._held = keep_positions, {}      # inbox id -> a received position that is not on disk
         self.db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
         self.wall = wall
@@ -111,7 +112,7 @@ class Store:
                 p.held += len(d)
 
     def partial_add(self, p: arq.Partial, block, new: dict):
-        if p.size <= SMALL and not self.keep_positions():
+        if p.size <= SMALL and not self.keep_positions(p.key[0]):
             return
         with self._tx():
             self.db.execute("INSERT INTO partial VALUES(?,?,?,?,?,?) ON CONFLICT DO UPDATE SET t=excluded.t", (*p.key, p.size, p.mcs, p.t))
@@ -130,7 +131,7 @@ class Store:
         with self._tx():
             digest = hashlib.sha256(data).digest()
             old = self.db.execute("SELECT id FROM inbox WHERE src=? AND object_id=? AND digest=?", (key[0], obj.object_id, digest)).fetchone()
-            hold = obj.kind == objects.POSITION and not self.keep_positions()
+            hold = obj.kind == objects.POSITION and not self.keep_positions(key[0])
             if old:
                 self.db.execute("UPDATE inbox SET copies=copies+1 WHERE id=?", old)
                 i = None
