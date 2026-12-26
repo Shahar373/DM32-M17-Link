@@ -83,6 +83,10 @@ def build(experiment: dict, records: list, *, ranges: dict, location: dict) -> d
         warnings.append("יש שידורים שלא הוצהרו כנשלחו. שידור שלא נקלט ולא הוצהר אינו ידוע, ולכן אין לגביהם שיעור קבלה.")
     if rec["ambiguous_entries"]:
         warnings.append(f"{rec['ambiguous_entries']} רשומות לא שויכו בוודאות לשידור.")
+    if any(c.get("suspect") for c in rec["clocks"].values()):
+        warnings.append("שעון של אחד היומנים שונה משל השולח בשיעור שאינו ידוע: רשומות ללא מזהה לא שויכו לפי זמן.")
+    if any(c["basis"] in ("unverified", "insufficient") for c in rec["clocks"].values()):
+        warnings.append("התאמת השעונים בין היומנים לא אומתה: שיוך לפי זמן מניח שעונים מסונכרנים.")
     if not any(voice[k]["words"] for k in voice):
         warnings.append("הבנת דיבור אנושית לא נמדדה.")
     if any(v["frames"] and v["frames"]["transmissions"] < 20 for v in voice.values()):
