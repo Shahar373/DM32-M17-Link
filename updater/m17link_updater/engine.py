@@ -311,6 +311,7 @@ class Engine:
                 raise UpdateError("recovery_required", "the flash was not verified: a check cannot settle that")
             job.settles, job.sha = stuck, stuck.get("artifact_sha256")
             job.result["of_kind"] = (stuck.get("result") or {}).get("of_kind") or stuck["kind"]
+            job.result["written_image"] = (stuck.get("result") or {}).get("written_image")
             return (self.store.load(job.sha)[0] if job.sha else None), None
         if job.kind == "restore_stock":
             if not record.get("stock_app_sha256"):
@@ -427,6 +428,7 @@ class Engine:
             job.facts["flash"] = "mismatch"
             raise UpdateError("readback_mismatch", "program flash differs: " + ", ".join(wrong), FAILED)
         job.verified = True
+        job.result["written_image"] = layout.sha256(expected_app)     # what a later restart is evidence about (S1-15)
         job.facts["flash"] = "verified"
         facts.settle(job.facts)
 
@@ -503,7 +505,7 @@ class Engine:
         finally:
             facts.settle(f)
             if not stock:
-                library.observed(record, f["boot"], f["identity"])
+                library.observed(record, f["boot"], f["identity"], job.result.get("written_image"))
                 self.registry.save(record)
                 if job.sha and man is not None:
                     self.store.record_install(job.sha, job.device_id, job.id, bytes=f["flash"], boot=f["boot"],

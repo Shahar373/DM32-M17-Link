@@ -12,7 +12,8 @@ Windows window or web page (web: radio B only).
 2. Approve: type the last 8 digits of the SHA-256, for one radio.
 3. Start: a separate screen shows the radio, the installed and the new version and the digest; the button names the
    radio. Nothing is typed again; the server still checks `device_id` and the digits. The port is leased (a managed
-   gateway must report contracts 2) and only then is the operator asked to power the radio on.
+   gateway must report contracts 2). The operator confirms that the radio is **off**; only then is the port opened, and
+   only then are they asked to switch the radio on (S8-41; this holds for identify and the data backup too).
 4. In **one power-on**: chip IDs and calibration identify the radio; bootloader CRCs must match; the current version is
    recognised by sector CRCs; codec slot checked; current application saved; the lease is confirmed again; changed
    sectors written; the whole 1 MiB read back and compared.
