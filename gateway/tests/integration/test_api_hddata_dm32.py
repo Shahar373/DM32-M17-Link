@@ -184,6 +184,21 @@ def test_position_and_telemetry_are_stored_once_and_marked(dm32):
         assert gw.db.scalar("SELECT COUNT(*) FROM positions") == 1 and gw.db.scalar("SELECT COUNT(*) FROM rc23_reports") == 1
 
 
+@pytest.mark.parametrize("allows", [True, False])
+def test_a_station_that_says_no_has_no_position_in_the_hd_store(dm32, allows):
+    gw, app = dm32()
+    gw.set_location_switch("store_history", True, "test")
+    gw.stations.ensure("N0HD", simulated=True)
+    gw.stations.update("N0HD", {"allow_location": allows})
+    with TestClient(app) as c:
+        listening(c)
+        receive(c, "position")
+        wait_until(lambda: gw.hddata.session.received(), what="received")           # it is shown, either way
+        on_disk = gw.hddata.session.store.db.execute("SELECT COUNT(*) FROM inbox WHERE data IS NOT NULL").fetchone()[0]
+        assert on_disk == int(allows)
+        assert gw.hddata.session.store.keep_positions() is True                  # a sent one follows the switch alone
+
+
 def test_simulated_reports_never_reach_a_real_station(dm32):
     gw, app = dm32()
     with TestClient(app) as c:
