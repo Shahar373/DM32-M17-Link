@@ -7,13 +7,13 @@ The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 ha
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
 | Branch | `feature/fp31-quick-updater` | `feature/fp31-studio-cps` | `feature/fp31-firmware-experience` | `feature/fp31-gateway-operations` | `research/fp31-adaptive-link` | `feature/fp31-mapping-analytics` |
-| Merged | `f2aa5b399e81bf5307d0221c4a446deeeba619a7` | `9872eea1446e89c8b55c823860da281aa13af023` | `6615e7d4d0b9063198555ca13d5d79aeab143d20` | `024ddf3b6c35b0772f7549486ac741bc31e705ff` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
-| Merge commit | `dcb58809` | `f3a4cf64` | `96ac0f48` | `f4663da7` | – | `00cd4182` |
+| Merged | `f2aa5b399e81bf5307d0221c4a446deeeba619a7` | `9872eea1446e89c8b55c823860da281aa13af023` | `02ffb1fef3727a86e68a76fb6df495b6956edfd1` | `024ddf3b6c35b0772f7549486ac741bc31e705ff` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
+| Merge commit | `dcb58809` | `f3a4cf64` | `3d66860d` | `f4663da7` | – | `00cd4182` |
 | Latest seen | the same | the same | the same | the same | `da3c59d9` | the same |
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | **S8-41 (P1)**, 42 to 52: the session wants the word of its user, typed in its own window. S8-40 closed | S8-10, 11, 14 to 16 | S8-01, 03, 05, 09; with D-1: 02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-21, 22, 24, 32 to 38. S8-20 (P1) and 23 are closed | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
+| Open findings | **S8-41 (P1)**, 42 to 52: the session wants the word of its user, typed in its own window. S8-40 closed | S8-10, 11, 14 to 16 | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-21, 22, 24, 32 to 38. S8-20 (P1) and 23 are closed | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
@@ -37,6 +37,8 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `system-integration`, `df859f2b` ([51831319376](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51831319376)) | S7-3: the late receipt scenario restarted the gateway before it knew that its own transmission had ended (a gap of 6 to 16 ms); "unknown" is right there. It now starts from "sent" | intermittent test, existing; fixed after the candidate |
 | the same scenario, six processes started at once, local | S7-4: they compiled one library into one file and one loaded it half written. Now built aside and moved | harness, existing; fixed after the candidate, 36 of 36 |
 | `fp31-validation` 2 h, `gateway`, `df859f2b` ([51832001067](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51832001067)) and `f3a4cf64` ([51836079532](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51836079532)) | S4-20: the heartbeat check counted a restart notice and passed for it; since the texts are Hebrew it counts none. In two hours none is due | harness, existing; earlier passes of this one check were false; fixed `13bdbdc1` |
+
+| `gateway-ci` job `backend` x64, `545f104f` ([51942413840](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51942413840)) | S4-21: `test_simulator_arm_and_inhibit` waits for `TRANSMITTED`, which the receipt of the simulated station ends after 0.25 s. 75 of 75 messages went out; an observer that looks every 0.9 s fails with the same text, 3 of 3. The state in CI itself was not printed. ARM passed | test race, existing; sent to S4. The run stays red |
 
 Nothing was reverted.
 

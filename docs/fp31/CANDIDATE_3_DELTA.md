@@ -16,7 +16,7 @@ Corrections only. A line that is not here needs the coordinator.
 | 5 | S6-13: one sentence in the RF lab's help | S6 | – | the same |
 | 6 | Findings of Session 8, except those of D-1 and of staging | by finding | – | 47 received; table below |
 | 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** Session 8: conditional go for the design, no go for a build before its ten conditions. If it comes, S7 proposes a candidate of its own for it |
-| 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-20, 23, 30, 31 and 40 | S7, S4, S1 | – | merged |
+| 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-01 (radio), 03, 20, 23, 30, 31, 40 and 54 | S7, S4, S1, S3 | – | merged |
 
 **Not in:** writing the codeplug, a staging area, the gate in a production image ([CPS_WRITE_STATUS](CPS_WRITE_STATUS.md)), S5's research, remote configuration, new screens, other features, a change of the RadioFoundry pin.
 
@@ -26,6 +26,7 @@ Corrections only. A line that is not here needs the coordinator.
 
 Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1b15ab5` and `b3c6261d` (the latter adds a missing helper). 47 findings: no P0, 5 P1, 29 P2, 13 P3. Titles and severities are Session 8's.
 "Reproduced" is S7's own run on `08b38923`; "–" means not yet, not "no". "Closed" is on the integration branch; **candidate 2 has all of them**.
+Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTIONS_REVIEW.md)) and **closed S8-20, 23, 30, 31 (without `st02.py`) and 40 itself**. It added S8-53 to 57, all P3. S8-41 is the only open P1.
 
 | ID | Severity | Finding | Owner | Reproduced | State |
 |---|---|---|---|---|---|
@@ -34,9 +35,9 @@ Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1
 | [S8-31](evidence/s8-findings/S8-31/README.md) | P1 | "Read-only" tools write to a port that another program holds | S7 | yes | **closed** by S7's run: `dec0bd7e`; `st02.py` excluded in writing |
 | [S8-40](evidence/s8-findings/S8-40/README.md) | P1 | "The radio was not written, it will start as usual", on a half-written radio | S1 | yes | **closed** by S7's run: S1 `f2aa5b39` |
 | [S8-41](evidence/s8-findings/S8-41/README.md) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | yes | waits for S1's user |
-| [S8-01](s8/FINDINGS.md#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | – | in work, S3 then S4 |
+| [S8-01](evidence/s8-findings/S8-01/README.md) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | – | radio half **closed** by S7's run: S3 `02ffb1fe`; gateway half with S4 |
 | [S8-02](s8/FINDINGS.md#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | – | with D-1, not to be started |
-| [S8-05](s8/FINDINGS.md#s8-05) | P2 | The daily image cannot be checked with the project's own memory test | S3, S7 | – | order written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md); ST-02 ranges for `engineering`: S3 asked for a note |
+| [S8-05](s8/FINDINGS.md#s8-05) | P2 | The daily image cannot be checked with the project's own memory test | S3, S7 | – | order written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md); S3: ranges for `engineering` can be derived, not built, needs a new review |
 | [S8-10](s8/FINDINGS.md#s8-10) | P2 | The timeslot of a contact is lost by the reader | S2, S3 | – | sent to S2, S3 |
 | [S8-11](s8/FINDINGS.md#s8-11) | P2 | The simulated write says "done" after dropping a channel's DCS | S2 | – | sent to S2 |
 | [S8-12](s8/FINDINGS.md#s8-12) | P2 | Staging: one failed read at the start leaves a mixture for good | S3 | – | recorded as G-6; writing stays disabled |
@@ -63,11 +64,11 @@ Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1
 | [S8-48](s8/FINDINGS.md#s8-48) | P2 | The updater cannot package FP3.1 | S1 | – | waits for S1's user |
 | [S8-49](s8/FINDINGS.md#s8-49) | P2 | The window can be closed during a write without a question | S1 | – | waits for S1's user |
 | [S8-50](s8/FINDINGS.md#s8-50) | P2 | A damaged backup file is announced as saved | S1 | – | waits for S1's user |
-| [S8-03](s8/FINDINGS.md#s8-03) | P3 | No test holds the rule that attach drops an older permission | S3 | – | sent to S3 |
+| [S8-03](s8/FINDINGS.md#s8-03) | P3 | No test holds the rule that attach drops an older permission | S3 | – | **closed** by S7's run: S3 `cfdcd7c6` |
 | [S8-04](s8/FINDINGS.md#s8-04) | P3 | A hand-over of the receipts can lose or double one | S3, S4 | – | with D-1, not to be started |
 | [S8-06](s8/FINDINGS.md#s8-06) | P3 | The long port-hand-over run is short | S7 | – | **closed**: said in [VALIDATION](VALIDATION.md) |
 | [S8-07](s8/FINDINGS.md#s8-07) | P3 | The workflow for composites was never green | S7 | – | open: used for the owners' corrections together; removed if it is not green then |
-| [S8-09](s8/FINDINGS.md#s8-09) | P3 | A second program can inherit the permission for longer than documented | S3 (K14: S7) | – | text of K14 corrected; S3 asked whether the firmware can close it cheaply |
+| [S8-09](s8/FINDINGS.md#s8-09) | P3 | A second program can inherit the permission for longer than documented | S3 (K14: S7) | – | **closed** as a document: K14 and HOST_CONTRACT give the true times, S3 `317570d2` holds them; the firmware cannot tell the two programs apart |
 | [S8-15](s8/FINDINGS.md#s8-15) | P3 | The approval of a write can be computed by anyone and used again | S2 | – | sent to S2 |
 | [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | sent to S2 |
 | [S8-24](s8/FINDINGS.md#s8-24) | P3 | Small gateway points | S4 | – | sent to S4 |
@@ -76,6 +77,11 @@ Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1
 | [S8-38](s8/FINDINGS.md#s8-38) | P3 | Lock folder and lease, small points | S4 | – | sent to S4 |
 | [S8-51](s8/FINDINGS.md#s8-51) | P3 | The approval covers the image and not its manifest | S1 | – | waits for S1's user |
 | [S8-52](s8/FINDINGS.md#s8-52) | P3 | Texts that say more than is known | S1 | – | waits for S1's user |
+| [S8-53](s8/CORRECTIONS_REVIEW.md#s8-53) | P3 | A waiting message can hold the whole Telegram queue for long | S4 | – | sent to S4 |
+| [S8-54](s8/CORRECTIONS_REVIEW.md#s8-54) | P3 | `fw_identify` and `hw_collect` no longer start from the Phase 9 kit | S7 | – | **closed** by S7's run: `c0a7dc5f` |
+| [S8-55](s8/CORRECTIONS_REVIEW.md#s8-55) | P3 | If a tool is ended from outside, its client keeps the port and the lock is gone | S7 | – | waits for the lock's descriptors from S4 |
+| [S8-56](s8/CORRECTIONS_REVIEW.md#s8-56) | P3 | Two of the corrections are not held by their tests | S4, S7 | – | S7's half `c0a7dc5f`; S4's half sent |
+| [S8-57](s8/CORRECTIONS_REVIEW.md#s8-57) | P3 | The page still shows "the radio was not written" in English | S1 | – | waits for S1's user |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.
@@ -99,7 +105,7 @@ Lessons of candidate 2 are in **bold**: three tries were rejected.
 
 - [ ] `git diff 08b38923..NEW` read whole, and each changed product file belongs to a line above
 - [ ] **Every suite on the merged tree before the push**, also `tests/integration` and `tests/fp31_studio` beside a prepared firmware tree
-- [ ] Firmware files unchanged → the fixed-time hashes equal candidate 2's: full `51ced300…`, base `2d501647…`, dedicated `cdc92339…`, engineering `febbb468…`. Changed → stack gate, free memory and [RESOURCE_BUDGET](RESOURCE_BUDGET.md)
+- [ ] Firmware files unchanged → the fixed-time hashes equal candidate 2's: full `51ced300…`, base `2d501647…`, dedicated `cdc92339…`, engineering `febbb468…`. Changed → **changed since S8-01**: full and base must stay equal, dedicated and engineering get new ones; stack gate, free memory and [RESOURCE_BUDGET](RESOURCE_BUDGET.md)
 - [ ] Two clean real builds of the four profiles, equal
 - [ ] `test_cps_writes_disabled` green and not edited
 - [ ] `mutate_receipts.py`: each rule noticed, if a role or receipt file changed

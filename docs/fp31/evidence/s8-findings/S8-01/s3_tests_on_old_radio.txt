@@ -1,0 +1,12 @@
+
+tests/fp3/test_role_radio.py:652: AssertionError
+=========================== short test summary info ============================
+FAILED tests/fp3/test_role_radio.py::test_a_break_in_that_the_radio_did_not_see_ends_the_attach_and_the_permission[HD LIVE-True]
+FAILED tests/fp3/test_role_radio.py::test_a_break_in_that_the_radio_did_not_see_ends_the_attach_and_the_permission[HD LIVE-False]
+FAILED tests/fp3/test_role_radio.py::test_a_break_in_that_the_radio_did_not_see_ends_the_attach_and_the_permission[M17 stream-True]
+FAILED tests/fp3/test_role_radio.py::test_a_break_in_that_the_radio_did_not_see_ends_the_attach_and_the_permission[M17 stream-False]
+FAILED tests/fp3/test_role_radio.py::test_what_the_computer_writes_in_the_moment_its_call_dies_is_not_sent
+FAILED tests/fp3/test_role_radio.py::test_a_call_starved_at_its_time_limit_counts_too
+FAILED tests/fp3/test_role_radio.py::test_a_gap_shorter_than_the_limit_keeps_them[HD LIVE-0.9-False]
+FAILED tests/fp3/test_role_radio.py::test_a_gap_shorter_than_the_limit_keeps_them[M17 stream-0.06-False]
+8 failed, 62 passed in 5.35s

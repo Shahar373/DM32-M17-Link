@@ -13,7 +13,7 @@
 - **Stage 1 on a PC**, with the cable moved there and the gateway stopped. With candidate 2 no diagnostic tool runs on the Pi (S8-31), and the updater opens no port, not for `identify` either (S8-41). `st02.py` never runs beside a gateway.
 - **One updating computer for each radio**, always the same: another one does not know of an interrupted write (S8-44).
 - HW-G1 and HW-G2 come before the gateway's first connection (S8-33). The dummy load stays on until then.
-- HW-G5, one more case: the operator holds PTT through a computer's call and releases **once**. By S8-01 the computer may transmit again at once.
+- HW-G5, one more case: the operator holds PTT through a computer's call and releases **once**. With candidate 2 the computer may transmit again at once (S8-01); with S3 `02ffb1fe` its permission must be gone.
 - First install: no, until S8-40 to 43, 46, 48 and 50 are closed and the way back was rehearsed.
 
 ## Stage 0: records (no radio)
