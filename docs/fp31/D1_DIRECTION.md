@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # D-1: attached without permission to transmit
 
-S7, 2026-12-26. **Approved by the coordinator as a direction only. NOT IMPLEMENTED, and not to be started before Session 8 has reported.**
+S7, 2026-12-26. **Approved by the coordinator as a direction only. NOT IMPLEMENTED.** Session 8 has reported; the start still needs the coordinator's own go.
 Candidate 2 (`08b38923`) does not contain it. [C12](SHARED_CONTRACTS.md#c12-delivery-status) and [C5](SHARED_CONTRACTS.md) describe what exists and stay in force.
 
 ## The intended behaviour (coordinator)
@@ -29,7 +29,7 @@ Candidate 2 (`08b38923`) does not contain it. [C12](SHARED_CONTRACTS.md#c12-deli
 
 ## Open questions, to settle before a line is written
 
-They are questions, not proposals. Session 8's findings come first.
+They are questions, not proposals. Session 8's answers follow below.
 
 1. **A permission that changes while a receipt waits or is on the air.** Both directions: armed → not armed, and not armed → armed.
 2. **An FP3 program that never attached** loses the receipts after 12 s of silence and keeps its permission for 30 s. If it wakes up in between, two receipts can go out for two copies. Today this is a documented, harmless case; is it compatible with D1-6?
@@ -38,6 +38,25 @@ They are questions, not proposals. Session 8's findings come first.
 5. **Old and new together.** New radio with FP3's gateway, FP3's radio with a new gateway: neither may lose receipts that it has today, or answer twice.
 6. **Does the gateway know in time** that it is not the owner, so that it does not queue a receipt (`refused` is dropped, never kept)?
 7. **Size.** `full` and `dedicated` have little room. S3's estimate, below 50 B of flash and no RAM, is not measured.
+
+## Session 8's answers
+
+[D1_DECISION](s8/D1_DECISION.md): **conditional go for the design, no go for a build** before its ten conditions. Its numbers D1-1 to D1-10 are **not** the rules above; here they are written S8/1 to S8/10.
+
+| Question | Answer of Session 8 | Still to decide |
+|---|---|---|
+| 1. A change while a receipt waits | three orders lose or double a receipt today (R1 to R3), none gives a false "delivered". S8/2: the owner is fixed for a copy **when it is received**; a change counts from the next copy | **contract:** C12 decides at the moment of sending today. S8/2 turns that round |
+| 2. 12 s and 30 s | S8/1: authority = armed, not held after a PTT, heard in the last 12 s, role declared, profile with host TX | – |
+| 3. Uncertain states | S8/4: a copy that was the program's and stayed unanswered is never answered later; the radio takes the next copy. Fits rule D1-7 | how long nobody answers after a restart of either side |
+| 4. How the owner is reported | S8/3: with each message, not only by `ack_owner` | the form, additive |
+| 5. Old and new together | S8/6: a new capability; without it today's rule or a stricter one | – |
+| 6. Does the gateway know in time | with S8/3, yes: it answers only what is marked as its own | – |
+| 7. Size | not measured | S3, before the go |
+
+No condition contradicts the seven rules. Two go further: S8/5, in "עצמאי" the radio owns whatever a program declares (closes S8-02), and S8/8, a receipt means "this station received the text", not that it was stored or passed to Telegram.
+Session 8 also says: D-1 is **not needed** for the hardware acceptance of FP3.1.
+
+**S7's proposal:** accept S8/1 to S8/10 as conditions, in a candidate of its own **after** the P1 and P2 corrections, so that a fault can be attributed.
 
 ## What a build must show
 
@@ -55,4 +74,4 @@ Written with the change, each failing before it. S7 repeats them on the merged t
 | each rule taken out of the code | a test fails |
 | both images | stack gate, free memory, reproducible |
 
-Owners: S3 (radio), S4 (gateway), S7 (contract revision, joint tests). Order: Session 8 reports → S7 collects the findings → the coordinator says go → contract revision 6 → S3 and S4 in one step, on a candidate of its own size.
+Owners: S3 (radio), S4 (gateway), S7 (contract revision, joint tests). Order: Session 8 has reported, S7 has collected → **the coordinator says go** → contract revision 6 → S3 and S4 in one step, on a candidate of its own size.

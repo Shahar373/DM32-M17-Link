@@ -108,7 +108,7 @@ and no manifest may list it as a feature.
 | older firmware installed afterwards | reads the codeplug as before |
 
 Even a perfect result does not permit a write: every write passes through the shared buffer of [ST-02](ST02_CURRENT_STATE.md), which is not tested on
-the radios. There is no rollback on the radio; going back is writing the host's backup.
+the radios. There is no rollback on the radio; going back is writing the host's backup. **That is not a way back today:** the backup leaves out the traffic keys and the programming password, and writing it would erase them (S8-14).
 
 ## 8. Remote privileged configuration: future work
 

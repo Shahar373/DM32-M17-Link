@@ -42,3 +42,14 @@ G-1, G-2, G-4 and G-5 change RadioFoundry's staged record. They go upstream or i
 1. ST-02 on both radios. 2. Decide the format of the staged record. 3. G-1, G-2, G-4, G-5 in simulation, with S3's 36,954 cuts repeated. 4. The gate in a production image. 5. S2's writer against that image's own code. 6. Hardware, on one radio, with backup and way back.
 
 Remote writing stays outside: no trustworthy authorization exists ([CPS_ARCHITECTURE](CPS_ARCHITECTURE.md#8-remote-privileged-configuration-future-work)).
+
+## Added after Session 8 (2026-12-26)
+
+Verdict of Session 8 on writing to a radio: **no go.** The switch-off itself was checked and holds.
+
+| Gap | What | Class | Owner |
+|---|---|---|---|
+| G-6 (S8-12) | one failed read at the start, after some blocks were applied, erases the record and leaves a mixture for good | blocks staged writing; no image has a staging area | S3 |
+| G-7 (S8-13) | a commit record whose erase failed is applied again at every start, over later edits | the same | S3 |
+| S8-14 | a backup without its secrets looks whole | blocks any writing | S2 |
+| S8-10, 11, 15 | lost timeslot, a simulated "done" without DCS, an approval that can be used again | blocks any writing; reading and simulation are corrected now | S2 |

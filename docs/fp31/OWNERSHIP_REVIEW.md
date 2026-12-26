@@ -14,7 +14,8 @@ Tests: [`tests/fp31_integration`](../../tests/fp31_integration/test_ownership.py
 | `m17link.lease.hold_port` | yes | managed: exactly the named ones; else all known ones; all or none | carries it | yes | integration `37bbd3e2` |
 | S2 CPS, direct and managed | yes | all known ones; managed: those the gateway names | carries and confirms it | yes | integration `37bbd3e2` |
 | Studio | yes | all known ones | none | yes | integration `37bbd3e2` |
-| S1 updater, direct | yes | its own, and the gateways' known ones; one that cannot be locked stops it | none | yes | merge of S1 `c4346a12` |
+| S1 updater, direct | yes | all known ones; one that cannot be locked stops it. **Until `05f12e28` it missed `/run/m17link` when an ordinary user started it (S8-30); this page said otherwise** | none | yes | merge of S1 `05f12e28` |
+| Diagnostics over RadioFoundry's client: `fw_identify`, `hw_collect`, `m17_packet_report`, `devdiag`, `fwval`, preflight, the FP3 kit | yes, **since `dec0bd7e`** (S8-31) | all known ones | none | by the kernel | integration `690ae189` |
 | S1 updater, managed | yes | exactly the named ones; one that cannot be locked stops it before the port is opened | carries and confirms it | yes | merge of S1 `c4346a12` |
 | Studio's older views | yes, through the SDK's `SerialTransport` | all known ones | none | not tested alone | by reading |
 | SDK `data_only`, `webstatus`, `DataOnlySession`, `FileTransferSession` | yes, since S4's package; the port is closed before the lock goes | all known ones | none | by the kernel | integration `37bbd3e2` |
@@ -40,6 +41,7 @@ There, all ownership tests pass, with the managed hand-overs of S1 and S2 as rea
 | OW-3 | S4 | folders not named by the gateway ([S4-1](UPDATER_REVIEW.md#s4)) | **closed**, `37bbd3e2` | – |
 | OW-4 | S1 | S1-11, S1-14 | **closed** ([UPDATER_REVIEW](UPDATER_REVIEW.md)) | – |
 | OW-5 | S7 | `st02.py` | a lock before its next use; its kit pins stay valid until then | ST-02 on a computer with a gateway |
-| OW-6 | S7 | Phase 10 sets DTR and RTS inactive **after** opening, the SDK before. Whether this can key PTT for a moment is **not tested** | look at it before Phase 10 is used again | no |
+| OW-6 | S4 | Phase 10's class sets DTR and RTS inactive **after** opening, the SDK before. **The vehicle gateway uses that class too** (S8-33). Whether this can key PTT for a moment is **not known** | open with both inactive | the gateway's first connection in acceptance, or HW-G2 first |
+| OW-7 | S4 | S8-32, 34, 35, 36: ways past the lock, and a new device number after a replug | exclusive open, own table, release after a close that worked | the updater on a Pi |
 
 Not covered: Windows (S2 and `tests/sdk` test the lock there), real USB adapters, a cable pulled out.

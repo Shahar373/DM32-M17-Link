@@ -14,6 +14,7 @@ Contracts: **`fp31-contracts 5`**. The current integrated host candidate: [CANDI
 | [evidence](evidence/README.md) | the original files of candidate 2's endurance runs |
 | [CANDIDATE](CANDIDATE.md) | the first one, kept as it was, and what hardware must still show |
 | **[REVIEW_PACKAGE](REVIEW_PACKAGE.md)** | evidence package for the independent review (Session 8) |
+| **[s8/INDEPENDENT_REVIEW](s8/INDEPENDENT_REVIEW.md)** | what Session 8 found in candidate 2: nine verdicts, 47 findings. Unedited |
 | [PTT_TIMING](PTT_TIMING.md) | local PTT while a computer transmits, in time |
 | [PRODUCT_DECISIONS](PRODUCT_DECISIONS.md) | requirements, milestones, conflicts |
 | [BASELINE_AUDIT](BASELINE_AUDIT.md) | branches, unmerged work, what exists, owner reports |

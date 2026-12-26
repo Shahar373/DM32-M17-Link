@@ -6,6 +6,8 @@ Owner: S7. HOST, SIMULATION, SYNTHETIC and BUILD VERIFIED only. No radio, no RF,
 `long.yml` and the weekly part of `sdr-modem-ci.yml` cannot start, because they are not on the default branch. Instead,
 [`fp31-validation.yml`](../../.github/workflows/fp31-validation.yml) runs on a push to `validation/fp31-*` and on nothing else. No other workflow with a push trigger runs there.
 
+**The suite `lease` is short in every plan.** It stops after 15 minutes, also in a two-hour run: 8 rounds at candidate 2. Two hours were run by `gateway` and `apps` only (S8-06).
+
 ## Run it
 
 Commit the harness first. The request names one full commit and prints the push command:

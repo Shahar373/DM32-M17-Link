@@ -1,0 +1,14 @@
+S8-31  fw_identify.py         identify  port held: 24 bytes written, exit 1
+S8-31  fw_identify.py         identify  port free: 24 bytes written, exit 1
+S8-31  hw_collect.py          collect   port held: 80 bytes written, exit 0
+S8-31  hw_collect.py          collect   port free: 80 bytes written, exit 0
+S8-31  m17_packet_report.py   --port    port held: 24 bytes written, exit 1
+S8-31  m17_packet_report.py   --port    port free: 24 bytes written, exit 1
+S8-31  devdiag.py             collect   port held: 56 bytes written, exit 0
+S8-31  devdiag.py             collect   port free: 56 bytes written, exit 0
+S8-31  fwval.py               stack     port held: 16 bytes written, exit 2
+S8-31  fwval.py               stack     port free: 16 bytes written, exit 2
+S8-31  fwval.py               identify  port held: 24 bytes written, exit 1
+S8-31  fwval.py               identify  port free: 24 bytes written, exit 1
+S8-31  PREFLIGHT_ID           /mnt/tree port held: 24 bytes written, exit 0
+S8-31  PREFLIGHT_ID           /mnt/tree port free: 24 bytes written, exit 0

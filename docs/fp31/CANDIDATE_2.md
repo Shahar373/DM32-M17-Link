@@ -1,12 +1,15 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1: second integrated host candidate
 
-2026-12-25. Owner: S7. **Source: `08b389239e9d8e097c8372f0bfbeaf17540edb17`** on `integration/field-preview-3.1`. Commits after it change documents, kept evidence and one test of S7, no product file.
+2026-12-25. Owner: S7. **Source: `08b389239e9d8e097c8372f0bfbeaf17540edb17`** on `integration/field-preview-3.1`. Commits after it are not a part of it; since 2026-12-26 they hold corrections of product files too.
 Three earlier tries were rejected by their own checks ([below](#rejected-tries)).
 
 **This is a candidate for tests on a computer. It is not a release, not approved for a radio, and nothing in it has run on a radio or a Raspberry Pi.**
 
-**Found after the report (2026-12-26):** Session 8, S8-20, P1: with live Telegram, messages of an Internet gap are marked "uncertain" and not sent again by themselves. Reproduced by S7. Do not rely on
+**Session 8 has reviewed this source: [report](s8/INDEPENDENT_REVIEW.md), 47 findings, five P1.** Good for work on a computer. **For this source:**
+no firmware write and no port opened with the updater (S8-40, 41); no diagnostic tool and no direct update on the Pi (S8-30, 31); not to be installed. State of each correction: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
+
+**S8-20, P1:** with live Telegram, messages of an Internet gap are marked "uncertain" and not sent again by themselves. Reproduced by S7. Do not rely on
 live Telegram for a message that matters; look at the uncertain rows and press Retry. [Details](evidence/s8-findings/S8-20/README.md).
 
 ## Features

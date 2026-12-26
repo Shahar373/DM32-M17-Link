@@ -1,0 +1,3 @@
+S8-40 recovery cancelled at the power question: first job UNKNOWN, then ABORTED; radio still half written: True; journal says unresolved: True; advice: המכשיר לא נכתב. כבה והדלק אותו, והוא יעלה כרגיל.
+S8-40 recovery loses the cable before writing: first job UNKNOWN, then ABORTED; radio still half written: True; journal says unresolved: True; advice: אם המכשיר לא עונה פעמיים ברצף, עצור והחלף כבל. אל תדליק שוב ושוב.
+S8-40 routine update refused: first job UNKNOWN, then ABORTED; radio still half written: True; journal says unresolved: True; advice: המכשיר לא נכתב. כבה והדלק אותו, והוא יעלה כרגיל.

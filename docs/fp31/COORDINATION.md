@@ -1,19 +1,19 @@
 <!-- SPDX-License-Identifier: MIT -->
 # State of the six sessions
 
-2026-12-26, 10:30 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md).
+2026-12-26, 11:40 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
+The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 has reviewed it (`review/fp31-independent-s8`, `a1b15ab5`); the state of its 47 findings: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
 | Branch | `feature/fp31-quick-updater` | `feature/fp31-studio-cps` | `feature/fp31-firmware-experience` | `feature/fp31-gateway-operations` | `research/fp31-adaptive-link` | `feature/fp31-mapping-analytics` |
-| Merged | `c4346a12e11516f3843ec0cba192bcb84466b2ef` | `9872eea1446e89c8b55c823860da281aa13af023` | `6615e7d4d0b9063198555ca13d5d79aeab143d20` | `13bdbdc17ec423d68ab049fc3158f28e2fd2041c` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
-| Merge commit | `ca06be08` | `f3a4cf64` | `96ac0f48` | `08b38923` | – | `00cd4182` |
+| Merged | `05f12e28bdb7051bbc2f06daea24c6498ea9855b` | `9872eea1446e89c8b55c823860da281aa13af023` | `6615e7d4d0b9063198555ca13d5d79aeab143d20` | `024ddf3b6c35b0772f7549486ac741bc31e705ff` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
+| Merge commit | `290db1e6` | `f3a4cf64` | `96ac0f48` | `f4663da7` | – | `00cd4182` |
 | Latest seen | the same | the same | the same | the same | `da3c59d9` | the same |
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | none | none | S3-7: a held key after a computer's call, design note only | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; **S8-20 (P1)**: Telegram sends of an Internet gap are never repeated; S7-5: a damaged answer leaves `SENDING` | none known | **S6-7, 8, 11, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
+| Open findings | **S8-40, 41 (P1)**, 42 to 52 | S8-10, 11, 14 to 16 | S8-01, 03, 05, 09; with D-1: 02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-21, 22, 24, 32 to 38. S8-20 (P1) and 23 are closed | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
@@ -42,10 +42,11 @@ Nothing was reverted.
 
 ## Order from here
 
-1. S6: S6-7, 8, 11, G-16 and the help note.
-2. Session 8 is reviewing `08b38923` (started 2026-12-26) with the [REVIEW_PACKAGE](REVIEW_PACKAGE.md). What goes into the next candidate: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md). Its findings go to the owners through S7.
-3. D-1 ([D1_DIRECTION](D1_DIRECTION.md)): only after Session 8's findings and the coordinator's go; then S3 and S4 together.
-4. No write to a radio's data flash before ST-02, the write gate in a production image and the open gaps of [STAGING](s3/STAGING.md); all of them classified in [CPS_WRITE_STATUS](CPS_WRITE_STATUS.md).
+1. S1: S8-40 and S8-41, then what else blocks firmware writing. S4: S8-33, the lock, S8-21. S3: S8-01. S2: S8-10, 11, 14. S7 merges by group and runs every suite.
+2. S6: after its user's word.
+3. Then one commit goes to Session 8, for a review of the corrections only.
+4. D-1 ([D1_DIRECTION](D1_DIRECTION.md)): only with the coordinator's go; then S3 and S4 together, in a candidate of its own.
+5. No write to a radio's data flash ([CPS_WRITE_STATUS](CPS_WRITE_STATUS.md)).
 
 ## CI of the integration branch
 

@@ -36,3 +36,12 @@ Session 8's own test comes with its report, on its branch. It is kept apart from
 
 So the correction also needs a rule for how long a message that surely did not leave keeps waiting, for example until its own expiry. The rule is S4's to propose.
 Where the gateway itself sees that the Internet is gone, `flush` waits and uses up no try; the cases above are those where it does not see it, or not yet.
+
+# Correction and closure
+
+S4 `d25106c0` (S8-20) and `024ddf3b` (S7-5, the same as S8-23). Whether a message may be sent again is decided by whether a connection was made. Before that it stays `QUEUED` until its own expiry of 6 h, with pauses of 4 to 60 s;
+after that it is `UNCERTAIN` and is never repeated by itself. S7 has read it and repeated the cases on the merged tree.
+
+**Closed on the integration branch.** Not in candidate 2, and not in the gateway that is installed today. No real Telegram was used.
+
+Session 8's own two experiments, unedited: [on candidate 2](s8_own_tests_on_08b38923.txt), [after the correction](s8_own_tests_after.txt). Five of five messages arrive after the gap instead of none. They also show S8-21, which is still open. They record and do not judge: read the lines, not "passed".

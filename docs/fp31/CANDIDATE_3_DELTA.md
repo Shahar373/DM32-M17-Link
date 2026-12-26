@@ -14,24 +14,68 @@ Corrections only. A line that is not here needs the coordinator.
 | 3 | S6-11: damaged map files are reported, one scan for many viewers | S6 | – | the same |
 | 4 | G-16: the lab's screen check without S5's results; then S7 adds it to CI | S6, S7 | 3 | the same |
 | 5 | S6-13: one sentence in the RF lab's help | S6 | – | the same |
-| 6 | Findings of Session 8 | by finding | – | S8-20 received and reproduced; the full report is awaited; table below |
-| 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** If it comes, S7 proposes a candidate of its own for it |
-| 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents | S7 | – | no product file |
+| 6 | Findings of Session 8, except those of D-1 and of staging | by finding | – | 47 received; table below |
+| 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** Session 8: conditional go for the design, no go for a build before its ten conditions. If it comes, S7 proposes a candidate of its own for it |
+| 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-20, 23, 30 and 31 | S7, S4, S1 | – | merged |
 
 **Not in:** writing the codeplug, a staging area, the gate in a production image ([CPS_WRITE_STATUS](CPS_WRITE_STATUS.md)), S5's research, remote configuration, new screens, other features, a change of the RadioFoundry pin.
 
-**Known and staying, unless Session 8 says otherwise:** local PTT is not immediate during a computer's transmission, 0.9 to 1.1 s in simulation, and the key may have to be pressed again ([PTT_TIMING](PTT_TIMING.md)); S3-7, the held key; S4-15; S4-11; G-5d.
+**Known and staying; Session 8 repeated the figures and did not ask for a change:** local PTT is not immediate during a computer's transmission, 0.9 to 1.1 s in simulation, and the key may have to be pressed again ([PTT_TIMING](PTT_TIMING.md)); S3-7, the held key; S4-15; S4-11; G-5d.
 
 ## Session 8's findings
 
-S7 copies each finding here **in the reviewer's own words**, before anybody answers it.
+Report: [`docs/fp31/s8`](s8/INDEPENDENT_REVIEW.md), taken over unedited from `a1b15ab5`. 47 findings: no P0, 5 P1, 29 P2, 13 P3. Titles and severities are Session 8's.
+"Reproduced" is S7's own run on `08b38923`; "–" means not yet, not "no". "Closed" is on the integration branch; **candidate 2 has all of them**.
 
-| ID | Finding, file and line | Severity (S8) | Reproduced by S7 | Owner | Owner's answer | Fix | S8's test, unchanged | Closed by |
-|---|---|---|---|---|---|---|---|---|
-| **S8-20** | [the full text](evidence/s8-findings/S8-20/README.md): Telegram sends that never left the computer become `UNCERTAIN` and are never sent again. `telegram/transport.py:257-261` | P1 | **yes**, HOST, own probe | S4 | – | – | comes with its report | open |
-| S7-5 (S7, found while reproducing) | a damaged answer from Telegram leaves the row in `SENDING` until a restart ([same page](evidence/s8-findings/S8-20/README.md)) | S7: P3 | – | S4 | – | – | – | open |
-
-Session 8's full report has not arrived.
+| ID | Severity | Finding | Owner | Reproduced | State |
+|---|---|---|---|---|---|
+| [S8-20](evidence/s8-findings/S8-20/README.md) | P1 | In an Internet gap Telegram messages become "uncertain" at the first attempt and are never sent again | S4 | yes | **closed** by S7's run: S4 `d25106c0` |
+| [S8-30](evidence/s8-findings/S8-30/README.md) | P1 | The direct updater does not lock the gateway's folder for an ordinary user | S1 | yes | **closed** by S7's run: S1 `05f12e28` |
+| [S8-31](evidence/s8-findings/S8-31/README.md) | P1 | "Read-only" tools write to a port that another program holds | S7 | yes | **closed** by S7's run: `dec0bd7e`; `st02.py` excluded in writing |
+| [S8-40](evidence/s8-findings/S8-40/README.md) | P1 | "The radio was not written, it will start as usual", on a half-written radio | S1 | yes | sent to S1 |
+| [S8-41](evidence/s8-findings/S8-41/README.md) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | yes | sent to S1 |
+| [S8-01](s8/FINDINGS.md#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | – | sent to S3, S4 |
+| [S8-02](s8/FINDINGS.md#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | – | with D-1, not to be started |
+| [S8-05](s8/FINDINGS.md#s8-05) | P2 | The daily image cannot be checked with the project's own memory test | S3, S7 | – | order written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md); ST-02 ranges for `engineering`: S3 asked for a note |
+| [S8-10](s8/FINDINGS.md#s8-10) | P2 | The timeslot of a contact is lost by the reader | S2, S3 | – | sent to S2, S3 |
+| [S8-11](s8/FINDINGS.md#s8-11) | P2 | The simulated write says "done" after dropping a channel's DCS | S2 | – | sent to S2 |
+| [S8-12](s8/FINDINGS.md#s8-12) | P2 | Staging: one failed read at the start leaves a mixture for good | S3 | – | recorded as G-6; writing stays disabled |
+| [S8-13](s8/FINDINGS.md#s8-13) | P2 | Staging: a commit record that could not be erased is applied again later | S3 | – | recorded as G-7; writing stays disabled |
+| [S8-14](s8/FINDINGS.md#s8-14) | P2 | A backup without its secrets can be written back as if whole | S2 | – | sent to S2 |
+| [S8-21](s8/FINDINGS.md#s8-21) | P2 | Consent taken back does not stop what waits for Telegram | S4 | – | sent to S4 |
+| [S8-22](s8/FINDINGS.md#s8-22) | P2 | The location switch says "store and share" but storing and exporting ignore it | S4 (decision: owner) | – | **waits for the coordinator:** what does the switch mean? |
+| [S8-23](s8/FINDINGS.md#s8-23) | P2 | An answer from Telegram that is not JSON leaves rows stuck | S4 | yes | **closed**: S4 `024ddf3b` (S7-5) |
+| [S8-25](s8/FINDINGS.md#s8-25) | P2 | The "95 %" interval of voice delivery covers 70 to 87 % when losses come in bursts (S6-8) | S6 | – | waits for S6's user |
+| [S8-26](s8/FINDINGS.md#s8-26) | P2 | A call heard by the radio and by the SDR counts twice as delivery | S6 | – | waits for S6's user |
+| [S8-27](s8/FINDINGS.md#s8-27) | P2 | One late message sets the clock of a whole log, with an uncertainty of 0 (S6-7) | S6 | – | waits for S6's user |
+| [S8-32](s8/FINDINGS.md#s8-32) | P2 | The lock can be missed: another folder, another name, a deleted file | S4 | – | sent to S4 |
+| [S8-33](s8/FINDINGS.md#s8-33) | P2 | The vehicle gateway raises DTR and RTS each time it opens the port | S4 | – | sent to S4 |
+| [S8-34](s8/FINDINGS.md#s8-34) | P2 | A process can take another's lock for its own | S4 | – | sent to S4 |
+| [S8-35](s8/FINDINGS.md#s8-35) | P2 | A close that fails gives the lock away | S4 | – | sent to S4 |
+| [S8-36](s8/FINDINGS.md#s8-36) | P2 | After a replug with a new number a half-written radio cannot be recovered through the updater | S4 | – | sent to S4 |
+| [S8-37](s8/FINDINGS.md#s8-37) | P2 | The updater's service cannot work with the `oldsdr` user unit | S4, S1 | – | sent to S4, S1 |
+| [S8-42](s8/FINDINGS.md#s8-42) | P2 | A clock set back hides an interrupted write | S1 | – | sent to S1 |
+| [S8-43](s8/FINDINGS.md#s8-43) | P2 | A damaged journal file counts as "nothing open" | S1 | – | sent to S1 |
+| [S8-44](s8/FINDINGS.md#s8-44) | P2 | Another computer does not know that a write was interrupted | S1, S7 | – | rule written (one updating computer for each radio); the warning is with S1 |
+| [S8-45](s8/FINDINGS.md#s8-45) | P2 | A full disk leaves the cable locked and the screen on "writing" | S1 | – | sent to S1 |
+| [S8-46](s8/FINDINGS.md#s8-46) | P2 | Eleven safety checks can be removed and no test notices | S1 | – | sent to S1 |
+| [S8-47](s8/FINDINGS.md#s8-47) | P2 | One package can stop the updater's agent | S1 | – | sent to S1 |
+| [S8-48](s8/FINDINGS.md#s8-48) | P2 | The updater cannot package FP3.1 | S1 | – | sent to S1 |
+| [S8-49](s8/FINDINGS.md#s8-49) | P2 | The window can be closed during a write without a question | S1 | – | sent to S1 |
+| [S8-50](s8/FINDINGS.md#s8-50) | P2 | A damaged backup file is announced as saved | S1 | – | sent to S1 |
+| [S8-03](s8/FINDINGS.md#s8-03) | P3 | No test holds the rule that attach drops an older permission | S3 | – | sent to S3 |
+| [S8-04](s8/FINDINGS.md#s8-04) | P3 | A hand-over of the receipts can lose or double one | S3, S4 | – | with D-1, not to be started |
+| [S8-06](s8/FINDINGS.md#s8-06) | P3 | The long port-hand-over run is short | S7 | – | **closed**: said in [VALIDATION](VALIDATION.md) |
+| [S8-07](s8/FINDINGS.md#s8-07) | P3 | The workflow for composites was never green | S7 | – | open: used for the owners' corrections together; removed if it is not green then |
+| [S8-09](s8/FINDINGS.md#s8-09) | P3 | A second program can inherit the permission for longer than documented | S3 (K14: S7) | – | text of K14 corrected; S3 asked whether the firmware can close it cheaply |
+| [S8-15](s8/FINDINGS.md#s8-15) | P3 | The approval of a write can be computed by anyone and used again | S2 | – | sent to S2 |
+| [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | sent to S2 |
+| [S8-24](s8/FINDINGS.md#s8-24) | P3 | Small gateway points | S4 | – | sent to S4 |
+| [S8-28](s8/FINDINGS.md#s8-28) | P3 | Exports lose the label "synthetic", and records above 50,000 | S6, S4 | – | waits for S6's user |
+| [S8-29](s8/FINDINGS.md#s8-29) | P3 | Bad map files, and two labels | S6 | – | waits for S6's user |
+| [S8-38](s8/FINDINGS.md#s8-38) | P3 | Lock folder and lease, small points | S4 | – | sent to S4 |
+| [S8-51](s8/FINDINGS.md#s8-51) | P3 | The approval covers the image and not its manifest | S1 | – | sent to S1 |
+| [S8-52](s8/FINDINGS.md#s8-52) | P3 | Texts that say more than is known | S1 | – | sent to S1 |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.

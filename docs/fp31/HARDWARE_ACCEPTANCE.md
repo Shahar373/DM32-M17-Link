@@ -7,6 +7,15 @@
 
 "Owner" = an explicit written approval. "Tool" = something that does not exist yet.
 
+**After Session 8** ([HARDWARE_READINESS](s8/HARDWARE_READINESS.md), a recommendation; each step still needs the owner):
+
+- **Order:** records, read-only inspection, fresh backups, **ST-02, and only then the first install**. ST-02 accepts the installed image alone, and `m17link-dedicated` has neither debug memory writes nor the HD self-test (S8-05).
+- **Stage 1 on a PC**, with the cable moved there and the gateway stopped. With candidate 2 no diagnostic tool runs on the Pi (S8-31), and the updater opens no port, not for `identify` either (S8-41). `st02.py` never runs beside a gateway.
+- **One updating computer for each radio**, always the same: another one does not know of an interrupted write (S8-44).
+- HW-G1 and HW-G2 come before the gateway's first connection (S8-33). The dummy load stays on until then.
+- HW-G5, one more case: the operator holds PTT through a computer's call and releases **once**. By S8-01 the computer may transmit again at once.
+- First install: no, until S8-40 to 43, 46, 48 and 50 are closed and the way back was rehearsed.
+
 ## Stage 0: records (no radio)
 
 | ID | Step | Needs |
@@ -36,6 +45,7 @@
 
 [ST02_CURRENT_STATE.md](ST02_CURRENT_STATE.md). During it record: HD self-test result ×10, encode/decode times
 (`c1600_*`, HD fields of the `m17link` view), `tasks` stack high-water, heap. Needs hardware; radio B approved, A not.
+**On the installed FP3 image, before any install.** On `m17link-dedicated` this stage is not possible.
 
 ## Stage 4: reception and timing
 
