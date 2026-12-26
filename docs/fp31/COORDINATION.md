@@ -44,6 +44,8 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `gateway/tests`, local on the merge of S1 and S6 | `test_hd_live_audio_too_late` expects QUEUED and saw ACKNOWLEDGED once, with 4 suites at the same time; alone 3 of 3 pass | intermittent under load, S4-22, with S4 |
 | `tests/tools`, local, same round | 5 failed: they and `tests/fp31_integration` lock the same simulated port name in `/run/m17link` at the same time; alone 175 pass | S7's way of running suites in parallel; the lock did its work |
 | `gateway` unit test of the HD DATA pin, `82dd582b` to `45b30bda` | S7 changed `hddata/` without the pin | S7's omission; corrected by S4 `1497d700` |
+| `sdr-modem`, `9b35bd87` ([52015503493](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52015503493)) | S6's new clock test imports the SDK; the workflow's step did not have it on its path | missing dependency, S7's workflow; fixed. 424 modem tests passed in the same run |
+| `gateway-ci`, `10449e6e` ([52009316941](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52009316941)) | the HD DATA pin above, nothing else: 1336 passed | S7's omission, corrected |
 
 Nothing was reverted.
 
