@@ -10,6 +10,7 @@ HOST, SIMULATION and SYNTHETIC only. Written for the review; not part of the pro
 | `cps/` | digest, simulated write, staging, approval token | `.txt` |
 | `serial/` | port ownership between real processes on pseudo-terminals | `.txt` |
 | `updater/` | updater against a simulated radio | `.txt` |
+| `mutations/` | the wrong code that was put in on purpose, with exact texts: [README](mutations/README.md) | `.txt` |
 | `corrections/` | for [CORRECTIONS_REVIEW](../CORRECTIONS_REVIEW.md), on `545f104f`: TLS and proxy, the waiting queue, a tool ended from outside, the lock after the correction, mutations. `FIX` = a checkout of it; `tls_probe.py` needs a throw-away certificate `c.pem`, `k.pem` for 127.0.0.1 beside it; `e_closed.py` runs as those of `serial/` | `.txt` |
 
 The `.txt` files are the scripts as they were run; the ending keeps them out of pytest and lint. Remove it to run them. They hold placeholders for paths: `S8_BASE` (a scratch folder with the environment and the
