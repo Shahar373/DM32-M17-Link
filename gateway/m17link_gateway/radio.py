@@ -57,10 +57,15 @@ class ExclusiveSerialTransport(SerialTransport):
             raise TransportError("pyserial is not installed (pip install pyserial)") from e
         try:
             kw = {"exclusive": True} if os.name == "posix" else {}
-            self._s = serial.Serial(self.port, self.baudrate, timeout=0, write_timeout=self.write_timeout,
-                                    rtscts=False, dsrdtr=False, **kw)
-            self._s.dtr = False
-            self._s.rts = False
+            # DTR and RTS are inactive before the port opens, not a moment after: on the DM32's cable they are next to
+            # the PTT line (as SerialTransport does; S8-33)
+            s = serial.Serial(None, self.baudrate, timeout=0, write_timeout=self.write_timeout,
+                              rtscts=False, dsrdtr=False, **kw)
+            s.dtr = False
+            s.rts = False
+            s.port = self.port
+            s.open()
+            self._s = s
         except Exception as e:  # noqa: BLE001
             self._drop_lock()
             raise TransportError(f"cannot open {self.port}: {e}") from e
