@@ -1,0 +1,9 @@
+import os
+from lib import Cable, P
+os.makedirs("/run/m17link", exist_ok=True); os.chown("/run/m17link", 0, 991); os.chmod("/run/m17link", 0o775)
+ENV = {"M17LINK_RUN_DIR": "/run/m17link"}
+print("a user who may lock in the gateway's folder, started without M17LINK_RUN_DIR:"); c = Cable(); u = P("updater", c.port, uid=991)
+s = P("sdk", c.port, env=ENV, uid=991); g = P("gateway", c.port, env=ENV, uid=991); u.kill()
+print("after the updater left:"); g = P("gateway", c.port, env=ENV, uid=991); g.kill()
+print("no gateway's folder on this computer:"); os.rmdir("/run/m17link") if not os.listdir("/run/m17link") else __import__("shutil").rmtree("/run/m17link"); c = Cable(); u = P("updater", c.port, uid=12345); u.kill()
+print("gateway of another user in its own /tmp folder (oldsdr), updater by root:"); c = Cable(); g = P("gateway", c.port, uid=12345); u = P("updater", c.port); u.kill(); g.kill()

@@ -1,0 +1,17 @@
+"""S8-31 closure: the tool dies, its client lives on. Who has the lock then?"""
+import os, pathlib, pty, signal, subprocess, sys, tempfile, time, tty
+F = os.environ["FIX"]; d = pathlib.Path(tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(__file__))))
+m, s = pty.openpty(); tty.setraw(s); port = "/dev/ttyS8X"
+if os.path.lexists(port): os.remove(port)
+os.symlink(os.ttyname(s), port)
+try:
+    (d / "rfoundry_debug.py").write_text("import os,sys,time\nf=os.open(sys.argv[sys.argv.index('--port')+1],os.O_RDWR|os.O_NOCTTY)\nfor i in range(20):\n    os.write(f,b'REQ'); time.sleep(.3)\n")
+    env = dict(os.environ, M17LINK_RUN_DIR=str(d / "run"), PYTHONPATH=F + "/host/sdk/python")
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        p = subprocess.Popen([sys.executable, F + "/tools/diagnostics/fw_identify.py", "identify", "--port", port, "--client", str(d / "rfoundry_debug.py"), "--out", str(d / sig.name)], env=env, stdout=subprocess.DEVNULL)
+        time.sleep(1.5); p.send_signal(sig); p.wait(); os.read(m, 9999)
+        q = subprocess.run([sys.executable, "-c", "import sys,time\nfrom m17link.lease import hold_port\nwith hold_port(sys.argv[1],'updater','t',wait_s=0): print('the next program HOLDS the port'); time.sleep(1.2)", port], env=env, capture_output=True, text=True)
+        print(sig.name, "->", q.stdout.strip() or q.stderr.strip()[-160:], "| bytes from the orphaned client meanwhile:", len(os.read(m, 9999)) if __import__("select").select([m], [], [], 0)[0] else 0)
+        subprocess.run(["pkill", "-f", str(d / "rfoundry_debug.py")]); time.sleep(.5)
+        while __import__("select").select([m], [], [], 0)[0]: os.read(m, 9999)
+finally: os.remove(port)

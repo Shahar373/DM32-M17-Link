@@ -1,0 +1,32 @@
+"""S8-20 closure: what the new waiting rule does to the rest of the queue. Mock server class, no network."""
+import time
+from test_telegram_service import CHAT, gw  # noqa: F401
+from m17link_vgw.telegram import service as V, transport as T
+def rows(g): return [(r["body"], r["state"], r["attempts"], round((r["next_attempt_at"] or 0) - V.time.time()) if r["next_attempt_at"] else None, r["error"][:44]) for r in g.db.all("SELECT * FROM tg_outbox ORDER BY created_at")]
+def down(*a, **k): raise T.TelegramError("network error (gaierror)", network=True, maybe_sent=False)
+async def test_clock_back(gw, monkeypatch):  # noqa: F811
+    t = [time.time()]; monkeypatch.setattr(V.time, "time", lambda: t[0]); real = gw.api.send_message
+    async def d(*a, **k): down()
+    gw.api.send_message = d; gw.telegram.enqueue(CHAT, "text", "old"); await gw.telegram.flush()
+    gw.api.send_message = real; t[0] -= 7200                    # the clock is corrected by two hours
+    gw.telegram.enqueue(CHAT, "text", "new"); 
+    for _ in range(60): await gw.telegram.flush(); t[0] += 60
+    print("\nclock back 2 h, line is up again; after 1 h:", rows(gw))
+    for _ in range(90): await gw.telegram.flush(); t[0] += 60
+    print("after 2.5 h:", rows(gw))
+async def test_one_chat_slowed(gw):  # noqa: F811
+    gw.api.fail_next(1, kind="429", retry_after=3600)
+    gw.telegram.enqueue(CHAT, "text", "group A"); gw.telegram.enqueue(CHAT + 1, "text", "help, other chat")
+    for _ in range(3): await gw.telegram.flush()
+    print("\n429 for an hour on one chat:", rows(gw))
+async def test_retry_while_waiting(gw):  # noqa: F811
+    real = gw.api.send_message
+    async def d(*a, **k): down()
+    gw.api.send_message = d; a = gw.telegram.enqueue(CHAT, "text", "a"); b = gw.telegram.enqueue(CHAT, "text", "b"); await gw.telegram.flush()
+    gw.api.send_message = real; await gw.telegram.flush(); print("\nline back, before the next try:", rows(gw))
+    try: print("requeue ->", gw.telegram.requeue(a if isinstance(a, str) else a["id"]))
+    except Exception as e: print("requeue raised", type(e).__name__, e)
+    await gw.telegram.flush(); print("after Retry:", rows(gw))
+async def test_killed_while_connecting(gw):  # noqa: F811
+    gw.telegram.enqueue(CHAT, "text", "x"); gw.db.execute("UPDATE tg_outbox SET state='SENDING'")
+    print("\nrecover:", [n for n in dir(gw.telegram) if "recover" in n or "start" in n])
