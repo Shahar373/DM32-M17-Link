@@ -612,6 +612,7 @@ class Gateway:
                 "telegram": (self.telegram.state if self.telegram else "disabled"),
                 "telegram_simulated": bool(self.telegram and self.telegram.api.simulated),
                 "location_sharing": self.cfg.location.sharing_enabled,
+                "location_notice": bool(self.db.kv_get(self.LOCATION_NOTICE_KV, False)),
                 "queue": {"messages": self.messages.queue_depth(), "voice": self.voice.queue_depth(),
                           "radio": self.scheduler.depth, "held": self.messages.held_count(),
                           "detail": self.messages.queue_stats()},

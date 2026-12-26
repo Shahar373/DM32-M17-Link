@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { api, API } from '../api/client';
-import { live, useResource } from '../api/live';
-import type { SettingsResp } from '../api/types';
+import { useResource } from '../api/live';
+import type { LocationState, SettingsResp } from '../api/types';
+import LocationSwitches from '../components/LocationSwitches';
 import { usePrefs, type Lang, type Level, type Theme } from '../lib/prefs';
 import { useAuth } from '../lib/auth';
-import { ActionButton, Card, Confirm, ErrorNote, Ltr, PageHeader, Segmented, Toggle, useAction, useToast } from '../components/ui';
+import { ActionButton, Card, ErrorNote, Ltr, PageHeader, Segmented, useAction, useToast } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { fmtFreq, utf8Bytes } from '../lib/format';
 
@@ -16,20 +17,22 @@ export default function Settings() {
   const run = useAction();
   const toast = useToast();
   const cfg = s.data?.config;
-  const sharing = s.data?.runtime.location_sharing ?? false;
-  const [confirmShare, setConfirmShare] = useState(false);
+  const loc = useResource<LocationState>('/settings/location');
+  const [withPositions, setWithPositions] = useState(false);
   const [quick, setQuick] = useState<string[]>([]);
   const [dirty, setDirty] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => { if (cfg && !dirty) setQuick(cfg.messaging?.quick_messages ?? []); }, [cfg, dirty]);
 
-  const setSharing = (v: boolean) => run(() => api.post('/settings', { location_sharing: v }).then(() => { s.reload(); live.refreshStatus(); }), 'st.saved');
-
   async function restore(f: File) {
     let body: unknown;
     try { body = JSON.parse(await f.text()); } catch { toast('bad', t('set.badBackup')); return; }
-    const r = await run(() => api.post<{ stations: number }>('/settings/restore', body));
-    if (r) { toast('ok', t('set.restored', { n: r.stations })); s.reload(); }
+    const r = await run(() => api.post<{ stations: number; location_was_on?: string[] }>('/settings/restore', body));
+    if (r) {
+      toast('ok', t('set.restored', { n: r.stations }));
+      if (r.location_was_on?.length) toast('bad', t('loc.restoreWasOn'));
+      s.reload();
+    }
   }
 
   const ret = cfg?.retention ?? {};
@@ -52,8 +55,7 @@ export default function Settings() {
         </Card>
 
         <Card title={t('set.location')}>
-          <Toggle checked={sharing} disabled={!isAdmin || !s.data} title={isAdmin ? undefined : t('auth.adminOnly')} label={t('set.shareLabel')}
-            onChange={(v) => (v ? setConfirmShare(true) : setSharing(false))} id="share-toggle" />
+          <LocationSwitches state={loc.data} reload={loc.reload} />
           <p className="mt-2 rounded border border-warn/40 bg-warn/10 p-2 text-xs text-warn">{t('set.privacy')}</p>
         </Card>
 
@@ -79,8 +81,10 @@ export default function Settings() {
 
         <Card title={t('set.backup')}>
           <p className="mb-2 text-[13px] text-muted">{t('set.backupNote')}</p>
+          {isAdmin && loc.data?.export_coordinates && <label className="mb-2 flex items-center gap-1.5 text-xs text-muted">
+            <input type="checkbox" checked={withPositions} onChange={(e) => setWithPositions(e.target.checked)} data-testid="backup-positions" />{t('loc.includePositions')}</label>}
           <div className="flex flex-wrap gap-2">
-            {isAdmin ? <a className="btn btn-sm" href={`${API}/settings/backup`} download="m17link-gateway-backup.json" data-testid="backup"><Icon name="download" size={14} />{t('set.download')}</a>
+            {isAdmin ? <a className="btn btn-sm" href={`${API}/settings/backup${withPositions && loc.data?.export_coordinates ? '?include_positions=true' : ''}`} download="m17link-gateway-backup.json" data-testid="backup"><Icon name="download" size={14} />{t('set.download')}</a>
               : <button className="btn btn-sm" disabled title={t('auth.adminOnly')}><Icon name="download" size={14} />{t('set.download')}</button>}
             <ActionButton className="btn-sm" onClick={() => fileRef.current?.click()}><Icon name="upload" size={14} />{t('set.restore')}</ActionButton>
             <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" data-testid="restore-file"
@@ -116,8 +120,6 @@ export default function Settings() {
           </Card>
         )}
       </div>
-      <Confirm open={confirmShare} title={t('set.shareTitle')} confirmLabel={t('set.enable')} danger
-        body={<p>{t('set.privacy')}</p>} onCancel={() => setConfirmShare(false)} onConfirm={() => { setConfirmShare(false); setSharing(true); }} />
     </div>
   );
 }

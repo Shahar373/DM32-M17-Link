@@ -26,7 +26,7 @@ export interface Status {
   gateway: { name: string; callsign: string; version: string; started: number; host: string };
   radio: { backend: string; state: string; physical: boolean; simulated: boolean; rx_only?: boolean; tx: TxGate; tx_check: TxCheck; stop?: RadioStop | null;
     on_air: OnAir | null; lease?: { state: string; owner: string | null; generation: number } };
-  internet: string; telegram: string; telegram_simulated: boolean; location_sharing: boolean;
+  internet: string; telegram: string; telegram_simulated: boolean; location_sharing: boolean; location_notice?: boolean;
   queue: { messages: number; voice: number; radio: number; held: number };
   stations_active: number; alerts: Alert[]; at: number;
   autonomy?: { enabled: boolean; active: boolean; remaining_min: number | null };
@@ -244,6 +244,8 @@ export interface MapSource { id: string; name: string; format: string; minzoom: 
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Config = Record<string, any>;
+export type LocationSwitch = 'local_display' | 'store_history' | 'external_sharing' | 'export_coordinates';
+export type LocationState = Record<LocationSwitch, boolean> & { kept_points: number; kept_until: number | null; retention_days: number; notice: boolean };
 export interface SettingsResp { config: Config; runtime: { location_sharing: boolean } }
 
 export interface WsEvent { seq: number; ts: number; type: string; data: any; dropped?: number } // eslint-disable-line
