@@ -1,0 +1,10 @@
+"""damaged journal; recover verified, 'did it start' not answered; then the check says it started"""
+from common import *
+w = W(); dev = w.record["device_id"]; c = ctl(w)
+os.makedirs(w.data/"jobs", exist_ok=True) if not (w.data/"jobs").exists() else None
+root = pathlib.Path(w.journal.root); root.mkdir(parents=True, exist_ok=True); (root/"lost.jsonl").write_bytes(b"\0"*4096)
+s = c.status(); print("start:", s["needs_recovery"], s["needs_recovery_he"])
+c.start("update", dev, w.sha2, w.sha2[-8:]); s = finish(c); print("update:", s["job"]["state"], s["job"]["error_code"])
+c.engine.restart_wait_s = 0.3; c.start("recover", dev, w.sha2, w.sha2[-8:]); s = finish(c, None); print("recover:", s["job"]["state"], s["job"]["facts"]["flash"], "can_check", s["can_check"])
+c.engine.restart_wait_s = 5; c.start("check", dev); s = finish(c); print("check:", s["job"]["state"], "| still:", s["needs_recovery"], s["needs_recovery_he"])
+c.start("recover", dev, w.sha2, w.sha2[-8:]); s = finish(c); print("recover again:", s["job"]["state"], "| still:", s["needs_recovery"])

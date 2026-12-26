@@ -1,0 +1,18 @@
+"""the case of S8-44 itself: interrupted by one computer, updated by another that never updated this radio"""
+from common import *
+import shutil
+w = W(); dev = w.record["device_id"]; pi = T()/"pi"; shutil.copytree(w.data, pi)
+w.radio.fault = (WRITE, 2, "power"); j = w.run(); half = layout.sha256(bytes(w.app_region())); print("PC:", j.state)
+w.radio.fault = None; w.data = pi
+from m17link_updater import store, device
+w.store, w.registry, w.journal = store.Store(pi), device.Registry(pi), journal.Journal(pi); w.engine = w.new_engine()
+c = ctl(w); c.start("update", dev, w.sha1, w.sha1[-8:]); s = finish(c); p = w.registry.get(dev).get("previous_app")
+print("Pi:", s["job"]["state"], "|", s["job"]["warning_he"]); print("way back is the half-written program:", p and p["sha256"] == half)
+print("offered:", {k: v for k, v in s["device"].items() if "recover" in k or "back" in k or "previous" in k} if s.get("device") else list(s))
+r = w.radio; c.start("recover", dev, "before", None) if False else None
+j = w.engine.create("recover", dev, "COM4", "before"); import threading; t = threading.Thread(target=w.engine.run, args=(j,)); t.start()
+while t.is_alive():
+    if j.user_action == "radio_off" and not j.off_answered.is_set(): w.engine.confirm_radio_off(j.id)
+    if j.state == "WAIT_RESTART" and not j.restarted.is_set(): w.engine.confirm_restarted(j.id, True)
+    t.join(.02)
+print("recover 'before':", j.state, j.error and j.error["code"], "| radio holds the half-written program again:", layout.sha256(bytes(w.app_region())) == half)
