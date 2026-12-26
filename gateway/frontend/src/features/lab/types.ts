@@ -44,6 +44,6 @@ export interface Research { available: boolean; provenance: string; commit?: str
   voice?: { scenario: string; algorithm: string; label: string; kind: string; available_in_radios: boolean; frames_right: number | null;
     availability_proxy: number | null; machine_weighted: number | null; recovery_down_s: number | null; switches_per_min: number | null }[];
   text?: { scenario: string; kind: string; link: string; how: string; delivered: number | null; confirmed: number | null; seconds_median: number | null }[] }
-export interface Preview { records: number; with_coordinates: number; coordinates_withheld: number; callsigns: string[]; categories: string[] }
+export interface Preview { truncated?: boolean; stored?: number; records: number; with_coordinates: number; coordinates_withheld: number; callsigns: string[]; categories: string[] }
 export interface Spectrum { available: boolean; rows: { utc: number; db: number[] }[]; centre_hz?: number | null; rate_hz?: number | null }
 export interface Providers { providers: { id: string; available: boolean | null }[] }

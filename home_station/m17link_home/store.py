@@ -12,6 +12,8 @@ import datetime as dt
 import hashlib
 import json
 
+from m17link.location_policy import withhold
+
 from .adapters.base import FWD_FORWARDED, FWD_INTERRUPTED, FWD_PENDING, FWD_RANK, FWD_RETRYING, FWD_UNCERTAIN
 from .db import new_id, utc_before, utcnow
 
@@ -34,8 +36,9 @@ def _dedup_key(src: str, text: str, fmt: str) -> str:
     return hashlib.sha256(f"{src.upper()}|{fmt}|{text}".encode()).hexdigest()[:32]
 
 
-def apply(c, records: list[dict], events_ok: bool = True) -> dict:
-    """Apply records on an open transaction `c`. Returns what changed (for the event bus)."""
+def apply(c, records: list[dict], events_ok: bool = True, keep_location=lambda r: True) -> dict:
+    """``keep_location(record)`` false (location switch 2 off): the report is noted without its coordinates.
+    Apply records on an open transaction `c`. Returns what changed (for the event bus)."""
     out = {"messages": [], "forwarding": [], "events": [], "stations": set(), "locations": []}
     for r in records:
         t = r.get("type")
@@ -83,8 +86,10 @@ def apply(c, records: list[dict], events_ok: bool = True) -> dict:
             c.execute("INSERT INTO events (at, level, component, kind, text, data) VALUES (?,?,?,?,?,?)",
                       tuple(ev.values()))
             out["events"].append(ev)
+        elif t == "location" and r.get("live"):
+            continue                                 # for the station's memory only
         elif t == "location":
-            loc = _location(c, r)
+            loc = _location(c, r, keep_location(r))
             if loc:
                 out["locations"].append(loc)
                 out["stations"].add(loc["callsign"])
@@ -98,13 +103,15 @@ def apply(c, records: list[dict], events_ok: bool = True) -> dict:
     return out
 
 
-def _location(c, r: dict) -> dict | None:
+def _location(c, r: dict, keep: bool = True) -> dict | None:
     """Phase 16 IR-8: one location report. A repeat (same source and id) is ignored. The station's last position
     moves only forward in received time (reports can be read out of order), and only to a valid position: a report
     without a fix is kept in the history but never replaces a position."""
     cs = str(r.get("callsign", "")).strip().upper()
     if not cs or not r.get("ext_id"):
         return None
+    if not keep:
+        r = withhold(r) | {"event": withhold(r.get("event") or {}) | {"position_withheld": True}}
     lat, lon = r.get("latitude"), r.get("longitude")
     ok = lat is not None and lon is not None and -90 <= lat <= 90 and -180 <= lon <= 180
     row = {"id": new_id(), "source": r["source"], "ext_id": str(r["ext_id"]), "session": r.get("session", ""),

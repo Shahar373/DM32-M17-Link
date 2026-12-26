@@ -1,0 +1,18 @@
+E       AssertionError: 360 of 2384: ['/api/v1/dashboard', '/api/v1/lab/experiments/synthetic-fixed-1/export/preview', '/api/v1/lab/experiments/synthetic-fixed-1/map', '/api/v1/lab/experiments/synthetic-fixed-1/replay', '/api/v1/positions', '/api/v1/sim', '/api/v1/stations', '/api/v1/stations/4X1ABC', '/api/v1/stations/4X1ABC/telemetry/export?fmt=csv&location=keep', '/api/v1/stations/4X1ABC/telemetry/export?fmt=geojson&location=keep', '/api/v1/stations/4X1ABC/telemetry/export?fmt=gpx&location=keep', '/api/v1/stations/4X1ABC/telemetry/history', '/api/v1/stations/4X1ABC/telemetry/predicted', '/api/v1/stations/4X1OFF', '/api/v1/stations/4X1OFF/telemetry/export?fmt=csv&location=keep', '/api/v1/stations/4X1OFF/telemetry/export?fmt=geojson&location=keep', '/api/v1/stations/4X1OFF/telemetry/export?fmt=gpx&location=keep', '/api/v1/stations/4X1OFF/telemetry/history', '/api/v1/stations/4X1OFF/telemetry/predicted', '/api/v1/telegram', '/api/v1/tracks/4X1ABC', '/api/v1/tracks/4X1ABC/export?fmt=csv&location=keep', '/api/v1/tracks/4X1ABC/export?fmt=geojson&location=keep', '/api/v1/tracks/4X1ABC/export?fmt=gpx&location=keep', '/api/v1/tracks/4X1OFF', '/api/v1/tracks/4X1OFF/export?fmt=csv&location=keep', '/api/v1/tracks/4X1OFF/export?fmt=geojson&location=keep', '/api/v1/tracks/4X1OFF/export?fmt=gpx&location=keep']
+E         ((True, True, True, True), '/api/v1/dashboard', 200)
+E         ((True, True, True, True), '/api/v1/stations', 200)
+E         ((True, True, True, True), '/api/v1/stations/4X1OFF', 200)
+E         ((True, True, True, True), '/api/v1/positions', 200)
+E         ((True, True, True, True), '/api/v1/tracks/4X1OFF', 200)
+E         ((True, True, True, True), '/api/v1/tracks/4X1OFF/export?fmt=csv&location=keep', 200)
+E         ((True, True, True, True), '/api/v1/tracks/4X1OFF/export?fmt=gpx&location=keep', 200)
+E         ((True, True, True, True), '/api/v1/tracks/4X1OFF/export?fmt=geojson&location=keep', 200)
+E         ((True, True, True, True), '/api/v1/stations/4X1OFF/telemetry/history', 200)
+E         ((True, True, True, True), '/api/v1/stations/4X1OFF/telemetry/predicted', 200)
+E         ((True, True, True, True), '/api/v1/stations/4X1OFF/telemetry/export?fmt=csv&location=keep', 200)
+E         ((True, True, True, True), '/api/v1/stations/4X1OFF/telemetry/export?fmt=gpx&location=keep', 200)
+E       assert not [((True, True, True, True), '/api/v1/dashboard', 200), ((True, True, True, True), '/api/v1/stations', 200), ((True, Tr...pi/v1/tracks/4X1OFF', 200), ((True, True, True, True), '/api/v1/tracks/4X1OFF/export?fmt=csv&location=keep', 200), ...]
+E       AssertionError: assert ['gateway.sqlite3'] == []
+E         
+E         Left contains one more item: 'gateway.sqlite3'
+E         Use -v to get more diff

@@ -1,0 +1,5 @@
+UNKNOWN הצריבה אומתה, האתחול לא אושר
+can_cancel shown: True
+ABORTED | הופסק. בפעולה הזאת לא נכתב דבר | הקושחה נכתבה ואומתה. כבה והדלק את המכשיר, והפעל „בדיקת ההתקנה”. אם המסך לא עולה, בצע שחזור. | בוטל לבקשתך. | flash: verified [('installation', 'unknown'), ('flash', 'verified'), ('boot', 'unconfirmed'), ('identity', 'unknown'), ('gateway', 'not_applicable')]
+confirmed unknown -> הצריבה אומתה והמכשיר עלה, הזהות לא אושרה | הצריבה אומתה והמכשיר ענה, אבל הוא לא דיווח על אות קריאה, ולכן לא ידוע מי ענה.
+exit 0

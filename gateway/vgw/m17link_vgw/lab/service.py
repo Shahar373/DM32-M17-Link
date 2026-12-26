@@ -3,6 +3,7 @@
 refuses is never drawn or exported with coordinates."""
 from __future__ import annotations
 
+import csv
 import math
 import re
 import time
@@ -69,6 +70,9 @@ class LabService:
                 r = M.from_dict(d)
                 if r.experiment_id != exp["id"]:
                     raise M.MeasurementError("record belongs to another experiment")
+                made = exp["meta"].get("category")
+                if made in ("SYNTHETIC", "SIMULATION") and r.category in ("HARDWARE", "OWNER-REPORTED"):
+                    r = M.replace(r, category=made)          # a file cannot turn a demonstration into evidence
                 records.append(r)
             except M.MeasurementError as e:
                 if len(errors) < 20:
@@ -376,17 +380,22 @@ class LabService:
         try:
             commit = source.read_text().strip()[:40] if source.is_file() else None
             return {"available": True, **s5import.load(d, commit=commit)}
-        except (OSError, ValueError, UnicodeDecodeError) as e:
-            raise LabError("bad_research", str(e)[:200]) from None
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, csv.Error) as e:
+            what = str(e)[:150] if isinstance(e, ValueError) else type(e).__name__
+            raise LabError("bad_research", f"קובצי המחקר אינם תקינים ולא נטענו ({what})") from None
 
     # ---- export ---------------------------------------------------------------------------------------------------
     def export_preview(self, exp_id: str, include_positions: bool, since=None, until=None) -> dict:
-        return labexport.preview(self._all(exp_id, since=since, until=until), include_positions=include_positions,
-                                 allow_location=self.allow_location)
+        rs = self._all(exp_id, since=since, until=until)
+        stored = self.store.count(exp_id)
+        return {**labexport.preview(rs, include_positions=include_positions, allow_location=self.allow_location),
+                "stored": stored, "truncated": len(rs) >= VIEW_LIMIT and stored > len(rs)}
 
     def export(self, exp_id: str, fmt: str, include_positions: bool, since=None, until=None) -> tuple[str, str]:
         rs = self._all(exp_id, since=since, until=until)          # the raw totals are the evidence
-        kw = {"include_positions": include_positions, "allow_location": self.allow_location}
+        stored = self.store.count(exp_id)
+        cut = f"CUT: the newest {len(rs)} of {stored} records" if len(rs) >= VIEW_LIMIT and stored > len(rs) else ""
+        kw = {"include_positions": include_positions, "allow_location": self.allow_location, "cut": cut}
         if fmt == "csv":
             return labexport.to_csv(rs, **kw), "text/csv; charset=utf-8"
         if fmt == "gpx":

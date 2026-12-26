@@ -8,7 +8,20 @@ import subprocess
 from . import manifest
 from .errors import UpdateError
 
-PROFILES = ("m17link-fp3-full", "m17link-fp3-hd-lab")
+PROFILES = ("m17link-fp3-full", "m17link-fp3-hd-lab", "m17link-dedicated", "m17link-engineering")
+
+# The GET_INFO bits that the profile's own build flags put into the image, as rf_tree/core/m17link/m17link_rf.c and
+# host_interface/m17link_port.c wire them. A bit that depends on anything else is left out: the check after the restart
+# requires every bit named here.
+CAPABILITY_FLAGS = ((8, ()), (9, ("APPS",)), (10, ("GW_META",)), (11, ("RX_HOLD",)), (12, ("RELIABLE",)),
+                    (13, ("ROLE",)), (14, ("RX_EVENT", "GW_META")), (16, ("HD_DATA",)), (21, ("ROLE_AUTO", "HD_TX", "GW_META")))
+
+
+def capabilities(make_variables):
+    have = set(make_variables.split())
+    if not any(v.startswith("M17LINK_PROFILE=") for v in have):
+        raise UpdateError("build_failed", "the profile's build flags could not be read")
+    return [bit for bit, flags in CAPABILITY_FLAGS if all(f"CONFIG_M17LINK_{f}=y" in have for f in flags)]
 
 
 def _run(args, cwd, env=None):
@@ -37,6 +50,7 @@ def build(repo, ref, profile, work, store, run=_run):
     run(["sh", "tools/fp3/clean_build.sh", out, profile], tree, env)
     with open(os.path.join(out, "1", "pr", "build", "m17link-" + profile, "rfoundry_dm32.bin"), "rb") as f:
         app = f.read()
-    man = manifest.make(app, commit=commit, profile=profile, branch_requested=ref, label="experimental", reproduced=True,
+    flags = run(["sh", "firmware/scripts/build_profiles.sh", "--vars", profile], tree, env).strip()
+    man = manifest.make(app, make_variables=flags, capabilities=capabilities(flags), commit=commit, profile=profile, branch_requested=ref, label="experimental", reproduced=True,
                         built_by="m17link-updater build", evidence=["tools/fp3/clean_build.sh: two trees, one image, preflight, stack gate"])
     return store.add(man, app)

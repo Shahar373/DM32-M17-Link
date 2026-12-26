@@ -115,6 +115,7 @@ export function ExportDialog({ exp, fmt, onClose }: { exp: string; fmt: 'csv' | 
               <li>{t('coordsWithheld')}: <Ltr>{data.coordinates_withheld}</Ltr></li>
               <li>{t('callsigns')}: <Ltr>{data.callsigns.join(', ') || '—'}</Ltr></li>
             </ul>
+            {data.truncated && <p className="text-warn" role="alert">{t('exportCut')} <Ltr>{data.records} / {data.stored}</Ltr></p>}
           </div>
         )}
         <label className="flex items-center gap-2"><input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} />{t('includePositions')}</label>
@@ -167,6 +168,7 @@ export function SdrTab({ tick }: { tick: number }) {
     <div className="space-y-4">
       <section className="card p-3 text-sm">
         <h3 className="mb-2 font-semibold">{t('sdrProviders')}</h3>
+        <p className="mb-2 text-faint" data-testid="sdr-restart-note">{t('sdrRestartNote')}</p>
         <ul>{providers?.providers.map((p) => <li key={p.id}>{t(`sdr.${p.id}`)}</li>)}</ul>
         <p className="mt-2 text-muted">{t('uncalibrated')}</p>
       </section>

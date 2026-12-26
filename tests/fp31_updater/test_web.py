@@ -103,6 +103,8 @@ def test_update_through_the_web(tmp_path, rf_root):
             job = c.get("/api/v1/update/status", headers=VIEW).json()["job"]
             if job and job["state"] == "DONE":
                 break
+            if job and job["waiting_off"]:
+                c.post(f"/api/v1/update/jobs/{job['job_id']}/radio-off", json={"ok": True}, headers=ADMIN)
             if job and job["waiting_restart"]:
                 c.post(f"/api/v1/update/jobs/{job['job_id']}/restarted", json={"ok": True}, headers=ADMIN)
             time.sleep(0.05)

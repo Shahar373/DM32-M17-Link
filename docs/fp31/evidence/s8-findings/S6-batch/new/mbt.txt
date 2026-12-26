@@ -1,0 +1,25 @@
+nan          rescan  [(True, '')]
+nan          tile    b'\x89PNG\r\n\x1a\n00000000000000000000'
+nan          verify  ['metadata bounds are not a west,south,east,north box; ignored', 'no attribution stated']
+inf          rescan  [(True, '')]
+inf          tile    b'\x89PNG\r\n\x1a\n00000000000000000000'
+inf          verify  ['metadata bounds are not a west,south,east,north box; ignored', 'no attribution stated']
+hugezoom     rescan  [(False, 'no tile has a usable zoom level')]
+hugezoom     tile    None
+hugezoom     verify  ['no tile has a usable zoom level']
+textzoom     rescan  [(False, 'no tile has a usable zoom level')]
+textzoom     tile    None
+textzoom     verify  ['no tile has a usable zoom level']
+maxzoomtext  rescan  [(True, '')]
+maxzoomtext  tile    b'\x89PNG\r\n\x1a\n00000000000000000000'
+maxzoomtext  verify  ['metadata maxzoom is not a zoom level; taken from the tiles', 'no attribution stated']
+inttile      rescan  [(True, '')]
+inttile      tile    None
+inttile      verify  ['1 tiles are empty or not png', 'no attribution stated']
+texttile     rescan  [(True, '')]
+texttile     tile    None
+texttile     verify  ['1 tiles are empty or not png', 'no attribution stated']
+negzoom      rescan  [(False, 'no tile has a usable zoom level')]
+negzoom      tile    None
+negzoom      verify  ['no tile has a usable zoom level']
+exit 0

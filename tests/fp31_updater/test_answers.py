@@ -6,6 +6,7 @@ import pytest
 from m17link_updater import lease, service
 from m17link_updater import texts_he as he
 from m17link_updater.errors import UpdateError
+from test_controller import switched_off
 from test_lease import lost
 from test_outcomes import Scene, answer, silent
 from world import World
@@ -24,6 +25,7 @@ def run(c, x, kind="update", sha=None, ok=True):
     sha = sha or (x.w.sha2 if kind == "update" else None)
     c.start(kind, x.w.record["device_id"], sha, sha and sha[-8:])
     while c.busy():
+        switched_off(c)
         if c.current_job.state == "WAIT_RESTART" and not c.current_job.restarted.is_set() and ok is not None:
             c.restarted(c.current_job.id, ok)
         c.thread.join(0.02)

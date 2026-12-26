@@ -23,10 +23,21 @@ def validate(man, app):
         bad("not an fp31.artifact manifest")
     if man.get("version") != VERSION:
         bad(f"manifest version {man.get('version')!r} is not {VERSION}")
-    if not _HEX40.match(str(man.get("commit", ""))):
+    if not isinstance(man.get("commit"), str) or not _HEX40.match(man["commit"]):
         bad("commit must be a full 40-digit commit id (a branch name is not an identity)")
-    if not isinstance(man.get("profile"), str) or not man["profile"]:
-        bad("no profile")
+    for k in ("profile", "name"):
+        if not isinstance(man.get(k), str) or not man[k]:
+            bad(f"no {k}")
+    # every field that is read later, so that a package cannot stop the program that lists it (S8-47)
+    if not isinstance(man.get("reproduced"), bool):
+        bad("reproduced must be true or false")
+    caps = man.get("capabilities")
+    if caps is not None and not (isinstance(caps, list) and all(type(b) is int and 0 <= b < 32 for b in caps)):
+        bad("capabilities must be a list of bit numbers 0-31")
+    if man.get("get_info") not in (None, True, False):
+        bad("get_info must be true or false")
+    if man.get("expected_info") is not None and not isinstance(man["expected_info"], dict):
+        bad("expected_info must be an object")
     info = man.get("application")
     if not isinstance(info, dict) or not _HEX64.match(str(info.get("sha256", ""))):
         bad("no application SHA-256")
@@ -40,11 +51,11 @@ def validate(man, app):
     if not isinstance(comp, dict) or comp.get("board") != "dm32":
         bad("compatible.board is not dm32")
     for k in ("program_flash_jedec", "data_flash_jedec"):
-        if not isinstance(comp.get(k), list) or not comp[k]:
+        if not isinstance(comp.get(k), list) or not comp[k] or not all(isinstance(v, str) for v in comp[k]):
             bad(f"compatible.{k} is missing")
     if not isinstance(comp.get("data_format"), str):
         bad("compatible.data_format is missing")
-    if man.get("label") not in LABELS:
+    if not isinstance(man.get("label"), str) or man["label"] not in LABELS:
         bad("label must be one of " + ", ".join(LABELS))
     return man
 

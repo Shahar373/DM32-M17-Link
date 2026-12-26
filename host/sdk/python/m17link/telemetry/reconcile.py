@@ -105,38 +105,69 @@ def _is_sender_side(r: M.Record) -> bool:
     return r.type != "attempt" and r.observer == SENDER.get(r.link)
 
 
-def estimate_clocks(attempts: list, observations: list) -> dict:
-    """Offset (and drift, with enough anchors spread in time) of each observer's clock against the sender's log, from
-    pairs that share an id. Without anchors there is no estimate, and none is assumed."""
+MIN_ANCHORS = 3                    # agreeing messages before an offset is stated
+MIN_UNCERTAINTY_S = 1.0            # a constant delay of one path looks exactly like a clock offset
+
+
+def estimate_clocks(attempts: list, observations: list, window_s: float = 3.0) -> dict:
+    """What is known about each other log's clock against the sender's log, from pairs that share an id.
+
+    A pair shows offset + delivery delay, and the delay is never negative. So an offset is stated only when most pairs,
+    and at least ``MIN_ANCHORS``, agree within ``window_s``; late ones are left out of it. Otherwise the basis is
+    ``insufficient`` and no offset is given; ``unverified`` when there is no pair at all. ``suspect`` says the pairs
+    show that the clocks differ (or one stepped) without saying by how much: times of that log are then not used."""
     by_id = {(a.link, _tid(a)): a for a in attempts if _tid(a)}
     anchors: dict = {}
+    sender_keys = {clock_key(a) for a in attempts}
+    seen: dict = {}
     for o in observations:
+        key = clock_key(o)
+        if key not in sender_keys and not _is_sender_side(o):
+            seen.setdefault(key, [])
         a = by_id.get((o.link, _tid(o)))
-        if a is not None and not _is_sender_side(o) and clock_key(o) != clock_key(a):
-            anchors.setdefault(clock_key(o), []).append((a.utc, o.utc - a.utc))
-    out = {}
-    for key, pts in anchors.items():
-        pts.sort()
-        offs = [d for _, d in pts]
+        if a is not None and not _is_sender_side(o) and key != clock_key(a):
+            first = anchors.setdefault(key, {})
+            pair = (a.utc, o.utc - a.utc)
+            if (o.link, _tid(o)) not in first or pair[1] < first[(o.link, _tid(o))][1]:
+                first[(o.link, _tid(o))] = pair              # one message is one piece of evidence
+    out = {key: {"basis": "unverified", "offset_s": None, "uncertainty_s": None, "anchors": 0} for key in seen}
+    for key, by_message in anchors.items():
+        pts = sorted(by_message.values())
         slope = 0.0
         if len(pts) >= 5 and pts[-1][0] - pts[0][0] >= 600:
             step = max(1, len(pts) // 100)
             s = pts[::step]
-            slope = median((b[1] - a[1]) / (b[0] - a[0]) for i, a in enumerate(s) for b in s[i + 1:] if b[0] - a[0] > 60)
+            slopes = [(b[1] - a[1]) / (b[0] - a[0]) for i, a in enumerate(s) for b in s[i + 1:] if b[0] - a[0] > 60]
+            slope = median(slopes) if slopes else 0.0
         t0 = pts[0][0]
-        offset = median(d - slope * (t - t0) for t, d in pts)
-        resid = sorted(abs(d - slope * (t - t0) - offset) for t, d in pts)
-        out[key] = {"offset_s": round(offset, 3), "drift_ppm": round(slope * 1e6, 2), "t0": t0, "anchors": len(pts),
-                    "uncertainty_s": round(resid[int(0.9 * (len(resid) - 1))], 3), "basis": "estimated"}
+        flat = sorted(d - slope * (t - t0) for t, d in pts)
+        centre = median(flat)
+        agree = [d for d in flat if abs(d - centre) <= window_s]
+        early = flat[0] < -window_s                          # heard before it was sent
+        if len(agree) >= MIN_ANCHORS and 2 * len(agree) > len(flat):
+            offset = median(agree)
+            if flat[0] < offset - window_s:                  # earlier than the agreed offset allows: a clock stepped
+                out[key] = {"basis": "insufficient", "offset_s": None, "uncertainty_s": None, "anchors": len(pts),
+                            "suspect": True}
+                continue
+            unc = max(MIN_UNCERTAINTY_S, max(abs(d - offset) for d in agree))
+            out[key] = {"offset_s": round(offset, 3), "drift_ppm": round(slope * 1e6, 2), "t0": t0,
+                        "anchors": len(pts), "agreeing": len(agree), "uncertainty_s": round(unc, 3),
+                        "basis": "estimated"}
+            continue
+        far = [d for d in flat if abs(d) > window_s]
+        together = len(far) == len(flat) and len(far) >= 2 and any(b - a <= window_s for a, b in zip(far, far[1:]))
+        out[key] = {"basis": "insufficient", "offset_s": None, "uncertainty_s": None, "anchors": len(pts),
+                    "suspect": early or together}
     return out
 
 
 def _corrected(o: M.Record, clocks: dict) -> tuple[float, float]:
     c = clocks.get(clock_key(o))
-    if not c:
+    if not c or c.get("offset_s") is None:
         return o.utc, 0.0
     drift = c.get("drift_ppm", 0.0) * 1e-6 * (o.utc - c.get("t0", o.utc))
-    return o.utc - c.get("offset_s", 0.0) - drift, c.get("uncertainty_s", 0.0)
+    return o.utc - c["offset_s"] - drift, c.get("uncertainty_s", 0.0)
 
 
 def _coverage(records: list) -> dict:
@@ -162,7 +193,7 @@ def reconcile(records: Iterable[M.Record], settings: Optional[Settings] = None) 
     attempts = [r for r in rs if r.type == "attempt" and r.heard is None]
     statements = [r for r in rs if r.type == "attempt" and r.heard is not None]
     obs = [r for r in rs if r.type in M.TRAFFIC and r.link in SENDER]
-    clocks = {**estimate_clocks(attempts, obs), **{k: {**v, "basis": "declared"} for k, v in st.clocks.items()}}
+    clocks = {**estimate_clocks(attempts, obs, st.window_s), **{k: {**v, "basis": "declared"} for k, v in st.clocks.items()}}
 
     txs: list[Transmission] = []
     by_id: dict = {}
@@ -198,8 +229,17 @@ def reconcile(records: Iterable[M.Record], settings: Optional[Settings] = None) 
         else:
             rest.append((o, t))
 
+    # a clock shown to be off, by an unknown amount: its times pair nothing and its log covers nothing
+    suspect = {k for k, c in clocks.items() if c.get("suspect")}
+    unplaced = [(o, t) for o, t in rest if clock_key(o) in suspect and not _is_sender_side(o)]
+    rest = [(o, t) for o, t in rest if not (clock_key(o) in suspect and not _is_sender_side(o))]
+    for o, _t in unplaced:
+        for x in txs:
+            if x.link == o.link and x.traffic == _traffic(o):
+                x.ambiguous_for.add(o.observer)
+
     # 2. by sequence number with time, then by time alone: only a unique match in both directions
-    ambiguous = 0
+    ambiguous = len(unplaced)
     for use_seq in (True, False):
         pending, keep = [], []
         for o, t in rest:
@@ -273,6 +313,8 @@ def reconcile(records: Iterable[M.Record], settings: Optional[Settings] = None) 
             c[0].observations.setdefault(clock_key(s), s)
 
     cover = _coverage(rs)
+    for key in suspect:
+        cover.pop(key.split("|")[0], None)
     for x in txs:
         peer = PEER[x.link]
         heard = peer in x.observers()
@@ -305,7 +347,7 @@ def reconcile(records: Iterable[M.Record], settings: Optional[Settings] = None) 
     return {"transmissions": sorted(txs, key=lambda x: (x.t, x.link)), "counts": counts, "clocks": clocks,
             "ambiguous_entries": ambiguous, "duplicate_attempts": dup_attempts,
             "duplicate_events": tl.counters["duplicate"], "conflicting_events": tl.counters["conflict"],
-            "sender_entries_unmatched": unmatched_sender, "coverage": cover}
+            "sender_entries_unmatched": unmatched_sender, "coverage": cover, "clock_unplaced": len(unplaced)}
 
 
 # ---- the hand-written fallback: a field sheet ---------------------------------------------------------------------------

@@ -142,6 +142,10 @@ def judge_gateway(rep, minutes):
             clean_end(rep["clean_exit_code"])]
 
 
+# views in which the simulated gateway has no coordinate to show; they are asked for leaks only
+LOCATION_EMPTY = ("view status", "view field", "view telemetry/field", "view hddata")
+
+
 def judge_vehicle(rep, minutes):
     bad = [c for c in rep["checks"] if c["result"] == "FAIL"]
     skipped = [c["check"] for c in rep["checks"] if c["result"] == "not_checked"]
@@ -149,6 +153,19 @@ def judge_vehicle(rep, minutes):
     other = [c for c in skipped if not (c.startswith("heartbeats") and minutes < 120)]
     return [("every expectation of the vehicle run", not bad, bad[:5] or rep["checks_summary"]),
             ("every expectation was checked", None if other else True, skipped),
+            clean_end(rep["clean_exit_code"])]
+
+
+def judge_location(rep, minutes):
+    seen = rep["with_and_without_a_coordinate"]
+    empty = [k for k, (n, _) in seen.items() if k.endswith(" on") and not n and k.split(",")[0] not in LOCATION_EMPTY]
+    leaks = [k for k, (n, _) in seen.items() if k.endswith(" off") and n]
+    return [("ran for the whole time", rep["duration_s"] >= minutes * 60, rep["duration_s"]),
+            ("all 16 combinations of the switches", rep["combinations_seen"] == 16, rep["combinations_seen"]),
+            ("no coordinate where a switch forbids it", not rep["wrong_count"] and not leaks, rep["wrong"][:3] or leaks),
+            ("and the search does see one where it is allowed", len(seen) >= 20 and not empty, empty or len(seen)),
+            ("killed and started again", rep["kills"] > 0, rep["kills"]),
+            ("every old point is unchanged", rep["old_points"] > 0 and rep["old_points_unchanged"], rep["old_points"]),
             clean_end(rep["clean_exit_code"])]
 
 
@@ -211,9 +228,11 @@ class Suite:
     def gateway(self):
         m, t = self.a.minutes, self.d / "gateway/tests/endurance"
         self.finish(self.start("vehicle", sys.executable, t / "run_vehicle12h.py", "--hours", m / 60, "--out", self.out / "vehicle.json"),
-                    self.start("gateway", sys.executable, t / "run_endurance.py", "--minutes", m, "--out", self.out / "gateway.json"))
+                    self.start("gateway", sys.executable, t / "run_endurance.py", "--minutes", m, "--out", self.out / "gateway.json"),
+                    self.start("location", sys.executable, self.d / "tools/fp31/location_run.py", "--minutes", m, "--out", self.out / "location.json"))
         self.judged("vehicle.json", judge_vehicle, m)
         self.judged("gateway.json", judge_gateway, m)
+        self.judged("location.json", judge_location, m)
 
     def lease(self):
         """The hand-over, killed holders and gateway restarts, again and again. Ownership bugs are races."""

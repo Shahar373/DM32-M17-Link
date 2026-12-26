@@ -220,6 +220,14 @@ jobs:
         run: npm ci && npm run build && npx playwright install --with-deps chromium
       - name: Browser tests
         run: gateway/tests/browser/run.sh
+      - name: The lab page on synthetic data (Hebrew, phone width, nothing leaves 127.0.0.1)
+        run: |
+          (cd gateway/frontend && npx vite build --config src/features/lab/dev/vite.config.ts --outDir "$RUNNER_TEMP/labdist")
+          mkdir -p gateway/tests/browser/out/lab
+          python tools/station_map/lab_preview.py --web "$RUNNER_TEMP/labdist" --data "$RUNNER_TEMP/labdata" & server=$!
+          for _ in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:8499/ && break; sleep 1; done
+          NODE_PATH="$PWD/gateway/frontend/node_modules" OUT=gateway/tests/browser/out/lab node tools/station_map/lab_screens.mjs
+          kill "$server"
       - name: Screenshots (on failure)
         if: failure()
         uses: actions/upload-artifact@v4

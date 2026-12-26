@@ -79,6 +79,7 @@ export default function UpdatePage() {
                   <p>קומיט <Code>{chosen.commit.slice(0, 8)}</Code> · <Code>{`SHA-256 …${chosen.confirm}`}</Code></p>
                   <p><Chip tone={chosen.compatible ? 'ok' : 'bad'}>{chosen.compatibility_he}</Chip>{' '}
                     <Chip tone={chosen.authorized ? 'ok' : 'warn'}>{chosen.authorized ? 'אושרה להתקנה' : 'עוד לא אושרה'}</Chip></p>
+                  {chosen.no_answer_he && <p className="font-semibold text-warn">{chosen.no_answer_he}</p>}
                   <div className="flex flex-wrap gap-1.5">
                     <ActionButton className="btn-sm" disabled={!ready || chosen.authorized || !chosen.compatible}
                       onClick={() => setAsk({ title: 'אישור הגרסה', digits: chosen.confirm, run: (c) => updateApi.authorize(d.device_id, chosen.sha256, c) })}>אישור הגרסה…</ActionButton>
@@ -96,6 +97,9 @@ export default function UpdatePage() {
                   {job.step_he && <p>{job.step_he}</p>}
                   {job.percent !== null && <progress className="w-full" max={100} value={job.percent} />}
                   {job.action_he && <p className="whitespace-pre-line rounded border border-warn/45 bg-warn/10 px-2.5 py-2 text-[15px] font-semibold text-warn">{job.action_he}</p>}
+                  {job.waiting_off && (
+                    <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.radioOff(job.job_id, true))}>המכשיר כבוי</ActionButton>
+                  )}
                   {job.waiting_restart && (
                     <div className="flex flex-wrap gap-1.5">
                       <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.restarted(job.job_id, true))}>עלה תקין</ActionButton>
@@ -118,6 +122,7 @@ export default function UpdatePage() {
                       ))}
                     </dl>
                   )}
+                  {job.warning_he && <p className="rounded border border-warn/45 bg-warn/10 px-2.5 py-2 font-semibold text-warn">{job.warning_he}</p>}
                   {job.gateway_next_he && <p className="font-semibold text-warn">{job.gateway_next_he}</p>}
                 </div>
               )}

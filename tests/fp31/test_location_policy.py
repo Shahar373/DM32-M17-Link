@@ -71,3 +71,9 @@ def test_the_file_beside_the_database(tmp_path, monkeypatch):
     for damaged in ("", "{", "null", "[]", "\x00\x00", '"on"'):
         (tmp_path / "location_policy.json").write_text(damaged)
         assert not any(load(tmp_path, LocationPolicy(store_history=True)).allows(u) for u in USES), damaged
+
+
+def test_a_switch_is_not_a_coordinate():
+    """Found by tools/fp31/location_run.py: with display off, the settings said null for the export switch itself."""
+    d = {**LocationPolicy(local_display=False, export_coordinates=True).to_dict(), "contains_coordinates": False, "lat": 31.9}
+    assert withhold(d) == {**d, "lat": None, "position_withheld": True}

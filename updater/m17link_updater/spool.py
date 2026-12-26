@@ -12,7 +12,8 @@ from .errors import UpdateError
 
 MAX_AGE = 30.0
 ACTIONS = {"start": ("kind", "device_id", "sha256", "confirm"), "authorize": ("sha256", "device_id", "confirm"),
-           "cancel": ("job_id",), "restarted": ("job_id", "ok"), "give_back": ("device_id",)}
+           "cancel": ("job_id",), "restarted": ("job_id", "ok"), "radio_off": ("job_id", "ok"),
+           "give_back": ("device_id",)}
 WEB_KINDS = ("update", "recover", "check", "identify", "config_backup")      # restoring the maker's firmware stays on the PC
 
 
@@ -76,6 +77,8 @@ class Server:
             self.ctl.authorize(req["sha256"], req["device_id"], req.get("confirm"))
         elif a == "cancel":
             self.ctl.cancel(req["job_id"])
+        elif a == "radio_off":
+            self.ctl.radio_off(req["job_id"], req["ok"] is True)
         elif a == "restarted":
             self.ctl.restarted(req["job_id"], req["ok"] is True)
         elif a == "give_back":

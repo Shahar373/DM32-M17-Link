@@ -1,0 +1,6 @@
+restore_stock DONE {'boot': 'confirmed', 'identity': 'not_applicable', 'boot_evidence': 'operator'} | success_he: העדכון הושלם: הקושחה אומתה, המכשיר עלה וזוהה. | GET_INFO asked: []
+authorized: True
+silent radio, manifest edited after approval: DONE {'flash': 'verified', 'boot': 'confirmed', 'identity': 'not_applicable', 'gateway': 'not_applicable', 'boot_evidence': 'operator', 'recovery_required': False}
+same image, corrected manifest: add -> ee515e95 stored capabilities: None
+GET_INFO capabilities=0, package names none: DONE | ['המכשיר ענה; אות הקריאה והיכולות תואמים.']
+exit 0

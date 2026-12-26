@@ -1,0 +1,8 @@
+interrupted: UNKNOWN unresolved: True
+NUL-filled                    : unresolved=True needs_recovery=True shown=None files_in_jobs=1
+truncated to 0                : unresolved=True needs_recovery=True shown=None files_in_jobs=1
+cut inside the last 12 lines  : unresolved=True needs_recovery=True shown=התוצאה לא ידועה files_in_jobs=1
+routine update then: ABORTED unresolved_job
+torn tail + restart: recover_jobs -> ['4dd8e705-53df-406d-b8f4-aa086892cc6d'] state now: UNKNOWN
+  second restart state: UNKNOWN
+exit 0

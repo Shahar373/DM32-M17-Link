@@ -1,0 +1,17 @@
+   thread died: OSError [Errno 28] No space left on device
+journal fails from WAIT_POWER: busy=False shown state=LEASED running=True step/he=היציאה הטורית שמורה לעדכון sectors written to radio=0
+   port lock still held by: {'pid': 29043, 'owner': 'm17link-updater', 'path': 'S/s8base/r-updater/poc-_ou6lemw/run/m17link-COM4.lock'}
+   next job in the same process: update ABORTED port_busy COM4 is already in use by 29043 m17link-updater (S/s8base/r-updater/poc-_ou6lemw/run/m17link-COM4.lock)
+   thread died: OSError [Errno 28] No space left on device
+journal fails from WRITING: busy=False shown state=BACKED_UP running=True step/he=הקושחה הנוכחית שמורה במחשב sectors written to radio=0
+   port lock still held by: {'pid': 29043, 'owner': 'm17link-updater', 'path': 'S/s8base/r-updater/poc-0hve76op/run/m17link-COM4.lock'}
+   next job in the same process: update ABORTED port_busy COM4 is already in use by 29043 m17link-updater (S/s8base/r-updater/poc-0hve76op/run/m17link-COM4.lock)
+   thread died: OSError [Errno 28] No space left on device
+journal fails from VERIFYING: busy=False shown state=WRITING running=True step/he=צורב sectors written to radio=5
+   port lock still held by: {'pid': 29043, 'owner': 'm17link-updater', 'path': 'S/s8base/r-updater/poc-5zqku_bx/run/m17link-COM4.lock'}
+   next job in the same process: recover ABORTED port_busy COM4 is already in use by 29043 m17link-updater (S/s8base/r-updater/poc-5zqku_bx/run/m17link-COM4.lock)
+   thread died: OSError [Errno 28] No space left on device
+journal fails from DONE: busy=False shown state=CHECKING running=True step/he=בודק את המכשיר לאחר האתחול sectors written to radio=5
+   port lock still held by: {'pid': 29043, 'owner': 'm17link-updater', 'path': 'S/s8base/r-updater/poc-zorrsd66/run/m17link-COM4.lock'}
+   next job in the same process: recover ABORTED port_busy COM4 is already in use by 29043 m17link-updater (S/s8base/r-updater/poc-zorrsd66/run/m17link-COM4.lock)
+exit 0

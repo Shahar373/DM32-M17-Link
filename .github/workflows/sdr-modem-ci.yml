@@ -57,7 +57,7 @@ jobs:
       - name: Existing SDR tests (tests/sdr), unchanged
         run: |
           /tmp/sdrvenv/bin/pip install -q -r sdr/requirements.txt
-          /tmp/sdrvenv/bin/python -m pytest -q -p no:cacheprovider tests/sdr
+          PYTHONPATH=host/sdk/python /tmp/sdrvenv/bin/python -m pytest -q -p no:cacheprovider tests/sdr
       - name: Short SYNTHETIC sweeps (no wrong payload may be accepted)
         run: |
           PYTHONPATH=sdr:host/sdk/python /tmp/sdrvenv/bin/python sdr/benchmarks/run_sweeps.py --trials 10 \
