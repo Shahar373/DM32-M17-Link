@@ -499,7 +499,7 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 - **Session:** S4
 - **Regression test:** the four cases with real processes
 - **Blocks:** no; before the updater runs on a Pi
-- **Checked:** S8 the first; the others reviewer
+- **Checked:** S8 twice
 
 ## S8-33
 
@@ -563,7 +563,7 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 - **Session:** S4
 - **Regression test:** that test
 - **Blocks:** **before a write from the Pi**, or a written way around
-- **Checked:** reviewer; code read by S8
+- **Checked:** S8 twice
 
 ## S8-37
 
@@ -593,7 +593,7 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 - **Session:** S4
 - **Regression test:** one each
 - **Blocks:** no; do not install both on one Pi
-- **Checked:** reviewer
+- **Checked:** S8 the power cut; the others reviewer
 
 ## S8-40
 

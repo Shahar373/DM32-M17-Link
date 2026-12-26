@@ -13,6 +13,18 @@ HOST, SIMULATION and SYNTHETIC only. Written for the review; not part of the pro
 
 The `.txt` files are the scripts as they were run; the ending keeps them out of pytest and lint. Remove it to run them. They hold placeholders for paths: `S8_BASE` (a scratch folder with the environment and the
 pinned flasher), `S8_COPY` (a **copy** of the candidate), `S8_WORK`; `cps/h.py` reads the environment variable `S8_ROOT`.
+
+What each folder needs besides that (`C` = the copy of the candidate, core library built):
+
+| Folder | Layout and settings |
+|---|---|
+| `serial/` | all files in `S8_BASE/r-serial/`, the copy in `S8_BASE/r-serial/copy`, the environment in `S8_BASE/v311`, the flasher in `S8_BASE/rf`. Start: `bash ns.sh e_updir.py`; `e_diag.py --real`; `e_race.py 15`. Every participant is a process of `hold.py`: **a line without HELD or BUSY means that it did not start, and proves nothing**. The three `test_s8_*` run with pytest from the copy's `tests/fp31_integration/`. `test_s8_renumber` needs one change in the copy's `pty_lines/sitecustomize.py`: `startswith(("/dev/pts/", "/dev/m17s8"))`, because its link is not under `/dev/pts`. **`test_s8_powerloss` fails on `08b38923`: that is S8-38** |
+| `updater/` | the copy in `S8_BASE/cand`, the scripts in `S8_BASE/r-updater/poc/`. `p12` and `p13` need libEGL and `QT_QPA_PLATFORM=offscreen`; `p16` needs `C/gateway`, `C/gateway/vgw` and `C/tests/fp31_integration/pty_lines` on `PYTHONPATH` |
+| `gateway/` | the lab and map scripts start in the folder that holds `copy/`; the tests with pytest, `C/host/sdk/python` on `PYTHONPATH` |
+| `cps/` | `S8_ROOT` = the copy, with the prepared firmware tree in it as `fwtree` and a folder `s8/` |
+
+Correction after `a1b15ab5`: `serial/hold.py` was missing from the first version, so the scripts in `serial/` could not be repeated. It was added unchanged. All scripts in `serial/` were then run from these published files, and most of the other folders' too, with the results of the report.
+
 `serial/ns.sh` needs root, and makes its own `/run` and `/tmp` so that nothing of the computer is touched. **Run nothing here with a real port connected.**
 
 ## The three tests
