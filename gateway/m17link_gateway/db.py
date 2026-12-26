@@ -323,7 +323,7 @@ class Database:
                 out["messages"] = len(ids)
         return out
 
-    def backup(self, dest: str) -> dict:
+    def backup(self, dest: str, positions: bool = True) -> dict:
         """An online, consistent copy (SQLite backup API), checked with integrity_check before it is reported."""
         os.makedirs(os.path.dirname(os.path.abspath(dest)) or ".", exist_ok=True)
         tmp = dest + ".part"
@@ -333,6 +333,11 @@ class Database:
             out = sqlite3.connect(tmp)
             try:
                 self.conn.backup(out)
+                if not positions:                  # a copy that is taken away (C13): no coordinate in any of its pages
+                    out.execute("PRAGMA secure_delete=ON")
+                    out.execute("UPDATE contacts SET lat=NULL, lon=NULL, loc_at=NULL")
+                    out.commit()
+                    out.execute("VACUUM")
                 ok = out.execute("PRAGMA integrity_check").fetchone()[0]
                 ver = out.execute("PRAGMA user_version").fetchone()[0]
             finally:
@@ -341,7 +346,7 @@ class Database:
             os.unlink(tmp)
             raise DbError(f"backup failed its integrity check: {ok}")
         os.replace(tmp, dest)
-        return {"path": dest, "bytes": os.path.getsize(dest), "schema": ver, "integrity": ok}
+        return {"path": dest, "bytes": os.path.getsize(dest), "schema": ver, "integrity": ok, "contains_coordinates": positions}
 
     def integrity(self) -> str:
         return self.scalar("PRAGMA integrity_check")
