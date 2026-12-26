@@ -216,6 +216,9 @@ the job and of `update.gateway`. Both are additive: a reader without them behave
 
 - After `firmware_installed: true`, no UI, message or log recommends to write, recover or restore because of the gateway. It says that the firmware is installed and
   checked, and separately that the gateway is not back. `next: recover` appears only with `recovery_required: true`.
+- **Revision 6: the radio is confirmed off before the port is opened** (S8-41). `WAIT_POWER` has two questions, in this order: `user_action: "radio_off"`, answered with
+  `POST …/update/jobs/{id}/radio-off {"ok": true}`, and then `"power_on"`, which needs no answer. Until `ok: true` no port is opened. `false`, cancel, a restart and 10 minutes without an answer end the job
+  ABORTED with nothing opened or written. An answer to another job, or when nobody asked, is refused. `check` does not ask: it needs the radio on. A page that does not know the value can start a job, and it ends unanswered.
 - A UI shows five lines, each with its own state: installation, read-back, start, identity, gateway.
 - **DONE never comes from a timeout.** `check` is a job that only reads (restart prompt, TX_DISARM, GET_INFO) and can settle an `unconfirmed` or `unknown`. Until
   then another update is refused; `recover` is allowed.
@@ -365,4 +368,4 @@ A new TOML section is refused by older programs: state it in the upgrade notes.
 | 3 | 2026-12-24 | C7: `firmware_installed` and `gateway_next`, five status lines. Additions; the managed minimum stays `contracts.fp31 >= 2` |
 | 4 | 2026-12-25 | C8, C9: reservations for the CPS and the round-trip rule for equal names. Nothing on the wire is in use; no program has to report 4 |
 | 5 | 2026-12-25 | C5: Standalone is temporary (S3-6). C12: one owner of the receipts after the operator's PTT (S3-3). C6: the time until a call ends, corrected. No field, code or value changes; no program has to report 5 |
-| 6 | 2026-12-26 | C13: four location switches (S8-22, the coordinator's decision). Storing history needs an opt-in now: a change of behaviour. No schema change; no program has to report 6 |
+| 6 | 2026-12-26 | C7: the question `radio_off` before the port is opened (S8-41). C13: four location switches (S8-22, the coordinator's decision). Storing history needs an opt-in now: a change of behaviour. No schema change; no program has to report 6 |

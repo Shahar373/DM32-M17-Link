@@ -46,6 +46,7 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `gateway` unit test of the HD DATA pin, `82dd582b` to `45b30bda` | S7 changed `hddata/` without the pin | S7's omission; corrected by S4 `1497d700` |
 | `sdr-modem`, `9b35bd87` ([52015503493](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52015503493)) | S6's new clock test imports the SDK; the workflow's step did not have it on its path | missing dependency, S7's workflow; fixed. 424 modem tests passed in the same run |
 | `gateway-ci`, `10449e6e` ([52009316941](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52009316941)) | the HD DATA pin above, nothing else: 1336 passed | S7's omission, corrected |
+| `tests/fp31_integration`, local, with S1 `aa071515` and later | all 107 passed, then the process waited up to 10 minutes before it ended: S7's `test_i14_the_router` did not answer the new question "is the radio off", and its teardown gave up without a word after 90 s | test, S7's; it answers now, over the web route, both ways, and a job that is left waiting fails the test |
 
 Nothing was reverted.
 
