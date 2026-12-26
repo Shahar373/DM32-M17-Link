@@ -14,6 +14,19 @@
 sudo sh gateway/deployment/updater/install.sh /path/to/RadioFoundry
 ```
 
+## ה־Pi של `oldsdr` (ה־Gateway הוא יחידת משתמש)
+
+**לא נבדק על Raspberry Pi.** שם אין משתמש `m17gw`, ולכן מוסיפים את שם המשתמש שמריץ את ה־Gateway:
+
+```bash
+sudo sh gateway/deployment/updater/install.sh /path/to/RadioFoundry "$USER"
+```
+
+ההתקנה יוצרת את `/run/m17link` בבעלות המשתמש, מריצה את שירות העדכון באותו משתמש (קובץ הנעילה נכתב רק בידי בעליו),
+ומעתיקה את `libm17link.so` מחוץ לתיקיית הבית. אחריה מפעילים מחדש את ה־Gateway
+(`systemctl --user daemon-reload` ואז `systemctl --user restart 'm17link-gateway@*'`). בהמשך ההוראות, במקום
+`m17gw` כותבים את שם המשתמש הזה.
+
 ## הכנה, פעם אחת
 
 1. מעתיקים ל־Pi את תיקיית ערכת FP3 שבה נשמר הגיבוי המאומת של מכשיר B (קבצים פרטיים, לא לשתף).
