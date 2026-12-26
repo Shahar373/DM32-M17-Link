@@ -125,7 +125,14 @@ def compare(old: Snapshot, new: Snapshot) -> dict:
             p, q = x[k], y[k]
             fields = [{"field": f, "old": p.get(f), "new": q.get(f)}
                       for f in sorted((p.keys() | q.keys()) - _DERIVED) if p.get(f) != q.get(f)]
-            if not fields and (p.get("record") != q.get("record") or p.get("tag") != q.get("tag")):
+            raw = ()
+            if kind == "contacts":                 # their bytes are not in `radio_config` 1: compared here (S8-10)
+                raw = (N.contact_record(old.image, k), N.contact_record(new.image, k))
+                ts = [N.contact_timeslot(r) for r in raw]
+                if ts[0] != ts[1]:
+                    fields.append({"field": "timeslot", "old": ts[0], "new": ts[1]})
+            if not fields and (p.get("record") != q.get("record") or p.get("tag") != q.get("tag")
+                               or (raw and raw[0] != raw[1])):
                 fields = [{"field": "other_bytes", "old": None, "new": None}]
             if fields:
                 changed.append({"id": k, "name": q["name"], "fields": fields})

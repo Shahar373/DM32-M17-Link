@@ -6,6 +6,8 @@ not. A repeated or empty name gets the record's number appended, and the stored 
 keeps the bytes: `serialize` gives them back unchanged while the configuration is unchanged."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from .. import cps
 from . import codeplug_native as N
 from . import limits as L
@@ -75,12 +77,14 @@ def convert(snapshot: Snapshot) -> tuple[Document, list]:
         if key != c["name"]:
             note("name_renumbered", object="contact", number=c["index"], name=c["name"], shown=key)
         extra = {"slot": c["index"], **({"device_name": c["name"]} if key != c["name"] else {})}
+        slot = N.contact_timeslot(N.contact_record(snapshot.image, c["index"]))
         if kind == "group":
-            talkgroups.append({"name": key, "id": c["id"], "timeslot": None, **extra})
+            talkgroups.append({"name": key, "id": c["id"], "timeslot": slot, **extra})
         elif kind == "m17":
             contacts.append({"name": key, "kind": "M17", "address": "@ALL" if c["address"] == "ALL" else c["address"], **extra})
         else:
             contacts.append({"name": key, "kind": "DMR", "address": str(c["id"]), **extra,
+                             **({} if slot is None else {"timeslot": slot}),
                              **({"all_call": True} if kind == "all_call" else {})})
 
     channels, ext, channel_key, used = [], {}, {}, set()
@@ -175,13 +179,32 @@ def _device_view(doc: Document) -> dict:
     return d
 
 
-def serialize(snapshot: Snapshot, doc: Document) -> dict:
-    """The native blocks for `doc`. Phase 3 writes nothing, so only an unchanged configuration has an answer: the
-    snapshot's own bytes. Otherwise `NotSerializable` names what differs."""
+@dataclass(frozen=True)
+class WholeImage:
+    """The radio's own blocks, with nothing taken out."""
+    blocks: dict
+    complete = True
+
+
+@dataclass(frozen=True)
+class RedactedImage:
+    """The blocks as kept: secrets were taken out, so this is NOT the radio's configuration. It has no `blocks` and is
+    no mapping, on purpose: writing it back would erase keys and passwords. A writer would have to merge them from the
+    radio at write time; there is no writer (Session 8, S8-14)."""
+    kept_blocks: dict
+    removed: dict
+    complete = False
+
+
+def serialize(snapshot: Snapshot, doc: Document) -> WholeImage | RedactedImage:
+    """The native blocks for `doc`. Nothing is written, so only an unchanged configuration has an answer: the
+    snapshot's own bytes, named `RedactedImage` when secrets were taken out. Otherwise `NotSerializable` names what
+    differs."""
     base = _device_view(convert(snapshot)[0])
     now = _device_view(doc)
     if now == base:
-        return dict(snapshot.blocks)
+        removed = {k: v for k, v in snapshot.redacted.items() if v or (k == "secrets" and v is None)}
+        return RedactedImage(dict(snapshot.blocks), removed) if removed else WholeImage(dict(snapshot.blocks))
     changes = [k for k in base["codeplug"] if base["codeplug"][k] != now["codeplug"].get(k)]
     if base["ext"] != now["ext"]:
         changes.append("channel_settings")

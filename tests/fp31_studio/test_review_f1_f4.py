@@ -60,7 +60,7 @@ def test_a_revision_that_cannot_be_verified_is_refused_and_nothing_is_prepared(t
 def test_an_untouched_revision_still_verifies(tmp_path):
     s, rid, _ = _saved(tmp_path)
     assert s.store.get("a", rid)["revision_id"] == rid
-    assert s.write_preview("a", "operator")["token"]
+    assert s.write_preview("a", "operator")["diff"] is not None      # the revision verifies: a preview is made
 
 
 def _codes(doc):

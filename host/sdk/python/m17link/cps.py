@@ -97,7 +97,7 @@ class Codeplug:
         w = csv.DictWriter(out, fieldnames=self.CSV_FIELDS, lineterminator="\n")
         w.writeheader()
         for c in self.channels:
-            w.writerow({k: ("" if v is None else v) for k, v in asdict(c).items()})
+            w.writerow({k: ("" if v is None else csv_safe(v)) for k, v in asdict(c).items()})
         return out.getvalue()
 
     def channels_from_csv(self, text: str) -> list[str]:
@@ -109,7 +109,7 @@ class Codeplug:
             try:
                 kw = {}
                 for k in self.CSV_FIELDS:
-                    v = (row.get(k) or "").strip()
+                    v = csv_text((row.get(k) or "").strip())
                     kw[k] = None if v == "" and k not in ("name", "mode", "power") else (conv[k](v) if k in conv else v)
                 if not kw["name"] or kw["rx_hz"] is None:
                     raise ValueError("name and rx_hz are required")
@@ -131,14 +131,14 @@ class Codeplug:
         w = csv.DictWriter(out, fieldnames=self.LIST_FIELDS[kind], lineterminator="\n", extrasaction="ignore")
         w.writeheader()
         for row in getattr(self, kind):
-            w.writerow({k: ("" if row.get(k) is None else row.get(k)) for k in self.LIST_FIELDS[kind]})
+            w.writerow({k: ("" if row.get(k) is None else csv_safe(row.get(k))) for k in self.LIST_FIELDS[kind]})
         return out.getvalue()
 
     def list_from_csv(self, kind: str, text: str) -> list[str]:
         """Replace contacts or talkgroups from CSV; returns per-row errors (bad rows skipped)."""
         errs, rows = [], []
         for i, row in enumerate(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))), start=2):
-            r = {k: (row.get(k) or "").strip() for k in self.LIST_FIELDS[kind]}
+            r = {k: csv_text((row.get(k) or "").strip()) for k in self.LIST_FIELDS[kind]}
             if not r["name"]:
                 errs.append(f"line {i}: name is required")
                 continue
@@ -185,6 +185,22 @@ class Issue:
     message: str
     code: str = ""  # FP3.1: stable identifier; a UI picks its own language from it (m17link.domain.he)
     params: dict = field(default_factory=dict)
+
+
+_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value):
+    """A text cell that a spreadsheet would run as a formula gets a leading apostrophe (`@ALL` is left readable)."""
+    if isinstance(value, str) and value != "@ALL" and value.lstrip("'")[:1] in _FORMULA:
+        return "'" + value
+    return value
+
+
+def csv_text(value: str) -> str:
+    """The inverse of `csv_safe`."""
+    rest = value[1:]
+    return rest if value[:1] == "'" and rest != "@ALL" and rest.lstrip("'")[:1] in _FORMULA else value
 
 
 def _dmr_target(value, highest: int) -> bool:
@@ -258,8 +274,11 @@ def validate(cp: Codeplug) -> list[Issue]:
                 out.append(_issue("error", w, "m17_destination_invalid", "M17 destination is not a valid callsign", "channel", c.name))
         if c.mode == "FM":
             for t in (c.ctcss_tx, c.ctcss_rx):
-                if t is not None and not 67.0 <= t <= 254.1:
-                    out.append(_issue("error", w, "ctcss_range", "CTCSS tone must be 67.0-254.1 Hz", "channel", c.name))
+                # a radio may hold 30-300 Hz: refused only outside that, said when outside the usual tones
+                if t is not None and not 30.0 <= t <= 300.0:
+                    out.append(_issue("error", w, "ctcss_range", "CTCSS tone must be 30.0-300.0 Hz", "channel", c.name))
+                elif t is not None and not 67.0 <= t <= 254.1:
+                    out.append(_issue("warning", w, "ctcss_unusual", "CTCSS tone outside the usual 67.0-254.1 Hz", "channel", c.name))
         if c.power not in ("Low", "Mid", "High"):
             out.append(_issue("error", w, "power_invalid", "power must be Low, Mid or High", "channel", c.name))
     for z in cp.zones:

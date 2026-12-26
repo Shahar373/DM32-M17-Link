@@ -149,7 +149,7 @@ def test_full_capacity():
     assert r["counts"] == {"channels": 1024, "zones": 68, "contacts": 1024, "rx_lists": 0}
     assert [i for i in r["issues"] if i["level"] == "error"] == []
     assert stats["requests"] < 400
-    assert I.serialize(snap, I.convert(snap)[0]) == snap.blocks
+    assert I.serialize(snap, I.convert(snap)[0]).blocks == snap.blocks
 
 
 def test_limits_of_the_firmware_are_applied_to_what_was_read():
@@ -178,15 +178,15 @@ def test_round_trip_of_an_unchanged_configuration_is_byte_identical():
     memory = S.demo_memory("SHAHAR-1")
     _, snap, _ = read(memory)
     doc, _ = I.convert(snap)
-    assert I.serialize(snap, doc) == snap.blocks
+    assert I.serialize(snap, doc).kept_blocks == snap.blocks          # secrets removed: not the whole configuration
     again = P.Snapshot.from_json(snap.to_json())
     assert again.blocks == snap.blocks and again.sha256 == snap.sha256
-    assert I.serialize(again, I.convert(again)[0]) == snap.blocks
+    assert I.serialize(again, I.convert(again)[0]).kept_blocks == snap.blocks
     assert [a for a in W.BLOCKS if snap.blocks[a] != memory[a:a + W.BLOCK]] == [W.SETTINGS_BLOCK]     # the secret
     host_only = doc.copy()
     host_only.channel_ext["Repeater"]["alias"] = "ממסר"
     host_only.codeplug.scan_lists.append({"name": "mine", "channels": ["Repeater"], "priority": None})
-    assert I.serialize(snap, host_only) == snap.blocks
+    assert I.serialize(snap, host_only).kept_blocks == snap.blocks
     changed = doc.copy()
     changed.codeplug.channels[0].rx_hz += 12_500
     with pytest.raises(I.NotSerializable) as e:
