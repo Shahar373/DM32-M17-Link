@@ -147,4 +147,3 @@ def test_a_backup_is_read_back_before_it_is_announced(w):
     path.write_bytes(b"\0" * 100)
     job = w.run()
     assert job.state == "DONE" and path.read_bytes() == other
-    assert w.run("recover", "before").state == "DONE"

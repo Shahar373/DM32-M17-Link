@@ -59,8 +59,10 @@ def test_unknown_current_application_is_saved_before_it_is_replaced(w):
     w.radio.images["progmem"] = pm[:layout.APP_BASE] + layout.pad_app(other) + pm[layout.CODEC_SLOT:]
     job = w.run()
     assert job.state == "DONE" and job.result["current"] is None
-    back = w.run("recover", sha="before")                           # no artifact: the saved previous application
-    assert back.state == "DONE" and w.app_region() == layout.pad_app(other)
+    kept = w.data / "images" / w.record["device_id"] / (layout.sha256(layout.pad_app(other)) + ".app-region.bin")
+    assert kept.read_bytes() == layout.pad_app(other)              # kept, and not offered as a way back (S8-44)
+    back = w.run("recover", sha="before")
+    assert (back.state, back.error["code"]) == ("ABORTED", "no_recovery_image")
 
 
 def test_restore_stock_from_the_radios_own_backup_and_then_no_routine_update(tmp_path, rf_root):

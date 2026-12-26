@@ -174,7 +174,7 @@ class UpdatePanel(QWidget):
             job["success_he"], job["installed_he"], job["warning_he"], *(f"{n['label_he']}: {n['text_he']}" for n in job["lines"]),
             job["gateway_next_he"]) if x))
         tool = v["tool"]["problem_he"]
-        self.recovery.setText("\n".join(x for x in (tool, v["needs_recovery_he"], (job or {}).get("recovery_he")) if x))
+        self.recovery.setText("\n".join(x for x in (tool, v["needs_recovery_he"], v["no_way_back_he"], (job or {}).get("recovery_he")) if x))
         idle = not v["busy"] and bool(d)
         ready = idle and v["tool"]["available"]
         a = self._artifact()

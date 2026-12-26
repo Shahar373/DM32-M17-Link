@@ -16,7 +16,7 @@ export interface Job { job_id: string; kind_he: string; state_he: string; step_h
   gateway_next_he: string | null; firmware_installed: boolean; sectors_written: number | null }
 export interface Status { installed: boolean; online: boolean; schema?: string; device?: Device | null; busy?: boolean;
   tool?: { available: boolean; problem_he: string | null }; artifacts?: Artifact[]; job?: Job | null;
-  needs_recovery?: boolean; needs_recovery_he?: string | null; gateway?: { managed: boolean; held: boolean; text_he: string | null }; can_check?: boolean; can_give_back?: boolean; offer_recovery?: boolean }
+  needs_recovery?: boolean; needs_recovery_he?: string | null; no_way_back_he?: string | null; gateway?: { managed: boolean; held: boolean; text_he: string | null }; can_check?: boolean; can_give_back?: boolean; offer_recovery?: boolean }
 export interface Answer { ok: boolean | null; job_id?: string }
 
 export type Kind = 'update' | 'recover' | 'check' | 'identify' | 'config_backup';
