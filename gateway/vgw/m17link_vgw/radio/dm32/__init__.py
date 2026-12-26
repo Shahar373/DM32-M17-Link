@@ -117,6 +117,7 @@ class Dm32SerialBackend(RadioBackend):
             self.hdvoice = self.hdlink.voice = HdVoice(self._voice_rx_deliver, lambda kind, **k: self.live_rx(kind, **k), simulated=device_simulated,
                                                        transmit=cfg.hdlive.transmit and cfg.radio.tx_enabled, real=cfg.hdlive.real_transmit,
                                                        max_s=cfg.radio.max_voice_tx_seconds)
+            self.hdvoice.on_late = lambda: self._call(lambda why: self.on_permission_ended(why), "audio_too_late")
         self.stops = RadioStop()                 # what the radio was told to stop, and whether it said so (stop.py)
         self._closing = False                    # an orderly stop is under way
         self.on_taken_back = lambda ref, why: None      # (event loop) a message reported as handed over did not go out after all
@@ -319,7 +320,7 @@ class Dm32SerialBackend(RadioBackend):
             return TxResult(True, t0, time.time(), aired, f"HD LIVE: {r['units']} units on air" + (f", {r['filled']} filled with silence" if r["filled"] else ""),
                             simulated=self.device_simulated, evidence="radio_reported", filled=r["filled"])
         return no(f"{r['reason'] or r['state']}: HD LIVE {r['state']} by the radio after {aired:.1f} s" + (f" ({why})" if why.startswith("gate:") else ""),
-                  ambiguous=r["state"] == "aborted" and bool(r.get("on_air") or r["given"]), aired=aired, filled=r["filled"])
+                  ambiguous=r["state"] == "aborted" and bool(r.get("on_air") or r["given"]) or r["reason"] == "audio_too_late", aired=aired, filled=r["filled"])
 
     def _voice_tx_modes(self) -> tuple[int, ...]:
         """Codec 2 modes this radio may be sent as a host stream: none unless ``radio.dm32.voice_tx`` and ``radio.tx_enabled`` are set
@@ -399,6 +400,8 @@ class Dm32SerialBackend(RadioBackend):
                     return no(f"segment {seg.index + 1}/{seg.count} interrupted ({type(e).__name__}); {done} segment(s) aired; "
                               f"the message is not resent automatically", ambiguous=True)
                 words.append(word)
+                if word.startswith("underrun"):               # the radio disarms itself on this (S8-01)
+                    self.on_permission_ended("underrun")
                 if n < len(seg.payloads) or not word.startswith("sent"):
                     return no(f"segment {seg.index + 1}/{seg.count} failed ({word}); {done} segment(s) aired; "
                               f"the message is not resent automatically", ambiguous=bool(n or done))

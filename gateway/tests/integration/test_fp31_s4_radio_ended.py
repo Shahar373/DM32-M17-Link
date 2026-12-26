@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MIT
+"""SIMULATION. The radio ended a call because its data stopped, and with it the permission to send (S8-01): the queue
+stops, the role goes back, and the Gateway does not ask for the permission again. The radio's word is put in where the
+host software would hand it over; the firmware and SDK side is S3's."""
+from __future__ import annotations
+
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+from test_hd_live_dm32 import codec, ready, rig  # noqa: F401
+from vgw_fakes import wait_until
+
+
+def asked_spy(adapter):
+    asked, real = [], adapter.request_arm
+    adapter.request_arm = lambda: (asked.append(time.monotonic()), real())[1]
+    return asked
+
+
+def test_hd_live_audio_too_late(rig):  # noqa: F811
+    gw, app = rig()
+    with TestClient(app) as c:
+        ready(gw, c)
+        v = gw.backend.hdvoice
+        wait_until(lambda: v.ask() and not v.state_problem() and not time.sleep(.2), what="V_INFO armed", timeout=15)
+        v.open("4X1ABC")
+        m = c.post("/api/v1/messages", json={"station": "4X1ABC", "text": "waits"}).json()
+        asked = asked_spy(gw.backend.adapter)
+        v._tx(v.host.call, "aborted", "audio_too_late", 3, 0)
+        wait_until(lambda: not gw.gate.armed, what="disarmed", timeout=5)
+        wait_until(lambda: not gw.backend.world.gateway_radio.armed, what="the radio told", timeout=5)
+        time.sleep(1.5)
+        assert asked == []
+        got = c.get(f"/api/v1/messages/{m['id']}").json()
+        assert got["state"] == "QUEUED" and got["held"], got                 # taken back, and it waits for a person
+        assert gw.backend.reliable_owner_now()[0] == "none"

@@ -33,6 +33,8 @@ class CallRefused(RadioError):
 
 
 class HdVoice:
+    on_late = None                    # () the radio gave up a call of ours: its audio stopped coming (S8-01)
+
     def __init__(self, deliver, live, *, simulated: bool, transmit=False, real=False, max_s=30.0, wall=time.time, clock=time.monotonic):
         self.deliver, self.live, self.simulated = deliver, live, simulated
         self.transmit, self.real = transmit is True, real is True
@@ -194,6 +196,8 @@ class HdVoice:
         self.counters["sent" if state == "done" else "refused" if state in ("refused", "expired") else "aborted"] += 1
         self.counters["silence_filled"] += filled
         self.last_tx = {k: self.tx[k] for k in ("state", "reason", "units", "filled", "dst", "at")}
+        if reason == "audio_too_late" and self.on_late:
+            self.on_late()
 
     def alive_at(self) -> float:
         """When the radio last showed, by answering, that it goes on with our call: it does that only while it is armed."""
