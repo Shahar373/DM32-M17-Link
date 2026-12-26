@@ -92,7 +92,7 @@ export function ResearchTab() {
   const [scenario, setScenario] = useState('');
   if (error) return <p className="card p-3 text-sm text-bad" data-testid="research-error"><bdi>{error}</bdi></p>;
   if (!data) return null;
-  if (!data.available) return <p className="card p-3 text-sm text-muted" data-testid="research-none">{t('researchNone')}</p>;
+  if (!data.available) return <p className="card p-3 text-sm text-muted" data-testid="research-none">{t('researchNone')} <Ltr>{'<data>/research/s5/'}</Ltr></p>;
   const scenarios = [...new Set(data.voice!.map((r) => r.scenario))];
   const chosen = scenario || scenarios[0];
   const pct = (v: number | null) => (v == null ? '—' : <Ltr>{fmtPct(v)}</Ltr>);

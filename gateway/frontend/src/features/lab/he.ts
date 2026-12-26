@@ -53,7 +53,7 @@ export const HE = {
   notMeasuredHuman: 'לא נמדד',
   proxy: 'מדד עקיף לזמינות קול',
   limits: 'גבולות שנצפו',
-  researchNone: 'לא יובאו תוצאות מחקר. יש להעתיק את system.csv ואת delivery.csv אל <data>/research/s5/.',
+  researchNone: 'לא יובאו תוצאות מחקר. יש להעתיק את system.csv ואת delivery.csv אל התיקייה:',
   researchWarn: 'תוצאות סימולציה של Session 5. אינן מדידה, אינן הבנת דיבור, וציר ה־C/N0 שלהן אינו RSSI ואינו עוצמת SDR.',
   scenario: 'תרחיש',
   algorithm: 'שיטה',
