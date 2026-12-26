@@ -22,7 +22,7 @@ Session 8, 2026-12-26. **Reviewed: the updater at `9b35bd87fccf8dc517574dddfb898
 | **S8-46** tests | P2 | **CLOSED** at `c2225e1a`: my eleven mutations one at a time, each caught by a test about it | `updater_eleven` |
 | **S1-15** | P3 | **CLOSED** at `c2225e1a` | `p11` |
 
-**The verdicts do not change.** The first install stays NO-GO: S8-44, ST-02 and the measurement HW-G2.
+**The verdicts do not change.** The first install stays NO-GO: S8-44 (closed since, S8-60 in its place: [third look](#third-look-a520601b)), ST-02 and the measurement HW-G2.
 
 **What S8-41 now allows:** the software reason against opening a port through the updater is gone. The port still opens with DTR and RTS raised, with the radio off by the operator's word. **What these lines do on this cable is not
 measured**, so HW-G2 on a dummy load comes first. This page authorises no test.
@@ -64,6 +64,31 @@ Every kind that talks to the boot ROM asks first. Nothing was opened and no byte
 ### S1-15
 
 Agreed, P3. My script `p11` showed it and my report did not name it; that was my omission. Closed at `c2225e1a`: the version that never started is no longer credited.
+
+## Third look: `a520601b`
+
+2026-12-26, S1's change `03061077` at `a520601b0cf96e1e6545fe1bfddadbf208c6b129`, only its updater part. SIMULATION. This section replaces what is said above about these three.
+
+| ID | Session 8 says | Evidence |
+|---|---|---|
+| **S8-44** | **CLOSED**. An unknown program is never the way back, and "the last version that worked" is only one that was seen to work | `updater_n1b`, `updater_n1c` |
+| **S8-58** | **CLOSED** | `updater_n2_lost_check` |
+| **S8-59** | **CLOSED**: D, H and O are now caught | `updater_mut_way` |
+
+`tests/fp31_updater` and `tests/fp31`: 425 passed, 1 skipped. Mutations of this change: 7 and a control, all 7 caught. CI had not finished and is not counted.
+
+### S8-60
+
+**P2. On the first update of a working radio the updater can be left with no way back that the screen offers.** `engine.py` `_back_up_current`, `texts_he.py`, `gateway/deployment/updater/README_HE.md`, session S1. New with this correction.
+
+- **Sequence:** a radio works; the package of its program was never added to this computer → first update → the new version does not start.
+- **Expected:** the screen offers the program that worked an hour ago, or the operator was told before the write to add its package.
+- **Observed:** "last that worked": none. "Before": none. The only package in the list is the one that did not start. The old program **is** on the disk, read back and whole, and nothing offers it.
+- **Why:** a program that is unknown because its package is missing looks the same as one that another computer left half written.
+- **Instructions:** I found no document that says to add the running version first. `import-fp3` is named only in the program.
+- **Impact:** the radio stays out of use until someone brings the old package. Nothing is lost, and the cable way in stays.
+- **Correction:** say it **before** the write and let the operator stop, or offer the saved program by its own name with the warning; and a step in the instructions: add and approve the running version first.
+- **Regression test:** `evidence/corrections/updater_n5_first_update.py.txt`. **Blocks:** **first install with this updater: yes**, at least the step in the instructions.
 
 ## Tests on `9b35bd87`
 

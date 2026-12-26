@@ -1,0 +1,8 @@
+"""a radio that works, whose program was never added to this computer: first update, the new version does not start"""
+from common import *
+import shutil
+w = W(); dev = w.record["device_id"]; shutil.rmtree(w.data/"artifacts"/w.sha1); c = ctl(w); was = layout.sha256(bytes(w.app_region()))
+c.start("update", dev, w.sha2, w.sha2[-8:]); s = finish(c, False)
+print("update:", s["job"]["state"], "| warning:", bool(s["job"]["warning_he"]), "|", s["no_way_back_he"]); d = s["device"]
+print("offered: last that worked", d["recovery_confirm"], "| before", d["before_confirm"], "| packages", [a["sha256"][:8] for a in s["artifacts"]], "new one is", w.sha2[:8])
+print("the old program is on this computer's disk:", (w.data/"images"/dev/(was+".app-region.bin")).is_file())

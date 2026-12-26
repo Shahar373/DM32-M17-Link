@@ -1,0 +1,19 @@
+"""Mutations of the corrections of S8-44, 58, 59 at a520601b. Run in a throw-away checkout."""
+import re, subprocess, sys, pathlib
+R = pathlib.Path("updater/m17link_updater")
+X = [("control", "engine.py", "import contextlib", "import contextlib"),
+("an unknown program becomes the way back where there is none", "engine.py", "if not unknown and not (record.get(\"previous_app\") and last and", "if not (record.get(\"previous_app\") and (unknown or last) and last and"),
+("the last that worked falls back to what was before", "library.py", 'return confirmed["image"] if confirmed else None', 'return confirmed["image"] if confirmed else (record.get("previous_app") or {}).get("sha256")'),
+("S8-58: the check answers for nothing", "engine.py", 'job.settles_damaged = list(stuck.get("settles_damaged") or ())', "job.settles_damaged = []"),
+("the screen does not say that there is no way back", "service.py", "he.NO_WAY_BACK if stuck and not library.recovery_image(rec) else None", "None"),
+("S8-59 D", "engine.py", "        job.lease.confirm()                 # the cable is still ours after the wait\n", ""),
+("S8-59 H", "library.py", "        if _digest(p) != sha:\n            raise", "        if False:\n            raise"),
+("S8-59 O", "journal.py", "        lost = not found and self._lost(mine)", "        lost = not found and self._lost(jobs)")]
+for n, f, a, b in X:
+    p = R/f; s = p.read_text(encoding="utf-8")
+    if s.count(a) != 1: print("PATTERN", s.count(a), n); continue
+    p.write_text(s.replace(a, b), encoding="utf-8")
+    try:
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests/fp31_updater/test_way_back.py", "tests/fp31_updater/test_journal_holds.py"], capture_output=True, text=True, timeout=100)
+        h = re.findall(r"^FAILED (\S+)", r.stdout, re.M); print("SURVIVED" if not r.returncode else "caught  ", n, "|", h[0].split("::")[-1] if h else r.stdout.strip().splitlines()[-1], flush=True)
+    finally: p.write_text(s, encoding="utf-8")
