@@ -45,9 +45,9 @@ def build(experiment: dict, records: list, *, ranges: dict, location: dict) -> d
     for link in (M.A_TO_B, M.B_TO_A):
         mine = [r for r in records if r.link == link]
         frames = labstats.frame_delivery(mine)
-        withloss = [r for r in mine if r.type == "voice" and r.value("frames_expected")]
+        withloss = [r for r in labstats.received_calls(mine) if r.value("frames_expected")]
         good = sum((r.value("frames_received") or 0) >= 0.9 * r.value("frames_expected") for r in withloss)
-        heard = [r for r in records if r.link == link and r.get("words_total") is not None
+        heard = [r for r in mine if r.observer == labstats.RECEIVER[link] and r.get("words_total") is not None
                  and r.value("words_total")]
         words = None
         if heard:

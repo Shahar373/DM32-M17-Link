@@ -133,14 +133,30 @@ def clustered(pairs: list) -> Optional[dict]:
             "n_effective": round(n_eff, 1), "transmissions": m}
 
 
+RECEIVER = {M.A_TO_B: "B", M.B_TO_A: "A"}
+
+
+def received_calls(records: Iterable[M.Record]) -> list:
+    """The voice records of the intended receiver of each call. An SDR beside it, or the sender's own log, says nothing
+    about delivery. Two logs of the receiver with one ``tx_id`` are one call."""
+    out, seen = [], set()
+    for r in records:
+        if r.type != "voice" or (r.observer != RECEIVER[r.link] if r.link in RECEIVER else r.observer == "SDR"):
+            continue
+        if r.tx_id:
+            if (r.link, r.tx_id) in seen:
+                continue
+            seen.add((r.link, r.tx_id))
+        out.append(r)
+    return out
+
+
 def frame_delivery(records: Iterable[M.Record]) -> Optional[dict]:
     """Frames received / expected over voice records that report both (others are left out and counted), with the
     interval of ``clustered``."""
     pairs, longest, skipped = [], 0, 0
-    for r in records:
+    for r in received_calls(records):
         e, g = r.value("frames_expected"), r.value("frames_received")
-        if r.type != "voice":
-            continue
         if e is None or g is None or e <= 0:
             skipped += 1
             continue
@@ -299,7 +315,7 @@ def ranges(by_checkpoint: dict, criteria: Optional[dict] = None, sent: Optional[
                 declared is None and bool(rs) and {r.category for r in rs} <= {"SYNTHETIC", "SIMULATION"})
             worst = None                                    # the same, with everything of unknown outcome as lost
             if name == "voice":
-                calls = [r for r in rs if r.type == "voice" and r.observer != "SDR"]
+                calls = received_calls(rs)
                 stat = frame_delivery(calls)
                 pairs = [(int(min(r.value("frames_received"), r.value("frames_expected"))),
                           int(r.value("frames_expected"))) for r in calls
