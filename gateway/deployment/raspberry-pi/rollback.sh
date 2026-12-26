@@ -30,6 +30,7 @@ if [ -f "$C" ] && ! WHY=$("$RELEASES/$TO/venv/bin/python" -c 'import sys; from m
   printf '%s\n' "$WHY" | tail -n 5 >&2
   die "$TO does not accept $C, so it would not start (a section that is newer than it?). Nothing was changed. With a backup of that release: --restore-db DIR --restore-config"
 fi
+[ -z "$RESTORE" ] || vgw_say_backup_without_positions "$RESTORE/gateway.sqlite3"
 [ -z "$RESTORE" ] || confirm "put back the database of $RESTORE (the current one is kept as .before-rollback)?" || die "cancelled"
 if have_systemd; then systemctl stop "$UNIT" || true; fi
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
