@@ -41,6 +41,7 @@ QUEUED, SENDING, SENT, FAILED, UNCERTAIN, EXPIRED = "QUEUED", "SENDING", "SENT",
 # how ``error`` begins on a row that holds the whole queue until its next try; the operator reads it as it is
 WAITING = "not sent, waiting for the connection: "
 SLOW_DOWN = "Telegram asks to slow down: "
+CLOCK_SLACK_S = 5.0             # a smaller step back of the clock is left alone
 OUTBOX_TTL_S = 6 * 3600
 
 
@@ -693,17 +694,30 @@ class TelegramService:
                         (EXPIRED, now, QUEUED, now))
         if not self._internet_up():
             return 0
-        # no way out, or Telegram asked to wait: that holds everything, so nothing overtakes and one try is made at a time
-        if self.db.scalar("SELECT COUNT(*) FROM tg_outbox WHERE state=? AND next_attempt_at>? AND (error LIKE ? OR error LIKE ?)",
-                          (QUEUED, now, WAITING + "%", SLOW_DOWN + "%")):
+        # the clock was set back past the moment a wait was set: it would last as much longer as the clock moved (S8-53)
+        self.db.execute("UPDATE tg_outbox SET next_attempt_at=?, updated_at=? WHERE state=? AND next_attempt_at>? AND updated_at>?",
+                        (now, now, QUEUED, now, now + CLOCK_SLACK_S))
+        # no way out: that holds everything, so nothing overtakes and one try is made at a time
+        if self.db.scalar("SELECT COUNT(*) FROM tg_outbox WHERE state=? AND next_attempt_at>? AND error LIKE ?",
+                          (QUEUED, now, WAITING + "%")):
             return 0
+        # Telegram asked to slow down: that holds the chat it was said about, and nothing overtakes within it
+        held = {r["chat_id"] for r in self.db.all(
+            "SELECT chat_id FROM tg_outbox WHERE state=? AND next_attempt_at>? AND error LIKE ?",
+            (QUEUED, now, SLOW_DOWN + "%"))}
         rows = self.db.all("SELECT * FROM tg_outbox WHERE state=? AND (next_attempt_at IS NULL OR next_attempt_at<=?)"
                            " ORDER BY created_at LIMIT ?", (QUEUED, now, limit))
         sent = 0
         for r in rows:
+            if r["chat_id"] in held:
+                continue
             ok = await self._send_one(r)
             sent += ok
             if not ok:
+                after = self.db.one("SELECT error FROM tg_outbox WHERE id=?", (r["id"],))
+                if after and after["error"].startswith(SLOW_DOWN):
+                    held.add(r["chat_id"])
+                    continue
                 break                    # keep order per outage; try again later
         return sent
 
@@ -783,6 +797,7 @@ class TelegramService:
                 back = e.retry_after or min(300.0, 2.0 * 2 ** attempts)
                 self.db.update("tg_outbox", "id", r["id"], {"state": QUEUED, "attempts": attempts,
                                                             "error": (SLOW_DOWN if e.code == 429 else "") + e.description,
+                                                            "updated_at": time.time(),
                                                             "next_attempt_at": time.time() + back})
                 self._set("degraded", e.description)
                 return False

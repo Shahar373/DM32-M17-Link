@@ -12,7 +12,7 @@ import zipfile
 
 from conftest import tokens_for
 from fastapi.testclient import TestClient
-from vgw_fakes import wait_until
+from vgw_fakes import wait_sent, wait_until
 
 from m17link_vgw.audio import Converter, speech_like_pcm
 
@@ -174,8 +174,7 @@ def test_simulator_arm_and_inhibit(client):
                what="waiting: inhibited")
     assert client.gw.backend.tx_log == []
     client.post("/api/v1/radio/inhibit", params={"on": "false"})
-    wait_until(lambda: client.get(f"/api/v1/messages/{m['id']}").json()["state"] == "TRANSMITTED",
-               what="TRANSMITTED after inhibit off")
+    wait_sent(client, m["id"], what="sent after inhibit off")
 
 
 def test_security_headers_and_no_ui(client):

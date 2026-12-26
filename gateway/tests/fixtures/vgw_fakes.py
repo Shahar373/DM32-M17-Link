@@ -44,6 +44,24 @@ def wait_until(cond, timeout: float = 5.0, step: float = 0.02, what: str = "cond
         time.sleep(step)
 
 
+def wait_sent(client, mid: str, timeout: float = 5.0, what: str = "sent", gw=None) -> dict:
+    """For a message to a station that answers: TRANSMITTED turns into ACKNOWLEDGED a moment later, so a late observer
+    must accept either (S4-21). Stricter for it: the radio was given this message exactly once."""
+    last = {}
+
+    def done():
+        last.update(client.get(f"/api/v1/messages/{mid}").json())
+        return last["state"] in ("TRANSMITTED", "ACKNOWLEDGED")
+
+    try:
+        wait_until(done, timeout=timeout, what=what)
+    except AssertionError as e:
+        raise AssertionError(f"{e}; last state {last.get('state')!r}, error {last.get('error')!r}") from None
+    log = (gw or client.gw).backend.tx_log
+    assert [t["ref"] for t in log].count(mid) == 1, log
+    return last
+
+
 class FakeRadio(RadioBackend):
     """Records transmissions. ``result_ok`` / ``raise_on_tx`` choose the outcome; ``tx_time`` the key-up length."""
 
