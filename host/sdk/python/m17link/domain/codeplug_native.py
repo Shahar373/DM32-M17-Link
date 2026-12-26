@@ -232,7 +232,8 @@ def decode(img: bytes) -> dict:
         if c["mode"] == "dmr":
             c.update(color_code=r[0x2C] & 15, timeslot=2 if r[0x31] & 0x40 else 1, contact=le(r, 0x2E), rx_list=r[0x2B])
         tag = keys.get(TAG_KEY + number - 1)
-        if tag and len(tag) >= 5 and tag[0] not in (0, 0xFF) and le(tag, 2) == name_check(r[:16]) \
+        # codeplug_tag.c parse(): a tag that announces a fallback channel and is cut before it ends is no tag at all
+        if tag and len(tag) >= (9 if tag[4:5] and tag[4] & 4 else 5) and tag[0] not in (0, 0xFF) and le(tag, 2) == name_check(r[:16]) \
                 and (tag[4] & 2 or (c["mode"] == "dmr" and c["rx_only"])):
             par = tag[9 if tag[4] & 4 else 5:]
             c.update(rx_only=not tag[4] & 1, kind=tag[0])

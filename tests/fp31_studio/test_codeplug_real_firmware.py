@@ -86,3 +86,21 @@ def test_the_contact_timeslot_is_read_as_the_firmware_wrote_it(tmp_path):
         rec = stored[:0x17] + bytes([value])
         table.append((value, so.s2_contact_ts(1), codeplug_native.contact_timeslot(rec)))
     assert all(theirs == (ours or 0) for _, theirs, ours in table), " ".join(map(str, table))    # its 0 is our None
+
+
+def test_a_cut_tag_is_read_as_the_radio_reads_it(lib):
+    """S8-16: this reader against the firmware's own tag parser, for tags cut at every length."""
+    r, wrong, seen = s3.Radio(lib), [], 0
+    for dmr, only in ((0, 0), (0, 1), (1, 0), (1, 1)):
+        assert r.ch(1, "Tagged", dmr=dmr, rx_only=only)
+        check = codeplug_native.name_check(b"Tagged".ljust(16, b"\0"))
+        for flags in range(8):
+            whole = bytes([6, 0]) + check.to_bytes(2, "little") + bytes([flags]) + bytes(range(1, 13))
+            for n in range(1, 18):
+                assert r.so.c_kv(0x0400, whole[:n], n)
+                theirs = r.get(1)[1]
+                c = codeplug_snapshot.read_snapshot(r.exchange)[0].config["channels"][0]
+                seen += 1
+                if (bool(theirs[5]), theirs[6]) != (c["rx_only"], c.get("kind", 0)):
+                    wrong.append((dmr, only, flags, n, theirs[5], theirs[6], c["rx_only"], c.get("kind", 0)))
+    assert seen == 4 * 8 * 17 and not wrong, (len(wrong), wrong[:5])
