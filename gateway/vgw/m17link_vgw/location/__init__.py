@@ -75,7 +75,8 @@ class LocationService:
         if loc.get("fix_valid") is False:
             self.counters["no_fix"] += 1
             self.no_fix[sid] = f.rx_time
-            self.bus.publish("position.new", {"station_id": sid, "no_fix": True, "rx_time": f.rx_time})
+            self.bus.publish("position.new", {"station_id": sid, "no_fix": True, "rx_time": f.rx_time,
+                                             "simulated": f.simulated})
             return None
         try:
             lat, lon = validate(loc.get("lat", loc.get("latitude")), loc.get("lon", loc.get("longitude")))

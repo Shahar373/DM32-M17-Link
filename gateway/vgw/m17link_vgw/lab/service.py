@@ -69,6 +69,9 @@ class LabService:
                 r = M.from_dict(d)
                 if r.experiment_id != exp["id"]:
                     raise M.MeasurementError("record belongs to another experiment")
+                made = exp["meta"].get("category")
+                if made in ("SYNTHETIC", "SIMULATION") and r.category in ("HARDWARE", "OWNER-REPORTED"):
+                    r = M.replace(r, category=made)          # a file cannot turn a demonstration into evidence
                 records.append(r)
             except M.MeasurementError as e:
                 if len(errors) < 20:
