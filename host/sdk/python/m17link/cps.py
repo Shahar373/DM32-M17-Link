@@ -205,6 +205,8 @@ def csv_text(value: str) -> str:
 
 def _dmr_target(value, highest: int) -> bool:
     """A talkgroup or private ID as stored: whole, and never rounded or cut to fit."""
+    if isinstance(value, bool):                             # true is an int to Python, not an ID
+        return False
     if isinstance(value, float):
         value = int(value) if value.is_integer() else None
     elif isinstance(value, str):
@@ -232,7 +234,7 @@ def validate(cp: Codeplug) -> list[Issue]:
         out.append(_issue("error", "callsign", "callsign_invalid", "callsign must be 1-9 characters of A-Z 0-9 - / .", "callsign", cp.callsign))
     names = set()
     m17_names = {x.get("name") for x in cp.contacts if x.get("kind") == "M17"}
-    if cp.dmr_id is not None and not 1 <= cp.dmr_id <= DMR_ID_MAX:
+    if cp.dmr_id is not None and not _dmr_target(cp.dmr_id, DMR_ID_MAX):
         out.append(_issue("error", "station", "dmr_id_range", f"the station's DMR ID must be 1-{DMR_ID_MAX}"))
     for i, c in enumerate(cp.channels):
         w = f"channel {i + 1} '{c.name}'"

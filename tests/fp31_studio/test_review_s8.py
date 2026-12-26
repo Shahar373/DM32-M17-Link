@@ -207,3 +207,13 @@ def test_contact_csv_is_safe_too_and_all_call_stays_readable():
     assert "'=cmd" in out and ",@ALL" in out
     back = cps.Codeplug()
     assert back.list_from_csv("contacts", out) == [] and back.contacts == cp.contacts
+
+
+# ---- S2-18, the remaining point: true is not a DMR ID ----------------------------------------------------------------
+@pytest.mark.parametrize("value", [True, False])
+def test_a_boolean_is_neither_a_dmr_target_nor_a_station_id(value):
+    cp = cps.Codeplug(callsign="N0CALL", dmr_id=value,
+                      talkgroups=[{"name": "TG", "id": value}],
+                      contacts=[{"name": "Friend", "kind": "DMR", "address": value}])
+    codes = {i.code for i in cps.validate(cp) if i.level == "error"}
+    assert {"dmr_id_range", "talkgroup_id", "contact_dmr_address"} <= codes
