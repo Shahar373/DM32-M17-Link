@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1: second integrated host candidate
 
-2026-12-25. Owner: S7. **Source: `08b389239e9d8e097c8372f0bfbeaf17540edb17`** on `integration/field-preview-3.1`. Commits after it change only documents.
+2026-12-25. Owner: S7. **Source: `08b389239e9d8e097c8372f0bfbeaf17540edb17`** on `integration/field-preview-3.1`. Commits after it change documents, kept evidence and one test of S7, no product file.
 Three earlier tries were rejected by their own checks ([below](#rejected-tries)).
 
 **This is a candidate for tests on a computer. It is not a release, not approved for a radio, and nothing in it has run on a radio or a Raspberry Pi.**
