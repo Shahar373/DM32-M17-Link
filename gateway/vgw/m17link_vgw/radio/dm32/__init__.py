@@ -121,7 +121,9 @@ class Dm32SerialBackend(RadioBackend):
             self.hdvoice.on_late = lambda: self._call(lambda why: self.on_permission_ended(why), "audio_too_late")
             self.hdvoice.on_unclean = self._ended_unclean
         self.stops = RadioStop()                 # what the radio was told to stop, and whether it said so (stop.py)
-        self._unclean: tuple[float, str] | None = None      # (wall time, why) a transmission of ours ended without a clean "sent"
+        # (monotonic time, why, the status that was the newest then): a transmission of ours ended without a clean "sent".
+        # "Newer" is another status, not a later stamp: the computer's clock may be set back in between
+        self._unclean: tuple[float, str, dict | None] | None = None
         self._closing = False                    # an orderly stop is under way
         self.on_taken_back = lambda ref, why: None      # (event loop) a message reported as handed over did not go out after all
         self.hd_sending = lambda: False          # set by core.hddata: one of our HD bursts is at the radio
@@ -876,7 +878,7 @@ class Dm32SerialBackend(RadioBackend):
     def _ended_unclean(self, why: str) -> None:
         """A transmission of ours ended without a clean "sent". The radio may have taken the permission back without
         any word of it (a cable cut while on air holds its key, and our questions too): its next status decides (S8-01)."""
-        self._unclean = (time.time(), why)
+        self._unclean = (time.monotonic(), why, self.adapter.state.status if self.adapter else None)
         self.line.want_fresh_until = max(self.line.want_fresh_until, time.monotonic() + 3.0)
 
     def _judge_unclean(self) -> None:
@@ -887,13 +889,13 @@ class Dm32SerialBackend(RadioBackend):
         if self.stops.owed or not self.may_go_on()[0]:
             self._unclean = None                                       # we took it back ourselves
             return
-        at, st = a.state.last_status_at, a.state.status
-        if not a.connected or not st or not at or at <= u[0]:
+        st = a.state.status
+        if not a.connected or not st or st is u[2]:
             return
         if not st.get("armed"):
             self._unclean = None
             self._call(lambda why: self.on_permission_ended(why), u[1])
-        elif at > u[0] + UNCLEAN_SETTLE_S:
+        elif time.monotonic() > u[0] + UNCLEAN_SETTLE_S:
             self._unclean = None                                       # longer than any call: the permission stood
 
     def _observe_session(self, now: float) -> None:
@@ -944,7 +946,7 @@ class Dm32SerialBackend(RadioBackend):
             return False, wrong
         w = self.watch
         u = self._unclean
-        if u and not ignore_call and (a.state.last_status_at or 0) <= u[0]:        # nothing is written on an older word
+        if u and not ignore_call and a.state.status is u[2]:        # nothing is written on an older word
             return False, "waiting for the radio's status after a transmission that did not end cleanly"
         quiet = self.line.cfg.quiet_resume_s + self.line.cfg.guard_s
         in_call = False if ignore_call else self.session.in_call(now, w.last_unsolicited if w else None, quiet)
