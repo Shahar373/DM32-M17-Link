@@ -175,10 +175,12 @@ def contact_record(img: bytes, index: int) -> bytes:
 
 
 def contact_timeslot(record: bytes) -> int | None:
-    """Byte 0x17 of a DMR contact (S8-10): bit 1 set is slot 2, else slot 1, as the firmware's own code writes and
-    reads it (test_codeplug_real_firmware.py). Kept outside `decode`, whose output is Session 3's frozen
-    `radio_config` 1. None: not a DMR contact."""
-    return (2 if record[0x17] & 2 else 1) if record[0x14] <= 2 else None
+    """Byte 0x17 of a DMR contact (S8-10): bit 0 set is no timeslot, else bit 1 is slot 2 and clear is slot 1, as
+    the firmware's own code reads it (test_codeplug_real_firmware.py). Kept outside `decode`, whose output is Session
+    3's frozen `radio_config` 1. None: no timeslot, or not a DMR contact."""
+    if record[0x14] > 2 or record[0x17] & 1:
+        return None
+    return 2 if record[0x17] & 2 else 1
 
 
 def m17_address(v: int) -> str:

@@ -34,7 +34,7 @@ def _with_timeslot(value):
 
 
 def test_the_timeslot_of_a_contact_is_in_the_model():
-    for stored, shown in ((0, 1), (2, 2)):
+    for stored, shown in ((0, 1), (2, 2), (4, 1), (1, None), (3, None), (0xFF, None)):
         doc, _ = I.convert(_with_timeslot(stored))
         assert doc.codeplug.talkgroups[0]["timeslot"] == shown
         assert doc.codeplug.contacts[0].get("timeslot") == shown
