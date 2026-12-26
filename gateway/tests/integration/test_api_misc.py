@@ -20,15 +20,16 @@ FAKE_BOT_TOKEN = "987654321:AAFakeBotTokenForRedactionTest_0123456789"
 
 
 def test_track_exports(client):
+    client.gw.set_location_switch("export_coordinates", True, "test")
     for _ in range(3):
         client.post("/api/v1/sim", json={"action": "position", "station": "4X1ABC"})
     exp = {"gpx": "application/gpx+xml", "geojson": "application/geo+json", "csv": "text/csv"}
     for fmt, ctype in exp.items():
-        r = client.get("/api/v1/tracks/4X1ABC/export", params={"fmt": fmt})
+        r = client.get("/api/v1/tracks/4X1ABC/export", params={"fmt": fmt, "include_positions": True})
         assert r.status_code == 200
         assert r.headers["content-type"].split(";")[0] == ctype
         assert f'filename="track-4X1ABC.{fmt}"' in r.headers["content-disposition"]
-    assert json.loads(client.get("/api/v1/tracks/4X1ABC/export", params={"fmt": "geojson"}).text)["type"] == \
+    assert json.loads(client.get("/api/v1/tracks/4X1ABC/export", params={"fmt": "geojson", "include_positions": True}).text)["type"] == \
         "FeatureCollection"
     assert client.get("/api/v1/tracks/4X1ABC/export", params={"fmt": "csv"}).text.count("\n") >= 2
     assert client.get("/api/v1/tracks/4X1ABC/export", params={"fmt": "kml"}).status_code == 422

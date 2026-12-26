@@ -36,6 +36,7 @@ from ..events import TYPES
 from ..location import LocationError
 from ..radio.base import RadioError, RxFrame
 from ..security import RateLimit, Sessions, TokenStore, redact
+from . import locpriv
 from .ext import FeatureContext, mount_features, run_hooks
 
 COOKIE = "m17gw_session"
@@ -67,6 +68,13 @@ class RadioConfigBody(BaseModel):
 
 class LoginBody(BaseModel):
     token: str = Field(..., max_length=200)
+
+
+class LocationSwitchBody(BaseModel):
+    """One switch at a time; switching on storing, sharing or export also takes ``confirm``."""
+    switch: Literal["local_display", "store_history", "external_sharing", "export_coordinates"]
+    value: bool = Field(strict=True)
+    confirm: bool = False
 
 
 class SettingsBody(BaseModel):
@@ -168,6 +176,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         if request.url.path.startswith("/api/") and not api_rl.allow(_client(request)):
             return JSONResponse({"error": "rate_limited", "detail": "too many requests"}, 429)
         resp = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            resp = await locpriv.shown_response(gw, resp)
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["Referrer-Policy"] = "no-referrer"
@@ -624,14 +634,20 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.get("/api/v1/tracks/{sid}/export")
     async def track_export(sid: str, fmt: str = Query("gpx", pattern="^(gpx|geojson|csv)$"), since: float | None = None,
-                           until: float | None = None, _=Depends(viewer)):
+                           until: float | None = None, include_positions: bool = False, _=Depends(viewer)):
+        allowed = locpriv.export_allowed(gw, sid, include_positions)
+        if fmt != "csv" and not allowed:
+            raise locpriv.refuse()
         try:
             body, ctype = gw.location.export(sid, fmt, since, until)
         except LocationError as e:
             raise HTTPException(422, {"error": "bad_format", "detail": str(e)}) from None
         ext = {"gpx": "gpx", "geojson": "geojson", "csv": "csv"}[fmt]
-        return Response(body, media_type=ctype, headers={
-            "Content-Disposition": f'attachment; filename="track-{_safe(sid)}.{ext}"'})
+        headers = {"Content-Disposition": f'attachment; filename="track-{_safe(sid)}.{ext}"'}
+        if not allowed:
+            body, n = locpriv.csv_without_coordinates(body)
+            headers["X-Location-Withheld"] = str(n)
+        return Response(body, media_type=ctype, headers=headers)
 
     # ---- RC2.2 telemetry (EXPERIMENTAL, read only; m17link.telemetry over the positions table) -----------------
     @app.get("/api/v1/stations/{sid}/telemetry")
@@ -655,10 +671,17 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return fieldtelemetry.predicted(gw, sid)
 
     @app.get("/api/v1/stations/{sid}/telemetry/export")
-    async def telemetry_export(sid: str, fmt: str = Query("csv", pattern="^(csv|geojson|gpx)$"), _=Depends(viewer)):
+    async def telemetry_export(sid: str, fmt: str = Query("csv", pattern="^(csv|geojson|gpx)$"), include_positions: bool = False,
+                               _=Depends(viewer)):
+        allowed = locpriv.export_allowed(gw, sid, include_positions)
+        if fmt != "csv" and not allowed:
+            raise locpriv.refuse()
         body, ctype, ext = fieldtelemetry.export(gw, sid, fmt)
-        return Response(body, media_type=ctype, headers={
-            "Content-Disposition": f'attachment; filename="telemetry-{_safe(sid)}.{ext}"'})
+        headers = {"Content-Disposition": f'attachment; filename="telemetry-{_safe(sid)}.{ext}"'}
+        if not allowed:
+            body, n = locpriv.csv_without_coordinates(body)
+            headers["X-Location-Withheld"] = str(n)
+        return Response(body, media_type=ctype, headers=headers)
 
     @app.post("/api/v1/telemetry/demo")
     async def telemetry_demo(moving_tail: bool = False, u=Depends(admin)):
@@ -835,10 +858,12 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
                              "recovered_from": gw.db.recovered_from}, "recovery": gw.recovery}
 
     @app.get("/api/v1/diagnostics/export")
-    async def diag_export(location: Literal["remove", "keep"] = "keep", _=Depends(viewer)):
+    async def diag_export(location: Literal["remove", "keep"] = "remove", _=Depends(viewer)):
         """A ZIP for support: configuration (no secrets), counters, recent events, metrics. Redacted twice. ``location=remove`` also takes out
         coordinates."""
         from ..security import redact_location
+        if not gw.location_policy.export_coordinates:          # the switch wins over what was asked
+            location = "remove"
         clean = (lambda x: redact_location(redact(x))) if location == "remove" else redact
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -863,7 +888,7 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             put("queues.json", {"queue": gw.messages.queue_stats(), "voice_queue": gw.voice.queue_depth(), "return_telemetry": gw.return_telemetry.info()})
             z.writestr("README.txt", "M17Link Gateway diagnostic export. Message texts and Telegram ids are not included. "
                                      "Secrets are redacted. " + ("Coordinates are removed.\n" if location == "remove" else
-                                     "Coordinates of the configuration may be included; location=remove leaves them out.\n"))
+                                     "Coordinates may be included: exporting them is on and was asked for.\n"))
         return Response(buf.getvalue(), media_type="application/zip", headers={
             "Content-Disposition": f'attachment; filename="m17gw-diagnostics-{int(time.time())}.zip"'})
 
@@ -872,16 +897,29 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
     async def settings(_=Depends(viewer)):
         return {"config": cfg.public_dict(), "runtime": {"location_sharing": cfg.location.sharing_enabled}}
 
+    @app.get("/api/v1/settings/location")
+    async def location_settings(_=Depends(viewer)):
+        return gw.location_state()
+
+    @app.post("/api/v1/settings/location")
+    async def location_switch(body: LocationSwitchBody, u=Depends(admin)):
+        if body.value and body.switch != "local_display" and not body.confirm:
+            raise HTTPException(409, {"error": "confirmation_required", "detail": "switching this on needs a confirmation"})
+        try:
+            gw.set_location_switch(body.switch, body.value, u["name"])
+        except OSError as e:
+            raise HTTPException(500, {"error": "not_saved", "detail": f"the choice could not be written: {e.strerror}"}) from None
+        return gw.location_state()
+
+    @app.post("/api/v1/settings/location/notice")
+    async def location_notice_seen(u=Depends(admin)):
+        gw.dismiss_location_notice()
+        return gw.location_state()
+
     @app.post("/api/v1/settings")
     async def settings_set(body: SettingsBody, u=Depends(admin)):
-        if body.location_sharing is not None:
-            if gw.live:
-                gw.live.set_enabled(body.location_sharing)
-            else:
-                cfg.location.sharing_enabled = body.location_sharing
-            # run time only, on purpose: a restart returns to the configuration file's value (off by default)
-            gw.log("warning", "settings", f"location sharing {'ON' if body.location_sharing else 'off'} by "
-                   f"{u['name']} (until restart; the configuration file decides after a restart)")
+        if body.location_sharing is not None:          # the older way to say it; a restart returns to the file's value
+            gw.set_location_switch("external_sharing", body.location_sharing, u["name"])
         if body.quick_messages is not None:
             cfg.messaging.quick_messages = [q[:120] for q in body.quick_messages[:20] if q.strip()]
         if body.telegram_status_notifications is not None:
@@ -889,9 +927,16 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         return {"config": cfg.public_dict()}
 
     @app.get("/api/v1/settings/backup")
-    async def settings_backup(_=Depends(admin)):
+    async def settings_backup(response: Response, include_positions: bool = False, _=Depends(admin)):
         """Non-secret configuration as TOML-equivalent JSON, plus station names and permissions."""
-        return {"format": "m17link-vgw-backup/1", "created": time.time(), "config": cfg.public_dict(),
+        coords = include_positions and gw.location_policy.export_coordinates
+        conf = cfg.public_dict()
+        if coords:
+            response.headers[locpriv.EXPORT_HEADER] = "1"      # a file the person asked for, not a view
+        else:
+            conf["gateway"]["latitude"] = conf["gateway"]["longitude"] = None
+        return {"format": "m17link-vgw-backup/1", "created": time.time(), "config": conf, "contains_coordinates": coords,
+                "location": gw.location_policy.to_dict(),
                 "stations": [{k: s[k] for k in ("id", "display_name", "allow_tx", "allow_telegram", "allow_location",
                                                 "notes")} for s in gw.stations.list()]}
 
@@ -915,7 +960,10 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
             except (KeyError, ValueError, TypeError):
                 continue
         gw.log("info", "settings", f"restore by {u['name']}: {n} station(s)")
-        return {"stations": n}
+        was = d.get("location") if isinstance(d.get("location"), dict) else {}
+        # nothing is switched on by a restore: what was on there is only named
+        return {"stations": n, "contains_coordinates": bool(d.get("contains_coordinates", True)),
+                "location_was_on": [k for k in ("store_history", "external_sharing", "export_coordinates") if was.get(k) is True]}
 
     # ---- simulator controls ---------------------------------------------------------------------------------------
     @app.get("/api/v1/sim")
@@ -1066,17 +1114,17 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
         sub = gw.bus.subscribe(maxsize=1000)
         try:
             await sock.send_json({"type": "hello", "seq": gw.bus.last_seq, "ts": time.time(),
-                                  "data": {"version": gw.version, "types": TYPES, "status": gw.status()}})
+                                  "data": {"version": gw.version, "types": TYPES, "status": locpriv.shown(gw, gw.status())}})
             if since:
                 for ev in gw.bus.since(since):
-                    await sock.send_json(ev.to_dict())
+                    await sock.send_json(locpriv.shown(gw, ev.to_dict()))
             while True:
                 try:
                     ev = await sub.get(timeout=20.0)
                 except asyncio.TimeoutError:
                     await sock.send_json({"type": "ping", "ts": time.time(), "seq": gw.bus.last_seq})
                     continue
-                d = ev.to_dict()
+                d = locpriv.shown(gw, ev.to_dict())
                 if sub.dropped:
                     d["dropped"] = sub.dropped
                     sub.dropped = 0
