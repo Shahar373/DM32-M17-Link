@@ -88,3 +88,15 @@ def test_old_records_are_not_removed_by_age_or_size(make_cfg):
     gw.retention(now=time.time() + 5 * day)
     assert gw.db.scalar("SELECT COUNT(*) FROM positions WHERE rx_time < ?", (since,)) == 1201
     gw.db.close()
+
+
+def test_the_hd_data_store_keeps_no_position_either(make_cfg):
+    gw = Gateway(make_cfg("hd", hddata={"enabled": True, "source": "simulator", "partner": FIELD, "speed": 0}))
+    gw.hddata.start()
+    assert gw.hddata.session, gw.hddata.why
+    store = gw.hddata.session.store
+    assert store.keep_positions() is False
+    gw.set_location_switch("store_history", True, "test")
+    assert store.keep_positions() is True
+    gw.hddata.stop()
+    gw.db.close()

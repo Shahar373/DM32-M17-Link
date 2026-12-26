@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+import json
 import time
 
+from m17link import location_policy
 from m17link.location_policy import STORE, LocationPolicy
 
 from .. import __version__
@@ -410,8 +412,8 @@ class Gateway:
             self.messages.kick()
 
     # ---- the four location switches (contract C13, docs/fp31/LOCATION_POLICY.md) ---------------------------------
-    LOCATION_KV, LOCATION_SINCE_KV = "location.switches", "location.policy_since"
-    _KEPT = ("local_display", "store_history", "export_coordinates")      # sharing returns to the file's value
+    LOCATION_SINCE_KV = "location.policy_since"
+    _KEPT = ("local_display", "store_history", "export_coordinates")      # sharing returns to the configuration's value
 
     @property
     def location_policy(self) -> LocationPolicy:
@@ -420,27 +422,36 @@ class Gateway:
                               loc.export_coordinates is True)
 
     def _load_location_switches(self) -> None:
-        try:
-            kept = self.db.kv_get(self.LOCATION_KV)
-        except ValueError:                       # not readable: damaged, so nothing that needs a person's word is on
-            kept = {k: False for k in self._KEPT}
-        if kept is not None:
-            p = LocationPolicy.read(kept) if isinstance(kept, dict) else LocationPolicy(local_display=False)
+        folder, loc = self.cfg.gateway.data_dir, self.cfg.location
+        path = os.path.join(folder, location_policy.FILE)
+        if os.path.lexists(path):                                        # somebody decided here
+            p = location_policy.load(folder)
             for k in self._KEPT:
-                setattr(self.cfg.location, k, getattr(p, k))
-        if self.db.kv_get(self.LOCATION_SINCE_KV) is None:
+                setattr(loc, k, getattr(p, k))
+            try:
+                with open(path, encoding="utf-8") as f:
+                    readable = isinstance(json.load(f), dict)
+            except (OSError, ValueError):
+                readable = False
+            if not readable:                                             # damaged: all four are off
+                loc.sharing_enabled = False
+        try:
+            since = self.db.kv_get(self.LOCATION_SINCE_KV)
+        except ValueError:
+            since = None
+        if not isinstance(since, (int, float)):
             self.db.kv_set(self.LOCATION_SINCE_KV, time.time())
 
     def set_location_switch(self, name: str, value: bool, by: str) -> LocationPolicy:
-        """One switch, set by a person. The other three stay as they are."""
-        self.location_policy.change(**{name: value})          # refuses anything but a switch and true or false
+        """One switch, set by a person. The other three stay as they are. Raises when it could not be kept."""
+        new = self.location_policy.change(**{name: value})    # refuses anything but a switch and true or false
         if name == "external_sharing":
             if self.live:
                 self.live.set_enabled(value)
             self.cfg.location.sharing_enabled = value
         else:
+            location_policy.save(self.cfg.gateway.data_dir, new)            # first: not written, not changed
             setattr(self.cfg.location, name, value)
-            self.db.kv_set_durable(self.LOCATION_KV, {k: getattr(self.cfg.location, k) for k in self._KEPT})
         self.log("warning", "settings", f"location switch {name} {'ON' if value else 'off'} by {by}")
         return self.location_policy
 
