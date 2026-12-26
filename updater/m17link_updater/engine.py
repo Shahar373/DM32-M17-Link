@@ -310,6 +310,7 @@ class Engine:
             if job.facts["flash"] != "verified":
                 raise UpdateError("recovery_required", "the flash was not verified: a check cannot settle that")
             job.settles, job.sha = stuck, stuck.get("artifact_sha256")
+            job.settles_damaged = list(stuck.get("settles_damaged") or ())     # what that write answers for (S8-58)
             job.result["of_kind"] = (stuck.get("result") or {}).get("of_kind") or stuck["kind"]
             job.result["written_image"] = (stuck.get("result") or {}).get("written_image")
             return (self.store.load(job.sha)[0] if job.sha else None), None
@@ -395,8 +396,9 @@ class Engine:
         last = library.of(record)["installed"]
         if unknown:         # another computer may have left it half written: it is kept, and said (S8-44)
             job.result["unknown_program"] = True
-        # an image that was never seen to start, or that nobody here knows, does not become "what to go back to"
-        if not (record.get("previous_app") and (unknown or last and last["image"] == sha and not library.works(last))):
+        # "what to go back to": never a program that nobody here knows, with or without an earlier way back (S8-44), and
+        # not one that was never seen to start in place of an earlier one
+        if not unknown and not (record.get("previous_app") and last and last["image"] == sha and not library.works(last)):
             record["previous_app"] = {"sha256": sha, "at": time.time(), "artifact": current and current["sha256"]}
         self.registry.save(record)
         self._state(job, "BACKED_UP")

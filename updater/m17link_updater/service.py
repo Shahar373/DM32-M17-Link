@@ -86,6 +86,7 @@ class Controller:
                 "job": job, "needs_recovery": bool(stuck), "gateway": gateway,
                 "needs_recovery_he": (he.UNCONFIRMED_BLOCKS if can_check else he.JOURNAL_LOST if stuck.get("lost")
                                       else he.error("unresolved_job")) if stuck else None,
+                "no_way_back_he": he.NO_WAY_BACK if stuck and not library.recovery_image(rec) else None,
                 "can_check": can_check, "can_give_back": can_give_back,
                 # after a good installation whose gateway is behind, no screen offers another write
                 "offer_recovery": not (job and job["firmware_installed"] and job["gateway_next"] != "none" and not stuck)}

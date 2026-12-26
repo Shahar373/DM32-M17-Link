@@ -84,8 +84,7 @@ def works(entry):
 
 
 def recovery_image(record):
-    """The SHA-256 of what to go back to: the last one known to work, else what was there before the last write."""
+    """The SHA-256 of the last version that was seen to work, or None. What was there before a write is offered only under
+    its own name ("before"): nobody saw it work (S8-44)."""
     confirmed = of(record)["confirmed"]
-    if confirmed:
-        return confirmed["image"]
-    return (record.get("previous_app") or {}).get("sha256")
+    return confirmed["image"] if confirmed else None

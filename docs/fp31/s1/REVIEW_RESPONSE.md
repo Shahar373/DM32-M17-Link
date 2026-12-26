@@ -117,3 +117,12 @@ Known limits:
   Nothing was compared with a radio's answer.
 - S8-51: approvals made before this change are asked again.
 - S8-41: DTR and RTS at opening are left as the pinned loader opens them (HW-G2 measures).
+
+### After Session 8's second review (2026-12-26)
+
+- **S8-44, reopened and corrected.** A program nobody here knows is never the way back, also on a computer with no earlier
+  one. "The last version that worked" is only one that was seen to work; with none, recovery is "before" (a known program)
+  or a chosen approved package, and the screen says so. This changes two older tests that expected the unknown program to
+  be written back.
+- **S8-58.** A DONE check answers for the damaged journal file that its recovery covered.
+- **S8-59.** A test each: the lease confirmed after the wait, the backup read back, one radio not answering for another.

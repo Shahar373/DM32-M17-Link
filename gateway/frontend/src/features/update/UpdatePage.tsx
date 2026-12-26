@@ -137,6 +137,7 @@ export default function UpdatePage() {
             {s.offer_recovery !== false && <Card title="שחזור" className="lg:col-span-2">
               <div className="space-y-2 text-[13px]">
                 {s.needs_recovery && <p className="text-bad">{s.needs_recovery_he}</p>}
+                {s.no_way_back_he && <p className="text-warn">{s.no_way_back_he}</p>}
                 {job && job.recovery !== 'none' && <p>{job.recovery_he}</p>}
                 {s.can_check && !s.busy && (
                   <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.start('check', d.device_id))}>בדיקת ההתקנה</ActionButton>

@@ -118,7 +118,9 @@ class Bench:
         confirm = sha and sha[-8:]
         if kind == "recover":
             d = next(d for d in ctl.status()["devices"] if d["device_id"] == self.dev)
-            confirm = d["recovery_confirm"] or d["before_confirm"]
+            confirm = d["recovery_confirm"]
+            if not confirm:                 # nothing seen to work yet: what was there before, under its own name (S8-44)
+                sha, confirm = "before", d["before_confirm"]
         ctl.start(kind, self.dev, sha, confirm)
 
     def finish(self, answer=True, ctl=None):
