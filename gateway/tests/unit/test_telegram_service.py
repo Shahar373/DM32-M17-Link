@@ -238,7 +238,7 @@ async def test_outbox_keeps_order_during_outage(gw):
 async def test_outbox_send_attempts_bound(make_cfg):
     api = MockTransport()
     g = Gateway(make_cfg("bound", telegram=tg_cfg(send_attempts=2)), telegram_transport=api)
-    api.online = False
+    api.fail_next(4, kind="429")       # an error Telegram answers; a line that is down is not bounded by this (S8-20)
     oid = g.telegram.enqueue(CHAT, "text", "x")
     for _ in range(4):
         await g.telegram.flush()

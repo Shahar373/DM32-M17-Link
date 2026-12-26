@@ -12,10 +12,11 @@ Outbound (radio -> Telegram)
 * Messages and voice received on the radio, for stations allowed to Telegram, go to every route chat that accepts
   that station. Only radio-origin traffic is forwarded: what came from Telegram is never sent back to Telegram (no
   loops).
-* The outbox is persistent (``tg_outbox``): QUEUED -> SENDING -> SENT; network errors retry with back-off up to
-  ``send_attempts``; an error after which Telegram may have received the request (``maybe_sent``) makes the entry
-  UNCERTAIN, and it is never re-sent automatically (an operator can). Telegram gives no delivery receipt, so SENT is
-  the last state.
+* The outbox is persistent (``tg_outbox``): QUEUED -> SENDING -> SENT. An error after which Telegram may have
+  received the request (``maybe_sent``) makes the entry UNCERTAIN, and it is never re-sent automatically (an operator
+  can). What surely did not leave (no connection was made) waits until it expires, one try at a time, in order. Errors
+  Telegram itself answers with (429, 5xx) retry with back-off up to ``send_attempts``. Telegram gives no delivery
+  receipt, so SENT is the last state.
 * Entries left SENDING by a crash become UNCERTAIN at start.
 
 Commands: /status /stations /location [CALL] /map /battery /help /send CALL text, and for admins /arm /disarm.
@@ -37,6 +38,9 @@ from .he import ltr
 from .transport import TelegramError, Transport
 
 QUEUED, SENDING, SENT, FAILED, UNCERTAIN, EXPIRED = "QUEUED", "SENDING", "SENT", "FAILED", "UNCERTAIN", "EXPIRED"
+# how ``error`` begins on a row that holds the whole queue until its next try; the operator reads it as it is
+WAITING = "not sent, waiting for the connection: "
+SLOW_DOWN = "Telegram asks to slow down: "
 OUTBOX_TTL_S = 6 * 3600
 
 
@@ -681,6 +685,10 @@ class TelegramService:
                         (EXPIRED, now, QUEUED, now))
         if not self._internet_up():
             return 0
+        # no way out, or Telegram asked to wait: that holds everything, so nothing overtakes and one try is made at a time
+        if self.db.scalar("SELECT COUNT(*) FROM tg_outbox WHERE state=? AND next_attempt_at>? AND (error LIKE ? OR error LIKE ?)",
+                          (QUEUED, now, WAITING + "%", SLOW_DOWN + "%")):
+            return 0
         rows = self.db.all("SELECT * FROM tg_outbox WHERE state=? AND (next_attempt_at IS NULL OR next_attempt_at<=?)"
                            " ORDER BY created_at LIMIT ?", (QUEUED, now, limit))
         sent = 0
@@ -734,15 +742,25 @@ class TelegramService:
                                                             "updated_at": time.time()})
                 self._set("degraded", e.description)
                 return False
-            if e.network or e.code == 429 or e.code >= 500:
-                attempts = r["attempts"] + 1
+            if e.network:
+                # it surely did not leave (else maybe_sent): it waits, until its own expires_at. These tries do not
+                # count towards send_attempts, which is for errors that Telegram answers
+                back = min(60.0, max(4.0, (time.time() - r["created_at"]) / 4))
+                self.db.update("tg_outbox", "id", r["id"], {"state": QUEUED, "attempts": r["attempts"] or 1,
+                                                            "error": WAITING + e.description, "updated_at": time.time(),
+                                                            "next_attempt_at": time.time() + back})
+                self._set("offline", e.description)
+                return False
+            if e.code == 429 or e.code >= 500:
+                attempts = r["attempts"] + (0 if r["error"].startswith(WAITING) else 1)   # that 1 was no answer
                 if attempts >= self.tcfg.send_attempts:
                     self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": e.description})
                     return True
                 back = e.retry_after or min(300.0, 2.0 * 2 ** attempts)
-                self.db.update("tg_outbox", "id", r["id"], {"state": QUEUED, "error": e.description,
+                self.db.update("tg_outbox", "id", r["id"], {"state": QUEUED, "attempts": attempts,
+                                                            "error": (SLOW_DOWN if e.code == 429 else "") + e.description,
                                                             "next_attempt_at": time.time() + back})
-                self._set("offline" if e.network else "degraded", e.description)
+                self._set("degraded", e.description)
                 return False
             if r["kind"] == "voice" and "VOICE_MESSAGES_FORBIDDEN" in e.description:
                 # the recipient's privacy settings refuse voice messages: nothing arrived, so the same recording goes as an ordinary file, once
@@ -753,7 +771,14 @@ class TelegramService:
                 return True
             self.db.update("tg_outbox", "id", r["id"], {"state": FAILED, "error": e.description})
             return True
-        self.db.update("tg_outbox", "id", r["id"], {"state": SENT, "tg_message_id": res.get("message_id"),
+        except Exception as e:  # noqa: BLE001 - whatever it was, the row does not stay SENDING; when in doubt, UNCERTAIN
+            self.counters["send_errors"] += 1
+            why = f"unexpected error during the send ({type(e).__name__})"
+            self.db.update("tg_outbox", "id", r["id"], {"state": UNCERTAIN, "error": why, "updated_at": time.time()})
+            self._set("degraded", why)
+            return False
+        mid = res.get("message_id") if isinstance(res, dict) else None
+        self.db.update("tg_outbox", "id", r["id"], {"state": SENT, "tg_message_id": mid,
                                                     "updated_at": time.time(), "error": r["error"] if r["kind"] == "voice_file" else ""})
         self.counters["sent"] += 1
         self.last_ok = time.time()
