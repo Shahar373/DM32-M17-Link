@@ -549,20 +549,28 @@ def talking(pair, units, how, attached, until=1.8):
     t, n = a.t, 0
     if how == "HD LIVE":
         p.h.begin(b"\xff" * 6)
-        while a.t - t < until:
+
+        def due():
             while p.h.sending and len(p.h.units) < 3 + (a.t - t) / .04:
                 p.h.unit(units[len(p.h.units) % len(units)])
-            a.run(two.STEP)
     else:
         lsf = bearer.make_lsf(B, A, stream=True, data_type=1, can=0)
         out = [lsf, *kiss.stream_frames(lsf, bearer.stream_frame_payloads(bytes(1600)))]
-        while a.t - t < until:
+
+        def due():
+            nonlocal n
             while n < 1 + pacing.DEFAULT_LEAD + (a.t - t) / .04:
                 p.write(kiss.encode(kiss.PORT_STREAM, kiss.CMD_DATA, out[n]))
                 n += 1
+
+    def talk(s):
+        end = a.t + s
+        while a.t < end - 1e-6:
+            due()
             a.run(two.STEP)
+    talk(until)
     assert x.on == 3
-    write = p.write
+    write, p.talk = p.write, talk
 
     def ground():
         p.write = lambda b: None
@@ -628,6 +636,20 @@ def test_a_call_starved_at_its_time_limit_counts_too(pair, units):
     release()
     a.run(.5)
     assert p.states[-1] == ("aborted", "time_out") and not p.status()["armed"] and now(x)[0] == HANDHELD
+
+
+@pytest.mark.parametrize("how, gap, keeps", [("HD LIVE", .72, True), ("HD LIVE", .9, False), ("M17 stream", 0, True), ("M17 stream", .06, False)])
+def test_a_gap_shorter_than_the_limit_keeps_them(pair, units, how, gap, keeps):
+    """HD LIVE: 400 ms beyond what the radio holds (here, 3 units ahead: 0.78 s kept, 0.84 s ended). M17 stream: 80 ms between two frames; the
+    simulation writes every 60 ms, so its steps are 60 and 120. To the millisecond: tests/fp31_firmware/native/test_autorole.c."""
+    a, x, y, p, ground, release = talking(pair, units, how, True)
+    ground()
+    if gap:
+        a.run(gap)
+    release()
+    p.talk(.6)
+    role = now(x)[0]                                                       # first: status() takes time, and nobody feeds the call meanwhile
+    assert (x.on == 3, role == GATEWAY, bool(p.status()["armed"])) == (keeps, keeps, keeps)
 
 
 @pytest.mark.parametrize("how", ["end", "abort", "short gap", "time limit"])

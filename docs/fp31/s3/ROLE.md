@@ -53,9 +53,11 @@ ends for this reason is now taken as a local press. The attach ends, the permiss
 | never attached (FP3's gateway, and today's) | dropped | refused, 1 "not armed" | the operator's yes |
 
 - **It is not faster.** The call still ends after the 0.9 to 1.1 s above, and a held key may still have to be released and pressed again.
-- **A pulled cable, a program that stalls and a lost end-of-call look the same** and also end the permission. That is the safe side. A shorter gap costs nothing.
+- **A pulled cable, a program that stalls and a lost end-of-call look the same** and also end the permission. That is the safe side. A shorter gap keeps
+  the permission. Measured: an M17 stream keeps it at 80 ms and loses it at 81 (HOST). An HD LIVE call 3 units ahead keeps it when nothing arrives for 0.78 s and loses it
+  at 0.84 s, because the radio first plays what it holds (SIMULATION, steps of 60 ms).
 - The press is not counted in `local PTT events`, because the radio saw none. The reason shown is the one of a press, "לחיצת PTT", also when the cable was the cause.
-- **Not covered:** a key held during a computer's packet or HD DATA burst, or after the last frame of a stream was handed over. Nothing starves there, so nothing tells the radio.
+- **Not covered, and S8-01 is not closed for these:** a key held during a computer's packet or HD DATA burst, or after the last frame of a stream was handed over. Nothing starves there, so nothing tells the radio.
 
 ### A key held through the end of the computer's call (S3-7, design note, nothing changed)
 
