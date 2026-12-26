@@ -162,7 +162,10 @@ class UpdatePanel(QWidget):
         self.give_back.setVisible(bool(d and v["can_give_back"]))
         self.cancel.setVisible(bool(job and job["running"]))
         self.cancel.setEnabled(bool(job and job["can_cancel"]))
-        self.error.setText(f"{job['error_he']}  ({ltr(job['error_code'])})" if job and job["error_code"] else "")
+        said = f"{job['error_he']}  ({ltr(job['error_code'])})" if job and job["error_code"] else ""
+        if said and job["error_code"] == "lock_folder_unusable" and job["error_detail"]:
+            said += "\n" + ltr(job["error_detail"])          # which folder: the operator has to fix that one
+        self.error.setText(said)
         self.final.setText("" if not job else "\n".join(x for x in (
             job["success_he"], job["installed_he"], *(f"{n['label_he']}: {n['text_he']}" for n in job["lines"]),
             job["gateway_next_he"]) if x))

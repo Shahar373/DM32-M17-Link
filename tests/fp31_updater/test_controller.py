@@ -203,6 +203,24 @@ def test_window_runs_an_update(w, monkeypatch):
     app.processEvents()
 
 
+def test_window_names_the_folder_it_cannot_lock(w, monkeypatch, tmp_path):
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
+    from PySide6.QtWidgets import QApplication
+    from m17link_updater.qtui import UpdatePanel
+    app = QApplication.instance() or QApplication([])
+    (tmp_path / "plain").write_text("")
+    w.leases.extra = [str(tmp_path / "plain" / "gateway")]
+    c = controller(w)
+    c.start("update", w.record["device_id"], w.sha2, w.sha2[-8:])
+    finish(c)
+    p = UpdatePanel(c)
+    p.timer.stop()
+    p.refresh()
+    assert texts_he.error("lock_folder_unusable") in p.error.text() and str(tmp_path / "plain" / "gateway") in p.error.text()
+    app.processEvents()
+
+
 def test_an_unconfirmed_start_blocks_updates_until_a_check(w):
     c = controller(w, restart_wait_s=0.2)
     dev = w.record["device_id"]
