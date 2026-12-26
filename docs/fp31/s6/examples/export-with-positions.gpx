@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="m17link-lab" xmlns="http://www.topografix.com/GPX/1/1">
-<wpt lat="31.9025318" lon="35.0273252"><name>checkpoint 1 km</name></wpt>
-<wpt lat="31.9082083" lon="35.0451713"><name>checkpoint 3 km</name></wpt>
-<wpt lat="31.9138908" lon="35.0629974"><name>checkpoint 5 km</name></wpt>
-<wpt lat="31.9450064" lon="35.1611364"><name>checkpoint 15 km</name></wpt>
-<trk><name>A N0SYN-A</name><trkseg>
+<metadata><desc>SYNTHETIC</desc></metadata>
+<wpt lat="31.9025318" lon="35.0273252"><name>[SYNTHETIC] checkpoint 1 km</name></wpt>
+<wpt lat="31.9082083" lon="35.0451713"><name>[SYNTHETIC] checkpoint 3 km</name></wpt>
+<wpt lat="31.9138908" lon="35.0629974"><name>[SYNTHETIC] checkpoint 5 km</name></wpt>
+<wpt lat="31.9450064" lon="35.1611364"><name>[SYNTHETIC] checkpoint 15 km</name></wpt>
+<trk><name>[SYNTHETIC] A N0SYN-A</name><trkseg>
 <trkpt lat="31.8997077" lon="35.0184413"><time>2026-12-24T08:13:28.000Z</time></trkpt>
 <trkpt lat="31.9025318" lon="35.0273252"><time>2026-12-24T08:14:26.000Z</time></trkpt>
 <trkpt lat="31.9054183" lon="35.0362734"><time>2026-12-24T08:15:26.000Z</time></trkpt>
@@ -44,7 +45,7 @@
 <trkpt lat="31.8997510" lon="35.0184019"><time>2026-12-24T08:51:28.000Z</time></trkpt>
 <trkpt lat="31.8975276" lon="35.0114855"><time>2026-12-24T08:52:27.000Z</time></trkpt>
 </trkseg></trk>
-<trk><name>B N0SYN-B</name><trkseg>
+<trk><name>[SYNTHETIC] B N0SYN-B</name><trkseg>
 <trkpt lat="31.8969000" lon="35.0095000"><time>2026-12-24T08:13:20.000Z</time></trkpt>
 </trkseg></trk>
 </gpx>

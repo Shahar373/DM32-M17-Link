@@ -92,7 +92,7 @@ and must be reported as reduced.
 
 | Result | Criterion at a checkpoint |
 |---|---|
-| Voice | lower 95 % bound of frame delivery ≥ 80 %, at least 5 transmissions, sent count declared; word score beside it |
+| Voice | lower 95 % bound of frame delivery ≥ 80 %, at least 20 transmissions ("not met" from 5, when even the upper bound is below), sent count declared; word score beside it |
 | Text | lower bound of acknowledged ≥ 80 %, at least 20 unique messages |
 | Position | lower bound of valid positions received / sent ≥ 80 %, at least 20 |
 | Recovery | 95th percentile ≤ 30 s, at least 5 cycles |
@@ -101,7 +101,7 @@ A checkpoint declared in a marker is a result even when nothing was received the
 add up. A range stops at the first checkpoint that is not met, including one with too few samples. While any declared
 transmission is unknown the report gives no delivery rate, only the bounds.
 
-With 20 samples 20/20 gives a lower bound of 84 %; 19/20 gives 76 % and is shown as **too few**, not as a failure.
+With 20 text messages 20/20 gives a lower bound of 84 % (20 whole voice calls: 82 %); 19/20 gives 76 % and is shown as **too few**, not as a failure.
 
 A limit is reported per direction-pooled checkpoint, with counts, intervals, antennas, terrain and date. If no
 checkpoint beyond the last passing one failed, the report says the boundary was **not found**: it is not a maximum

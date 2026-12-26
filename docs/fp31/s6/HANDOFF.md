@@ -29,17 +29,31 @@
 | S6-10 restarted experiment could be purged | fixed |
 | S6-12 stale 120 s vs 60 s | README corrected to the code (60 s) |
 
-### Open findings
+### Field-evidence findings (2026-12-26)
 
-Not fixed. S7 asks for them before the field protocol is used; the pilot lists them as a precondition.
+All fixed on the branch at `255c225b`, HOST/SYNTHETIC. S7 had reviewed only S6-5 and S6-9 when this was written; field
+use waits for the review of the rest. Each has a test that fails on the code before the fix.
 
-| Finding (S7's words, shortened) | Effect |
-|---|---|
-| S6-5 cumulative CRC counter makes an event of every record | SDR event list overstates failures |
-| S6-7 one late message gives "offset 30 s, uncertainty 0.0"; no SDR match gives offset 0.0 | reconciliation can credit the wrong slot |
-| S6-8 voice interval too narrow with 2–5 transmissions | voice "met" on 5 is weaker than it says |
-| S6-9 import accepts NaN, text `fix_time`, huge `utc` | a bad file breaks views of that experiment |
-| S6-11 bad MBTiles bounds or tiles raise; repeated scans by a viewer | package check, load on the host |
+| Finding | Fix | Test |
+|---|---|---|
+| S6-5 running CRC total became an event per reading | `bf31b844` | `test_fp31_s6_counters.py` |
+| S6-9 bad import values broke views | `56ae7c2b` | `test_fp31_s6_import_validation.py` |
+| S6-7 / S8-27 one message set a clock with uncertainty 0 | `191a67d5` | `test_fp31_s6_clocks.py`, `test_correlate_evidence.py` |
+| S6-8 / S8-25 voice interval too narrow | `fa42f841` | `test_fp31_s6_small_samples.py` |
+| S8-26 radio and SDR counted as two deliveries | `7134a91f` | `test_fp31_s6_receivers_and_labels.py` |
+| S8-28 exports lost the label and cut silently | `bf9f45e4`, `fa562330`, `77eae5b1` | the same |
+| S8-29 simulated stored as hardware | `58e6a9a4` | `test_fp31_s6_import_label.py` |
+| S6-11 / S8-29 damaged map packages | `e6811b58` | `test_mbtiles_damaged.py` |
+| S6-13 unseen SDR restart | `eac973a9` (stated in the SDR tab) | – |
+| G-16 screen check without S5 results | `d88f67a2`, `7d1ece8c` | `test_fp31_s6_research_optional.py`, `lab_screens.mjs` |
+
+Open: S8-22 (four location switches, [LOCATION_POLICY](../LOCATION_POLICY.md)), S6's part. The station track's GPX
+name is still the callsign (simulation is in its description), because `test_location.py` expects that.
+
+Runs at `255c225b`: `station_map` 195, `sdr` 178 (2 skipped), `home_station` 145, `fp31` 100, `sdk` 554 (4 skipped),
+`system` 50, `sdr/tests/offline_integration` 73, `hddata` without `test_wire.py` 268 (no scipy here); gateway not
+endurance 1372 passed, 16 skipped, 1 failed: `test_hddata_pin.py` (`hddata` changed on the integration branch without
+its pin). CI on this head was not checked.
 
 ## Branch runs after the review fixes
 

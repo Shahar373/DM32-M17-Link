@@ -7,55 +7,73 @@
   },
   "records": 50000,
   "note": "this machine only; not a Raspberry Pi result",
-  "rss_start_mb": 23.9,
-  "rss_records_mb": 68.0,
+  "rss_start_mb": 24.1,
+  "rss_records_mb": 68.2,
   "ingest_batched": {
-    "wall_s": 1.938,
-    "cpu_s": 1.837,
-    "records_per_s": 25800
+    "wall_s": 1.344,
+    "cpu_s": 1.261,
+    "records_per_s": 37202
   },
   "ingest_one_by_one": {
-    "wall_s": 0.775,
-    "cpu_s": 0.466,
-    "records_per_s": 2581
+    "wall_s": 0.534,
+    "cpu_s": 0.324,
+    "records_per_s": 3745
   },
   "db_bytes_per_record": 981,
   "db_used_mb": 48.6,
   "views": {
     "summary": {
-      "wall_s": 2.21,
-      "cpu_s": 2.209,
+      "wall_s": 1.995,
+      "cpu_s": 1.989,
       "response_kb": 291.1
     },
     "map": {
-      "wall_s": 1.694,
-      "cpu_s": 1.693,
+      "wall_s": 1.547,
+      "cpu_s": 1.546,
       "response_kb": 56.6
     },
     "series": {
-      "wall_s": 0.815,
-      "cpu_s": 0.815,
+      "wall_s": 0.738,
+      "cpu_s": 0.737,
       "response_kb": 25.9
     },
     "events": {
-      "wall_s": 1.677,
-      "cpu_s": 1.677,
-      "response_kb": 49.9
+      "wall_s": 1.522,
+      "cpu_s": 1.52,
+      "response_kb": 53.8
     },
     "report": {
-      "wall_s": 4.272,
-      "cpu_s": 4.27,
+      "wall_s": 3.867,
+      "cpu_s": 3.859,
       "response_kb": 6.9
     }
   },
-  "rss_after_views_mb": 283.6,
+  "rss_after_views_mb": 284.7,
+  "polling": {
+    "seconds": 60.0,
+    "every_s": 3.0,
+    "errors": 0,
+    "page_views": {
+      "requests": 33,
+      "p50_ms": 1824.7,
+      "p95_ms": 2455.0,
+      "p99_ms": 2484.4
+    },
+    "list_while_polling": {
+      "requests": 214,
+      "p50_ms": 166.1,
+      "p95_ms": 245.8,
+      "p99_ms": 306.9
+    }
+  },
+  "rss_peak_mb": 284.7,
   "tile_reads_5000": {
-    "wall_s": 0.035,
-    "cpu_s": 0.035
+    "wall_s": 0.023,
+    "cpu_s": 0.023
   },
   "sdr_synthetic": {
-    "wall_s": 0.428,
-    "cpu_s": 0.428,
+    "wall_s": 0.262,
+    "cpu_s": 0.263,
     "samples_out": 4,
     "note": "synthetic source; not RSP1B throughput"
   }
