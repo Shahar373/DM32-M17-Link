@@ -85,4 +85,4 @@ def test_the_contact_timeslot_is_read_as_the_firmware_wrote_it(tmp_path):
         so.c_boot(0)
         rec = stored[:0x17] + bytes([value])
         table.append((value, so.s2_contact_ts(1), codeplug_native.contact_timeslot(rec)))
-    assert all(theirs == ours for _, theirs, ours in table), " ".join(map(str, table))
+    assert all(theirs == (ours or 0) for _, theirs, ours in table), " ".join(map(str, table))    # its 0 is our None
