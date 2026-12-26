@@ -70,7 +70,7 @@ class Controller:
             latest = jobs[-1] if jobs else None
         stuck = rec and self.journal.unresolved(rec["device_id"])
         tool = self.tool.describe()
-        job, gateway = view.job(latest), view.gateway(self.engine.leases)
+        job, gateway = view.job(latest, stuck), view.gateway(self.engine.leases)
         can_check = bool(stuck and (stuck.get("facts") or {}).get("flash") == "verified")
         behind = bool(job and job["gateway_next"] != "none" and job["gateway"] in ("not_restored", "unknown"))
         can_give_back = bool(rec and gateway["managed"] and not self.busy() and not self.journal.any_unresolved()
