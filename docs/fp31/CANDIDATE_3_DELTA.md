@@ -16,7 +16,7 @@ Corrections only. A line that is not here needs the coordinator.
 | 5 | S6-13: one sentence in the RF lab's help | S6 | – | the same |
 | 6 | Findings of Session 8, except those of D-1 and of staging | by finding | – | 47 received; table below |
 | 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** Session 8: conditional go for the design, no go for a build before its ten conditions. If it comes, S7 proposes a candidate of its own for it |
-| 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-01 (radio), 03, 20, 21, 23, 24, 30 to 36, 38, 40 and 53 to 56 | S7, S4, S1, S3 | – | merged |
+| 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-01, 03, 10 (without the digest), 11, 14, 15, 16 (in part), 20, 21, 23, 24, 30 to 36, 38, 40 and 53 to 56 | S7, S4, S1, S3, S2 | – | merged |
 
 **Not in:** writing the codeplug, a staging area, the gate in a production image ([CPS_WRITE_STATUS](CPS_WRITE_STATUS.md)), S5's research, remote configuration, new screens, other features, a change of the RadioFoundry pin.
 
@@ -35,14 +35,14 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-31](evidence/s8-findings/S8-31/README.md) | P1 | "Read-only" tools write to a port that another program holds | S7 | yes | **closed** by S7's run: `dec0bd7e`; `st02.py` excluded in writing |
 | [S8-40](evidence/s8-findings/S8-40/README.md) | P1 | "The radio was not written, it will start as usual", on a half-written radio | S1 | yes | **closed** by S7's run: S1 `f2aa5b39` |
 | [S8-41](evidence/s8-findings/S8-41/README.md) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | yes | waits for S1's user |
-| [S8-01](evidence/s8-findings/S8-01/README.md) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | – | radio half **closed** by S7's run: S3 `02ffb1fe`; gateway half with S4 |
+| [S8-01](evidence/s8-findings/S8-01/README.md) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | – | **closed** by S7's runs: radio S3 `02ffb1fe`, gateway S4 `f2720479` and `612dd400`, both together in `tests/fp31_timing/test_break_in_gateway.py`. A packet and an HD DATA burst stay uncovered |
 | [S8-02](s8/FINDINGS.md#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | – | with D-1, not to be started |
 | [S8-05](s8/FINDINGS.md#s8-05) | P2 | The daily image cannot be checked with the project's own memory test | S3, S7 | – | order written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md); S3: ranges for `engineering` can be derived, not built, needs a new review |
-| [S8-10](s8/FINDINGS.md#s8-10) | P2 | The timeslot of a contact is lost by the reader | S2, S3 | – | sent to S2, S3 |
-| [S8-11](s8/FINDINGS.md#s8-11) | P2 | The simulated write says "done" after dropping a channel's DCS | S2 | – | sent to S2 |
+| [S8-10](s8/FINDINGS.md#s8-10) | P2 | The timeslot of a contact is lost by the reader | S2, S3 | yes | reading and comparing corrected: S2 `f08d9b7f`, [before/after](evidence/s8-findings/S2-batch/README.md). **Open:** the digest, with `radio_config` 2 (S2, S3) |
+| [S8-11](s8/FINDINGS.md#s8-11) | P2 | The simulated write says "done" after dropping a channel's DCS | S2 | yes | **closed** by S7's run of Session 8's script: S2 `96143612`, [before/after](evidence/s8-findings/S2-batch/README.md) |
 | [S8-12](s8/FINDINGS.md#s8-12) | P2 | Staging: one failed read at the start leaves a mixture for good | S3 | – | recorded as G-6; writing stays disabled |
 | [S8-13](s8/FINDINGS.md#s8-13) | P2 | Staging: a commit record that could not be erased is applied again later | S3 | – | recorded as G-7; writing stays disabled |
-| [S8-14](s8/FINDINGS.md#s8-14) | P2 | A backup without its secrets can be written back as if whole | S2 | – | sent to S2 |
+| [S8-14](s8/FINDINGS.md#s8-14) | P2 | A backup without its secrets can be written back as if whole | S2 | – | **closed** by S2's tests: `af2a625c`; documents S3 `3f7bdc34` |
 | [S8-21](s8/FINDINGS.md#s8-21) | P2 | Consent taken back does not stop what waits for Telegram | S4 | yes | **closed** by S7's run of Session 8's script: S4 `4d39aab6`, [before/after](evidence/s8-findings/S4-batch/README.md) |
 | [S8-22](s8/FINDINGS.md#s8-22) | P2 | The location switch says "store and share" but storing and exporting ignore it | S4 (decision: owner) | – | **waits for the coordinator:** what does the switch mean? |
 | [S8-23](s8/FINDINGS.md#s8-23) | P2 | An answer from Telegram that is not JSON leaves rows stuck | S4 | yes | **closed**: S4 `024ddf3b` (S7-5) |
@@ -69,8 +69,8 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-06](s8/FINDINGS.md#s8-06) | P3 | The long port-hand-over run is short | S7 | – | **closed**: said in [VALIDATION](VALIDATION.md) |
 | [S8-07](s8/FINDINGS.md#s8-07) | P3 | The workflow for composites was never green | S7 | – | open: used for the owners' corrections together; removed if it is not green then |
 | [S8-09](s8/FINDINGS.md#s8-09) | P3 | A second program can inherit the permission for longer than documented | S3 (K14: S7) | – | **closed** as a document: K14 and HOST_CONTRACT give the true times, S3 `317570d2` holds them; the firmware cannot tell the two programs apart |
-| [S8-15](s8/FINDINGS.md#s8-15) | P3 | The approval of a write can be computed by anyone and used again | S2 | – | sent to S2 |
-| [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | sent to S2 |
+| [S8-15](s8/FINDINGS.md#s8-15) | P3 | The approval of a write can be computed by anyone and used again | S2 | yes | **closed** by S7's run of Session 8's script: S2 `c61d7a0a`, [before/after](evidence/s8-findings/S2-batch/README.md) |
+| [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | partly: S2 `79c7fc04`; S3's reference reads a damaged tag as the radio does (`c9df9943`), S2's copy follows; a note about the DTMF codes is open |
 | [S8-24](s8/FINDINGS.md#s8-24) | P3 | Small gateway points | S4 | yes | **closed** by S7's run of Session 8's script: S4 `bce828ad`, [before/after](evidence/s8-findings/S4-batch/README.md) |
 | [S8-28](s8/FINDINGS.md#s8-28) | P3 | Exports lose the label "synthetic", and records above 50,000 | S6, S4 | – | waits for S6's user |
 | [S8-29](s8/FINDINGS.md#s8-29) | P3 | Bad map files, and two labels | S6 | – | waits for S6's user |

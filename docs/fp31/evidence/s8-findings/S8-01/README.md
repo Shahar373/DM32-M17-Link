@@ -30,4 +30,14 @@ S3 `f1278052` to `02ffb1fe`: a computer's call that ends because its data stoppe
 **What it does not do.** PTT is not faster: 0.9 to 1.1 s stay, and a held key may have to be pressed again. A pulled cable or a slow program also ends the permission. Not covered: a key held during a computer's
 packet or HD DATA burst, or after the last frame of a stream ([ROLE](../../../s3/ROLE.md)).
 
-**Radio half closed on the integration branch by S7's run. The gateway half is open** (S4): stop its queue after such an end and not ask again by itself. Not in candidate 2. HARDWARE: none.
+# Both halves together
+
+`tests/fp31_timing/test_break_in_gateway.py` (S7): the real gateway process, a pseudo-terminal and the whole dedicated radio, in real time. The wire is cut while a voice message is on the air, and a text message waits behind it.
+
+| Radio | Gateway | Result |
+|---|---|---|
+| old (`545f104f`) | any | the radio sends for the gateway again after the release |
+| S3 `02ffb1fe` | S4 `f2720479` | the radio refuses, but the gateway still counts itself allowed and what waits is not held: the held key also stops the gateway's question about the result (`TimeoutError`) |
+| S3 `02ffb1fe` | S4 `612dd400` | passes, with the key up at once and 3 s later, twice: nothing is sent, nothing is asked again, what waits is held, and goes out only after a new permission and a release by a person |
+
+**Closed on the integration branch by S7's runs.** Not in candidate 2. HARDWARE: none; the key and the cable themselves are HW-R3 to HW-R5.

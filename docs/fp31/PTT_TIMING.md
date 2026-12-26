@@ -85,3 +85,8 @@ PT-1 to PT-4 measure HW-G4, PT-5 is part of HW-G3. A result that differs from th
 - A short look-ahead shortens the wait: every unit ahead costs 40 ms. The gateway's 8 units for a recording cost about 200 ms more than 3.
 - A shorter gap limit would also end good calls on a slow computer; not proposed without field evidence.
 - Real priority needs another wire or contact. That is hardware work and the owner's decision.
+
+## After the call has ended (S8-01, after candidate 2)
+
+None of the times above changed. What changed is what comes after: a computer's voice call that ends because its data stopped now also ends the computer's permission, and the gateway holds what waits until a person allows it again
+([evidence](evidence/s8-findings/S8-01/README.md), SIMULATION). In candidate 2 the gateway could transmit again right after the operator had released the key. Not covered: a key held during a computer's packet or HD DATA burst.

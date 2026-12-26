@@ -2,18 +2,18 @@
 # State of the six sessions
 
 2026-12-26, 11:40 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 has reviewed it (`review/fp31-independent-s8`, `a1b15ab5`); the state of its 47 findings: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
+The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 has reviewed it (`review/fp31-independent-s8`, `a1b15ab5`); the state of its 52 findings: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
 | Branch | `feature/fp31-quick-updater` | `feature/fp31-studio-cps` | `feature/fp31-firmware-experience` | `feature/fp31-gateway-operations` | `research/fp31-adaptive-link` | `feature/fp31-mapping-analytics` |
-| Merged | `f2aa5b399e81bf5307d0221c4a446deeeba619a7` | `9872eea1446e89c8b55c823860da281aa13af023` | `02ffb1fef3727a86e68a76fb6df495b6956edfd1` | `024ddf3b6c35b0772f7549486ac741bc31e705ff` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
-| Merge commit | `dcb58809` | `f3a4cf64` | `3d66860d` | `f4663da7` | – | `00cd4182` |
+| Merged | `f2aa5b399e81bf5307d0221c4a446deeeba619a7` | `80872799f151376f1cbffb4b8d05dd9588f6b291` | `3f7bdc349a23934dd0b855e6355ba8b69f0a1d66` | `e469dd9bca907a94902590eb73110d0346fc7465` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
+| Merge commit | `dcb58809` | `b7cf4166` | `3d66860d` | `97e8e9c5` | – | `00cd4182` |
 | Latest seen | the same | the same | the same | the same | `da3c59d9` | the same |
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | **S8-41 (P1)**, 42 to 52: the session wants the word of its user, typed in its own window. S8-40 closed | S8-10, 11, 14 to 16 | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-21, 22, 24, 32 to 38. S8-20 (P1) and 23 are closed | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
+| Open findings | **S8-41 (P1)**, 42 to 52: the session wants the word of its user, typed in its own window. S8-40 closed | S8-10 (the digest, with format 2), S8-16 (the damaged tag; a note about the DTMF codes) | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-22 waits for the coordinator | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).

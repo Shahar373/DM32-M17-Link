@@ -1,0 +1,7 @@
+dcs channels in editor: {'Repeater': {'dcs_tx': 'D023N', 'dcs_rx': 'D023I'}}
+preview local_only: {'alias': 0, 'note': 0, 'power_level': 7, 'link_mode': 0, 'profiles': 0, 'scan_lists': 0} token True issues []
+Local FM mode FM
+forged==real True
+write 0 {'outcome': 'not_started', 'code': 'invalid_configuration', 'backup_id': None}
+write 1 {'outcome': 'not_started', 'code': 'invalid_configuration', 'backup_id': None}
+preview now local_only: {'alias': 0, 'note': 0, 'power_level': 1, 'link_mode': 0, 'profiles': 0, 'scan_lists': 2} diff empty True
