@@ -44,6 +44,10 @@ Reading and serializing an unchanged configuration returns the snapshot's blocks
 and after passing through the editor's model. Aliases, notes, link modes, profiles and scan lists are on the computer
 only and do not count as a change. A real change is refused (`write_not_enabled`): there is no encoder for edits.
 
+**A file without its secrets is not a backup to write back** (S8-14). `serialize` answers `WholeImage` only when nothing
+was taken out; otherwise `RedactedImage`, which has no `blocks` and is no mapping. Writing those bytes to a radio would
+erase its keys and passwords. A writer would have to merge them from the radio at write time; there is none.
+
 ## What the editor's model cannot carry
 
 Each is a note in the read report; the bytes stay in the snapshot.

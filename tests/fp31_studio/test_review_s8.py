@@ -96,3 +96,20 @@ def test_an_empty_stored_name_and_a_raw_power_byte_would_be_lost_too():
     doc = Document.from_codeplug_dict({"schema": "m17link-cps", "version": 2, "channels": [dict(FM)]})
     doc.channel_ext["One"] = {"device_name": "", "native_power": "200"}
     assert sorted(k for _, k in unwritable(doc)) == ["device_name", "native_power"]
+
+
+# ---- S8-14: a backup without its secrets is named as what it is ------------------------------------------------------
+def test_blocks_without_the_secrets_are_not_offered_as_the_whole_configuration():
+    snap = _read(S.demo_memory("SHAHAR-1"))              # it holds a secret key, which the reader removes
+    got = I.serialize(snap, I.convert(snap)[0])
+    assert isinstance(got, I.RedactedImage) and not got.complete and got.removed["secrets"] == 1
+    assert not hasattr(got, "blocks") and not isinstance(got, dict)      # nothing a writer could take as whole
+    assert got.kept_blocks == snap.blocks
+
+
+def test_a_configuration_that_held_no_secret_is_whole():
+    m = S.Memory()
+    m.channel(1, "One", 145_500_000)
+    snap = _read(m.bytes())
+    got = I.serialize(snap, I.convert(snap)[0])
+    assert isinstance(got, I.WholeImage) and got.complete and got.blocks == snap.blocks
