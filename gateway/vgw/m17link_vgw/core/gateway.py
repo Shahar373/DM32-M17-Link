@@ -14,7 +14,7 @@ import asyncio
 import os
 import time
 
-from m17link.location_policy import LocationPolicy
+from m17link.location_policy import STORE, LocationPolicy
 
 from .. import __version__
 from ..aio import stop_task
@@ -444,6 +444,11 @@ class Gateway:
         self.log("warning", "settings", f"location switch {name} {'ON' if value else 'off'} by {by}")
         return self.location_policy
 
+    def may_store_position(self, sid: str | None = None) -> bool:
+        """May a coordinate of this station (or of this gateway) be written to disk now?"""
+        st = self.stations.get(sid) if sid else None
+        return self.location_policy.allows(STORE, station_allows=not st or bool(st["allow_location"]))
+
     def arm_tx(self, by: str):
         d = self.gate.arm(by)
         self.bus.publish("radio.arm", {"action": "arm", "by": by, **d.to_dict(), "gate": self.gate.to_dict()})
@@ -675,11 +680,14 @@ class Gateway:
                                           "('RECEIVED','TRANSMITTED','ACKNOWLEDGED','FAILED','EXPIRED','CANCELLED')",
                                           (now - r.messages_days * day,)).rowcount
         self.db.execute("DELETE FROM message_log WHERE message_id NOT IN (SELECT id FROM messages)")
-        out["positions"] = self.db.execute("DELETE FROM positions WHERE rx_time < ?",
-                                           (now - r.positions_days * day,)).rowcount
+        # what was stored before the four switches is kept until a person deletes it (C13 rule 4)
+        since = self.db.kv_get(self.LOCATION_SINCE_KV)
+        since = now if since is None else since
+        out["positions"] = self.db.execute("DELETE FROM positions WHERE rx_time < ? AND rx_time >= ?",
+                                           (now - r.positions_days * day, since)).rowcount
         # RC2.3 C3: the raw v1 / D1 / DT1 reports follow the positions' retention (they are its source records)
-        out["rc23_reports"] = self.db.execute("DELETE FROM rc23_reports WHERE rx_time < ?",
-                                              (now - r.positions_days * day,)).rowcount
+        out["rc23_reports"] = self.db.execute("DELETE FROM rc23_reports WHERE rx_time < ? AND rx_time >= ?",
+                                              (now - r.positions_days * day, since)).rowcount
         out["events"] = self.db.execute("DELETE FROM events WHERE at < ?", (now - r.events_days * day,)).rowcount
         self.db.execute("DELETE FROM metrics WHERE at < ?", (now - 7 * day,))
         self.db.execute("DELETE FROM connectivity WHERE at < ?", (now - 7 * day,))
@@ -699,9 +707,9 @@ class Gateway:
         trimmed = 0
         while self.db.used_mb() > r.max_db_mb and trimmed < 20:
             # never the last day's, and never all: a history that ends today is worth more than a file below its cap
-            left = self.db.scalar("SELECT COUNT(*) FROM positions") or 0
-            n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions WHERE rx_time < ? ORDER BY rx_time LIMIT ?)",
-                                (now - day, min(5000, max(0, left - 1000)))).rowcount
+            left = self.db.scalar("SELECT COUNT(*) FROM positions WHERE rx_time >= ?", (since,)) or 0
+            n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions WHERE rx_time < ? AND rx_time >= ?"
+                                " ORDER BY rx_time LIMIT ?)", (now - day, since, min(5000, max(0, left - 1000)))).rowcount
             self.db.checkpoint()
             trimmed += 1
             if not n:
@@ -712,8 +720,10 @@ class Gateway:
     # ---- logging ------------------------------------------------------------------------------------------------
     def log(self, level: str, kind: str, message: str, data: dict | None = None) -> None:
         import json
-        from ..security import redact
+        from ..security import redact, redact_location
         data = redact(data or {})
+        if not self.location_policy.store_history:           # nothing on disk or in the journal holds a coordinate
+            data, message = redact_location(data), redact_location(message)
         self.db.insert("events", {"at": time.time(), "level": level, "kind": kind, "message": redact(message)[:500],
                                   "data": json.dumps(data, default=str)[:4000]})
         if level in ("warning", "error"):

@@ -28,6 +28,7 @@ class LiveLocationManager:
         self.tg, self.loc, self.stations = telegram, location, stations
         self._task: asyncio.Task | None = None
         self._wake = asyncio.Event()
+        self._sent: dict[tuple[str, int], tuple] = {}      # what each chat was last told, in memory
         self.counters = {"started": 0, "edits": 0, "stopped": 0, "expired": 0, "errors": 0, "not_modified": 0}
 
     @property
@@ -65,6 +66,11 @@ class LiveLocationManager:
         return self.db.one("SELECT * FROM live_locations WHERE station_id=? AND chat_id=?", (sid, chat))
 
     def _save(self, sid: str, chat: int, **f) -> None:
+        if "last_lat" in f:
+            self._sent[sid, chat] = (f["last_lat"], f["last_lon"])          # for "did it move", also when not stored
+            st = self.stations.get(sid)
+            if not (self.lcfg.store_history is True and (not st or st["allow_location"])):
+                f["last_lat"] = f["last_lon"] = None
         if self._entry(sid, chat) is None:
             self.db.insert("live_locations", {"station_id": sid, "chat_id": chat, **f})
         else:
@@ -116,7 +122,7 @@ class LiveLocationManager:
                         self.bus.publish("log", {"level": "info", "kind": "live_location",
                                                  "message": f"live location started for {sid} in chat {chat}"})
                     elif now - (e["last_edit_at"] or 0) >= self.lcfg.min_edit_interval_s and \
-                            (e["last_lat"], e["last_lon"]) != (lat, lon) and pos["time"] > (e["last_fix_rx"] or 0):
+                            self._sent.get((sid, chat), (e["last_lat"], e["last_lon"])) != (lat, lon) and pos["time"] > (e["last_fix_rx"] or 0):
                         await api.edit_live_location(chat, e["message_id"], lat, lon, accuracy=pos.get("accuracy_m"),
                                                      heading=heading)
                         self._save(sid, chat, last_edit_at=now, last_lat=lat, last_lon=lon, last_fix_rx=pos["time"],
