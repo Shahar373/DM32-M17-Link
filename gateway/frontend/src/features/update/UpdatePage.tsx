@@ -96,6 +96,9 @@ export default function UpdatePage() {
                   {job.step_he && <p>{job.step_he}</p>}
                   {job.percent !== null && <progress className="w-full" max={100} value={job.percent} />}
                   {job.action_he && <p className="whitespace-pre-line rounded border border-warn/45 bg-warn/10 px-2.5 py-2 text-[15px] font-semibold text-warn">{job.action_he}</p>}
+                  {job.waiting_off && (
+                    <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.radioOff(job.job_id, true))}>המכשיר כבוי</ActionButton>
+                  )}
                   {job.waiting_restart && (
                     <div className="flex flex-wrap gap-1.5">
                       <ActionButton className="btn-sm btn-primary" onClick={() => act(() => updateApi.restarted(job.job_id, true))}>עלה תקין</ActionButton>

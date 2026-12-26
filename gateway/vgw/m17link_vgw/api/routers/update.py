@@ -100,6 +100,11 @@ def build_router(viewer, admin, log=None, client=default_client) -> APIRouter:
         audit(u, f"update: asked to return the cable of radio {body.device_id} to the gateway")
         return send("give_back", **body.model_dump())
 
+    @router.post("/jobs/{job_id}/radio-off")
+    def radio_off(job_id: str, body: Restarted, u=Depends(admin)):
+        audit(u, f"update: radio {'confirmed off' if body.ok else 'not off'} for {job_id[:40]}")
+        return send("radio_off", job_id=job_id[:64], ok=body.ok)
+
     @router.post("/jobs/{job_id}/restarted")
     def restarted(job_id: str, body: Restarted, u=Depends(admin)):
         return send("restarted", job_id=job_id[:64], ok=body.ok)

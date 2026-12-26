@@ -125,6 +125,11 @@ class Bench:
         ctl = ctl or self.ctl
         while ctl.busy():
             j = ctl.current_job
+            if j.user_action == "radio_off" and not j.off_answered.is_set():
+                try:
+                    ctl.radio_off(j.id)
+                except Exception:
+                    pass
             if j.state == "WAIT_RESTART" and answer is not None and not j.restarted.is_set():
                 try:
                     ctl.restarted(j.id, answer)
@@ -415,6 +420,8 @@ c = service.Controller(str(w.data), tool=w.tool, port=sys.argv[6], port_factory=
                        post_check=w.answer, restart_wait_s=20, power_wait_s=10, only_label="B")
 c.start("update", w.record["device_id"], w.sha2, w.sha2[-8:])
 while c.busy():
+    if c.current_job.user_action == "radio_off" and not c.current_job.off_answered.is_set():
+        c.radio_off(c.current_job.id)
     if c.current_job.state == "WAIT_RESTART" and not c.current_job.restarted.is_set():
         c.restarted(c.current_job.id, True)
     c.thread.join(0.05)

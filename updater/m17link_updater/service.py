@@ -155,6 +155,9 @@ class Controller:
     def cancel(self, job_id):
         self.engine.cancel(job_id)
 
+    def radio_off(self, job_id, ok=True):
+        self.engine.confirm_radio_off(job_id, ok)
+
     def restarted(self, job_id, ok=True):
         self.engine.confirm_restarted(job_id, ok)
 

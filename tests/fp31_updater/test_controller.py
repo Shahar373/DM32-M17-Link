@@ -23,9 +23,20 @@ def w(tmp_path, rf_root):
     return World(tmp_path, rf_root)
 
 
+def switched_off(c, job=None):
+    """The operator, asked whether the radio is off, says it is."""
+    job = job or c.current_job
+    if job.user_action == "radio_off" and not job.off_answered.is_set():
+        try:
+            c.radio_off(job.id)
+        except UpdateError:
+            pass
+
+
 def finish(c, works=True):
-    while c.busy():                                     # the operator: restarts the radio and says so
-        if c.current_job.state == "WAIT_RESTART" and not c.current_job.restarted.is_set():
+    while c.busy():                                     # the operator: switches off and restarts the radio and says so
+        switched_off(c)
+        if works is not None and c.current_job.state == "WAIT_RESTART" and not c.current_job.restarted.is_set():
             try:
                 c.restarted(c.current_job.id, works)
             except UpdateError:
@@ -225,13 +236,13 @@ def test_an_unconfirmed_start_blocks_updates_until_a_check(w):
     c = controller(w, restart_wait_s=0.2)
     dev = w.record["device_id"]
     c.start("update", dev, w.sha2, w.sha2[-8:])
-    c.wait(30)
+    finish(c, None)
     s = c.status()
     assert (s["job"]["state"], s["job"]["error_code"], s["job"]["next"]) == ("UNKNOWN", "boot_unconfirmed", "check")
     assert s["job"]["state_he"] == texts_he.VERIFIED_UNCONFIRMED and s["needs_recovery"] and s["can_check"]
     assert s["device"]["unconfirmed_he"] and not s["job"]["success"]
     c.start("update", dev, w.sha1, w.sha1[-8:])
-    c.wait(30)
+    finish(c, None)
     assert c.status()["job"]["error_code"] == "unresolved_job"
     c.engine.restart_wait_s = 5
     c.start("check", dev)
@@ -240,7 +251,7 @@ def test_an_unconfirmed_start_blocks_updates_until_a_check(w):
     assert s["job"]["success"] and not s["needs_recovery"] and s["device"]["unconfirmed_he"] is None
     assert w.store.installed_versions(dev) == [w.sha2]
     c.start("check", dev)
-    c.wait(30)
+    finish(c, None)
     assert c.status()["job"]["error_code"] == "nothing_to_check"
 
 

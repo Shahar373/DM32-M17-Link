@@ -4,6 +4,9 @@
     CREATED -> FETCHED -> VALIDATED -> AUTHORIZED -> LEASED -> WAIT_POWER -> IDENTIFIED -> BACKED_UP
             -> WRITING -> VERIFYING -> WAIT_RESTART -> CHECKING -> DONE
 
+WAIT_POWER is two steps (S8-41): the operator confirms that the radio is off ("radio_off"), only then is the port opened
+(opening may move the control lines), and then the radio is switched on ("power_on"). No confirmation, no open port.
+
 Identification, the look at what the radio holds, the write and the read-back are one power-on of one radio.
 
 Kinds: update (any authorized artifact, older ones too), recover (after an interrupted or failed write), restore_stock,
@@ -44,6 +47,7 @@ class Job:
         self.lock = threading.Lock()
         self.cancel_flag, self.writing = threading.Event(), False
         self.restart_answer, self.restarted = None, threading.Event()
+        self.off_answer, self.off_answered = None, threading.Event()
 
     def data(self):
         return {"kind": self.kind, "device_id": self.device_id, "artifact_sha256": self.sha, "state": self.state,
@@ -54,7 +58,7 @@ class Job:
 
 class Engine:
     def __init__(self, data_dir, tool, store, registry, journal, *, port_factory=None, leases=None, emit=None,
-                 post_check=postcheck.kiss_info, power_wait_s=120, restart_wait_s=600, baud="off", wire_time=None):
+                 post_check=postcheck.kiss_info, power_wait_s=120, restart_wait_s=600, off_wait_s=600, baud="off", wire_time=None):
         self.data_dir, self.tool, self.store, self.registry, self.journal = os.path.abspath(data_dir), tool, store, registry, journal
         self.port_factory = port_factory or tool.serial_port
         if leases is None:
@@ -62,6 +66,7 @@ class Engine:
             leases = LocalLease()
         self.leases, self.emit_cb, self.post_check = leases, emit, post_check
         self.power_wait_s, self.restart_wait_s, self.baud, self.wire_time = power_wait_s, restart_wait_s, baud, wire_time
+        self.off_wait_s = off_wait_s
         self.jobs = {}
 
     # ---- events ----------------------------------------------------------------------------------------
@@ -112,6 +117,28 @@ class Engine:
             if job.writing:
                 raise UpdateError("cancel_refused_writing", "the radio is being written or verified; wait for the result")
             job.cancel_flag.set()
+
+    def confirm_radio_off(self, job_id, off=True):
+        """The operator's answer to "is the radio off". Only while that is being asked."""
+        job = self.jobs.get(job_id)
+        if job is None or job.user_action != "radio_off":
+            raise UpdateError("bad_request", "no job is asking whether the radio is off")
+        job.off_answer = off is True
+        job.off_answered.set()
+
+    def _ask_off(self, job):
+        """Nothing is opened until a person says the radio is off."""
+        self._state(job, "WAIT_POWER", "confirm_off", user_action="radio_off")
+        end = time.monotonic() + self.off_wait_s
+        while not job.off_answered.wait(0.05):
+            if job.cancel_flag.is_set():
+                raise Cancelled()
+            if time.monotonic() > end:
+                raise UpdateError("not_confirmed_off", "nobody confirmed that the radio is off; the port was not opened")
+        if not job.off_answer or job.cancel_flag.is_set():
+            raise Cancelled()
+        job.user_action = None
+        job.lease.confirm()                 # the cable is still ours after the wait
 
     def confirm_restarted(self, job_id, restarted=True):
         job = self.jobs.get(job_id)
@@ -169,6 +196,7 @@ class Engine:
                 raise Cancelled()
             self._state(job, "LEASED")
             if job.kind != "check":
+                self._ask_off(job)
                 port = self.port_factory(job.lease.port)
                 try:
                     session = Session(self.tool, port, cancelled=job.cancel_flag.is_set, baud=self.baud, wire_time=self.wire_time)
@@ -188,7 +216,7 @@ class Engine:
             else:
                 end = "DONE"
         except Cancelled:
-            job.error = UpdateError("cancelled", "cancelled by the operator; the radio was not written").as_dict()
+            job.error = UpdateError("cancelled", "cancelled by the operator; this action wrote nothing").as_dict()
             end = "ABORTED"
         except UpdateError as e:
             end = self._classify(job, e)

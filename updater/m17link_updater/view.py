@@ -107,6 +107,7 @@ def job(summary, unresolved=None):
             "action": summary.get("user_action") if running else None,
             "action_he": he.ACTIONS.get(summary.get("user_action")) if running else None,
             "running": running, "can_cancel": running and not summary.get("touched"),
+            "waiting_off": running and summary.get("user_action") == "radio_off",
             "waiting_restart": state == "WAIT_RESTART",
             "error_code": err and err["code"], "error_he": err and he.error(err["code"]), "error_detail": err and err["detail"],
             "recovery": advice, "recovery_he": he.RECOVERY[advice],
