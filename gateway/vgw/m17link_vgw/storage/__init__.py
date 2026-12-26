@@ -19,7 +19,7 @@ import threading
 import time
 import uuid
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 7
 
 MIGRATIONS: dict[int, list[str]] = {
     1: [
@@ -170,10 +170,6 @@ MIGRATIONS: dict[int, list[str]] = {
         "ALTER TABLE positions ADD COLUMN rssi_basis TEXT",
         "ALTER TABLE rc23_reports ADD COLUMN local_rssi_basis TEXT",
         "ALTER TABLE rc23_reports ADD COLUMN local_rssi_at REAL",
-    ],
-    8: [
-        # whose consent a waiting Telegram entry needs, asked again when it is sent: "switch:STATION,..." (S8-21)
-        "ALTER TABLE tg_outbox ADD COLUMN about TEXT NOT NULL DEFAULT ''",
     ],
 }
 

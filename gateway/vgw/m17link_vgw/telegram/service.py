@@ -670,8 +670,9 @@ class TelegramService:
         b = body if kind != "text" or reply_to is None else json.dumps({"text": body, "reply_to": reply_to})
         self.db.insert("tg_outbox", {"id": oid, "chat_id": chat_id, "kind": kind if reply_to is None or kind != "text"
                                      else "reply", "body": b, "ref": ref, "state": QUEUED, "created_at": now,
-                                     "updated_at": now, "expires_at": now + (ttl_s or OUTBOX_TTL_S),
-                                     "about": ",".join(f"{k}:{s}" for k, s in about or ())})
+                                     "updated_at": now, "expires_at": now + (ttl_s or OUTBOX_TTL_S)})
+        if about:                  # in kv, not a column: no schema change, so an earlier gateway still opens this database
+            self.db.kv_set(f"tgabout:{oid}", [list(a) for a in about])
         self._wake.set()
         return oid
 
@@ -707,8 +708,7 @@ class TelegramService:
         return sent
 
     def _withdrawn(self, r: dict) -> bool:
-        for part in filter(None, r["about"].split(",")):
-            switch, _, sid = part.partition(":")
+        for switch, sid in self.db.kv_get(f"tgabout:{r['id']}") or ():
             if switch == "location":
                 if not self._shares_location(sid, r["chat_id"]):
                     return True

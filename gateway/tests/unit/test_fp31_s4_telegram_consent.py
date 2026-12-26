@@ -53,6 +53,16 @@ async def test_each_switch_stops_its_own(make_cfg):
     g.db.close()
 
 
+async def test_the_note_goes_with_its_entry(make_cfg):
+    g, api = await queued(make_cfg, "purge")
+    assert g.db.scalar("SELECT COUNT(*) FROM kv WHERE key LIKE 'tgabout:%'") >= 4
+    await flush_all(g)
+    g.db.execute("UPDATE tg_outbox SET updated_at=0")
+    g.retention()
+    assert g.db.scalar("SELECT COUNT(*) FROM kv WHERE key LIKE 'tgabout:%'") == 0
+    g.db.close()
+
+
 async def test_with_consent_it_all_goes(make_cfg):
     g, api = await queued(make_cfg, "kept")
     await flush_all(g)
