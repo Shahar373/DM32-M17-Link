@@ -46,6 +46,6 @@ def test_a_station_track_says_it_is_simulated_and_when_it_is_cut(monkeypatch):
     fake = type("Fake", (), {"track": lambda self, *a: [point] * 2})()
     monkeypatch.setattr(L, "EXPORT_LIMIT", 2, raising=False)
     gpx = cls.export(fake, "N0SYN-A", "gpx")[0]
-    assert "<name>[SIMULATION] N0SYN-A</name>" in gpx and "CUT" in gpx
+    assert "<name>N0SYN-A</name><desc>SIMULATION</desc>" in gpx and "CUT" in gpx
     assert '"truncated": true' in cls.export(fake, "N0SYN-A", "geojson")[0]
     assert cls.export(fake, "N0SYN-A", "csv")[0].startswith("# CUT")
