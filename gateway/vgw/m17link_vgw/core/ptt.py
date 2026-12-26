@@ -155,8 +155,11 @@ class PttService:
                     checked = now
                     d = gw.scheduler.check()
                     if not d.allowed:
-                        why = f"gate:{d.reason}"
-                        self.stats["gate_closed"] += 1
+                        said = gw.backend.live_status()
+                        # a call the radio has already ended keeps the radio's reason: the gate only closed after it
+                        if not said or said["state"] in ("asked", "accepted", "on_air"):
+                            why = f"gate:{d.reason}"
+                            self.stats["gate_closed"] += 1
                         break
                 unit = enc.encode(np.frombuffer(pcm, "<i2"))
                 await gw.backend.live_frame(unit)
