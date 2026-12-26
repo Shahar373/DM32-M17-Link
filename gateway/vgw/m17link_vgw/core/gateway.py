@@ -14,6 +14,8 @@ import asyncio
 import os
 import time
 
+from m17link.location_policy import LocationPolicy
+
 from .. import __version__
 from ..aio import stop_task
 from ..config import Config
@@ -63,6 +65,7 @@ class Gateway:
         os.makedirs(cfg.gateway.data_dir, mode=0o750, exist_ok=True)
         self.db = Database(os.path.join(cfg.gateway.data_dir, "gateway.sqlite3"))
         self.bus = EventBus()
+        self._load_location_switches()      # before anything that asks gw.location_policy
         self.backend = backend or make_backend(cfg)
         self.loop: asyncio.AbstractEventLoop | None = None
         self.sdr_released = False
@@ -405,6 +408,41 @@ class Gateway:
                     self.telegram.notify(f"הרדיו חזר להתחבר אחרי {mins:.0f} דקות")
                 self._radio_down_since = None
             self.messages.kick()
+
+    # ---- the four location switches (contract C13, docs/fp31/LOCATION_POLICY.md) ---------------------------------
+    LOCATION_KV, LOCATION_SINCE_KV = "location.switches", "location.policy_since"
+    _KEPT = ("local_display", "store_history", "export_coordinates")      # sharing returns to the file's value
+
+    @property
+    def location_policy(self) -> LocationPolicy:
+        loc = self.cfg.location
+        return LocationPolicy(loc.local_display is True, loc.store_history is True, loc.sharing_enabled is True,
+                              loc.export_coordinates is True)
+
+    def _load_location_switches(self) -> None:
+        try:
+            kept = self.db.kv_get(self.LOCATION_KV)
+        except ValueError:                       # not readable: damaged, so nothing that needs a person's word is on
+            kept = {k: False for k in self._KEPT}
+        if kept is not None:
+            p = LocationPolicy.read(kept) if isinstance(kept, dict) else LocationPolicy(local_display=False)
+            for k in self._KEPT:
+                setattr(self.cfg.location, k, getattr(p, k))
+        if self.db.kv_get(self.LOCATION_SINCE_KV) is None:
+            self.db.kv_set(self.LOCATION_SINCE_KV, time.time())
+
+    def set_location_switch(self, name: str, value: bool, by: str) -> LocationPolicy:
+        """One switch, set by a person. The other three stay as they are."""
+        self.location_policy.change(**{name: value})          # refuses anything but a switch and true or false
+        if name == "external_sharing":
+            if self.live:
+                self.live.set_enabled(value)
+            self.cfg.location.sharing_enabled = value
+        else:
+            setattr(self.cfg.location, name, value)
+            self.db.kv_set_durable(self.LOCATION_KV, {k: getattr(self.cfg.location, k) for k in self._KEPT})
+        self.log("warning", "settings", f"location switch {name} {'ON' if value else 'off'} by {by}")
+        return self.location_policy
 
     def arm_tx(self, by: str):
         d = self.gate.arm(by)
