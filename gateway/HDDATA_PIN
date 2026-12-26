@@ -1,5 +1,5 @@
 # The shared HD DATA library (hddata/m17link_hd) as this gateway was tested with it. It is taken unchanged from its owner's branch;
 # tests/unit/test_hddata_pin.py checks the content, and that this copy is the one that is imported.
-branch  integration/field-preview-3.1
-commit  82dd582b
-sha256  5bef4b5adaedab5e88efdd5f73f7c4d659caea17f886e4852fd75240f1831100
+branch  validation/fp31-location-joint
+commit  9071a4be
+sha256  234cd6ef6f1906f363727223e884a477c79b6f83397dcd75a9e19d8c1a8486fe

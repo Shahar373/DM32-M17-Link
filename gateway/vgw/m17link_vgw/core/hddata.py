@@ -256,7 +256,11 @@ class HdDataService:
         """Storing off (C13): the HD DATA store writes no position either; what it received stays in memory."""
         store = getattr(self.session, "store", None)
         if self.gw is not None and store is not None:
-            store.keep_positions = self.gw.may_store_position
+            from m17link import bearer
+
+            def keep(src: int | None = None) -> bool:        # the sender's address for a received position, none for a sent one
+                return self.gw.may_store_position(None if src is None else bearer.decode_callsign(src).upper())
+            store.keep_positions = keep
 
     def _limit_store(self) -> None:
         """Past ``max_store_mb`` nothing more is taken: the other station is told so. Nothing is deleted here."""
