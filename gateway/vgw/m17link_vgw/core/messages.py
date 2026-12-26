@@ -286,8 +286,8 @@ class MessageService:
         for fn in self.inbound_hooks:
             try:
                 fn(m)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
         self._answer(f, duplicate=False)
         return m
 
@@ -628,8 +628,8 @@ class MessageService:
             for fn in self.outcome_hooks:
                 try:
                     fn(full)
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as e:  # noqa: BLE001 - never breaks reception; only the type is logged
+                    self.bus.publish("log", {"level": "error", "kind": "forwarding", "message": type(e).__name__})
 
     def _log(self, mid: str, state: str, detail: str) -> None:
         self.db.insert("message_log", {"message_id": mid, "at": _now(), "state": state, "detail": detail[:300]})

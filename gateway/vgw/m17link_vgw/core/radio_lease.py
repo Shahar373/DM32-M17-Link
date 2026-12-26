@@ -344,6 +344,7 @@ class RadioLease:
         """Bring the state up to date with the lock."""
         if self.state not in (RELEASED, HELD, RETURNED, EXPIRED) or not self.info.get("key"):
             return
+        self._follow_the_port()
         was, h = self.state, self._holder()
         if h:
             self.state, self.info["held_by"] = HELD, h
@@ -354,6 +355,22 @@ class RadioLease:
         if self.state != was:
             self._persist()
             self._publish()
+
+    def _follow_the_port(self) -> None:
+        """The configured name can lead to another device after a replug; a holder locks what it leads to now (S8-36).
+        Followed only when that is certain: the port is there and nobody holds the old lock or the new one."""
+        port = self.info.get("port")
+        if self.state not in (RELEASED, RETURNED, EXPIRED) or not port or not os.path.exists(port):
+            return
+        key, old = key_for(port), self.info["key"]
+        if key == old or self._holder() or any(holder(lock_path(d, key)) for d in self._dirs()):
+            return
+        self.info.update(key=key, stamp=None, resume_if_unclaimed=False)
+        self.state = RETURNED               # what happened under the new number is not known: nothing resumes by itself
+        self.info["stamp"] = self._stamp()
+        self._persist()
+        self._publish()
+        self.gw.log("warning", "lease", f"the cable is {key} now, it was {old}: the lease follows it")
 
     async def _watch(self) -> None:
         while True:
@@ -376,7 +393,7 @@ class RadioLease:
 
     def _persist(self) -> None:
         if not self.gw.db.closed:
-            self.gw.db.kv_set(KV, {"state": self.state, "generation": self.generation, **self.info})
+            self.gw.db.kv_set_durable(KV, {"state": self.state, "generation": self.generation, **self.info})
 
     def _describe_gateway(self) -> None:
         if self.applicable()[0]:

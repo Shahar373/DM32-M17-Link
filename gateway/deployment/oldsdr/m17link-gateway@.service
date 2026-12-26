@@ -10,6 +10,9 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Service]
+# Device locks: /run/m17link is used when this user may write it, else a folder under /tmp. The firmware updater's
+# service has a /tmp of its own and can only see /run/m17link: for a managed update this user must be in the group
+# that owns it (S8-37).
 Type=notify
 NotifyAccess=all
 WorkingDirectory=%h/m17link/gateway-current

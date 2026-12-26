@@ -49,6 +49,8 @@ class ExclusiveSerialTransport(SerialTransport):
         self._devlock = None
 
     def open(self) -> None:
+        if self._s is not None:
+            raise TransportError(f"{self.port} did not close before; it is not opened again")
         self._take_lock()
         try:
             import serial
@@ -57,20 +59,23 @@ class ExclusiveSerialTransport(SerialTransport):
             raise TransportError("pyserial is not installed (pip install pyserial)") from e
         try:
             kw = {"exclusive": True} if os.name == "posix" else {}
-            self._s = serial.Serial(self.port, self.baudrate, timeout=0, write_timeout=self.write_timeout,
-                                    rtscts=False, dsrdtr=False, **kw)
-            self._s.dtr = False
-            self._s.rts = False
+            # DTR and RTS are inactive before the port opens, not a moment after: on the DM32's cable they are next to
+            # the PTT line (as SerialTransport does; S8-33)
+            s = serial.Serial(None, self.baudrate, timeout=0, write_timeout=self.write_timeout,
+                              rtscts=False, dsrdtr=False, **kw)
+            s.dtr = False
+            s.rts = False
+            s.port = self.port
+            s.open()
+            self._s = s
         except Exception as e:  # noqa: BLE001
             self._drop_lock()
             raise TransportError(f"cannot open {self.port}: {e}") from e
         self.is_open = True
 
     def close(self) -> None:
-        try:
-            super().close()
-        finally:
-            self._drop_lock()
+        super().close()             # raises when the port did not close: the lock is kept then (S8-35)
+        self._drop_lock()
 
     def _lock_path(self) -> str:
         from m17link.devlock import key_for, lock_path
@@ -86,6 +91,8 @@ class ExclusiveSerialTransport(SerialTransport):
             self._devlock = DeviceLock(self.lock_dir, key_for(self.port), self.owner).acquire()
         except DeviceBusy as e:
             raise TransportError(f"{self.port} is in use by another program: {e}") from None
+        except OSError as e:                     # the lock cannot be had: the port is not opened, and it is tried again
+            raise TransportError(f"{self.port} was not opened, its lock cannot be taken: {e}") from None
 
     def _drop_lock(self) -> None:
         lk, self._devlock = self._devlock, None

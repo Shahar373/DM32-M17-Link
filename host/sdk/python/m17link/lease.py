@@ -71,6 +71,9 @@ def hold_port(port: str, owner: str, purpose: str, *, run_dir: str | None = None
     ``run_dir`` the port is locked in every known directory (m17link.portlock). All locks or none: a required directory
     that is missing, closed to us or held is an error, never skipped.
 
+    Yields the first lock; its ``fds`` are the descriptors of all of them, for ``subprocess``'s ``pass_fds``: should
+    this process be killed, the locks stay as long as such a client lives. Leaving the block releases them for it too.
+
     Raises :class:`m17link.devlock.DeviceBusy`, naming the holder, when another program has it. ``wait_s`` covers the
     moment in which a gateway looks at the lock. The kernel releases the lock if the process dies."""
     if owner not in OWNERS:
@@ -95,6 +98,8 @@ def hold_port(port: str, owner: str, purpose: str, *, run_dir: str | None = None
                 seen.add(os.path.realpath(d))
                 held.append(lock(d, key, name, wait_s))
         write_sidecar(directory, key, owner, purpose, yieldable=yieldable, generation=generation)
+        # every lock's descriptor: a client process started with pass_fds=lock.fds keeps them all while it lives
+        held[0].fds = tuple(x.fd for x in held)
         yield held[0]
     finally:
         remove_sidecar(directory, key)
