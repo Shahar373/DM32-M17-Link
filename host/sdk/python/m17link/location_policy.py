@@ -90,8 +90,10 @@ def withhold(obj):
     """A copy of ``obj`` whose coordinates are ``None``. An object that lost one says ``position_withheld``, so that nobody
     takes it for "no position". Texts are not searched (the gateway's ``redact_location`` does that)."""
     if isinstance(obj, dict):
-        out = {k: None if _COORDINATE.match(str(k)) else withhold(v) for k, v in obj.items()}
-        if any(v is not None and _COORDINATE.match(str(k)) for k, v in obj.items()):
+        # a yes or no is never a coordinate: the switch "export_coordinates" itself, "contains_coordinates"
+        gone = {k for k, v in obj.items() if v is not None and not isinstance(v, bool) and _COORDINATE.match(str(k))}
+        out = {k: None if k in gone else withhold(v) for k, v in obj.items()}
+        if gone:
             out["position_withheld"] = True
         return out
     if isinstance(obj, (list, tuple)):
