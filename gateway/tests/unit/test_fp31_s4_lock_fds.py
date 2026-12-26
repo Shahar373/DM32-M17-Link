@@ -20,7 +20,7 @@ SDK = str(Path(__file__).parents[3] / "host" / "sdk" / "python")
 TOOL = textwrap.dedent("""
     import subprocess, sys, time
     from m17link import lease
-    with lease.hold_port("/dev/ttyS8X55", "diagnostic", "t", run_dir=sys.argv[1], extra_lock_dirs=(sys.argv[2],)) as lock:
+    with lease.hold_port("/dev/ttyS8X55", "updater", "t", run_dir=sys.argv[1], extra_lock_dirs=(sys.argv[2],)) as lock:
         client = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], pass_fds=lock.fds)
         print(client.pid, len(lock.fds), flush=True)
         time.sleep(60)
