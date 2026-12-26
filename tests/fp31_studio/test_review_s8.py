@@ -217,3 +217,16 @@ def test_a_boolean_is_neither_a_dmr_target_nor_a_station_id(value):
                       contacts=[{"name": "Friend", "kind": "DMR", "address": value}])
     codes = {i.code for i in cps.validate(cp) if i.level == "error"}
     assert {"dmr_id_range", "talkgroup_id", "contact_dmr_address"} <= codes
+
+
+# ---- S8-16: a damaged M17 tag (rule from S3: RadioFoundry codeplug_tag.c parse()) ------------------------------------
+@pytest.mark.parametrize("length, counts", [(5, False), (8, False), (9, True)])
+def test_a_tag_cut_inside_its_announced_fallback_is_no_tag(length, counts):
+    m = S.Memory()
+    m.channel(1, "Tagged", 433_500_000)                                  # FM that may transmit
+    m.tag(1, "Tagged")
+    key, value = m.keys.pop()
+    value = value[:4] + bytes([value[4] | 4]) + bytes(8)                 # flag 4: a fallback channel is announced
+    m.keys.append((key, value[:length]))
+    c = _read(m.bytes()).config["channels"][0]
+    assert (c["mode"], c["rx_only"], c.get("stale_tag", False)) == (("m17", False, False) if counts else ("fm", False, True))
