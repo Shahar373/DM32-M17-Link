@@ -18,5 +18,5 @@ SIMULATION: pseudo-terminals, real processes and locks, a simulated Telegram. Se
 
 For `test_s8_renumber` the helper `pty_lines` was changed in both checkouts to know a pseudo-terminal also by a link's name; the product was not changed.
 
-**Found while reading the correction of S8-35** (S7, P3, with S4): a second `close()` after an error can close another file of the program, because Linux gives the number back also when it reports an error ([script](s7_second_close.py.txt), an injected error; no driver is known to do this).
-**S8-53 is not closed by `e194d236`:** Session 8's two cases [pass](new/tg_queue_e194d236.txt), but 20 or more messages waiting in the slowed chat still held all others. S4 has it.
+**Found while reading the correction of S8-35** (S7, P3, with S4): a second `close()` after an error can close another file of the program, because Linux gives the number back also when it reports an error ([script](s7_second_close.py.txt), an injected error; no driver is known to do this). Corrected in S4 `592d7991`; with it the script leaves the other file open and the port opens again.
+**S8-53** needed two steps: after `e194d236` Session 8's two cases [pass](new/tg_queue_e194d236.txt), but 20 or more messages waiting in the slowed chat still held all others (S7). `260c4eee` corrects that and has it as a test.
