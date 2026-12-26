@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1 shared interface contracts
 
-**Revision `fp31-contracts 5`**, 2026-12-25. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
+**Revision `fp31-contracts 6`**, 2026-12-26. Owner: the integration session (S7). Examples: [examples/](examples/), checked by
 [`tests/fp31`](../../tests/fp31/test_contracts.py).
 
 Implemented so far: C3 on the gateway side. Each contract says what **exists** (with its path) and what FP3.1 **adds**.
@@ -319,8 +319,9 @@ valid permission to transmit. It waits for Session 8 and will be a revision of i
 parity test `tests/integration/test_location_parity.py`), `vgw/location` (valid / stale / lost / missing, future times refused),
 per-station `allow_location`, `[location] sharing_enabled` off by default.
 
-**Adds:** nothing new on the wire. Every view shows age; `stale` is never drawn as current; export and Telegram follow the same
-privacy switches as the live view; a track export says what it contains before writing it.
+**Adds:** `fp31.location-policy` 1, four independent switches: local display (on), stored history, external sharing, coordinates in
+files (all three off until a person switches them on). Rules, owners and acceptance: [LOCATION_POLICY](LOCATION_POLICY.md). Every view
+shows age; `stale` is never drawn as current; a coordinate that is withheld says so and is never shown as "no position".
 
 ## C14. Store & Forward, expiry and deduplication
 
@@ -364,3 +365,4 @@ A new TOML section is refused by older programs: state it in the upgrade notes.
 | 3 | 2026-12-24 | C7: `firmware_installed` and `gateway_next`, five status lines. Additions; the managed minimum stays `contracts.fp31 >= 2` |
 | 4 | 2026-12-25 | C8, C9: reservations for the CPS and the round-trip rule for equal names. Nothing on the wire is in use; no program has to report 4 |
 | 5 | 2026-12-25 | C5: Standalone is temporary (S3-6). C12: one owner of the receipts after the operator's PTT (S3-3). C6: the time until a call ends, corrected. No field, code or value changes; no program has to report 5 |
+| 6 | 2026-12-26 | C13: four location switches (S8-22, the coordinator's decision). Storing history needs an opt-in now: a change of behaviour. No schema change; no program has to report 6 |
