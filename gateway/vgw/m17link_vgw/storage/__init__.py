@@ -319,6 +319,15 @@ class Database:
     def kv_set(self, key: str, value) -> None:
         self.execute("INSERT OR REPLACE INTO kv(key,value) VALUES(?,?)", (key, json.dumps(value)))
 
+    def kv_set_durable(self, key: str, value) -> None:
+        """For what must survive a power cut right after: written through, not only to the log."""
+        with self.lock:
+            self.conn.execute("PRAGMA synchronous=FULL")
+            try:
+                self.kv_set(key, value)
+            finally:
+                self.conn.execute("PRAGMA synchronous=NORMAL")
+
     # ---- maintenance ----------------------------------------------------------------------------------------
     def size_mb(self) -> float:
         tot = 0

@@ -27,6 +27,7 @@ DM32_DIRECT_VOICE.md.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import threading
 import time
@@ -146,7 +147,8 @@ class Dm32SerialBackend(RadioBackend):
         if factory is None:
             from ..devlocks import shared_dir
             lock_dir = d.lock_dir or shared_dir(self.cfg)      # the directory every M17Link program locks in
-            os.makedirs(lock_dir, exist_ok=True)
+            with contextlib.suppress(OSError):    # not now: taking the lock makes it again at each attempt (S8-38)
+                os.makedirs(lock_dir, exist_ok=True)
             factory = lambda: ExclusiveSerialTransport(d.port, d.baudrate, lock_dir=lock_dir,  # noqa: E731
                                                        owner="m17link-vgw")
         inner = factory

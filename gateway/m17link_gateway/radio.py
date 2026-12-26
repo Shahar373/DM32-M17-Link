@@ -91,6 +91,8 @@ class ExclusiveSerialTransport(SerialTransport):
             self._devlock = DeviceLock(self.lock_dir, key_for(self.port), self.owner).acquire()
         except DeviceBusy as e:
             raise TransportError(f"{self.port} is in use by another program: {e}") from None
+        except OSError as e:                     # the lock cannot be had: the port is not opened, and it is tried again
+            raise TransportError(f"{self.port} was not opened, its lock cannot be taken: {e}") from None
 
     def _drop_lock(self) -> None:
         lk, self._devlock = self._devlock, None

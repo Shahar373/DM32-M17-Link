@@ -393,7 +393,7 @@ class RadioLease:
 
     def _persist(self) -> None:
         if not self.gw.db.closed:
-            self.gw.db.kv_set(KV, {"state": self.state, "generation": self.generation, **self.info})
+            self.gw.db.kv_set_durable(KV, {"state": self.state, "generation": self.generation, **self.info})
 
     def _describe_gateway(self) -> None:
         if self.applicable()[0]:
