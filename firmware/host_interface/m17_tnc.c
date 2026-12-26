@@ -649,6 +649,9 @@ void m17_tnc_poll(m17_tnc_t *t)
         if ((uint32_t)(now - t->last_frame_ms) > M17_TNC_UNDERRUN_MS) {
             t->c.underruns++;
             stream_stop_as(t, true, true, M17_TNC_RESULT_UNDERRUN, M17_TNC_REFUSE_NONE);
+#if M17L_ROLE_AUTO
+            if (t->hal.role_hold) m17_tnc_disarm(t);     /* a held PTT grounds the wire the frames come on: see m17l_ar_env_t.starved */
+#endif
         } else if ((uint32_t)(now - t->stream_start_ms) > (uint32_t)t->cfg.max_tx_seconds * 1000u + 200u) {
             t->c.max_duration_stops++;
             stream_stop_as(t, true, true, M17_TNC_RESULT_MAX_TIME, M17_TNC_REFUSE_MAX_TIME);

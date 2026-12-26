@@ -16,7 +16,8 @@ if not hasattr(ctypes.CDLL(str(two.LIB)), "m17l_ar_op"):
     pytest.skip("this radio has no automatic role: build it with RADIO_PROFILE=m17link-dedicated", allow_module_level=True)
 
 from m17link import gwsession, kiss  # noqa: E402
-from test_two_radios import DATA, ID, PACKET, A, B, Port, apl_text, host, m17_packet, pair, pcm  # noqa: E402, F401
+from test_two_radios import (DATA, ID, IMBE, LIVE, PACKET, A, B, LivePort, Port, apl_text, bearer, host, m17_packet, pacing,  # noqa: E402, F401
+                             pair, pcm, units)
 
 HANDHELD, GATEWAY = 0, 1
 AUTO, ALONE, BY_HAND = 0, 1, 2
@@ -529,3 +530,127 @@ def test_the_ptt_takes_back_a_waiting_packet_of_a_program_that_never_attached(pa
     z.ptt(0)
     a.run(12)
     assert x.get("tx_calls") == n
+
+
+# --- the operator breaks into a computer's transmission (S8-01) ------------------------------------------------------------------------------------
+# The key grounds the wire that carries the computer's data, and the radio accepts no press while it transmits: all it sees is that the data stops.
+# tests/fp31_timing has how long that takes.
+
+def talking(pair, units, how, attached, until=1.8):
+    """x's computer is allowed to send and is in the middle of a call. Returns what stops its bytes and what lets them through again."""
+    a, x, y = pair(LIVE, IMBE) if how == "HD LIVE" else pair()
+    p = LivePort(a, x) if how == "HD LIVE" else Port(a, x)
+    if attached:
+        assert attach(p, 1)[0] == "ok"
+    else:
+        p.ask(kiss.OP_GET_INFO, bytes([kiss.ROLE_GATEWAY]))
+    p.arm()
+    p.ask(kiss.OP_GET_STATUS)
+    t, n = a.t, 0
+    if how == "HD LIVE":
+        p.h.begin(b"\xff" * 6)
+        while a.t - t < until:
+            while p.h.sending and len(p.h.units) < 3 + (a.t - t) / .04:
+                p.h.unit(units[len(p.h.units) % len(units)])
+            a.run(two.STEP)
+    else:
+        lsf = bearer.make_lsf(B, A, stream=True, data_type=1, can=0)
+        out = [lsf, *kiss.stream_frames(lsf, bearer.stream_frame_payloads(bytes(1600)))]
+        while a.t - t < until:
+            while n < 1 + pacing.DEFAULT_LEAD + (a.t - t) / .04:
+                p.write(kiss.encode(kiss.PORT_STREAM, kiss.CMD_DATA, out[n]))
+                n += 1
+            a.run(two.STEP)
+    assert x.on == 3
+    write = p.write
+
+    def ground():
+        p.write = lambda b: None
+
+    def release():
+        p.write = write
+    return a, x, y, p, ground, release
+
+
+@pytest.mark.parametrize("attached", [True, False])
+@pytest.mark.parametrize("how", ["HD LIVE", "M17 stream"])
+def test_a_break_in_that_the_radio_did_not_see_ends_the_attach_and_the_permission(pair, units, how, attached):
+    a, x, y, p, ground, release = talking(pair, units, how, attached)
+    presses = kiss.RoleRecord.unpack(p.ask(kiss.OP_ROLE_GET)[-1].args).ptt_events
+    n = x.get("tx_calls")
+    ground()
+    a.run(2.5)
+    assert not x.on
+    release()                                                              # and no new press
+    a.run(.3)
+    rec, st = kiss.RoleRecord.unpack(p.ask(kiss.OP_ROLE_GET)[-1].args), p.status()
+    assert now(x)[0] == HANDHELD and not st["armed"] and rec.ptt_hold == attached and rec.ptt_events == presses
+    owner = gwsession.parse_record(p.ask(kiss.OP_GET_DEVICE)[-1].args).ack_owner
+    assert owner == (not attached)                                         # as after a press; one that never attached withdraws its role itself
+    if how == "HD LIVE":
+        assert p.states[-1] == ("aborted", "audio_too_late")
+        p.h.begin(b"\xff" * 6)
+        for u in units[:8]:
+            p.h.unit(u)
+        a.run(2)
+        assert p.states[-1][0] == "refused" and p.states[-1][1] == "not_armed"
+    send(a, p, b"the computer again")
+    assert x.get("tx_calls") == n and p.status()["last_refusal_code"] == (13 if attached else 1)
+    a.run(20)
+    assert x.get("tx_calls") == n                                          # nor later
+    if attached:
+        assert attach(p, 1)[0] != "ok" and attach(p, 2)[0] == "ok"
+    p.arm()                                                                # the operator is asked again
+    send(a, p, b"allowed")
+    assert x.get("tx_calls") == n + 1
+
+
+def test_what_the_computer_writes_in_the_moment_its_call_dies_is_not_sent(pair, units):
+    """The first bytes after the release: another call and a packet, before anything else of the radio's own can run."""
+    a, x, y, p, ground, release = talking(pair, units, "HD LIVE", True)
+    ground()
+    t = a.t
+    while x.on and a.t - t < 3:
+        a.run(two.STEP)
+        release()
+        p.ask_status()
+        m17_packet(p, b"at once")
+        ground()
+    a.run(8)
+    assert x.get("tx_calls") == 1
+
+
+def test_a_call_starved_at_its_time_limit_counts_too(pair, units):
+    """The key goes down in the last moment before the 30 s: the radio ends the call for its length, not for the missing audio."""
+    a, x, y, p, ground, release = talking(pair, units, "HD LIVE", True, until=29.9)
+    ground()
+    assert a.run(3, until=lambda: not x.on)
+    release()
+    a.run(.5)
+    assert p.states[-1] == ("aborted", "time_out") and not p.status()["armed"] and now(x)[0] == HANDHELD
+
+
+@pytest.mark.parametrize("how", ["end", "abort", "short gap", "time limit"])
+def test_a_call_that_did_not_starve_keeps_them(pair, units, how):
+    a, x, y, p, ground, release = talking(pair, units, "HD LIVE", True, until=29 if how == "time limit" else 1.8)
+    if how == "short gap":                                                 # less than the 400 ms that end a call: it goes on
+        ground()
+        a.run(.3)
+        release()
+        for u in units[:20]:
+            p.h.unit(u)
+        a.run(.6)
+        assert x.on
+    if how in ("end", "short gap"):
+        p.h.end()
+    elif how == "abort":
+        p.h.abort()
+    while how == "time limit" and p.h.sending:                             # the program goes on until the radio ends it
+        p.h.unit(units[0])
+        a.run(.04)
+    assert a.run(6, until=lambda: not x.on)
+    a.run(.5)
+    assert p.status()["armed"] and now(x)[0] == GATEWAY
+    n = x.get("tx_calls")
+    send(a, p, b"next")
+    assert x.get("tx_calls") == n + 1

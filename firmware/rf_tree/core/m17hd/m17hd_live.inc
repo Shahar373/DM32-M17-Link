@@ -86,7 +86,16 @@ static void live_step(uint32_t now)
 			v.tell_air = true;
 		}
 		if (ours) {
+#if CONFIG_M17LINK_ROLE_AUTO
+			// Not ended by the computer or by us, no V_END, and nothing heard from it: PTT grounds that wire
+			bool starved = v.phase == V_RUNNING && v.end_state == 0 &&
+				       (m17hd_live.why == M17HD_LIVE_LATE || (m17hd_live.total == 0xFFFFu && now - v.heard >= V_TURN_MS));
+#endif
 			outcome(r.reason, v.end_state, v.end_why, live_end);
+#if CONFIG_M17LINK_ROLE_AUTO
+			if (starved)
+				m17hd_raw_starved();
+#endif
 			return;
 		}
 	}

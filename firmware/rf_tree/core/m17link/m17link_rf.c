@@ -79,6 +79,7 @@ static volatile bool ptt_down;		// the radio's own PTT key as the input task has
 static volatile uint16_t ptt_events;
 static volatile uint32_t arm_ask_ms;	// when the computer's request to transmit was last put to the operator
 static bool arm_ask;
+static uint16_t live_starved;
 static bool cached_call;		// the radio core is in a call of its own, either way
 static uint8_t ident[M17L_IDENT_LEN];
 #endif
@@ -463,7 +464,15 @@ void m17link_tap_end(void)
 #if CONFIG_M17LINK_ROLE_AUTO
 static m17l_ar_env_t role_env(void)
 {
-	return (m17l_ar_env_t){ .ptt = ptt_down, .ptt_events = ptt_events, .busy = cached_busy || cached_call };
+	return (m17l_ar_env_t){ .ptt = ptt_down, .ptt_events = ptt_events, .busy = cached_busy || cached_call,
+				.starved = (uint16_t)(live_starved + port.tnc.c.underruns) };
+}
+
+// Host link task: a computer's HD LIVE call was cut off from its data (m17hd_live.inc). At once, before what else it wrote is read
+void m17hd_raw_starved(void)
+{
+	live_starved++;
+	m17l_port_disarm(&port);
 }
 
 // Input task: the radio's own PTT key, not one injected over the link. On the DM-32 the key shares its line with the cable's data: a
