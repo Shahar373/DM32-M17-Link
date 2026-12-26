@@ -44,6 +44,16 @@ def installed_dirs():
     return [PHASE10_LOCK_DIR] if os.name == "posix" else []
 
 
+try:
+    from m17link.portlock import known_dirs as direct_dirs  # the shared list, where the SDK has it (S4)
+except ImportError:
+    GATEWAY_LOCK_DIRS = ("/run/m17link", PHASE10_LOCK_DIR)
+
+    def direct_dirs():
+        """With no gateway managing the cable: every directory a program on this computer may lock in."""
+        return list(GATEWAY_LOCK_DIRS) if os.name == "posix" else []
+
+
 def _present(directory):
     """False only when the directory certainly does not exist: a broken link on the way to it is not "not there"."""
     try:
@@ -132,11 +142,12 @@ class LocalLease:
 
     def __init__(self, run_dir=None, extra_dirs=None):
         self.run_dir = run_dir or devlock.default_run_dir()
-        self.extra = installed_dirs() if extra_dirs is None else list(extra_dirs)
+        self.extra = None if extra_dirs is None else list(extra_dirs)
 
     def acquire(self, port, purpose):
         own = os.path.realpath(self.run_dir)                # its own directory, created when it is not there
-        held = _Held(port, purpose, [self.run_dir] + [d for d in _folders((), self.extra) if os.path.realpath(d) != own])
+        extra = direct_dirs() if self.extra is None else self.extra     # asked now: a gateway may have started since
+        held = _Held(port, purpose, [self.run_dir] + [d for d in _folders((), extra) if os.path.realpath(d) != own])
 
         def release(_resume):
             held.drop()

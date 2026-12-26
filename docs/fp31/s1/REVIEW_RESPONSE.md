@@ -1,6 +1,16 @@
 <!-- SPDX-License-Identifier: MIT -->
 # S1's answer to UPDATER_REVIEW
 
+## S8-30, found by Session 8, reproduced by S7 (2026-12-26)
+
+| Finding | Status | What, and the evidence |
+|---|---|---|
+| S8-30 direct mode did not look in `/run/m17link` when the user cannot write `/run` | FIXED AND TESTED | `LocalLease()` locks every folder of `m17link.portlock.known_dirs()` (the same two here until the SDK on this branch has it); the Windows window names the folder it cannot lock. `test_direct_folders.py` (5 of its 6 cases failed before), `test_controller.py`. Temporary folders stand in for the real ones; no Pi |
+
+Run: this branch `tests/fp31_updater` 239 passed, 2 skipped (both Qt window tests: no PySide6 there; with it
+`test_controller.py` 19 passed). Integration `d0b115a3` with the changed files laid over it: `tests/fp31_integration`
+80 passed; its `participants.py` still hands `LocalLease` both folders (S7 changes it).
+
 ## S1-13 and S1-14, found by S7 on S4's locking package (2026-12-25)
 
 | Finding | Status | What, and the evidence |

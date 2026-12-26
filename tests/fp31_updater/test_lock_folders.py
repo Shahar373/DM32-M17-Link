@@ -2,6 +2,7 @@
 """S1-11: every lock folder that must be locked is locked, or nothing is opened and nothing is written (C3 rule 3: a folder
 that cannot be locked counts as held). Real lock files, real processes, real file permissions; the gateway is the model of
 test_lease. SIMULATION."""
+import contextlib
 import json
 import os
 import shutil
@@ -72,6 +73,10 @@ def test_the_phase_10_folder_is_locked_without_being_named(tmp_path, monkeypatch
     phase10 = tmp_path / "phase10"
     phase10.mkdir()
     monkeypatch.setattr(lease, "PHASE10_LOCK_DIR", str(phase10))
+    monkeypatch.setattr(lease, "GATEWAY_LOCK_DIRS", (str(phase10),), raising=False)
+    with contextlib.suppress(ImportError):
+        from m17link import portlock
+        monkeypatch.setattr(portlock, "GATEWAY_LOCK_DIRS", (str(phase10),))
     for managed in (lease.LocalLease(str(tmp_path / "mine")), lease.GatewayLease(Model(tmp_path / "locks"), str(tmp_path / "data"))):
         held = managed.acquire(PORT, "x")
         assert owner(phase10) == ("m17link-updater" if os.name == "posix" else None)
