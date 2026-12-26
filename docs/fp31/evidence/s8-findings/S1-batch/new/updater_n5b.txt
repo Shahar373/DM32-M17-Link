@@ -1,0 +1,7 @@
+update: FAILED | warning: True | אין במחשב הזה גרסה שנראתה עובדת במכשיר. לשחזור בוחרים גרסה מאושרת מהרשימה.
+offered: last that worked None | before None | packages ['ee515e95'] new one is ee515e95
+the old program is on this computer's disk: True
+offered under its own name: True | המחשב הזה לא מכיר את התוכנה שהייתה במכשיר לפני העדכון. אם מחשב אחר נקטע באמצע עדכון, ייתכן שהיא חלקית והמכשיר לא יעלה איתה.
+said before the first update: זה העדכון הראשון של המכשיר מהמחשב הזה. לפני שמתחילים, הוסף ואשר את החבילה של הגרסה שרצה עכשיו במכשיר (במחשב: import-fp3), כדי שתהיה דרך חזרה.
+wrong digits: UpdateError confirmation_mismatch: type the last 8 digits of the SHA-256 that will be writte
+recover the saved one: DONE | radio holds the old program: True

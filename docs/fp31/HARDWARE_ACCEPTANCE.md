@@ -16,7 +16,7 @@
 - HW-G5, one more case: the operator holds PTT through a computer's call and releases **once**. With candidate 2 the computer may transmit again at once (S8-01); with S3 `02ffb1fe` its permission must be gone.
 - **Before the first update of a radio with the updater:** add the package of the program that runs in it **now** to the updating computer (`import-fp3` for the FP3 kit) and approve it, and see it in the list. Otherwise a new version that does
   not start leaves no way back on the screen, although the old program was saved (S8-60). If its package cannot be found, there is no first update.
-- First install: S8-40 to 43, 46, 48 and 50 are closed in software. Still no, until S8-60 is closed, HW-G2 is measured, ST-02 has passed and the way back was rehearsed.
+- First install: S8-40 to 43, 46, 48 and 50 are closed in software. Still no, until Session 8 has confirmed S8-60, HW-G2 is measured, ST-02 has passed and the way back was rehearsed.
 
 ## Stage 0: records (no radio)
 

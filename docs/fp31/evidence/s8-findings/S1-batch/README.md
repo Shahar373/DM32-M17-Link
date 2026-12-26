@@ -37,3 +37,9 @@ says that a version has to be chosen from the list. "The last version that worke
 **What this costs:** the first update of a radio by a computer that does not know its program has no way back to that program, also when it was a good one. The file is kept.
 
 S8-58, `updater_n2_lost_check`: [a good check ends the recovery state](new/updater_n2_lost_check.txt). S8-59: three tests in `tests/fp31_updater/test_way_back.py`.
+
+## S8-60
+
+S1 `9b044443`. Session 8's script [before](old/updater_n5.txt) and [after](new/updater_n5.txt) prints the same lines, because it asks only for the three older offers. S7 added questions to it, [`updater_n5b`](new/updater_n5b.txt): the program that
+was there is offered under its own name with the warning, wrong digits are refused, and its recovery ends DONE with the old program in the simulated radio. The step to add the running version first is said before the first update. `n1b`, `n1c`
+and every write point stay as they were. SIMULATION; the page was not opened in a browser.

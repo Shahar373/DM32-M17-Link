@@ -42,7 +42,7 @@ Storing was on without asking until now. After the upgrade it is off until someb
 |---|---|
 | Contract, module, vectors, Home Station, the desktop's HD DATA store (`hddata/`), joint test over all routes, endurance checks | S7 |
 | Gateway: configuration, keeping the switches, settings page and its texts, API, socket, Telegram, `rc23_reports`, HD DATA, retention, `backup`, scripts; the Phase 10 gateway (`telemetry` table, its export) | S4 |
-| Gateway: `location/`, `fieldtelemetry.py`, `lab/`, map and telemetry pages; Station Map; SDR receiver's `[location] jsonl` | S6 |
+| Gateway: `location/`, `fieldtelemetry.py`, `lab/`, map and telemetry pages; Station Map; SDR receiver's `[location] jsonl` **and its session log** (`runner.py` `_location` writes coordinates there without an opt-in: open; the Home Station reads that log, its live view must go on working) | S6 |
 
 The gateway keeps one object, `gw.location_policy`, with the current `LocationPolicy`; S4 makes it, S6 only asks it. Until it is there, S6 uses `getattr(gw, "location_policy", LocationPolicy())`.
 No database migration: `policy_since` goes into the existing `kv` table, the switches into their file, and schema 7 stays (a rollback to candidate 2 must open the database).

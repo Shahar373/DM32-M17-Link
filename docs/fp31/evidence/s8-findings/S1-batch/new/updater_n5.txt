@@ -1,0 +1,3 @@
+update: FAILED | warning: True | אין במחשב הזה גרסה שנראתה עובדת במכשיר. לשחזור בוחרים גרסה מאושרת מהרשימה.
+offered: last that worked None | before None | packages ['ee515e95'] new one is ee515e95
+the old program is on this computer's disk: True

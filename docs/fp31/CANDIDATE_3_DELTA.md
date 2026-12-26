@@ -87,7 +87,7 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-57](s8/CORRECTIONS_REVIEW.md#s8-57) | P3 | The page still shows "the radio was not written" in English | S1 | yes | **closed** by S7's run and by [Session 8](s8/CORRECTIONS_REVIEW_2.md): S1 `ee5a3a95`, [before/after](evidence/s8-findings/S1-batch/README.md) |
 | [S8-58](s8/CORRECTIONS_REVIEW_2.md#s8-58) | P3 | After a damaged journal file a good check does not end the recovery state | S1 | yes | **closed** by S7's run and by [Session 8](s8/CORRECTIONS_REVIEW_2.md#third-look-a520601b): S1 `03061077` |
 | [S8-59](s8/CORRECTIONS_REVIEW_2.md#s8-59) | P3 | Three of the corrections are not held by their tests | S1 | – | **closed** by [Session 8](s8/CORRECTIONS_REVIEW_2.md#third-look-a520601b): S1 `03061077` |
-| [S8-60](s8/CORRECTIONS_REVIEW_2.md#s8-60) | P2 | On the first update of a working radio no way back may be offered | S1, S7 | – | a consequence of S8-44's correction. Step written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md); the screen: S1 |
+| [S8-60](s8/CORRECTIONS_REVIEW_2.md#s8-60) | P2 | On the first update of a working radio no way back may be offered | S1, S7 | – | **closed** by S7's run: S1 `9b044443`, [before/after](evidence/s8-findings/S1-batch/README.md#s8-60). Session 8 has not looked yet; the page was not opened in a browser |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.

@@ -1,5 +1,5 @@
 PC: UNKNOWN
-Pi: DONE | התוכנה שהייתה במכשיר לא מוכרת למחשב הזה. אם מחשב אחר עדכן אותו, ייתכן שהיא חלקית, ולכן היא לא נקבעה כדרך חזרה. מעדכנים מכשיר ממחשב אחד בלבד.
+Pi: DONE | התוכנה שהייתה במכשיר לא מוכרת למחשב הזה. אם מחשב אחר עדכן אותו, ייתכן שהיא חלקית, ולכן היא לא נקבעה כדרך חזרה. היא נשמרה, ואפשר לשחזר אותה בשמה. מעדכנים מכשיר ממחשב אחד בלבד.
 way back is the half-written program: None
-offered: {'backup_he': 'גיבוי זיכרון הנתונים קיים מתאריך 26.12.2026 23:29. שום כלי לא יודע לכתוב אותו בחזרה למכשיר.', 'has_backup': True, 'recovery_confirm': '1fc83bd3'}
+offered: {'backup_he': 'גיבוי זיכרון הנתונים קיים מתאריך 26.12.2026 23:51. שום כלי לא יודע לכתוב אותו בחזרה למכשיר.', 'has_backup': True, 'recovery_confirm': '1fc83bd3'}
 recover 'before': ABORTED no_recovery_image | radio holds the half-written program again: False

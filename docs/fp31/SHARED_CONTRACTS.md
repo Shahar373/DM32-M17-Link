@@ -219,6 +219,8 @@ the job and of `update.gateway`. Both are additive: a reader without them behave
 - **Revision 6: the radio is confirmed off before the port is opened** (S8-41). `WAIT_POWER` has two questions, in this order: `user_action: "radio_off"`, answered with
   `POST …/update/jobs/{id}/radio-off {"ok": true}`, and then `"power_on"`, which needs no answer. Until `ok: true` no port is opened. `false`, cancel, a restart and 10 minutes without an answer end the job
   ABORTED with nothing opened or written. An answer to another job, or when nobody asked, is refused. `check` does not ask: it needs the radio on. A page that does not know the value can start a job, and it ends unanswered.
+- **The program that was there before, unknown to this computer** (S8-60, additive): `POST …/update/jobs` with kind `recover` takes `sha256: "saved"`, with the last 8 digits of that program (`saved_confirm`). The device view has `saved_confirm`,
+  `saved_warning_he` and `first_update_he`; each may be null. It is offered under its own name and with the warning only, never as the last version that worked.
 - A UI shows five lines, each with its own state: installation, read-back, start, identity, gateway.
 - **DONE never comes from a timeout.** `check` is a job that only reads (restart prompt, TX_DISARM, GET_INFO) and can settle an `unconfirmed` or `unknown`. Until
   then another update is refused; `recover` is allowed.
