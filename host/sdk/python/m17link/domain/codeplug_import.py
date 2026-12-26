@@ -75,12 +75,14 @@ def convert(snapshot: Snapshot) -> tuple[Document, list]:
         if key != c["name"]:
             note("name_renumbered", object="contact", number=c["index"], name=c["name"], shown=key)
         extra = {"slot": c["index"], **({"device_name": c["name"]} if key != c["name"] else {})}
+        slot = N.contact_timeslot(N.contact_record(snapshot.image, c["index"]))
         if kind == "group":
-            talkgroups.append({"name": key, "id": c["id"], "timeslot": None, **extra})
+            talkgroups.append({"name": key, "id": c["id"], "timeslot": slot, **extra})
         elif kind == "m17":
             contacts.append({"name": key, "kind": "M17", "address": "@ALL" if c["address"] == "ALL" else c["address"], **extra})
         else:
             contacts.append({"name": key, "kind": "DMR", "address": str(c["id"]), **extra,
+                             **({} if slot is None else {"timeslot": slot}),
                              **({"all_call": True} if kind == "all_call" else {})})
 
     channels, ext, channel_key, used = [], {}, {}, set()

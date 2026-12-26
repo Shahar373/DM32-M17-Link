@@ -2,7 +2,9 @@
 """DMR ID limits (S7's S2-18) on a codeplug written by the firmware's own code (S3's harness, simulated flash) and read
 by S2's reader. HOST: no port is opened and no radio is known. Skipped where no prepared firmware tree is here; the
 `firmware` job of fp31-s2-studio.yml has one and refuses a skip."""
+import ctypes
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,7 +15,7 @@ sys.modules[_spec.name] = s3
 _spec.loader.exec_module(s3)            # skips this module where there is no prepared firmware tree
 
 from m17link.cps import DMR_ALL_CALL, DMR_GROUP_MAX, DMR_ID_MAX  # noqa: E402
-from m17link.domain import codeplug_import, codeplug_snapshot  # noqa: E402
+from m17link.domain import codeplug_import, codeplug_native, codeplug_snapshot  # noqa: E402
 from m17link.domain.validate import errors, validate  # noqa: E402
 
 lib = s3.lib
@@ -41,3 +43,31 @@ def test_what_the_firmware_stores_is_judged_by_the_firmwares_limits(lib):
     bad = {(i.code, i.params.get("name", i.where)) for i in errors(validate(doc))
            if i.code in ("talkgroup_id", "contact_dmr_address", "dmr_id_range")}
     assert len(bad) == 1 and "Too high" in str(bad), bad
+
+
+def test_the_contact_timeslot_is_read_as_the_firmware_wrote_it(tmp_path):
+    """S8-10: the byte's meaning comes from the firmware's own setter, not from this reader."""
+    tree, h, c = s3.TREE, s3.TREE / "tests/host", s3.TREE / "core"
+    src = ["cps/cps_fast", "cps/cps_lz4", "cps/cps_openfw", "codeplug/codeplug", "codeplug/codeplug_kv",
+           "codeplug/codeplug_tag", "codeplug/codeplug_records", "settings/settings", "storage/storage",
+           "m17/m17_codeplug", "m17/m17_frame", "fec/conv", "fec/golay"]
+    out = tmp_path / "ts.so"
+    here = Path(__file__).resolve().parent
+    r = subprocess.run([s3.CC, "-shared", "-fPIC", "-std=gnu99", "-O1", "-U_FORTIFY_SOURCE", "-fgnu89-inline",
+                        "-D__attribute__(x)=", "-Wl,-z,defs", "-I", c, "-I", h, "-I", h / "out/gen", "-I", tree / "hal",
+                        "-I", tree / "drivers", "-I", here.parent / "fp31_firmware/native", "-DCONFIG_AIR=1",
+                        "-DCONFIG_M17=1", "-DCONFIG_TFTP=0", "-DCONFIG_TFTP_IDDB=0", "-o", out,
+                        here / "native/contact_ts.c", h / "sim/sim_flash.c", *(c / f"{s}.c" for s in src)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-3000:]
+    so = ctypes.CDLL(str(out))
+    so.c_flash.restype, so.c_units.restype = ctypes.c_void_p, ctypes.c_uint32
+    radio = s3.Radio(so)
+    assert radio.ch(1, "One")
+    for i, ts in ((1, 1), (2, 2)):
+        assert so.s2_set_contact_ts(i, b"TG%d" % i, GROUP, 700 + i, ts)
+    snap = codeplug_snapshot.read_snapshot(radio.exchange)[0]
+    doc, _ = codeplug_import.convert(snap)
+    at = codeplug_native.CONTACTS_AT
+    raw = [snap.image[at + 24 * i:at + 24 * i + 24].hex() for i in range(2)]
+    assert [t["timeslot"] for t in doc.codeplug.talkgroups] == [1, 2], raw

@@ -170,6 +170,16 @@ def redact_settings(sec: bytes) -> tuple[bytes, dict]:
     return bytes(out), {"secrets": len(secrets), "leftover": leftover, "dropped": False}
 
 
+def contact_record(img: bytes, index: int) -> bytes:
+    return img[CONTACTS_AT + 24 * (index - 1):CONTACTS_AT + 24 * index]
+
+
+def contact_timeslot(record: bytes) -> int | None:
+    """Byte 0x17 of a DMR contact (S8-10): 1 or 2; anything else is no timeslot. Kept outside `decode`, whose output
+    is Session 3's frozen `radio_config` 1."""
+    return record[0x17] if record[0x14] <= 2 and record[0x17] in (1, 2) else None
+
+
 def m17_address(v: int) -> str:
     if v == 0 or v >= 0xEE6B28000000:
         return "ALL"
