@@ -102,6 +102,16 @@ def lock_path(run_dir: str, key: str) -> str:
     return os.path.join(run_dir, f"m17link-{key}.lock")
 
 
+# the locks of this process, by lock file: what "ours already" is decided from. A file's record can be stale: a new
+# holder has the lock a moment before it has written its own (S8-34)
+_held: "dict[str, tuple[int, DeviceLock]]" = {}
+
+
+def held_here(path: str) -> bool:
+    pid, lock = _held.get(os.path.realpath(path), (0, None))
+    return lock is not None and pid == os.getpid() and lock.fd is not None
+
+
 class DeviceLock:
     def __init__(self, run_dir: str, key: str, owner: str):
         self.path = lock_path(run_dir, key)
@@ -135,10 +145,14 @@ class DeviceLock:
                     from None
         _write(fd, f"{os.getpid()} {self.owner}\n")
         self.fd = fd
+        _held[os.path.realpath(self.path)] = (os.getpid(), self)
         return self
 
     def release(self) -> None:
         if self.fd is not None:
+            key = os.path.realpath(self.path)
+            if _held.get(key, (0, None))[1] is self:
+                del _held[key]
             try:
                 _unlock(self.fd)
             finally:

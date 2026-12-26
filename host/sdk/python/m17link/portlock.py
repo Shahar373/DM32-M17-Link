@@ -11,7 +11,7 @@ import os
 import re
 import threading
 
-from .devlock import DeviceBusy, DeviceLock, default_run_dir, holder, key_for, lock_path
+from .devlock import DeviceBusy, DeviceLock, default_run_dir, held_here, key_for, lock_path
 
 GATEWAY_LOCK_DIRS = ("/run/m17link", "/var/lib/m17link-gateway/run")
 
@@ -92,7 +92,7 @@ def take_port(port: str, owner: str = "m17link-sdk") -> list[str]:
                     _mine[path] = [lock(d, key, owner), 1]
                     taken.append(path)
                 except LockUnavailable:
-                    if (holder(path) or {}).get("pid") != os.getpid():
+                    if not held_here(path):
                         raise
         except BaseException:
             _give(taken)
