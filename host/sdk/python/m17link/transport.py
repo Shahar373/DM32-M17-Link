@@ -7,6 +7,7 @@ TransportError so the client can reconnect.
 """
 from __future__ import annotations
 
+import os
 import socket
 import time
 
@@ -54,7 +55,10 @@ class SerialTransport(Transport):
         try:
             # the modem-control lines are inactive before the port opens, not a moment after: on the DM32's cable they are next to the PTT line.
             # (Linux itself may still raise them for an instant while it opens the port)
-            s = serial.Serial(None, self.baudrate, timeout=0, write_timeout=self.write_timeout, rtscts=False, dsrdtr=False)
+            # also exclusive at the device itself (POSIX; Windows always is): a lock file can be missed, where programs
+            # use other folders, or it was deleted (S8-32)
+            s = serial.Serial(None, self.baudrate, timeout=0, write_timeout=self.write_timeout, rtscts=False, dsrdtr=False,
+                              **({"exclusive": True} if os.name == "posix" else {}))
             s.dtr = False
             s.rts = False
             s.port = self.port

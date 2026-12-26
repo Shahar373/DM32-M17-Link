@@ -68,6 +68,17 @@ def _write(fd: int, text: str) -> None:
     os.write(fd, text.encode())
 
 
+def _is_at(fd: int, path: str) -> bool:
+    """Is the open file still the one at ``path``?"""
+    if os.name != "posix":      # Windows: an open file cannot be deleted
+        return True
+    try:
+        a, b = os.fstat(fd), os.stat(path)
+    except OSError:
+        return False
+    return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
+
+
 class DeviceBusy(RuntimeError):
     pass
 
@@ -80,7 +91,7 @@ def key_for(source: str, *, host: str = "", port: int = 0, args: str = "", seria
             k += f"-{serial or name}"
     elif source in ("soapy", "pluto"):
         k = f"soapy-{args or source}"
-    elif source.startswith("/dev/"):
+    elif source.startswith("/dev/") or (os.path.isabs(source) or os.sep in source) and os.path.exists(source):
         k = os.path.basename(os.path.realpath(source))
     else:
         k = source
@@ -106,6 +117,9 @@ class DeviceLock:
             fd = os.open(self.path, os.O_RDWR | os.O_CREAT | _BINARY, 0o640)
             try:
                 _lock(fd)
+                if not _is_at(fd, self.path):        # deleted or replaced since it was opened: a lock on nothing
+                    os.close(fd)
+                    continue
                 break
             except OSError:
                 holder = ""
