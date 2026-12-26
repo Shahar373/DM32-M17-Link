@@ -1,16 +1,21 @@
 # SPDX-License-Identifier: MIT
 """Regression tests for Session 8's CPS findings (docs/fp31/s8 on review/fp31-independent-s8). SYNTHETIC memory."""
+import csv
 import hashlib
+import io
 
 import pytest
 
+from m17link import cps
 from m17link.domain import codeplug_import as I
+from m17link.domain import csvio
 from m17link.domain import codeplug_native as N
 from m17link.domain import codeplug_sim as S
 from m17link.domain import codeplug_snapshot as P
 from m17link.domain.adapters import unwritable
 from m17link.domain.model import Document
 from m17link.domain.service import CpsService
+from m17link.domain.validate import validate
 
 
 def _read(memory):
@@ -162,3 +167,43 @@ def test_an_approval_expires_and_belongs_to_one_operator_and_one_content(tmp_pat
     p = s.write_preview("a", "op")
     _op(s, "add_channel", channel={**FM, "name": "Two"}, ext={"note": "added after the approval"})
     assert _send(s, p)["code"] == "approval_required"
+
+
+# ---- S8-16: small points ---------------------------------------------------------------------------------------------
+def _issues(**channel):
+    doc = Document.from_codeplug_dict({"schema": "m17link-cps", "version": 2, "channels": [{**FM, **channel}]})
+    return {(i.code, i.level) for i in validate(doc)}
+
+
+@pytest.mark.parametrize("tone,expected", [(29.9, "error"), (30.0, "warning"), (66.9, "warning"), (67.0, None),
+                                           (254.1, None), (300.0, "warning"), (300.1, "error")])
+def test_a_stored_ctcss_tone_is_not_refused_for_being_unusual(tone, expected):
+    got = [level for code, level in _issues(ctcss_tx=tone) if code.startswith("ctcss")]
+    assert got == ([expected] if expected else [])
+
+
+def test_the_length_of_an_alias_is_checked_by_the_service_too(tmp_path):
+    s = _service(tmp_path)
+    d = _op(s, "add_channel", channel=FM, ext={"alias": "א" * 40})
+    assert "alias_too_long" not in [i["code"] for i in d["issues"]]
+    d = _op(s, "add_channel", channel={**FM, "name": "Two"}, ext={"alias": "א" * 41})
+    assert "alias_too_long" in [i["code"] for i in d["issues"]]
+
+
+@pytest.mark.parametrize("text", ["=1+1", "+1", "-2", "@SUM(A1)", "\t=x", "'=kept"])
+def test_a_csv_cell_is_never_a_formula_and_comes_back_as_it_was(text):
+    doc = Document.from_codeplug_dict({"schema": "m17link-cps", "version": 2, "channels": [{**FM, "name": text}]})
+    doc.channel_ext[text] = {"note": text}
+    out = csvio.export_channels(doc)
+    cells = [c for row in csv.reader(io.StringIO(out.lstrip("\ufeff"))) for c in row]
+    assert not [c for c in cells if c[:1] in ("=", "+", "-", "@", "\t", "\r") and c != "@ALL"]
+    channels, ext, errors = csvio.parse_channels(out)
+    assert not errors and channels[0].name == text and ext[text]["note"] == text
+
+
+def test_contact_csv_is_safe_too_and_all_call_stays_readable():
+    cp = cps.Codeplug(contacts=[{"name": "=cmd", "kind": "M17", "address": "@ALL"}])
+    out = cp.list_to_csv("contacts")
+    assert "'=cmd" in out and ",@ALL" in out
+    back = cps.Codeplug()
+    assert back.list_from_csv("contacts", out) == [] and back.contacts == cp.contacts

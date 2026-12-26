@@ -19,7 +19,7 @@ def export_channels(doc: Document) -> str:
     w = csv.writer(out, lineterminator="\r\n")
     w.writerow(header + EXT_COLUMNS)
     for c, row in zip(doc.codeplug.channels, rows):
-        w.writerow(row + [doc.channel_ext.get(c.name, {}).get(k, "") for k in EXT_COLUMNS])
+        w.writerow(row + [cps.csv_safe(doc.channel_ext.get(c.name, {}).get(k, "")) for k in EXT_COLUMNS])
     return "\ufeff" + out.getvalue()
 
 
@@ -33,16 +33,17 @@ def parse_channels(text: str, notes: list | None = None) -> tuple[list[cps.Chann
             raise DocumentError("csv_header", "the file needs name and rx_hz columns")
         reader = csv.DictReader(io.StringIO(text))
         fields, rows = list(reader.fieldnames or []), list(reader)
-        taken, used, stored = {(r.get("name") or "").strip() for r in rows}, set(), {}
+        name_of = lambda r: cps.csv_text((r.get("name") or "").strip())  # noqa: E731
+        taken, used, stored = {name_of(r) for r in rows}, set(), {}
         for i, row in enumerate(rows, 1):
-            name = (row.get("name") or "").strip()
+            name = name_of(row)
             if name and name in used:
                 key = unique_name(name, i, used | taken)
-                row["name"], stored[key] = key, name
+                row["name"], stored[key] = cps.csv_safe(key), name
                 if notes is not None:
                     notes.append({"code": "name_renumbered", "params": {"object": "channel", "number": i,
                                                                         "name": name, "shown": key}})
-            used.add((row.get("name") or "").strip())
+            used.add(name_of(row))
         out = io.StringIO()
         w = csv.DictWriter(out, fields, extrasaction="ignore")
         w.writeheader()
@@ -51,8 +52,8 @@ def parse_channels(text: str, notes: list | None = None) -> tuple[list[cps.Chann
         errs = scratch.channels_from_csv(out.getvalue())
         ext = {}
         for row in rows:
-            name = (row.get("name") or "").strip()
-            kept = {k: row[k].strip() for k in EXT_COLUMNS if (row.get(k) or "").strip()}
+            name = name_of(row)
+            kept = {k: cps.csv_text(row[k].strip()) for k in EXT_COLUMNS if (row.get(k) or "").strip()}
             if name in stored:
                 kept["device_name"] = stored[name]
             if name and kept:

@@ -21,12 +21,19 @@ def _issue(level, code, message, kind="", name=None, **params) -> cps.Issue:
     return cps._issue(level, f"{kind} '{name}'" if kind else code, code, message, kind, name, **params)
 
 
+ALIAS_MAX = 40                  # the editor's field; checked here too, for imports and other clients
+
+
 def validate(doc: Document, *, capabilities: set[int] | None = None,
              limits: L.DeviceLimits = L.DM32) -> list[cps.Issue]:
     """`capabilities` is the radio's GET_INFO bit set, or None when no radio was read (then nothing is assumed)."""
     cp = doc.codeplug
     out = cps.validate(cp)
     names = set(doc.names())
+
+    for n, e in doc.channel_ext.items():
+        if len(e.get("alias") or "") > ALIAS_MAX:        # never written to a radio: said, not blocking
+            out.append(_issue("warning", "alias_too_long", f"an alias holds up to {ALIAS_MAX} characters", "channel", n))
 
     seen = set()
     for z in cp.zones:
