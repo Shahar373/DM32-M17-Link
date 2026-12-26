@@ -68,10 +68,11 @@ def installed(record, image, *, man, artifact, job_id):
     lib["installed"] = new
 
 
-def observed(record, boot, identity):
-    """What became of the installed one after the restart."""
+def observed(record, boot, identity, image=...):
+    """What became of ``image``, the one that was written (default: the installed one), after the restart. An installed entry
+    that names another image (the record of the last write could not be saved) is credited with nothing (S1-15)."""
     entry = of(record)["installed"]
-    if not entry:
+    if not entry or image is not ... and entry["image"] != image:
         return
     entry.update(boot=boot, identity=identity)
     if works(entry):

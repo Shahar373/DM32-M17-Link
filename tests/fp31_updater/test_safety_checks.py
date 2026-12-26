@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from m17link_updater import journal, layout, library, store, tool
+from m17link_updater import journal, layout, library, postcheck, store, tool
 from m17link_updater.errors import UpdateError
 from world import World
 
@@ -158,3 +158,110 @@ def test_a_short_read_is_not_taken_for_the_whole(w, monkeypatch):
     monkeypatch.setattr(session.radio, "dump", lambda buf, *a, **k: buf.write(b"x" * 10))
     with pytest.raises(UpdateError, match="tool_error"):
         session.read("progmem", 0, 4096)
+
+
+# ---- the rest of Session 8's list (docs/fp31/s8/evidence/mutations) ----------------------------------------
+def test_a_recovery_needs_this_radios_codec_too(w):
+    pm = w.radio.images["progmem"]
+    w.radio.images["progmem"] = pm[:layout.CODEC_SLOT] + b"\xff" * (layout.PROGMEM - layout.CODEC_SLOT)
+    before = dict(w.radio.images)
+    job = w.run("recover", "v2")
+    assert (job.state, job.error["code"]) == ("ABORTED", "codec_missing") and w.radio.images == before
+
+
+def test_a_recovery_needs_the_owners_approval_too(w):
+    (w.data / "approvals.jsonl").write_text("")
+    job = w.run("recover", "v2")
+    assert (job.state, job.error["code"], w.radio.sessions) == ("ABORTED", "not_authorized", 0)
+
+
+def test_transmit_is_disarmed_before_the_radio_is_asked(monkeypatch):
+    said = []
+
+    class Client:
+        def __init__(self, *a, **k):
+            pass
+
+        def __getattr__(self, name):
+            def call(*a):
+                said.append(name)
+                return type("Info", (), {"firmware": "f", "profile": "p", "capabilities": 0, "own_src": None})()
+            return call
+    monkeypatch.setattr("m17link.client.KissClient", Client)
+    postcheck.kiss_info("COM4", transport=object())
+    assert said == ["start", "disarm_tx", "get_info", "close"]
+
+
+def test_looking_at_an_unresolved_radio_does_not_give_the_cable_back(w):
+    w.radio.fault = (0x0E, 2, "power")
+    assert w.run().state == "UNKNOWN"
+    w.radio.fault = None
+    real, resumed = w.leases.acquire, []
+
+    def acquire(*a, **kw):
+        lease = real(*a, **kw)
+        release = lease.release
+        lease.release = lambda resume=True: (resumed.append(resume), release(resume=resume))[1]
+        return lease
+    w.leases.acquire = acquire
+    assert w.run("identify").state == "DONE"
+    assert resumed == [False]
+
+
+def test_a_write_that_is_cut_leaves_the_old_file(tmp_path, monkeypatch):
+    path = tmp_path / "record.json"
+    layout.write_atomic(str(path), b"old")
+
+    def cut(fd):
+        raise OSError("power")
+    monkeypatch.setattr(os, "fsync", cut)
+    with pytest.raises(OSError):
+        layout.write_atomic(str(path), b"new and longer")
+    assert path.read_bytes() == b"old"
+
+
+# ---- S1-15 and what Session 7 asked of S8-41 ---------------------------------------------------------------
+def test_a_start_is_credited_to_what_was_written_and_to_nothing_else(w, monkeypatch):
+    assert w.run(sha="v2").state == "DONE"
+    dev = w.record["device_id"]
+    confirmed = dict(w.registry.get(dev)["library"]["confirmed"])
+    real, broken = w.registry.save, []
+
+    def save(record):
+        if record.get("library") and record["library"]["installed"]["artifact"] == w.sha1:
+            broken.append(1)
+            raise OSError(5, "I/O error")
+        return real(record)
+    monkeypatch.setattr(w.registry, "save", save)
+    assert w.run("recover", "v1").state == "UNKNOWN" and broken
+    monkeypatch.setattr(w.registry, "save", real)
+    assert w.run("check").state == "DONE"
+    assert w.registry.get(dev)["library"]["confirmed"] == confirmed      # v2 was not written by that job
+
+
+def test_a_restart_of_the_program_while_it_asks_ends_not_started(w):
+    class Killed(BaseException):
+        pass
+    real = w.engine._emit
+
+    def emit(job, type_, journal=True):
+        real(job, type_, journal)
+        if job.user_action == "radio_off":
+            raise Killed()
+    w.engine._emit = emit
+    job = w.engine.create("update", w.record["device_id"], "COM4", w.sha2)
+    with pytest.raises(Killed):
+        w.engine.run(job)
+    again = w.new_engine()
+    again.recover_jobs()
+    row = w.journal.summary(job.id)
+    assert (row["state"], row["next"], w.radio.sessions) == ("ABORTED", "none", 0)
+    with pytest.raises(UpdateError, match="bad_request"):
+        again.confirm_radio_off(job.id)
+
+
+def test_an_answer_for_another_or_a_finished_job_is_refused(w):
+    done = w.run()
+    for job_id in (done.id, "no-such-job"):
+        with pytest.raises(UpdateError, match="bad_request"):
+            w.engine.confirm_radio_off(job_id)
