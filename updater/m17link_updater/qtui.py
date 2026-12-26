@@ -3,7 +3,7 @@
 embed it (docs/fp31/s1/requests). It chooses no sentence itself: they come from view.py and texts_he.py."""
 import sys
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QInputDialog,
                                QLabel, QLineEdit, QMessageBox, QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
@@ -71,9 +71,11 @@ class UpdatePanel(QWidget):
         f.addRow(self.bar)
         f.addRow(self.action)
         row = QHBoxLayout()
+        self.is_off = QPushButton("המכשיר כבוי")
         self.restarted = QPushButton("עלה תקין")
         self.not_started = QPushButton("לא עלה")
         self.cancel = QPushButton("ביטול")
+        row.addWidget(self.is_off)
         row.addWidget(self.restarted)
         row.addWidget(self.not_started)
         row.addWidget(self.cancel)
@@ -114,6 +116,7 @@ class UpdatePanel(QWidget):
         self.identify.clicked.connect(lambda: self._start("identify"))
         self.save_data.clicked.connect(lambda: self._start("config_backup"))
         self.cancel.clicked.connect(lambda: self._guard(lambda: self.ctl.cancel(self.view["job"]["job_id"])))
+        self.is_off.clicked.connect(lambda: self._guard(lambda: self.ctl.radio_off(self.view["job"]["job_id"])))
         self.restarted.clicked.connect(lambda: self._guard(lambda: self.ctl.restarted(self.view["job"]["job_id"])))
         self.not_started.clicked.connect(lambda: self._guard(lambda: self.ctl.restarted(self.view["job"]["job_id"], False)))
         self.check.clicked.connect(lambda: self._start("check"))
@@ -155,6 +158,7 @@ class UpdatePanel(QWidget):
         action = (job or {}).get("action_he") or ""
         self.action.setText(action)
         self.action.setVisible(bool(action))
+        self.is_off.setVisible(bool(job and job["waiting_off"]))
         self.restarted.setVisible(bool(job and job["waiting_restart"]))
         self.not_started.setVisible(bool(job and job["waiting_restart"]))
         self.working.setText("" if not d else d["working_he"])
@@ -167,7 +171,7 @@ class UpdatePanel(QWidget):
             said += "\n" + ltr(job["error_detail"])          # which folder: the operator has to fix that one
         self.error.setText(said)
         self.final.setText("" if not job else "\n".join(x for x in (
-            job["success_he"], job["installed_he"], *(f"{n['label_he']}: {n['text_he']}" for n in job["lines"]),
+            job["success_he"], job["installed_he"], job["warning_he"], *(f"{n['label_he']}: {n['text_he']}" for n in job["lines"]),
             job["gateway_next_he"]) if x))
         tool = v["tool"]["problem_he"]
         self.recovery.setText("\n".join(x for x in (tool, v["needs_recovery_he"], (job or {}).get("recovery_he")) if x))
@@ -190,10 +194,22 @@ class UpdatePanel(QWidget):
 
     def _target_changed(self):
         a = self._artifact()
-        self.compat.setText(a["compatibility_he"] if a else "")
+        self.compat.setText(" ".join(x for x in (a["compatibility_he"], a["no_answer_he"]) if x) if a else "")
         self.approval.setText("" if not a else (f"אושרה להתקנה · {ltr(a['confirm'])}" if a["authorized"] else "עדיין לא אושרה"))
 
     # ---- actions ---------------------------------------------------------------------------------------
+    # ---- closing the window (S8-49) -------------------------------------------------------------------
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.window().installEventFilter(self)          # alone or embedded: the window that holds the panel
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Close and obj is self.window() and self.ctl.busy():
+            event.ignore()
+            QMessageBox.warning(self, "פעולה בעיצומה", he.BUSY_DO_NOT_CLOSE)
+            return True
+        return super().eventFilter(obj, event)
+
     def _guard(self, fn):
         try:
             fn()
