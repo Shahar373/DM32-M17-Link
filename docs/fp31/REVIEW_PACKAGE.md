@@ -4,6 +4,30 @@
 Owner: S7. The reviewer should be fresh: read the source and run the checks **before** you read S7's conclusions, and disagree in writing.
 Everything here is HOST, SIMULATION, SYNTHETIC or BUILD. **A successful host integration is not a hardware acceptance**, and the review cannot give one either.
 
+## 0. The delta: candidate 3 against candidate 2
+
+Sections 1 to 8 are the package of candidate 2, which was reviewed. For candidate 3:
+
+| | |
+|---|---|
+| Source | `66282144106323de48a1e575117f48908619d67c`. Review exactly this commit |
+| Against | `08b389239e9d8e097c8372f0bfbeaf17540edb17`: `git diff 08b38923 66282144`; the products without documents and tests: `git diff 08b38923 66282144 -- . ':!docs' ':!tests' ':!gateway/tests'` |
+| Report, limits, rejected freezes | [CANDIDATE_3](CANDIDATE_3.md) |
+| Allowed changes, findings line by line, checklist | [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md) |
+| Runs and digests | [VALIDATION](VALIDATION.md#the-third-candidate-66282144), originals in [evidence/66282144](evidence/README.md) |
+| Before and after of each finding | [evidence/s8-findings](evidence/s8-findings/), [evidence/s8-22](evidence/s8-22/README.md) |
+
+Asked of Session 8:
+
+1. **The findings that only S7 has closed:** S8-01, 03, 07, 11, 14, 15, 16, 21, 22, 24 to 29, 32 to 36, 38, 53 to 56, 61.
+2. **S8-22, and most of all S6's half of it** (`6bdb6981`): S7 wrote it, S7 tested it, and nobody else has read it. Find a view, a file, a log or a backup that shows or keeps a coordinate against its switch; or a switch that deletes.
+3. **S8-01 with both halves:** an order of events in which the computer keeps its permission after the operator's key. Known as not covered: a packet, an HD DATA burst.
+4. **S7's own test changes** `8ca22736` and `66282144`: is a weaker check in them? The location search now ignores the seconds of a time. The break-in test lets a person send again once, only after a named refusal with nothing on the air.
+5. **S7-7** (`7bc02edc`): can someone else's data be taken for a torn header of ours, and be erased?
+6. Is D-1, or any CPS writer, in it?
+
+**S7 does not answer these for Session 8.** What S7 already doubts: the cause of S7-9 in CI is likely, not proven.
+
 ## 1. What is reviewed
 
 | | |

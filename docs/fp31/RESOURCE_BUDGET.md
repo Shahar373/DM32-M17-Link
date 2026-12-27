@@ -100,3 +100,8 @@ view, the storage repairs (ST-01/02), and a path back.
 **Proposed FP3.2 entry gate** (owner to confirm): dedicated has ≥ 32 KiB flash and ≥ 8 KiB RAM free under the 85 % lines,
 UI stack ≥ 128 B above its floor, ST-02 passed, and HD step time measured with margin. The numbers are a proposal, not a
 derived requirement.
+
+## Candidate 3, 2026-12-27
+
+Only S8-01 changed firmware: `m17link-dedicated` 689,036 bytes (+96) and 170,736 RAM (the same), `m17link-engineering` 714,072 (+96) and 172,232 (+8). Free stack is the same in every task that is compared.
+`m17link-fp3-full` and `m17link-fp3-base` are the same programs. Hashes: [CANDIDATE_3](CANDIDATE_3.md#firmware).

@@ -2,15 +2,15 @@
 # State of the six sessions
 
 2026-12-27. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 has reviewed it (`review/fp31-independent-s8`, `a1b15ab5`); the state of its 61 findings: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
+The current candidate is `66282144`: [CANDIDATE_3](CANDIDATE_3.md); Session 8 has not reviewed it yet. It has reviewed candidate 2, `08b38923`, and several corrections; the state of its 56 findings (S8-01 to S8-61, with gaps): [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
 | Branch | `feature/fp31-quick-updater` | `feature/fp31-studio-cps` | `feature/fp31-firmware-experience` | `feature/fp31-gateway-operations` | `research/fp31-adaptive-link` | `feature/fp31-mapping-analytics` |
-| Merged | `f2aa5b399e81bf5307d0221c4a446deeeba619a7` | `25270b4d5c661137308e6286abb91556889d31d0` | `3f7bdc349a23934dd0b855e6355ba8b69f0a1d66` | `e469dd9bca907a94902590eb73110d0346fc7465` | nothing, on purpose | `bf31b84455d6e63f228e46da80be83e56b346087` |
-| Merge commit | `dcb58809` | `b7cf4166` | `3d66860d` | `97e8e9c5` | – | `00cd4182` |
+| Merged | `a0da2b9cca16685d83b08dbf2246015751517172` | `25270b4d5c661137308e6286abb91556889d31d0` | `3f7bdc349a23934dd0b855e6355ba8b69f0a1d66` | `a72e4d8735fa5cd711230adf83f0ecfc3e688a05` | nothing, on purpose | `52049780cbe9e12945fd6ca79e16ee5f2c96e030` |
+| Merge commit | `cf152669` | `0da63b72` | `ab20cb92` | `eddda651` | – | `8868f788` |
 | Latest seen | the same | the same | the same | the same | `da3c59d9` | the same |
-| Not merged | – | – | – | – | all | – |
+| Not merged | – | – | – | – | all | four commits that its stopped session never pushed; nobody else has seen them |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
 | Open findings | S8-37 needs a real installation. S8-40 to 52, 57 to 59, S1-15 closed. S8-60 and 61 closed | S8-10 (the digest, with format 2) | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-22 done | none known | S8-25 to 29 closed by S7's runs. **Its session was stopped by its user with four local commits, its own half of S8-22, unpushed.** S7 wrote that half on the integration branch; nobody has read those commits. What becomes of them is the user's word, in S6's window |

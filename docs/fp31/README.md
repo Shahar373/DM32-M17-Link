@@ -3,15 +3,16 @@
 
 Phases 0 to 3, 2026-12-25. Integration branch `integration/field-preview-3.1`, from `159827692c18191d291757773aa9d858cb6113c6`.
 Installed firmware: source `5ea1b0d`, application `b880de69…`. **No radio, Pi or installed service was changed.**
-Contracts: **`fp31-contracts 6`**. The current integrated host candidate: [CANDIDATE_2](CANDIDATE_2.md). State of every session: [COORDINATION](COORDINATION.md).
+Contracts: **`fp31-contracts 6`**. The current integrated host candidate: [CANDIDATE_3](CANDIDATE_3.md). State of every session: [COORDINATION](COORDINATION.md).
 
 | Document | What |
 |---|---|
-| **[CANDIDATE_2](CANDIDATE_2.md)** | the current integrated host candidate: contents, builds, tests, limits, changes since the first |
-| [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md) | what may go into the next candidate, how Session 8's findings are handled, and the checklist |
+| **[CANDIDATE_3](CANDIDATE_3.md)** | the current integrated host candidate: corrections of candidate 2, the state of the findings, builds, tests, limits |
+| [CANDIDATE_2](CANDIDATE_2.md) | the second one, kept as it was: contents, features, changes since the first |
+| [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md) | what was allowed into candidate 3, how Session 8's findings are handled, and the checklist |
 | [D1_DIRECTION](D1_DIRECTION.md) | attached without permission to transmit: approved direction, open questions, **not implemented** |
 | [CPS_WRITE_STATUS](CPS_WRITE_STATUS.md) | writing the codeplug is disabled; its limits classified |
-| [evidence](evidence/README.md) | the original files of candidate 2's endurance runs |
+| [evidence](evidence/README.md) | the original files of the endurance runs of candidates 2 and 3 |
 | [CANDIDATE](CANDIDATE.md) | the first one, kept as it was, and what hardware must still show |
 | **[REVIEW_PACKAGE](REVIEW_PACKAGE.md)** | evidence package for the independent review (Session 8) |
 | **[s8/INDEPENDENT_REVIEW](s8/INDEPENDENT_REVIEW.md)** | what Session 8 found in candidate 2: nine verdicts, 47 findings. Unedited |

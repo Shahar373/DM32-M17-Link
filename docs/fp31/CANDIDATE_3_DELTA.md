@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Candidate 3: what may change, and the checklist
 
-S7, 2026-12-26. **There is no candidate 3 yet.** Candidate 2 stays as it is: `08b389239e9d8e097c8372f0bfbeaf17540edb17`, with its [report](CANDIDATE_2.md) and [evidence](evidence/README.md).
+S7, 2026-12-27. **Candidate 3 is `66282144106323de48a1e575117f48908619d67c`: [report](CANDIDATE_3.md).** Candidate 2 stays as it is: `08b389239e9d8e097c8372f0bfbeaf17540edb17`, with its [report](CANDIDATE_2.md) and [evidence](evidence/README.md).
 
 ## Allowed in
 
@@ -101,32 +101,32 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 
 ## Checks for each change
 
-- [ ] Only the owner's files (`tools/fp31/check_ownership.py`), one commit for one finding
-- [ ] A test that fails before the change; S7 has seen it fail
-- [ ] Read by S7; nothing outside the finding
-- [ ] No check, limit or test weakened or skipped
-- [ ] Contracts: unchanged, or an additive revision that both sides agreed to
-- [ ] FP3's installed radio and gateway behave as before
+- [x] Only the owner's files (`tools/fp31/check_ownership.py`), one commit for one finding. **Exceptions:** S6's half of S8-22 was written by S7, as one commit; one line each in S1's, S2's and S3's workflow (line 11)
+- [x] A test that fails before the change; S7 has seen it fail, or Session 8's script did. S8-06, 09 and the DTMF note of S8-16 are documents
+- [x] Read by S7; nothing outside the finding
+- [x] No check, limit or test weakened or skipped
+- [x] Contracts: unchanged, or an additive revision that both sides agreed to
+- [x] FP3's installed radio and gateway behave as before, except for the locations: storing them needs an opt-in now (S8-22, decided by the coordinator)
 
 ## Checks before the source is named
 
 Lessons of candidate 2 are in **bold**: three tries were rejected.
 
-- [ ] `git diff 08b38923..NEW` read whole, and each changed product file belongs to a line above
-- [ ] **Every suite on the merged tree before the push**, also `tests/integration` and `tests/fp31_studio` beside a prepared firmware tree
-- [ ] Firmware files unchanged → the fixed-time hashes equal candidate 2's: full `51ced300…`, base `2d501647…`, dedicated `cdc92339…`, engineering `febbb468…`. Changed → **changed since S8-01**: full and base must stay equal, dedicated and engineering get new ones; stack gate, free memory and [RESOURCE_BUDGET](RESOURCE_BUDGET.md)
-- [ ] Two clean real builds of the four profiles, equal
-- [ ] `test_cps_writes_disabled` green and not edited
-- [ ] `mutate_receipts.py`: each rule noticed, if a role or receipt file changed
-- [ ] Contracts, ownership, links
+- [x] `git diff 08b38923..NEW` read whole, and each changed product file belongs to a line above
+- [x] **Every suite on the merged tree before the push**, also `tests/integration` and `tests/fp31_studio` beside a prepared firmware tree
+- [x] Firmware files unchanged → the fixed-time hashes equal candidate 2's: full `51ced300…`, base `2d501647…`, dedicated `cdc92339…`, engineering `febbb468…`. Changed → **changed since S8-01**: full and base must stay equal, dedicated and engineering get new ones; stack gate, free memory and [RESOURCE_BUDGET](RESOURCE_BUDGET.md)
+- [x] Two clean real builds of the four profiles, equal
+- [x] `test_cps_writes_disabled` green and not edited
+- [x] `mutate_receipts.py`: each rule noticed, if a role or receipt file changed
+- [x] Contracts, ownership, links
 
 ## Checks before it is called a candidate
 
-- [ ] `ci`, `gateway-ci`, `sdr-modem`, updater, Studio and firmware workflows on exactly this source; one that did not start is named, with the last source it passed on
-- [ ] 30 minutes: `gateway,lease,apps,storage,sdr,firmware`, new and clean, with the expected hashes
+- [x] `ci`, `gateway-ci`, `sdr-modem`, updater, Studio and firmware workflows on exactly this source; one that did not start is named, with the last source it passed on
+- [x] 30 minutes: `gateway,lease,apps,storage,sdr,firmware`, new and clean, with the expected hashes
 - [ ] Two hours, `gateway`, if a gateway or lease file changed; `apps` if maps or home changed; `sdr` if the receiver changed. Otherwise candidate 2's run is quoted as **candidate 2's**. Two hours need the coordinator's approval
 - [ ] **The numbers read in the artifact, not only the colour of the job**: heartbeats, sessions, sent by itself = 0, gaps = 0, nothing left unchecked
-- [ ] Red runs classified and kept apart; a red run is never read again as a pass
+- [x] Red runs classified and kept apart; a red run is never read again as a pass
 - [ ] The artifacts kept in [evidence](evidence/README.md) with GitHub's digests
 - [ ] Report, review package, coordination, status; what is not verified is said
 
