@@ -22,7 +22,7 @@ export interface MapData { metric: string; unit: string; link: Link; stations: {
   unlocated_reasons: Record<string, number>; policy: { profile: string; speed_bound_mps: number; max_uncertainty_m: number };
   markers: { lat: number; lon: number; note: string; utc: number }[];
   relative: { distance_m: number; bearing_deg: number | null; cardinal: string | null; stale: boolean } | null;
-  withheld_by_privacy: number; unplaced: number }
+  withheld_by_privacy: number; unplaced: number; not_stored?: number; position_withheld?: boolean }
 export interface LabEvent { utc: number; type: string; link: string; state?: string; latency_s?: number | null; note?: string; from?: string; to?: string;
   count?: number; duration_s?: number }
 export interface Events { total: number; events: LabEvent[] }
@@ -44,6 +44,6 @@ export interface Research { available: boolean; provenance: string; commit?: str
   voice?: { scenario: string; algorithm: string; label: string; kind: string; available_in_radios: boolean; frames_right: number | null;
     availability_proxy: number | null; machine_weighted: number | null; recovery_down_s: number | null; switches_per_min: number | null }[];
   text?: { scenario: string; kind: string; link: string; how: string; delivered: number | null; confirmed: number | null; seconds_median: number | null }[] }
-export interface Preview { truncated?: boolean; stored?: number; records: number; with_coordinates: number; coordinates_withheld: number; callsigns: string[]; categories: string[] }
+export interface Preview { positions_allowed?: boolean; truncated?: boolean; stored?: number; records: number; with_coordinates: number; coordinates_withheld: number; callsigns: string[]; categories: string[] }
 export interface Spectrum { available: boolean; rows: { utc: number; db: number[] }[]; centre_hz?: number | null; rate_hz?: number | null }
 export interface Providers { providers: { id: string; available: boolean | null }[] }

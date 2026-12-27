@@ -45,7 +45,8 @@ class Gate:
         write = log.event
 
         def event(name, **kw):
-            if name == "LOCATION" and not policy(self.cfg).store_history:
+            log.store_positions = keep = policy(self.cfg).store_history        # this station's switch decides, not the log's
+            if name == "LOCATION" and not keep:
                 self.live = [*self.live[1 - KEEP:], {"t": round(time.time(), 3), "session": log.id, "event": name, **kw}]
                 kw = withhold(kw)
             return write(name, **kw)

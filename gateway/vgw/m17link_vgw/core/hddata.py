@@ -310,7 +310,7 @@ class HdDataService:
         n = dict(self.gw.location.counters)
         self.gw.location.ingest(RxFrame("location", r["from"], self.cfg.gateway.callsign, location=loc, rx_time=r["received"], simulated=self.simulated,
                                         raw_id=f"hd:{r['from']}:{r['object_id']}"), extra=extra)
-        return next((k for k in ("stored", "duplicates", "invalid", "future") if self.gw.location.counters[k] != n[k]), "refused")
+        return next((k for k in ("stored", "not_stored", "duplicates", "invalid", "future") if self.gw.location.counters[k] != n[k]), "refused")
 
     def _telemetry(self, r: dict) -> str:
         from m17link import kiss

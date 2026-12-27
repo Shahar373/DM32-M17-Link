@@ -194,7 +194,7 @@ class Engine:
         # ---- consent --------------------------------------------------------------------------------------
         if ev.consent_state == "withdrawn":
             st.consent_state = "withdrawn"
-            st.position = None
+            st.position = st.stored_position = None
             st.last_position_received = None
             if self.config.delete_history_on_withdraw:
                 self.store.conn.execute("DELETE FROM positions WHERE station_id=?", (sid,))
@@ -320,6 +320,7 @@ class Engine:
             st.gps_state_time = ev.received_time
         h = self.config.history
         if (h.simulation_enabled if ev.simulation else h.real_enabled):
+            st.stored_position = st.position
             history_rows.append((st.station_id, pos.time, pos.fix_time, pos.received_time, pos.latitude,
                                  pos.longitude, pos.altitude_m, pos.speed_kmh, pos.heading_deg, pos.accuracy_m,
                                  pos.receiver_id, pos.channel, pos.source, int(ev.simulation), int(late)))
@@ -393,6 +394,8 @@ class Engine:
                 n.channels[k] = max(n.channels.get(k, 0.0), v)
             if o.position and (n.position is None or o.position.time > n.position.time):
                 n.position = o.position
+            if o.stored_position and (n.stored_position is None or o.stored_position.time > n.stored_position.time):
+                n.stored_position = o.stored_position
             self.store.conn.execute("DELETE FROM stations WHERE station_id=?", (old,))
             self.store.save_stations([n])
             self.removed.add(old)

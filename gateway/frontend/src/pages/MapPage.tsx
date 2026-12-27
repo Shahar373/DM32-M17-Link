@@ -8,6 +8,7 @@ import type { Position, Positions, StationPos } from '../api/types';
 import { usePrefs } from '../lib/prefs';
 import { MapView, trackColor, type MapOverlays, type TrackLine } from '../components/MapView';
 import { useTelemetry } from '../components/Telemetry';
+import { HistoryOff, LocationExport } from '../components/LocationExport';
 import type { LinkQualityMap, PredictedPosition } from '../api/types';
 import type { Key } from '../i18n/en';
 import { Chip, Ltr, Segmented, Toggle, ErrorNote } from '../components/ui';
@@ -52,6 +53,7 @@ export default function MapPage() {
   const stations = pos.data?.stations ?? [];
   const visible = stations.filter((s) => !hidden.has(s.station_id));
   const sel = stations.find((s) => s.station_id === selected) ?? null;
+  const allows = sel?.allow_location !== false;
 
   useEffect(() => { if (selected) setParams(tmAll ? { station: selected, tm: '1' } : { station: selected }, { replace: true }); else setParams({}, { replace: true }); }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
   const tm = useTelemetry(selected && (tmLine || tmStale) ? selected : null);
@@ -70,7 +72,7 @@ export default function MapPage() {
       });
     }
     const c = tm.data;
-    if (tmLine && c?.gateway && sel?.position && c.distance_m.available) {
+    if (tmLine && c?.gateway && Number.isFinite(c.gateway.lat) && sel?.position && Number.isFinite(sel.position.lat) && c.distance_m.available) {
       o.line = { from: [c.gateway.lat, c.gateway.lon], to: [sel.position.lat, sel.position.lon],
         label: `${fmtDist(c.distance_m.value)} · ${fmtBearing(c.bearing_deg.value)}${c.bearing_deg.cardinal ? ` ${c.bearing_deg.cardinal}` : ''}` };
     }
@@ -223,14 +225,10 @@ export default function MapPage() {
                 <input type="range" min={0} max={Math.max(0, selTrack.length - 1)} value={replayIdx ?? 0} disabled={selTrack.length < 2}
                   onChange={(e) => { setPlaying(false); setReplayIdx(Number(e.target.value)); }} className="flex-1 accent-[rgb(var(--accent))]" dir="ltr" aria-label={t('map.replay')} data-testid="replay-slider" />
               </div>
+              <HistoryOff stationAllows={allows} />
               <p className="num text-[11px] text-faint">{rp ? `${fmtDateTime(rp.time, locale)} · ${fmtSpeed(rp.speed_mps)}` : t('map.replayHint')}</p>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-muted">{t('map.export')}:</span>
-              {['gpx', 'geojson', 'csv'].map((f) => (
-                <a key={f} className="btn btn-sm" href={exportUrl(f)} download data-testid={`export-${f}`}><Icon name="download" size={13} />{f.toUpperCase()}</a>
-              ))}
-            </div>
+            <LocationExport url={exportUrl} id="export" label={t('map.export')} stationAllows={allows} />
           </section>
         )}
 
@@ -245,7 +243,7 @@ export default function MapPage() {
                 <button className="min-w-0 flex-1 text-start" onClick={() => setSelected(s.station_id === selected ? null : s.station_id)} disabled={!s.position && false}>
                   <Ltr className="font-mono text-[13px] font-semibold">{s.callsign}</Ltr>
                   {s.display_name && <bdi className="ms-1.5 text-xs text-muted">{s.display_name}</bdi>}
-                  <span className="block text-[11px] text-faint">{s.position ? fmtAgo(s.position.time, t) : s.no_fix_since ? t('map.noFixSince', { d: fmtAgo(s.no_fix_since, t) }) : t('map.noFix')}</span>
+                  <span className="block text-[11px] text-faint">{s.position ? fmtAgo(s.position.time, t) : s.position_withheld ? t('loc.stationOff') : s.no_fix_since ? t('map.noFixSince', { d: fmtAgo(s.no_fix_since, t) }) : t('map.noFix')}</span>
                   {!s.position && s.last_seen != null && <span className="block text-[11px] text-muted" data-testid="map-heard">{t('st.lastSeen')}: {fmtAgo(s.last_seen, t)}</span>}
                 </button>
                 <PosChip status={s.status} pos={s.position} />
@@ -265,11 +263,11 @@ function StationDetails({ s }: { s: StationPos }) {
   return (
     <dl className="kv">
       <dt>{t('st.position')}</dt><dd><PosChip status={s.status} pos={p} /></dd>
-      {!p ? (<><dt>{t('map.fix')}</dt><dd className="text-warn">{t('map.noFix')}</dd></>) : (<>
+      {!p ? (<><dt>{t('map.fix')}</dt><dd className="text-warn" data-testid="pos-none">{t(s.position_withheld ? 'loc.stationOff' : 'map.noFix')}</dd></>) : (<>
         <dt>{t('map.lastUpdate')}</dt><dd>{fmtTime(p.time, locale)} <span className="text-faint">({fmtAgo(p.time, t)})</span></dd>
         <dt>{t('map.rxTime')}</dt><dd data-testid="pos-rx-time">{p.rx_time != null ? fmtTime(p.rx_time, locale) : '—'}</dd>
         <dt>{t('map.fixTime')}</dt><dd data-testid="pos-fix-time">{p.fix_known && p.fix_time != null ? fmtTime(p.fix_time, locale) : <span className="text-warn">{t('map.fixNotCarried')}</span>}</dd>
-        <dt>{t('map.coords')}</dt><dd><Ltr>{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</Ltr></dd>
+        <dt>{t('map.coords')}</dt><dd data-testid="pos-coords">{p.lat == null ? t('loc.hidden') : <Ltr>{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</Ltr>}</dd>
         <dt>{t('map.fromGw')}</dt><dd><Ltr>{fmtDist(p.distance_m)} · {fmtBearing(p.bearing_deg)}</Ltr></dd>
         <dt>{t('map.speed')}</dt><dd><Ltr>{fmtSpeed(p.speed_mps)}{p.course_deg != null ? ` · ${fmtNum(p.course_deg)}°` : ''}</Ltr></dd>
         <dt>{t('map.altitude')}</dt><dd><Ltr>{p.alt_m != null ? `${fmtNum(p.alt_m)} m` : '—'}</Ltr></dd>

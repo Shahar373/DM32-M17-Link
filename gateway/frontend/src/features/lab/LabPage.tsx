@@ -142,6 +142,8 @@ export default function LabPage({ refreshMs = 0 }: { refreshMs?: number }) {
               </select>
             </label>
           </div>
+          {map?.position_withheld && <p className="text-sm text-warn" data-testid="lab-hidden">{t('displayOff')}</p>}
+          {!!map?.not_stored && <p className="text-xs text-warn" data-testid="lab-not-stored">{t('notStored')}: <Ltr>{map.not_stored}</Ltr></p>}
           <LabMap data={map} onMissing={onMissing} />
           {missing > 0 && <p className="text-xs text-warn" data-testid="missing-tiles">{t('missingHere')}</p>}
           <Legend map={map} />
@@ -222,7 +224,7 @@ function StationCard({ who, s }: { who: 'A' | 'B'; s?: Station }) {
         <span className="inline-block h-2 w-2 rounded-full" style={{ background: STATION_COLOR[who] }} />
         {t(who === 'A' ? 'stationA' : 'stationB')}{s?.callsign && <Ltr>{s.callsign}</Ltr>}
       </div>
-      {s?.lat === undefined ? <div className="text-faint">{t('noPosition')}</div> : <>
+      {s?.lat == null ? <div className="text-faint">{t('noPosition')}</div> : <>
         <div className={s.stale ? 'text-warn' : 'text-ok'}>{s.stale ? `${t('lastKnown')} · ${t('stale')}` : t('fresh')}</div>
         <div>{s.age_s != null ? <>{t('age')}: <Ltr>{fmtAge(s.age_s)}</Ltr></> : t('ageUnknown')}</div>
         <div className="text-xs text-faint"><Ltr>{s.lat.toFixed(5)}, {s.lon!.toFixed(5)}</Ltr></div>

@@ -228,6 +228,24 @@ class Position:
                 raise MeasurementError(f"position {n} negative")
 
 
+NOT_STORED = "not_stored"
+
+
+def without_coordinates(r: "Record") -> "Record":
+    """The record as it may be written when storing positions is off (docs/fp31/LOCATION_POLICY.md): that a position
+    came, and how good it was, stay; where it was does not. The form is one that older programs read as well."""
+    p = r.position
+    if p is None or p.lat is None:
+        return r
+    return replace(r, position=Position(GPS_MISSING, source=f"{NOT_STORED}/{p.validity}"))
+
+
+def not_stored(p: Optional[Position]) -> Optional[str]:
+    """How good the fix was whose coordinates were not kept; None when this is not such a position."""
+    s = (p.source or "") if p is not None and p.validity == GPS_MISSING else ""
+    return s.split("/", 1)[1] if s.startswith(NOT_STORED + "/") else None
+
+
 def _check_coords(lat, lon) -> None:
     lat, lon = _num(lat, "lat"), _num(lon, "lon")
     if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (abs(lat) < 1e-7 and abs(lon) < 1e-7):

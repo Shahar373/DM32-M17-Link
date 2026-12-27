@@ -121,7 +121,7 @@ export function FieldStation({ id, isField }: { id: string; isField: boolean }) 
 
       <details className="mt-1 border-t border-line" open={all} onToggle={(e) => setAll(e.currentTarget.open)}>
         <summary className="cursor-pointer px-3 py-2 text-[13px] text-accent" data-testid="cc-all-fields">{t('cc.allFields' as Key)}</summary>
-        {all && <div className="px-3 pb-3"><TelemetryCardView id={id} bare /></div>}
+        {all && <div className="px-3 pb-3"><TelemetryCardView id={id} bare stationAllows={st.data?.allow_location} /></div>}
       </details>
     </section>
   );

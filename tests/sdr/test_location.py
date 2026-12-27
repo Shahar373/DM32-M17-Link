@@ -91,6 +91,7 @@ def test_runner_writes_session_log_and_jsonl(tmp_path):
     cfg.logs.dir = str(tmp_path / "logs")
     cfg.location.jsonl = str(tmp_path / "loc.jsonl")
     cfg.location.station_id = "sdr-sim"
+    cfg.location.store_history = True               # off by default: test_the_session_log_holds_no_coordinate_...
     src = make_source(cfg, items=[{"kind": "location", "text": "31.5,34.5", "src": "SIM1", "msg_id": 1},
                                   {"kind": "sms", "text": "after", "src": "SIM1"}], realtime=False)
     run_ = ReceiverRun(cfg, src, None, status_file=str(tmp_path / "status.json"))
@@ -178,3 +179,24 @@ def test_worker_soak_is_one_session_with_synthetic_repeat_ir7(tmp_path):
     sessions = [p for p in pathlib.Path(home.sessions_dir()).iterdir() if p.is_dir()]
     assert rc == 0
     assert len(sessions) == 1, f"expected one session, got {len(sessions)}"
+
+
+def test_the_session_log_holds_no_coordinate_without_an_opt_in(tmp_path):
+    """S8-22, contract C13: that a report came is written; where the station was is not, in any file of the session."""
+    from m17link_sdr.runner import ReceiverRun, make_source
+    cfg = C.Config()
+    cfg.receiver.source = "synthetic"
+    cfg.logs.dir = str(tmp_path / "logs")
+    src = make_source(cfg, items=[{"kind": "location", "text": "31.5125,34.5375", "src": "SIM1", "msg_id": 1}], realtime=False)
+    run_ = ReceiverRun(cfg, src, None, status_file=str(tmp_path / "status.json"))
+    run_.open()
+    seen = []
+    run_.on_location = seen.append
+    summary = run_.run(seconds=20)
+    ev = [json.loads(x) for x in (pathlib.Path(summary["log_dir"]) / "events.jsonl").read_text().splitlines()]
+    loc = [e for e in ev if e["event"] == "LOCATION"]
+    assert len(loc) == 1 and loc[0]["src"] == "SIM1" and loc[0]["loc_id"] and loc[0]["position_withheld"] is True
+    assert loc[0]["latitude"] is None and loc[0]["location_v1"]["latitude"] is None
+    assert len(seen) == 1 and abs(seen[0].location["latitude"] - 31.5125) < 1e-4          # live it is known
+    files = [f for f in tmp_path.rglob("*") if f.is_file()]
+    assert files and not [f for f in files if b"31.51" in f.read_bytes() or b"34.53" in f.read_bytes()]

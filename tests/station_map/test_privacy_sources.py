@@ -89,3 +89,45 @@ def test_real_reports_cannot_land_on_a_simulated_station(engine):
     assert r.outcome == "rejected" and engine.stations["M17:SIM-B02"].simulation is True
     engine.ingest(ev(callsign="SIM-C03", t=T0 + 6, simulation=False))
     assert engine.merge_station("M17:SIM-B02", "M17:SIM-C03") is False
+
+
+def _files_with(folder, needle: bytes):
+    return [f.name for f in folder.rglob("*") if f.is_file() and needle in f.read_bytes()]
+
+
+def test_with_history_off_a_real_position_is_only_in_memory(tmp_path):
+    """S8-22, contract C13: the last position is a stored location too, not only the track."""
+    import time
+
+    from .conftest import ev as ev_
+    from m17link_station_map.config import Config
+    from m17link_station_map.engine import Engine
+    from m17link_station_map.store import Store
+    c = Config(data_dir=str(tmp_path), allowed_sources=["file-replay"])
+    path = tmp_path / "m.sqlite3"
+
+    def ev(n, lat, t):
+        return ev_("4X1TST", lat, 34.5432, t, simulation=False, event_id=f"e{n}")
+    now = time.time()
+    s = Store(path)
+    e = Engine(c, s)
+    assert e.ingest(ev(1, 31.123456, now - 5)).outcome == "position"
+    assert e.snapshot()[0]["position"]["lat"] == 31.123456                 # live it is on the map
+    s.close()
+    assert _files_with(tmp_path, b"31.123456") == []
+    s = Store(path)
+    v = Engine(c, s).snapshot()[0]
+    assert v["position"] is None and v["last_heard_t"] and v["last_position_received_t"] is None
+
+    c.history.real_enabled = True                                          # a person switches it on, and off again
+    e = Engine(c, s)
+    e.ingest(ev(2, 31.223456, now - 4))
+    c.history.real_enabled = False
+    e.ingest(ev(3, 31.323456, now - 3))
+    assert e.snapshot()[0]["position"]["lat"] == 31.323456
+    s.close()
+    s = Store(path)
+    assert Engine(c, s).snapshot()[0]["position"]["lat"] == 31.223456   # what was stored is neither lost nor replaced
+    assert len(s.history("M17:4X1TST")) == 1
+    s.close()
+    assert _files_with(tmp_path, b"31.323456") == []

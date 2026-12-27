@@ -43,7 +43,7 @@ def test_a_station_track_says_it_is_simulated_and_when_it_is_cut(monkeypatch):
     point = {"lat": 31.9, "lon": 35.0, "alt_m": None, "speed_mps": None, "course_deg": None, "accuracy_m": None,
              "time_iso": "2027-01-10T10:00:00Z", "source": "report", "fix_known": True, "simulated": True}
     cls = next(v for v in vars(L).values() if isinstance(v, type) and "export" in vars(v) and "track" in vars(v))
-    fake = type("Fake", (), {"track": lambda self, *a: [point] * 2})()
+    fake = type("Fake", (), {"_points": lambda self, *a: [point] * 2, "live_row": lambda self, sid: None})()
     monkeypatch.setattr(L, "EXPORT_LIMIT", 2, raising=False)
     gpx = cls.export(fake, "N0SYN-A", "gpx")[0]
     assert "<name>N0SYN-A</name><desc>SIMULATION</desc>" in gpx and "CUT" in gpx

@@ -106,6 +106,19 @@ def test_vector_objects():
     assert (bodies["voice IMBE"]["codec"], bodies["voice Opus 8k"]["codec"]) == ("imbe_4400", "opus_8000")
 
 
+@pytest.mark.parametrize("on", [False, True])
+def test_a_position_object_is_in_the_session_log_only_after_an_opt_in(tmp_path, on):
+    """S8-22, contract C13: an HD DATA position is a coordinate as much as an M17 location report is."""
+    from m17link_sdr.session import SessionLog
+    o, = of(listen(A.air(A.transfer(bytes.fromhex(DATA["objects"]["position"]), 2, session=9))), "HD_OBJECT")
+    log = SessionLog(tmp_path, "SYNTHETIC", store_positions=on)
+    log.event(o["event"], **{k: v for k, v in o.items() if k != "event"})
+    log.close({})
+    e, = [e for e in map(json.loads, (log.dir / "events.jsonl").read_text().splitlines()) if e["event"] == "HD_OBJECT"]
+    assert e["kind"] == "position" and e["state"] == "complete"
+    assert (e["body"]["latitude"], e["body"].get("position_withheld")) == ((o["body"]["latitude"], None) if on else (None, True))
+
+
 def test_vector_transfer_with_losses():
     """The recorded transfer of hddata_v1.json, both sides overheard, with the same burst and frames lost. Its object is no valid one: only the transport is."""
     parts, steps, answered = [], DATA["transfer"]["steps"], 0

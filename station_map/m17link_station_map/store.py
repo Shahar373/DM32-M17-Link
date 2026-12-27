@@ -56,7 +56,12 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 
 def station_to_json(s: Station) -> str:
-    return json.dumps(asdict(s), separators=(",", ":"))
+    """The file holds ``stored_position``, not a position that history being off keeps in memory only."""
+    d = asdict(s)
+    d["position"] = d.pop("stored_position")
+    if d["position"] != (asdict(s.position) if s.position else None):
+        d["last_position_received"] = d["position"]["received_time"] if d["position"] else None
+    return json.dumps(d, separators=(",", ":"))
 
 
 def station_from_json(text: str) -> Station:
@@ -64,7 +69,7 @@ def station_from_json(text: str) -> Station:
     pos = d.pop("position", None)
     lq = d.pop("link_quality", None)
     s = Station(**d)
-    s.position = Position(**pos) if pos else None
+    s.position = s.stored_position = Position(**pos) if pos else None
     s.link_quality = LinkQuality(**lq) if lq else None
     return s
 

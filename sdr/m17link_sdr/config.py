@@ -100,6 +100,7 @@ class Location:
     # Phase 16 (docs/phase16/GPS_INTEGRATION.md). Location reports a radio sent after its operator turned sharing on
     # are decoded into the session log (LOCATION events). They never go to Telegram.
     decode: bool = True
+    store_history: bool = False         # write the coordinates into the session log too; off: only that a report came
     format_b: bool = False              # also accept the 16-byte format B (simulation only: no firmware sends it)
     jsonl: str = ""                     # also append m17link.location.v1 events here for the Station Map; empty: off
     station_id: str = "sdr"             # the producer name the Station Map's allowed_sources must list

@@ -81,7 +81,7 @@ export function LabMap({ data, onMissing }: { data: MapData | null; onMissing?: 
     }
     for (const who of ['A', 'B'] as const) {
       const s: Station | undefined = data.stations[who];
-      if (!s || s.lat === undefined || s.lon === undefined) continue;
+      if (!s || s.lat == null || s.lon == null) continue;
       all.push([s.lat, s.lon]);
       const age = s.stale ? ` · ${t('stale')} <span dir="ltr">${fmtAge(s.age_s ?? s.age_from_report_s ?? 0)}</span>` : '';
       L.marker([s.lat, s.lon], { zIndexOffset: 1000, icon: L.divIcon({ className: 'm17-marker', iconSize: [0, 0],

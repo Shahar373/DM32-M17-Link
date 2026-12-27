@@ -57,7 +57,8 @@ def dt1_body(gold_dt1: bytes, **change) -> bytes:
 
 def cfg(make_cfg, sub="rc23", **kw):
     return make_cfg(sub, gateway={"callsign": GW, "latitude": 32.08, "longitude": 34.78},
-                    field={"station": FIELD}, security={"auth_required": False}, telegram={"enabled": False}, **kw)
+                    field={"station": FIELD}, security={"auth_required": False}, telegram={"enabled": False},
+                    **{"location": {"store_history": True}, **kw})          # these tests read the stored rows
 
 
 def frame(raw, dst=GW, src=FIELD, t=None, sig=None):

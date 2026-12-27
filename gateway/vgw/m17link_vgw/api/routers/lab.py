@@ -219,9 +219,10 @@ def create_router(service: LabService, *, viewer: Callable, admin: Callable, rec
         if isinstance(out, JSONResponse):
             return out
         body, ctype = out
+        n = service.export_preview(exp, include_positions, since, until)["coordinates_withheld"]
         safe = "".join(c for c in exp if c.isalnum() or c in "-_.")
         return Response(body, media_type=ctype,
-                        headers={"Content-Disposition": f'attachment; filename="lab-{safe}.{fmt}"'})
+                        headers={"Content-Disposition": f'attachment; filename="lab-{safe}.{fmt}"', "X-Location-Withheld": str(n)})
 
     @r.get("/providers")
     def providers(_=Depends(viewer)):
@@ -259,8 +260,10 @@ def build(ctx) -> APIRouter:
         p = gw.gwpos.current()
         return (p.lat, p.lon) if p.valid and p.source == "configured" else None
 
-    store = LabStore(data / "lab.sqlite3")
-    service = LabService(store, allow_location=allow_location, clock=time.time, research_dir=data / "research" / "s5")
+    store = LabStore(data / "lab.sqlite3", may_store_position=lambda c: gw.may_store_position(c.upper() if c else None))
+    service = LabService(store, allow_location=allow_location, clock=time.time, research_dir=data / "research" / "s5",
+                         may_show=lambda: gw.location_policy.local_display,
+                         may_export=lambda: gw.location_policy.export_coordinates)
     recorder = Recorder(store, local="B", callsigns={"B": cfg.gateway.callsign}, gateway_position=own_position,
                         category="HARDWARE" if gw.backend.physical and not cfg.simulated else "SIMULATION", boot_id=uuid.uuid4().hex[:8])
     _live[id(ctx)] = (service, recorder)

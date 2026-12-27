@@ -114,6 +114,7 @@ class Station:
     last_heard: float | None = None              # any report, with or without a position
     last_position_received: float | None = None  # when the current position arrived
     position: Position | None = None             # last valid position (never a guess)
+    stored_position: Position | None = None      # the one on disk, when ``position`` may only be in memory
     gps_valid_now: bool | None = None            # the newest report said fix valid / invalid / unknown
     gps_state_time: float | None = None
     last_source: str | None = None

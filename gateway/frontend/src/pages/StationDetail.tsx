@@ -55,9 +55,9 @@ export default function StationDetail() {
                 <dt>{t('map.fromGw')}</dt><dd><Ltr>{fmtDist(s.position.distance_m)} · {fmtBearing(s.position.bearing_deg)}</Ltr></dd>
                 <dt>{t('map.speed')}</dt><dd><Ltr>{fmtSpeed(s.position.speed_mps)}</Ltr></dd>
               </dl>
-            ) : <p className="text-[13px] text-warn" data-testid="no-fix">{t('map.noFix')}</p>}
+            ) : <p className="text-[13px] text-warn" data-testid="no-fix">{t(s.allow_location ? 'map.noFix' : 'loc.stationOff')}</p>}
           </Card>
-          <TelemetryCardView id={id} />
+          <TelemetryCardView id={id} stationAllows={s.allow_location} />
           <Card title={t('st.settings')}>
             <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => api.patch<Station>(`/stations/${encodeURIComponent(id)}`, { display_name: name, notes }).then(() => st.reload()), 'st.saved'); }}>
               <label className="block space-y-0.5"><span className="label">{t('st.name')}</span>

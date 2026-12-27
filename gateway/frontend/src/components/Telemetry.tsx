@@ -13,6 +13,7 @@ import { Card, Chip, ErrorNote, Ltr } from './ui';
 import { label } from '../lib/labels';
 import type { Rc23Reports } from '../api/types';
 import { Icon } from './Icon';
+import { LocationExport } from './LocationExport';
 
 export const TM_EVENTS = ['position.new', 'station.update', 'telemetry.rc23'];
 
@@ -58,7 +59,7 @@ function ReportCounts({ id, positions }: { id: string; positions: number }) {
   );
 }
 
-export function TelemetryCardView({ id, compact, title, bare }: { id: string; compact?: boolean; title?: string; bare?: boolean }) {
+export function TelemetryCardView({ id, compact, title, bare, stationAllows }: { id: string; compact?: boolean; title?: string; bare?: boolean; stationAllows?: boolean }) {
   const { t, locale } = usePrefs();
   const r = useTelemetry(id);
   const c = r.data;
@@ -111,12 +112,7 @@ export function TelemetryCardView({ id, compact, title, bare }: { id: string; co
             </Group>
           </div>
           {!compact && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
-              <span className="text-xs text-muted">{t('tm.export')}:</span>
-              {['csv', 'geojson', 'gpx'].map((f) => (
-                <a key={f} className="btn btn-sm" href={exp(f)} download data-testid={`tm-export-${f}`}><Icon name="download" size={13} />{f.toUpperCase()}</a>
-              ))}
-            </div>
+            <div className="mt-2 border-t border-line pt-2"><LocationExport url={exp} id="tm-export" label={t('tm.export')} stationAllows={stationAllows} /></div>
           )}
         </div>
       )}

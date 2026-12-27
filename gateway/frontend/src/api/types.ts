@@ -27,6 +27,7 @@ export interface Status {
   radio: { backend: string; state: string; physical: boolean; simulated: boolean; rx_only?: boolean; tx: TxGate; tx_check: TxCheck; stop?: RadioStop | null;
     on_air: OnAir | null; lease?: { state: string; owner: string | null; generation: number } };
   internet: string; telegram: string; telegram_simulated: boolean; location_sharing: boolean; location_notice?: boolean;
+  location_policy?: Record<LocationSwitch, boolean>;
   queue: { messages: number; voice: number; radio: number; held: number };
   stations_active: number; alerts: Alert[]; at: number;
   autonomy?: { enabled: boolean; active: boolean; remaining_min: number | null };
@@ -119,6 +120,8 @@ export interface StationPos {
   station_id: string; callsign: string; display_name: string; position: Position | null; status: PosStatus;
   no_fix_since: number | null; battery_pct: number | null; last_seen: number | null; rssi_dbm: number | null;
   snr_db: number | null; simulated: boolean;
+  /** the station's own location switch is off, and nothing came since: what was stored is not shown */ position_withheld?: boolean;
+  /** said only when it is off */ allow_location?: false;
 }
 export interface Positions {
   stations: StationPos[]; gateway: { lat: number; lon: number; source?: string } | null;
@@ -278,7 +281,7 @@ export interface TelemetryPoint {
   message_id: string | null; fix_time_bound?: 'upper' | null; position_age_bound?: 'lower' | null;
 }
 export interface TelemetryHistory {
-  schema: string; station_id: string; points: TelemetryPoint[];
+  schema: string; station_id: string; points: TelemetryPoint[]; /** said only when it is off */ allow_location?: false;
   summary: { points_used: number; out_of_order: number; jitter: number; outliers: number; distance_m: number; movement: string };
 }
 /** RC2.2 simulation-only estimate (dead reckoning): never a measurement, never stored */

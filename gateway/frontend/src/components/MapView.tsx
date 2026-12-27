@@ -133,7 +133,7 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
       mk.on('click', () => onSel.current?.(s.station_id));
       g.addLayer(mk);
     }
-    if (gateway) {
+    if (gateway && Number.isFinite(gateway.lat)) {
       g.addLayer(L.marker([gateway.lat, gateway.lon], { title: t('map.gateway'), interactive: false,
         icon: L.divIcon({ className: 'm17-marker', iconSize: [0, 0], html: '<div class="m17-gw" data-gateway="1"></div>' }) }));
     }
@@ -191,13 +191,13 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
     if (!m) return;
     replayLayer.current?.remove();
     replayLayer.current = null;
-    if (replay) {
+    if (replay && Number.isFinite(replay.lat)) {
       replayLayer.current = L.circleMarker([replay.lat, replay.lon], { radius: 8, color: '#fff', weight: 2, fillColor: replay.color, fillOpacity: 1 }).addTo(m);
     }
   }, [replay]);
 
   // initial fit, and auto-centre. A single point on the offline map is not zoomed past the map's own detail.
-  const located = stations.filter((s) => s.position && s.status !== 'missing');
+  const located = stations.filter((s) => s.position && s.status !== 'missing' && Number.isFinite(s.position.lat) && Number.isFinite(s.position.lon));
   const sig = located.map((s) => `${s.station_id}:${s.position!.lat.toFixed(4)},${s.position!.lon.toFixed(4)}`).join('|');
   const oneZoom = () => (online || !offline ? 14 : Math.min(14, offline.maxzoom + 1));
   // the automatic fit of several points stays where the offline map still shows something
@@ -206,7 +206,7 @@ export function MapView({ stations, gateway, selected, onSelect, tracks = [], re
     const m = map.current;
     if (!m || !maps.data) return;
     const pts: [number, number][] = located.map((s) => [s.position!.lat, s.position!.lon]);
-    if (gateway) pts.push([gateway.lat, gateway.lon]);
+    if (gateway && Number.isFinite(gateway.lat)) pts.push([gateway.lat, gateway.lon]);
     if (autoCenter && selected) {
       const s = located.find((x) => x.station_id === selected);
       if (s) { m.panTo([s.position!.lat, s.position!.lon], { animate: true }); return; }

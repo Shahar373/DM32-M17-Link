@@ -97,6 +97,7 @@ def test_a_cancelled_waiting_message_stays_cancelled(client):
 
 
 def test_a_stale_position_is_said_to_be_stale(client):
+    client.gw.set_location_switch("store_history", True, "test")
     assert client.post("/api/v1/sim", json={"action": "position", "station": ST}).status_code == 200
     old = client.gw.cfg.location.lost_after_s + 60
     client.gw.db.execute("UPDATE positions SET rx_time=rx_time-?, fix_time=fix_time-?", (old, old))

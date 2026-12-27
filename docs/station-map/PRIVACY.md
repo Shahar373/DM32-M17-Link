@@ -34,7 +34,8 @@ of this switch and is not touched by the map.
 
 | Data | Stored | Retention |
 |---|---|---|
-| Latest state per station (last position, times, receivers, counters) | SQLite `stations` | until the station is deleted |
+| Latest state per station (times, receivers, counters) | SQLite `stations` | until the station is deleted |
+| Last position of a **real** station | only while `history.real_enabled` is on; else in memory, gone after a restart. One that was stored before stays in the file and is shown again, with its age, after a restart | until the station is deleted |
 | Position history of **real** stations | **off by default** (`history.real_enabled: false`) | when enabled: `retention_hours` (default 24 h), at most `max_points_per_station` (default 20 000) |
 | Position history of simulated stations | on (`history.simulation_enabled: true`) | same limits |
 | Dedupe keys | `seen` | 1 hour |

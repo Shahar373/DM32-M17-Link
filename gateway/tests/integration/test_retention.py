@@ -19,6 +19,7 @@ DAY = 86400
 def test_retention(make_cfg):
     gw = Gateway(make_cfg("ret", retention={"messages_days": 10, "positions_days": 5, "voice_days": 3,
                                             "events_days": 2}), backend=FakeRadio())
+    gw.set_location_switch("store_history", True, "test")
     now = time.time()
     old_in = gw.messages.inbound(text_rx_frame("4X5DEF", "old", rx_time=now - 20 * DAY))
     new_in = gw.messages.inbound(text_rx_frame("4X5DEF", "new", rx_time=now - 1 * DAY))

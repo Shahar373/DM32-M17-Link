@@ -25,6 +25,7 @@ def _wait(c, sid, n, timeout=10.0):
 
 
 def _demo(client):
+    client.gw.set_location_switch("store_history", True, "test")                # these tests look at the stored history
     r = client.post("/api/v1/telemetry/demo").json()
     assert r["simulated"] and r["station"] == "N0FIELD" and r["label"] == "SYNTHETIC / SIMULATION"
     return _wait(client, "N0FIELD", 60)

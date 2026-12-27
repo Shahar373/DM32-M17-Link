@@ -22,6 +22,7 @@ def _receive(sessions_dir, items, format_b=False):
     cfg.filters.allowed_sources = ["SIM1", "SIM2"]
     cfg.location.station_id = "sdr-test"
     cfg.location.format_b = format_b
+    cfg.location.store_history = True        # this receiver keeps its positions: the opt-in in its own configuration
     src = make_source(cfg, items=items, realtime=False)
     run = ReceiverRun(cfg, src, None, log_root=sessions_dir)
     run.open()

@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Callable, Optional
 
+from m17link.location_policy import EXPORT, REFUSED
 from m17link.telemetry import counterdelta, fieldplan, labexport, labstats, labsynth, posassoc, reconcile, report, s5import
 from m17link.telemetry import measure as M
 from m17link.telemetry.geo import bearing_deg, cardinal, distance_m
@@ -33,7 +34,10 @@ DEMO_NAMES = {"fixed": "IMBE 4400", "m17_3200": "Codec2 3200", "m17_1600": "Code
 class LabService:
     def __init__(self, store: LabStore, *, allow_location: Optional[Callable[[str], bool]] = None,
                  clock: Callable[[], float] = time.time, stale_after_s: float = M.STALE_AFTER_S,
-                 research_dir: Optional[Path] = None):
+                 research_dir: Optional[Path] = None, may_show: Callable[[], bool] = lambda: True,
+                 may_export: Callable[[], bool] = lambda: True):
+        """``may_show`` and ``may_export``: the operator's switches for coordinates on the page and in files (C13)."""
+        self.may_show, self.may_export = may_show, may_export
         self.store, self.clock, self.stale_after_s = store, clock, stale_after_s
         self.allow_location = allow_location or (lambda _c: True)
         self.research_dir = research_dir
@@ -215,10 +219,17 @@ class LabService:
         policy = self._policy(exp, profile, max_uncertainty_m)
         rs = self._deltas(exp_id, since, until)
         now = self.clock()
+        if not self.may_show():                     # the same answer with nothing to draw, and it says why
+            return {"metric": metric, "unit": M.METRICS[metric][0], "link": link, "stations": {},
+                    "routes": {"A": [], "B": []}, "points": [], "markers": [], "relative": None,
+                    "position_withheld": True, "withheld_by_privacy": 0, "not_stored": 0, "unplaced": 0, "mobile": mobile,
+                    "location": {c: 0 for c in posassoc.CLASSES}, "unlocated_reasons": {}, "filtered_out": 0,
+                    "policy": {"profile": policy.profile, "speed_bound_mps": posassoc.PROFILES[policy.profile],
+                               "max_uncertainty_m": policy.max_uncertainty_m}, "coverage_inferred": False}
         locate = self._locator(rs, policy, mobile)
         routes: dict = {"A": [], "B": []}
         last: dict = {}
-        points, markers, withheld, filtered = [], [], 0, 0
+        points, markers, withheld, filtered, not_stored = [], [], 0, 0, 0
         location = {c: 0 for c in posassoc.CLASSES}
         reasons: dict = {}
         for r in rs:
@@ -239,6 +250,9 @@ class LabService:
         for r in rs:
             p = r.position
             if p is None or r.observer == "SDR":
+                continue
+            if M.not_stored(p):
+                not_stored += 1
                 continue
             if not self.allow_location(r.callsign or ""):
                 withheld += p.lat is not None
@@ -280,7 +294,7 @@ class LabService:
                    "stale": a["stale"] or b["stale"]}
         return {"metric": metric, "unit": M.METRICS[metric][0], "link": link, "stations": last, "routes": routes,
                 "points": _thin(points, MAP_POINT_LIMIT), "markers": markers, "relative": rel,
-                "withheld_by_privacy": withheld, "unplaced": location[posassoc.UNLOCATED], "mobile": mobile,
+                "withheld_by_privacy": withheld, "not_stored": not_stored, "unplaced": location[posassoc.UNLOCATED], "mobile": mobile,
                 "location": location, "unlocated_reasons": reasons, "filtered_out": filtered,
                 "policy": {"profile": policy.profile, "speed_bound_mps": posassoc.PROFILES[policy.profile],
                            "max_uncertainty_m": policy.max_uncertainty_m}, "coverage_inferred": False}
@@ -336,7 +350,7 @@ class LabService:
     def _shown(self, r: M.Record) -> dict:
         """A record as a viewer may see it: a station that refused sharing has no position, only the fact of it."""
         d = r.to_dict()
-        if r.position is not None and not self.allow_location(r.callsign or ""):
+        if M.not_stored(r.position) or r.position is not None and not self.allow_location(r.callsign or ""):
             d.pop("position", None)
             d["position_withheld"] = True
         return d
@@ -388,10 +402,15 @@ class LabService:
     def export_preview(self, exp_id: str, include_positions: bool, since=None, until=None) -> dict:
         rs = self._all(exp_id, since=since, until=until)
         stored = self.store.count(exp_id)
-        return {**labexport.preview(rs, include_positions=include_positions, allow_location=self.allow_location),
+        include_positions = include_positions and self.may_export()
+        return {"positions_allowed": self.may_export(), **labexport.preview(rs, include_positions=include_positions, allow_location=self.allow_location),
                 "stored": stored, "truncated": len(rs) >= VIEW_LIMIT and stored > len(rs)}
 
     def export(self, exp_id: str, fmt: str, include_positions: bool, since=None, until=None) -> tuple[str, str]:
+        """The export switch wins over what was asked: a table comes without coordinates, a GPX file not at all."""
+        if fmt == "gpx" and not self.may_export():
+            raise LabError(REFUSED[EXPORT], "exporting coordinates is switched off", 409)
+        include_positions = include_positions and self.may_export()
         rs = self._all(exp_id, since=since, until=until)          # the raw totals are the evidence
         stored = self.store.count(exp_id)
         cut = f"CUT: the newest {len(rs)} of {stored} records" if len(rs) >= VIEW_LIMIT and stored > len(rs) else ""

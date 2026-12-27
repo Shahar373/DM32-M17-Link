@@ -45,6 +45,7 @@ def test_invalid_position_counted_not_stored(client):
 
 
 def test_out_of_order(client):
+    client.gw.set_location_switch("store_history", True, "test")
     sim(client, action="out_of_order", station="4X1ABC")
     p = client.get("/api/v1/positions").json()
     assert p["counters"]["out_of_order"] == 1 and p["counters"]["stored"] == 2

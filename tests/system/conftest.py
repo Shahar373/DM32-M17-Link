@@ -35,6 +35,7 @@ def sdr_cfg(**kw):
         cfg.telegram.enabled = True
         cfg.telegram.chat_id = 12345
     cfg.location.jsonl = kw.pop("jsonl", "")
+    cfg.location.store_history = kw.pop("store_history", True)      # these scenarios follow stored positions: switched on by name
     assert not kw, kw
     return cfg
 

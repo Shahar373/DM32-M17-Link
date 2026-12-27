@@ -41,6 +41,30 @@ async function page(opts = {}) {
 }
 const close = (p) => p.context().close();
 
+// ---- the location switches (contract C13, docs/fp31/LOCATION_POLICY.md) ----
+const setLocation = (base, name, value) => apiCall(base, 'POST', '/settings/location', { switch: name, value, confirm: value });
+
+/** Nothing was switched on: no link to a coordinate file, the page says why, and the server refuses it as well. */
+async function exportsClosed(p, id, url) {
+  await p.getByTestId(`${id}-off`).waitFor();
+  for (const f of ['gpx', 'geojson']) {
+    assert(await p.getByTestId(`${id}-${f}`).isDisabled(), `${f} is closed by default`);
+    const r = await p.request.get(`${url}fmt=${f}`);
+    assert(r.status() === 409 && (await r.text()).includes('location_export_off'), `${f}: ${r.status()} from the server`);
+  }
+  const r = await p.request.get(`${url}fmt=csv&include_positions=true`);
+  assert(r.ok() && Number(r.headers()['x-location-withheld']) > 0, 'the table comes, and says how many positions it lacks');
+  assert(!/\d\d\.\d{4}/.test(await r.text()), 'no coordinate in the table');
+}
+
+/** As a person does it: Settings, the switch, the confirmation. */
+async function allowExport(p, base) {
+  await p.goto(base + '/settings');
+  await p.locator('#loc-export').click();
+  await p.getByTestId('confirm-ok').click();
+  await until(async () => (await apiCall(base, 'GET', '/settings/location')).export_coordinates === true, 'export switched on');
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 test('app loads with the SIMULATION badge and a live WebSocket', async () => {
   const p = await page();
@@ -232,10 +256,16 @@ test('map: track time filter requests the selected window', async () => {
   // select a station: replay controls and export links for that station
   await p.locator('[data-testid="map-stations"] li[data-station="4X1ABC"] button').click();
   await p.getByTestId('station-panel').waitFor();
-  const href = await p.getByTestId('export-gpx').getAttribute('href');
+  // coordinates leave in a file only after a person allowed it (contract C13): off until then, on the page and in the server
+  await exportsClosed(p, 'export', BASE + '/api/v1/tracks/4X1ABC/export?');
+  await allowExport(p, BASE);
+  await p.goto(BASE + '/map?station=4X1ABC');
+  await p.getByTestId('station-panel').waitFor();
+  const href = await until(() => p.getByTestId('export-gpx').getAttribute('href'), 'GPX link after the switch was turned on');
   assert(/\/api\/v1\/tracks\/4X1ABC\/export\?fmt=gpx&since=\d+/.test(href), `export href ${href}`);
   const r = await p.request.get(BASE + href);
   assert(r.status() === 200 && (await r.text()).includes('<gpx'), 'GPX export downloads');
+  await setLocation(BASE, 'export_coordinates', false);
   await close(p);
 });
 
@@ -785,6 +815,7 @@ for (const v of [{ name: 'desktop English', lang: 'en', ctx: {}, nf: /not sent b
   test(`DM32 GPS (${v.name}, SIMULATED): reports through the KISS adapter make one continuous station track; receive time is separate from the fix time`, async () => {
     const be = await startBackend({ extra: ['--dm32', '--dm32-fw', 'roles'] });
     try {
+      await setLocation(be.base, 'store_history', true);
       const pts = ['32.0853,34.7818', '32.0861,34.7826,25', '32.0870,34.7835'];
       for (const q of pts) { await apiCall(be.base, 'POST', '/radio/dm32/sim', { action: 'location', value: q }); await sleep(1200); }
       await until(async () => { const tr = await apiCall(be.base, 'GET', '/tracks/4X1ABC'); return (tr.points ?? tr.track ?? tr ?? []).length >= 3; }, 'three reports stored as one track', 20000);
@@ -857,6 +888,7 @@ test('reliable messaging UI: a message that cannot be sent in time is shown as E
 // RC2.2 telemetry (EXPERIMENTAL, SIMULATION, separate backend with --telemetry-demo: one gateway, one field handheld)
 async function tmBackend() {
   const be = await startBackend({ extra: ['--telemetry-demo'] });
+  await setLocation(be.base, 'store_history', true);          // the history these tests look at is kept only after an opt-in
   const p = await page({ lang: 'en' });
   await p.goto(be.base + '/simulator');
   await p.getByTestId('tm-demo-run').click();
@@ -880,6 +912,11 @@ test('telemetry (SIMULATION): station card shows measured/declared values, unkno
     assert((await p.getByTestId('tm-satellites').innerText()).includes('unavailable'), 'unavailable shown in words');
     const fix = await p.getByTestId('tm-fixtime').innerText(), rx = await p.getByTestId('tm-lastrx').innerText();
     assert(fix !== rx, `fix time and reception time are separate rows (${fix} / ${rx})`);
+    await exportsClosed(p, 'tm-export', be.base + '/api/v1/stations/N0FIELD/telemetry/export?');
+    await allowExport(p, be.base);
+    await p.goto(be.base + '/stations/N0FIELD');
+    await p.getByTestId('tm-export-include').check();         // a table holds coordinates only when asked for at this export
+    assert(/include_positions=true/.test(await p.getByTestId('tm-export-csv').getAttribute('href')), 'the CSV link asks for them');
     for (const f of ['csv', 'geojson', 'gpx']) {
       const href = await p.getByTestId(`tm-export-${f}`).getAttribute('href');
       const r = await fetch(be.base + href);

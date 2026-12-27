@@ -100,6 +100,7 @@ def test_gw04_at_least_62_seconds_is_never_valid(gw):
 
 
 def test_gw05_a_position_from_a_wrong_clock_does_not_hide_a_new_one(gw):
+    gw.set_location_switch("store_history", True, "test")
     gw.location.ingest(pos(lat=31.0))
     gw.db.execute("UPDATE positions SET rx_time=rx_time+3600")
     p = gw.location.current("4X1ABC")

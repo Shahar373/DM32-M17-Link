@@ -12,6 +12,7 @@ import { Card, ErrorNote, Ltr, PageHeader, Segmented } from '../components/ui';
 import { TimeChart, type Series } from '../components/charts';
 import { TelemetryCardView, TM_EVENTS } from '../components/Telemetry';
 import { Icon } from '../components/Icon';
+import { HistoryOff } from '../components/LocationExport';
 import { useThresholds } from '../lib/useThresholds';
 import { fmtDist, fmtDur, fmtNum, fmtTime } from '../lib/format';
 
@@ -92,6 +93,7 @@ export default function TelemetryPage() {
           </div>
           <p className="text-[11px] text-faint">{t('th.lines')}{(rr.data?.reports.length ?? 0) >= LIMIT && <> {t('th.capped', { n: LIMIT })}</>}</p>
           <h2 className="text-sm font-semibold">{t('th.movement')}</h2>
+          <HistoryOff stationAllows={h.data?.allow_location !== false} />
           <div className="grid gap-3 sm:grid-cols-2">
             {CHARTS.map((c) => {
               // RC2.3 C4: a D1 point's fix time is an upper bound and its age a LOWER bound: drawn as its own series

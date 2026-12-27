@@ -3,7 +3,8 @@
 """Field-test session log: one directory per run with events.jsonl, messages.csv and summary.json.
 
 No secrets: the configuration is written through Config.public() (the token file's path is not even included),
-and nothing here ever sees the token. Every record carries the session's label (LIVE, REPLAY or SYNTHETIC).
+and nothing here ever sees the token. A LOCATION event is written without its coordinates unless ``store_positions`` is
+set ([location] store_history, off by default: docs/fp31/LOCATION_POLICY.md). Every record carries the session's label (LIVE, REPLAY or SYNTHETIC).
 """
 from __future__ import annotations
 
@@ -26,7 +27,8 @@ MSG_COLS = ["id", "label", "kind", "src", "dst", "can", "text", "t_decoded", "le
 
 class SessionLog:
     def __init__(self, root: str | os.PathLike, label: str, config_public: dict | None = None,
-                 receiver: dict | None = None):
+                 receiver: dict | None = None, store_positions: bool = False):
+        self.store_positions = store_positions is True
         self.id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
         self.label = label
         self.dir = pathlib.Path(root) / f"{self.id}-{label.lower()}"
@@ -42,6 +44,9 @@ class SessionLog:
                    platform=platform.platform(), config=config_public or {}, receiver=receiver or {})
 
     def event(self, name: str, **kw) -> None:
+        if (name == "LOCATION" or name.startswith("HD_")) and not self.store_positions:   # an HD DATA object can be a position too
+            from m17link.location_policy import withhold
+            kw = withhold(kw)
         rec = {"t": round(time.time(), 3), "session": self.id, "label": self.label, "event": name, **kw}
         with self._lock:
             if self._ev.closed:

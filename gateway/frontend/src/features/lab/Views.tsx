@@ -101,7 +101,8 @@ export function Compare({ experiments, exp, tick }: { experiments: Experiment[];
 export function ExportDialog({ exp, fmt, onClose }: { exp: string; fmt: 'csv' | 'gpx'; onClose: () => void }) {
   const [include, setInclude] = useState(false);
   const { data } = useGet<Preview>(`/lab/experiments/${exp}/export/preview?include_positions=${include}`);
-  const blocked = fmt === 'gpx' && !include;
+  const off = data?.positions_allowed === false;
+  const blocked = fmt === 'gpx' && (!include || off);
   return (
     <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" data-testid="export-dialog">
       <div className="card w-full max-w-md space-y-3 p-4 text-sm">
@@ -118,12 +119,12 @@ export function ExportDialog({ exp, fmt, onClose }: { exp: string; fmt: 'csv' | 
             {data.truncated && <p className="text-warn" role="alert">{t('exportCut')} <Ltr>{data.records} / {data.stored}</Ltr></p>}
           </div>
         )}
-        <label className="flex items-center gap-2"><input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} />{t('includePositions')}</label>
-        {blocked && <p className="text-warn">{t('gpxNeedsPositions')}</p>}
+        <label className="flex items-center gap-2"><input type="checkbox" checked={include && !off} disabled={off} onChange={(e) => setInclude(e.target.checked)} />{t('includePositions')}</label>
+        {off ? <p className="text-warn" data-testid="lab-export-off">{t('exportOff')}</p> : blocked && <p className="text-warn">{t('gpxNeedsPositions')}</p>}
         <div className="flex justify-end gap-2">
           <button className="btn" onClick={onClose}>{t('cancel')}</button>
           {blocked ? <button className="btn btn-primary" disabled>{t('download')}</button>
-            : <a className="btn btn-primary" download href={`${API}/lab/experiments/${exp}/export?fmt=${fmt}&include_positions=${include}`} onClick={onClose}>{t('download')}</a>}
+            : <a className="btn btn-primary" download href={`${API}/lab/experiments/${exp}/export?fmt=${fmt}&include_positions=${include && !off}`} onClick={onClose}>{t('download')}</a>}
         </div>
       </div>
     </div>

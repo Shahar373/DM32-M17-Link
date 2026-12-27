@@ -120,7 +120,8 @@ class ReceiverRun:
         channel = r.channel_hz or ((self.src.centre_hz or 0) + r.lo_offset_hz)
         offset = channel - (self.src.centre_hz or channel - r.lo_offset_hz)
         self.channel_hz = channel
-        self.log = SessionLog(self.log_root, self.src.label, self.cfg.public(), self.src.info())
+        self.log = SessionLog(self.log_root, self.src.label, self.cfg.public(), self.src.info(),
+                              store_positions=self.cfg.location.store_history)
         loc = getattr(self.cfg, "location", None)
         self._rx_kw = dict(label=self.src.label, invert=r.invert, frequency_hz=channel, on_message=self._message,
                            on_event=self._dec_event, on_location=self._location,

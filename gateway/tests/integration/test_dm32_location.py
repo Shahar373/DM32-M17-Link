@@ -16,6 +16,7 @@ async def _loc(gw, be, lat, lon, alt=None):
 @pytest.mark.asyncio
 async def test_location_reaches_the_map_and_history(make_cfg, tmp_path):
     gw, be, field = await build(make_cfg, tmp_path)
+    gw.set_location_switch("store_history", True, "test")
     try:
         await _loc(gw, be, 32.0853, 34.7818, 25)
         await wait_for(lambda: gw.location.current(FIELD) is not None, timeout=10, what="position stored")
@@ -60,6 +61,7 @@ async def test_bad_bodies_other_stations_and_repeats_are_counted_not_stored(make
 @pytest.mark.asyncio
 async def test_status_ages_from_valid_to_stale_to_lost_and_an_unknown_fix_time_is_said(make_cfg, tmp_path):
     gw, be, field = await build(make_cfg, tmp_path)
+    gw.set_location_switch("store_history", True, "test")
     try:
         await _loc(gw, be, 32.0, 34.0)
         await wait_for(lambda: gw.location.current(FIELD) is not None, timeout=10, what="position")

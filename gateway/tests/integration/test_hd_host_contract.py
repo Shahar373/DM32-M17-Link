@@ -36,6 +36,7 @@ def test_a_radio_that_takes_only_64_frames(trx):  # noqa: F811
 def test_a_radios_own_position_keeps_its_age(trx):  # noqa: F811
     from m17link.telemetry import locv2d
     gw, app = trx("d1")
+    gw.set_location_switch("store_history", True, "test")
     with TestClient(app) as c:
         ready(c)
         gw.backend.hd_receive(objects.position_d1(locv2d.encode(fix=locv2d.FIX_3D, lat=32.08, lon=34.78, age_s=40, alt_m=30), int(time.time())))

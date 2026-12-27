@@ -25,7 +25,7 @@ from m17link_vgw.storage import Database
 
 @pytest.fixture
 def loc(make_cfg):
-    cfg = make_cfg(gateway={"latitude": 31.9, "longitude": 35.0}, location={"stale_after_s": 90, "lost_after_s": 180})
+    cfg = make_cfg(gateway={"latitude": 31.9, "longitude": 35.0}, location={"stale_after_s": 90, "lost_after_s": 180, "store_history": True})   # off by default: test_fp31_s7_live_only
     db = Database(cfg.gateway.data_dir + "/gateway.sqlite3")
     bus = EventBus()
     svc = LocationService(cfg, db, bus, StationService(db, bus))

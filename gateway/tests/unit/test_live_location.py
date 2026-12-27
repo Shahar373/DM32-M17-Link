@@ -27,7 +27,7 @@ SID = "4X1ABC"
 def cfg_for(make_cfg, sub="g", sharing=True, **loc):
     return make_cfg(sub, telegram={"enabled": True, "mode": "mock", "allowed_users": [1001],
                                    "routes": [{"chat_id": CHAT, "station": SID}]},
-                    location={"sharing_enabled": sharing, "min_edit_interval_s": 10, **loc})
+                    location={"sharing_enabled": sharing, "min_edit_interval_s": 10, "store_history": True, **loc})
 
 
 @pytest.fixture

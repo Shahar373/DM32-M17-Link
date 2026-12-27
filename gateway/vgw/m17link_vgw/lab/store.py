@@ -30,7 +30,9 @@ class LabError(ValueError):
 
 class LabStore:
     def __init__(self, path: str | Path, max_records: int = MAX_RECORDS, max_bytes: int = MAX_BYTES,
-                 min_free_bytes: int = MIN_FREE_BYTES, free_bytes=None):
+                 min_free_bytes: int = MIN_FREE_BYTES, free_bytes=None, may_store_position=None):
+        """``may_store_position(callsign)``: may a coordinate of this station be written (location policy, C13)?"""
+        self.may_store_position = may_store_position or (lambda _c: True)
         self.path = str(path)
         self.quarantined: dict = {}          # experiment -> stored records the last read had to skip
         self.max_records, self.max_bytes, self.min_free_bytes = max_records, max_bytes, min_free_bytes
@@ -135,7 +137,8 @@ class LabStore:
 
     # ---- records --------------------------------------------------------------------------------------------------
     def add(self, records: list[M.Record]) -> dict:
-        out = {"added": 0, "duplicate": 0, "conflict": 0, "out_of_order": 0, "refused_full": 0}
+        out = {"added": 0, "duplicate": 0, "conflict": 0, "out_of_order": 0, "refused_full": 0,
+               "positions_withheld": 0}
         if not records:
             return out
         if self.storage()["full"]:
@@ -147,6 +150,10 @@ class LabStore:
             self.db.execute("BEGIN")
             try:
                 for r in records:
+                    if r.position is not None and r.position.lat is not None \
+                            and not self.may_store_position(r.callsign or ""):
+                        r = M.without_coordinates(r)
+                        out["positions_withheld"] += 1
                     k = (r.experiment_id, r.observer)
                     if k not in newest:
                         newest[k] = self.db.execute(
@@ -158,7 +165,7 @@ class LabStore:
                     old = self.db.execute("SELECT doc FROM records WHERE experiment_id=? AND event_id=?",
                                           (r.experiment_id, r.event_id)).fetchone()
                     if old is not None:
-                        out["duplicate" if old[0] == doc else "conflict"] += 1
+                        out["duplicate" if old[0] == doc or _same_but_position(old[0], r) else "conflict"] += 1
                         continue
                     if count[r.experiment_id] >= self.max_records:
                         out["refused_full"] += 1
@@ -206,3 +213,14 @@ class LabStore:
             except (ValueError, RecursionError):
                 bad += 1
         self.quarantined[exp_id] = bad
+
+
+def _same_but_position(stored: str, r: M.Record) -> bool:
+    """The same report again after the storing switch was changed is a repeat, not a contradiction."""
+    try:
+        old = M.from_dict(json.loads(stored))
+    except (ValueError, RecursionError):
+        return False
+    if not (M.not_stored(old.position) or M.not_stored(r.position)):
+        return False
+    return M.without_coordinates(old) == M.without_coordinates(r)

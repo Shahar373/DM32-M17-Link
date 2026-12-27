@@ -12,12 +12,16 @@ Rules (the same as the Station Map's and the firmware's location fixes, docs/pha
 * Duplicates (same station, same fix time and coordinates to 6 decimals, or the same raw id) are counted, not stored.
 * Freshness: ``valid`` (age < stale_after_s), ``stale`` (< lost_after_s), ``lost`` (older), ``missing`` (never had a
   fix). An old fix is never presented as current: every API answer carries its age and status.
+* Storing is a person's opt-in (docs/fp31/LOCATION_POLICY.md). Without it, or for a station with ``allow_location`` off,
+  only the newest position is known, in memory, until a restart. What was stored of such a station before is kept but
+  not shown.
 """
 from __future__ import annotations
 
 import json
 import math
 import time
+from collections import OrderedDict
 
 from ..config import Config
 from ..events import EventBus
@@ -30,6 +34,7 @@ HD_SOURCE = "hd-data"                # ``positions.source`` of an HD DATA positi
 
 
 EXPORT_LIMIT = 50_000
+KEYS_IN_MEMORY = 1000                 # reports that were not stored: enough to know a repeat
 
 class LocationError(ValueError):
     pass
@@ -54,8 +59,29 @@ class LocationService:
         self.cfg, self.db, self.bus, self.stations = cfg, db, bus, stations
         self.hooks: list = []         # fn(station_id, position dict) for current positions (Telegram live location)
         self.counters = {"stored": 0, "duplicates": 0, "invalid": 0, "no_fix": 0, "out_of_order": 0,
-                         "too_old": 0, "future": 0}
+                         "too_old": 0, "future": 0, "not_stored": 0}
         self.no_fix: dict[str, float] = {}
+        self._live: dict[tuple[str, bool], dict] = {}      # (station, came by HD DATA) -> its newest row that is not on disk
+        self._live_keys: OrderedDict[str, None] = OrderedDict()
+
+    # ---- what may be kept and shown (C13) -------------------------------------------------------------------
+    def shows_stored(self, sid: str) -> bool:
+        """What was stored of a station that says no is neither shown nor deleted (rule 8)."""
+        st = self.stations.get(sid)
+        return not st or bool(st["allow_location"])
+
+    def may_store(self, sid: str) -> bool:
+        return self.cfg.location.store_history is True and self.shows_stored(sid)
+
+    def live_row(self, sid: str, hd: bool = True) -> dict | None:
+        """The newest position that is only in memory, if there is one."""
+        rows = [r for k in ((False, True) if hd else (False,)) if (r := self._live.get((sid.upper(), k)))]
+        return self._newest(rows)
+
+    def _newest(self, rows: list) -> dict | None:
+        ahead = time.time() + self.cfg.location.max_future_s
+        t = lambda r: r["fix_time"] or r["rx_time"]              # noqa: E731
+        return max(rows, key=lambda r: (t(r) <= ahead, t(r)), default=None)
 
     @property
     def gateway_position(self) -> tuple[float, float] | None:
@@ -112,10 +138,9 @@ class LocationService:
                "simulated": int(f.simulated)}
         if extra:
             row.update(extra)
-        if not self.db.insert("positions", row, or_ignore=True):
+        if not self._keep(row, hd):
             self.counters["duplicates"] += 1
             return None
-        self.counters["stored"] += 1
         self.no_fix.pop(sid, None)
         pos = self.current(sid) if not ooo else None
         self.bus.publish("position.new", {"station_id": sid, "out_of_order": ooo, "position": pos or _pos(row, self)})
@@ -127,12 +152,33 @@ class LocationService:
                     pass
         return pos or _pos(row, self)
 
+    def _keep(self, row: dict, hd: bool) -> bool:
+        """On disk when that was allowed, else in memory. False: this report was here before."""
+        sid, key = row["station_id"], row["dedup_key"]
+        if key in self._live_keys:
+            return False
+        if self.may_store(sid):
+            if not self.db.insert("positions", row, or_ignore=True):
+                return False
+            self.counters["stored"] += 1
+            return True
+        if self.db.one("SELECT 1 FROM positions WHERE dedup_key=?", (key,)):
+            return False
+        self._live_keys[key] = None
+        while len(self._live_keys) > KEYS_IN_MEMORY:
+            self._live_keys.popitem(last=False)
+        if not row["out_of_order"]:
+            self._live[sid, hd] = {"id": None, "fix_time_kind": None, "rc23_report_id": None, **row}
+        self.counters["not_stored"] += 1
+        return True
+
     # ---- queries --------------------------------------------------------------------------------------------
     def current(self, sid: str, raw: bool = False, hd: bool = True) -> dict | None:
         """``hd=False``: without positions that came by HD DATA (Telegram never gets those)."""
         r = self.db.one("SELECT * FROM positions WHERE station_id=? AND out_of_order=0 "
                         + ("" if hd else f"AND source NOT LIKE '{HD_SOURCE}%' ") + "ORDER BY COALESCE(fix_time, rx_time) > ?, COALESCE(fix_time, rx_time) DESC LIMIT 1",
-                        (sid.upper(), time.time() + self.cfg.location.max_future_s))
+                        (sid.upper(), time.time() + self.cfg.location.max_future_s)) if self.shows_stored(sid) else None
+        r = self._newest([x for x in (r, self.live_row(sid, hd)) if x])
         if raw or r is None:
             return r
         return _pos(r, self)
@@ -155,10 +201,18 @@ class LocationService:
                         "no_fix_since": self.no_fix.get(st["id"]), "battery_pct": st.get("battery_pct"),
                         "last_seen": st.get("last_seen"), "rssi_dbm": st.get("rssi_dbm"), "snr_db": st.get("snr_db"),
                         "simulated": st.get("simulated", False)})
+            if not self.shows_stored(st["id"]):
+                out[-1]["allow_location"] = False
+                if p is None:
+                    out[-1]["position_withheld"] = True                       # the station's own switch, not "never had one"
         return out
 
     def track(self, sid: str, since: float | None = None, until: float | None = None, limit: int = 5000) \
             -> list[dict]:
+        """The stored points; none of a station that says no (its live position is ``current``)."""
+        return self._points(sid, since, until, limit) if self.shows_stored(sid) else []
+
+    def _points(self, sid: str, since: float | None, until: float | None, limit: int) -> list[dict]:
         sql = "SELECT * FROM positions WHERE station_id=?"
         args: list = [sid.upper()]
         if since:
@@ -172,7 +226,11 @@ class LocationService:
         return [_pos(r, self, track=True) for r in reversed(self.db.all(sql, tuple(args)))]
 
     def export(self, sid: str, fmt: str, since=None, until=None) -> tuple[str, str]:
-        pts = self.track(sid, since, until, EXPORT_LIMIT)
+        """All stored points. Whether their coordinates may be in the file is decided by the caller (``locpriv``)."""
+        pts = self._points(sid, since, until, EXPORT_LIMIT)
+        live = self.live_row(sid)
+        if live and (since or 0) <= (t := live["fix_time"] or live["rx_time"]) and (not until or t <= until):
+            pts = sorted(pts + [_pos(live, self, track=True)], key=lambda p: p["time"])[-EXPORT_LIMIT:]
         cut = len(pts) >= EXPORT_LIMIT               # the newest ones: there may be older points that are left out
         simulated = any(p["simulated"] for p in pts)
         if fmt == "geojson":

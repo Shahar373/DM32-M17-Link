@@ -53,7 +53,7 @@ class Session:
 
     def __init__(self, sessions_dir: str, label: str = "SYNTHETIC"):
         from m17link_sdr.session import SessionLog
-        self.log = SessionLog(sessions_dir, label)
+        self.log = SessionLog(sessions_dir, label, store_positions=True)      # as receivers wrote until S8-22, or with the opt-in
         self.label = label
         self.n = 0
 

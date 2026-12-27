@@ -146,6 +146,7 @@ def test_turns_with_m17(sim_app):
 
 
 def test_received_objects_from_the_simulated_partner(hd):
+    hd.gw.set_location_switch("store_history", True, "test")
     for n, kind in enumerate(("text", "position", "telemetry", "file"), 1):
         assert hd.post(f"/api/v1/hddata/sim/{kind}").status_code == 201
         wait_until(lambda: len(hd.get("/api/v1/hddata").json()["received"]) == n, what=kind, timeout=10)

@@ -35,10 +35,20 @@ NOT_CARRIED = "not_carried"           # the report format has no such field
 NO_GATEWAY_POSITION = "no_gateway_position"
 NO_FIX_TIME = "fix_time_unknown"
 NO_DATA = "no_data"
+LIVE = "live"                          # message id of a position that is not stored
+WITHHELD = "position_withheld"         # the station's own switch is off and nothing came since
 
 
 def _rows(gw, sid: str, limit: int = 5000) -> list[dict]:
-    """The newest ``limit`` rows, oldest first."""
+    """The newest ``limit`` rows, oldest first. The newest position that is only in memory is the last of them. Of a
+    station that says no, what was stored before has no coordinates here (docs/fp31/LOCATION_POLICY.md, rule 8)."""
+    rows, live = _stored(gw, sid, limit), gw.location.live_row(sid)
+    if not gw.location.shows_stored(sid):
+        rows = [{**r, "lat": None, "lon": None} for r in rows]
+    return sorted(rows + [live], key=lambda r: r["rx_time"]) if live else rows
+
+
+def _stored(gw, sid: str, limit: int) -> list[dict]:
     return gw.db.all("SELECT * FROM positions WHERE station_id=? ORDER BY rx_time DESC, id DESC LIMIT ?",
                      (sid.upper(), max(1, min(limit, 50000))))[::-1]
 
@@ -49,7 +59,7 @@ def record(r: dict) -> TelemetryRecord:
                 speed_mps=r["speed_mps"], course_deg=(r["course_deg"] % 360) if r["course_deg"] is not None else None,
                 accuracy_m=r["accuracy_m"], fix_time=r["fix_time"], battery_pct=r["battery_pct"],
                 rssi_dbm=r["rssi_dbm"], snr_db=r["snr_db"], reception_source="local_rx_meta" if meas else None,
-                message_id=f"pos:{r['id']}", protocol=r["source"], simulation=bool(r["simulated"]))
+                message_id=f"pos:{r['id']}" if r["id"] is not None else LIVE, protocol=r["source"], simulation=bool(r["simulated"]))
 
 
 def records(gw, sid: str, limit: int = 5000) -> list[TelemetryRecord]:
@@ -73,8 +83,10 @@ def _v(value, unit=None, provenance=None, reason=None, **extra) -> dict:
 
 def _rssi_basis(gw, r: TelemetryRecord | None) -> str | None:
     """"estimated" | "calibrated" | None (not stated) for a stored position's level."""
-    if r is None or r.rssi_dbm is None or not (r.message_id or "").startswith("pos:"):
+    if r is None or r.rssi_dbm is None or not r.message_id:
         return None
+    if r.message_id == LIVE:
+        return (gw.location.live_row(r.station) or {}).get("rssi_basis")
     return (gw.db.one("SELECT rssi_basis FROM positions WHERE id=?", (int(r.message_id[4:]),)) or {}).get("rssi_basis")
 
 
@@ -99,6 +111,8 @@ def predicted(gw, sid: str, now: float | None = None) -> dict:
     last = max(recs, key=lambda r: (r.fix_time if r.fix_time is not None else r.received_time))
     age = None if last.fix_time is None else now - last.fix_time
     no_fix_since = gw.location.no_fix.get(sid.upper())       # a later report declared no fix: stop predicting
+    if not last.has_position and not gw.location.shows_stored(sid):
+        return {**base, "available": False, "reason": WITHHELD, WITHHELD: True, "estimated": True}
     if not last.has_position or (no_fix_since is not None and no_fix_since >= last.received_time):
         return {**base, "available": False, "reason": "fix_invalid", "estimated": True}
     if age is not None and age > base["horizon_s"]:
@@ -187,7 +201,9 @@ def _rc23_card(gw, sid: str, now: float, st: dict, latest: TelemetryRecord | Non
     if rc is None:
         return out
     pos_row = None
-    if latest and latest.message_id and latest.message_id.startswith("pos:"):
+    if latest and latest.message_id == LIVE:
+        pos_row = gw.location.live_row(sid)
+    elif latest and latest.message_id and latest.message_id.startswith("pos:"):
         pos_row = gw.db.one("SELECT fix_time_kind, rc23_report_id FROM positions WHERE id=?",
                             (int(latest.message_id[4:]),))
     kind = (pos_row or {}).get("fix_time_kind")
@@ -228,6 +244,7 @@ def history(gw, sid: str, limit: int = 5000) -> dict:
     g = _gw_record(gw)
     kinds = {f"pos:{r['id']}": r["fix_time_kind"] for r in gw.db.all(
         "SELECT id, fix_time_kind FROM positions WHERE station_id=? AND fix_time_kind IS NOT NULL", (sid.upper(),))}
+    kinds[LIVE] = (gw.location.live_row(sid) or {}).get("fix_time_kind")
     pts, cum = [], 0.0
     seen = set()
     for r in sorted((r for r in recs if r.usable_position),
@@ -253,6 +270,7 @@ def history(gw, sid: str, limit: int = 5000) -> dict:
                     "position_age_at_rx_s": _r(r.received_time - r.fix_time) if r.fix_time is not None else None,
                     "battery_pct": r.battery_pct, "message_id": r.message_id})
     return {"schema": "m17link.telemetry.history.v1", "station_id": sid.upper(), "points": pts,
+            **({} if gw.location.shows_stored(sid) else {"allow_location": False}),      # why there is no track
             "summary": ts.to_dict(),
             "units": {"distance_m": "m", "cumulative_m": "m", "rssi_dbm": "dBm", "snr_db": "dB", "speed_mps": "m/s",
                       "altitude_m": "m", "position_age_at_rx_s": "s"},
@@ -279,7 +297,10 @@ EXPORT_TYPES = {"csv": ("text/csv; charset=utf-8", "csv"), "geojson": ("applicat
 
 
 def export(gw, sid: str, fmt: str) -> tuple[str, str, str]:
-    body = texport.EXPORTERS[fmt](records(gw, sid, 50000))
+    """All known reports. Whether their coordinates may be in the file is decided by the caller (``locpriv``)."""
+    live = gw.location.live_row(sid)
+    rows = sorted(_stored(gw, sid, 50000) + ([live] if live else []), key=lambda r: r["rx_time"])
+    body = texport.EXPORTERS[fmt]([record(r) for r in rows])
     ctype, ext = EXPORT_TYPES[fmt]
     return body, ctype, ext
 

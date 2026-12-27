@@ -214,6 +214,7 @@ def test_simulated_reports_never_reach_a_real_station(dm32):
 def test_an_hd_position_does_not_hide_an_m17_one(dm32):
     from m17link_vgw.radio.base import RxFrame
     gw, app = dm32()
+    gw.set_location_switch("store_history", True, "test")
     with TestClient(app) as c:
         listening(c)
         receive(c, "position")
@@ -241,6 +242,7 @@ def test_nothing_of_hd_data_reaches_telegram(dm32):
     """Location sharing on, both stations routed with forward_location: the M17 position is forwarded, the HD one never."""
     from m17link_vgw.radio.base import RxFrame
     gw, app = dm32()
+    gw.set_location_switch("store_history", True, "test")
     with TestClient(app) as c:
         listening(c)
         for sid in ("N0HD", "4X1ABC"):

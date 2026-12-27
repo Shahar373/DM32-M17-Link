@@ -203,7 +203,7 @@ def position_delivery(records: Iterable[M.Record], *, sent: Optional[int] = None
     """Position reports: how many carried a fix that may be used (valid or unknown age), of all that were ``sent``, or,
     without that count, of all that arrived."""
     rs = [r for r in records if r.type == "position" and r.position is not None]
-    ok = sum(r.position.validity in (M.GPS_VALID, M.GPS_UNKNOWN_AGE) for r in rs)
+    ok = sum((M.not_stored(r.position) or r.position.validity) in (M.GPS_VALID, M.GPS_UNKNOWN_AGE) for r in rs)
     return wilson(ok, max(len(rs), sent or 0))
 
 
