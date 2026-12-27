@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hardware contract for LRD-S2
 
-**Revision 1.0, 2026-12-27.** Replaces preliminary-1 (`a571930`); its numbers all stand, this adds to them. From source, upstream bench figures, images built here and a path model. No radio was touched. Machine-readable: [hardware_contract.json](hardware_contract.json).
+**Revision 1.0, 2026-12-27.** Replaces preliminary-1 (`a571930`); its numbers stand (one estimate moved by 1 %), this adds to them. From source, upstream bench figures, images built here and a path model. No radio was touched. Machine-readable: [hardware_contract.json](hardware_contract.json).
 
 ## Use these as constraints
 

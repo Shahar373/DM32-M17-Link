@@ -3,7 +3,7 @@
   "revision": "1.0",
   "date": "2026-12-27",
   "changes_since_preliminary_1": [
-    "every field and number of preliminary-1 still holds; fields were only added",
+    "preliminary-1 still holds; the noise bandwidth estimate goes to 9.1 instead of 9 kHz, otherwise fields were only added",
     "dc_response: how much high-pass each rate stands, and that a known one can be undone",
     "receiver: phase rebuilding confirmed as the way; detector prototype with measured memory and estimated CPU",
     "a starting carrier trips a 16-symbol sync: hits must be provisional",
