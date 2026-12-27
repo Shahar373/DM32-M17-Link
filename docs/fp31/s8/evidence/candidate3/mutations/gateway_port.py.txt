@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence: single wrong changes in the corrections of the gateway, the port and Telegram, on a throw-away checkout (TREE). A control runs first."""
+import os, subprocess, sys
+T = os.environ["TREE"]
+G = ["gateway/tests/unit/" + n for n in ("test_telegram_service.py", "test_devlocks.py", "test_fp31_s4_event_order.py", "test_fp31_s4_lock_close.py", "test_fp31_s4_lock_fds.py", "test_fp31_s4_lock_folder.py",
+     "test_fp31_s4_lock_missed.py", "test_fp31_s4_lock_own.py", "test_fp31_s4_lock_points.py", "test_fp31_s4_serial_open.py", "test_fp31_s4_small_points.py", "test_fp31_s4_telegram_consent.py",
+     "test_fp31_s4_telegram_hold.py", "test_fp31_s4_telegram_live.py", "test_fp31_s4_underrun.py", "test_fp31_s7_silent_radio.py")] + \
+    ["gateway/tests/integration/" + n for n in ("test_fp31_s4_radio_ended.py", "test_fp31_s4_lease_renumber.py", "test_fp31_s4_broken_link.py", "test_hd_live_dm32.py")]
+D = ["tests/fp31_integration/test_diagnostic_tools.py"]
+B, V = "gateway/vgw/m17link_vgw/", "gateway/vgw/m17link_vgw/radio/dm32/"
+M = [
+ ("S8-20/56 https connection not noted", B + "telegram/transport.py", "self.do_open(noting(http.client.HTTPSConnection), r, context", "self.do_open(http.client.HTTPSConnection, r, context", G),
+ ("S8-21 consent not asked at sending", B + "telegram/service.py", "        if self._withdrawn(r):", "        if False:", G),
+ ("S8-21 location consent only", B + "telegram/service.py", '                if st and not st["allow_telegram"]:\n                    return True\n        return False', '                pass\n        return False', G),
+ ("S8-53 slowed chat stops all", B + "telegram/service.py", "                    held.add(r[\"chat_id\"])\n                    continue\n", "                    pass\n", G),
+ ("S8-53 one slowed chat holds all", B + "telegram/service.py", "(QUEUED, now, WAITING + \"%\")):\n            return 0", "(QUEUED, now, \"%\")):\n            return 0", G),
+ ("S8-32 SDK open not exclusive", "host/sdk/python/m17link/transport.py", '**({"exclusive": True} if os.name == "posix" else {})', "**{}", G),
+ ("S8-32 deleted lock file", "host/sdk/python/m17link/devlock.py", "if not _is_at(fd, self.path):", "if False:", G),
+ ("S8-32 name outside /dev", "host/sdk/python/m17link/devlock.py", 'source.startswith("/dev/") or (os.path.isabs(source) or os.sep in source) and os.path.exists(source)', 'source.startswith("/dev/")', G),
+ ("S8-33 lines after the open", "gateway/m17link_gateway/radio.py", "            s.dtr = False\n            s.rts = False\n            s.port = self.port\n            s.open()\n", "            s.port = self.port\n            s.open()\n            s.dtr = False\n            s.rts = False\n", G),
+ ("S8-34 the record decides", "host/sdk/python/m17link/portlock.py", "if not held_here(path):", "from .devlock import holder\n                    if (holder(path) or {}).get('pid') != os.getpid():", G),
+ ("S8-35 lock given at a failed close", "gateway/m17link_gateway/radio.py", "        super().close()             # raises when the port did not close: the lock is kept then (S8-35)\n        self._drop_lock()", "        try:\n            super().close()\n        finally:\n            self._drop_lock()", G),
+ ("S8-35 second close forgets", "host/sdk/python/m17link/transport.py", "            _close_port(self._s)         # an error leaves it: the next close tries again, and the lock is kept\n            self._s = None", "            s, self._s = self._s, None\n            _close_port(s)", G),
+ ("S8-36 the lease does not follow", B + "core/radio_lease.py", "        self._follow_the_port()\n", "", G),
+ ("S8-36 follows a held old lock", B + "core/radio_lease.py", "if key == old or self._holder() or any(", "if key == old or any(", G),
+ ("S8-38 lease change not written through", B + "core/radio_lease.py", "self.gw.db.kv_set_durable(KV", "self.gw.db.kv_set(KV", G),
+ ("S8-01 late audio does not end the permission", V + "hdvoice.py", '        if reason == "audio_too_late" and self.on_late:\n            self.on_late() ', '        if False:\n            self.on_late() ', G),
+ ("S8-01 unclean end not judged", V + "__init__.py", "        self._judge_unclean()\n", "", G),
+ ("S8-01 underrun word ignored", V + "__init__.py", 'if word.startswith("underrun"):', "if False:", G),
+ ("S8-01 written on an older status", V + "__init__.py", "if u and not ignore_call and a.state.status is u[2]:", "if False:", G),
+ ("S8-01 what waits is not held", B + "core/gateway.py", "arm again when it is wanted\")\n        self.hold_queued()", "arm again when it is wanted\")", G),
+ ("S4-22 gap before the disarm", V + "__init__.py", "        self._permission_gone = True\n\n", "\n", G),
+ ("S8-55 client without the lock", "tools/diagnostics/port_lock.py", 'return {"pass_fds": _fds} if _fds and os.name == "posix" else {}', "return {}", D),
+ ("S8-56 kit reads without the guard", "tools/fp3-kit/kit/fp3_kit.py", "        lock = held.enter_context(port_guard(a.port))", "        lock = None", D),
+ ("S8-55 kit's client without the lock", "tools/fp3-kit/kit/fp3_kit.py", "pass_fds=fds)", "pass_fds=())", D),
+]
+
+
+def run(tests):
+    e = dict(os.environ, PYTHONPATH=":".join(f"{T}/{p}" for p in ("gateway/vgw", "gateway", "host/sdk/python", "hddata", "sdr", "updater")))
+    p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "--tb=line", "-p", "no:cacheprovider", *tests], cwd=T, env=e, capture_output=True, text=True, timeout=500)
+    return p.returncode, (([x for x in p.stdout.splitlines() if x.startswith("FAILED")] or [""])[0][:170], p.stdout.splitlines()[-1] if p.stdout else p.stderr[-200:])
+
+
+only = sys.argv[1:]
+for t in (G, D):
+    if only: break
+    c = run(t); print("CONTROL", *c, flush=True)
+    if c[0]: sys.exit("the control is red: nothing would be proven")
+for n, f, a, b, t in M:
+    if only and not any(o in n for o in only): continue
+    p = f"{T}/{f}"; s = open(p).read()
+    if s.count(a) != 1: print("NOT APPLIED", s.count(a), n, flush=True); continue
+    try:
+        open(p, "w").write(s.replace(a, b)); rc, w = run(t)
+    except subprocess.TimeoutExpired:
+        rc, w = "timeout", ""
+    finally:
+        open(p, "w").write(s)
+    print("caught  " if rc == 1 else "SURVIVED" if rc == 0 else f"NOT COUNTED ({rc})", n, "|", *w, flush=True)

@@ -1,0 +1,18 @@
+"""The SDR receiver alone (its own configuration) and the Station Map."""
+import os, sys, json, tempfile, struct, time
+from lib import scan_folder, scan_text
+P=(32.4321,35.1234)
+from m17link_sdr import config as SC; from m17link_sdr.runner import ReceiverRun, make_source
+items=[{"kind":"location","text":f"{P[0]},{P[1]}","src":"SIM1","msg_id":1},{"kind":"location","text":f"{P[0]},{P[1]};src=fixed","src":"SIM1","msg_id":2},{"kind":"location_stream","text":f"{P[0]},{P[1]}","src":"SIM1","msg_id":3},{"kind":"meta_gnss","text":f"{P[0]},{P[1]}|hello","src":"SIM1"}]
+for keep in (False,True):
+  for dec,fb in ((True,True),(True,False),(False,False)):
+    d=tempfile.mkdtemp(); c=SC.Config(); c.receiver.source="synthetic"; c.filters.allowed_sources=["SIM1"]; c.location.decode=dec; c.location.format_b=fb; c.location.store_history=keep
+    run=ReceiverRun(c,make_source(c,items=items,realtime=False),None,log_root=d+"/log",status_file=d+"/status.json"); run.open();
+    if not keep and dec and fb:      # HD DATA objects as events
+        from m17link_hd import objects
+        o=objects.position(*P); run.log.event("HD_OBJECT",state="complete",kind="position",body=o.value())
+    run.run(seconds=20); run.write_status(True)
+    print("sdr keep",keep,"decode",dec,"formatB",fb,"reports",len(run.locations),"files",{k:v[:4] for k,v in scan_folder(d,P).items()})
+# config load: misspelled values
+from m17link_station_map import config as MC
+print([n for n in dir(MC) if not n.startswith("_")][:30])

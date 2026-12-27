@@ -1,0 +1,7 @@
+#include "m17s.h"
+#include "m17s_sim.h"
+#include <stdio.h>
+#include <string.h>
+static uint32_t work[2048];
+int main(void){ m17s_sim_t f; m17s_dev_t d; m17s_t s; m17s_cfg_t c; memset(&c,0,sizeof c); c.work=(uint8_t*)work; c.work_size=sizeof work;
+ m17s_sim_init(&f,4096,4,256,4,5); m17s_sim_dev(&f,&d); memcpy(f.mem+100,"SOMEONE ELSE'S DATA",19); f.mem[4096+8]=0; int r=m17s_mount(&s,&d,&c); printf("mount=%d foreign data still there=%d\n",r,!memcmp(f.mem+100,"SOMEONE",7)); return 0;}

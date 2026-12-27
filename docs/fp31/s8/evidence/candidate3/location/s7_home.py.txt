@@ -1,0 +1,35 @@
+"""Home Station: display off, answers of writes; worker with a real receiver; files."""
+import os, sys, json, tempfile, time, re
+TREE=os.environ["TREE"]; sys.path.insert(0,TREE+"/tests"); sys.path.insert(0,TREE)
+from lib import scan_text, scan_bytes, scan_folder
+from tests.home_station.conftest import make_cfg, Session
+from m17link_home.station import HomeStation; from m17link_home import positions, store
+from m17link_home.web.app import create_app; from fastapi.testclient import TestClient
+from m17link.location_policy import LocationPolicy, save
+P=(32.4321,35.1234)
+tmp=tempfile.mkdtemp(); cfg=make_cfg(tmp); os.makedirs(cfg.station.data_dir,exist_ok=True)
+hs=HomeStation(cfg,start=False)
+with hs.db.tx() as c: store.apply(c,[{"type":"location","source":"sdr","ext_id":"o1","callsign":"SIM8","latitude":P[0],"longitude":P[1],"fix_valid":True,"position_source":"gps","received_at":"2026-12-01T00:00:00.000Z","event":{"latitude":P[0]}}])
+save(cfg.station.data_dir,LocationPolicy(local_display=False))
+tok,_=hs.tokens.create("a","admin",created_by="t"); c=TestClient(create_app(hs),base_url="http://127.0.0.1",headers={"Authorization":"Bearer "+tok})
+print("display:",hs.location_policy.local_display)
+print("GET stations",sorted(scan_text(c.get("/api/v1/stations").text,P)))
+r=c.patch("/api/v1/stations/SIM8",json={"alias":"x"}); print("PATCH stations/SIM8",r.status_code,r.text)
+for path,ops in c.app.openapi()["paths"].items():
+    for m in ops:
+        for b in (None,{},{"confirm":True},{"format":"csv"},{"format":"json"}):
+            if m=="get" and b is not None: continue
+            u=path.replace("{callsign}","SIM8");
+            try: r=getattr(c,m)(u,**({} if b is None else {"json":b})) if m!="delete" else None
+            except Exception as e: print("EXC",m,u,type(e).__name__); continue
+            if r is not None and scan_text(r.text,P): print("LEAK",m.upper(),u,b,r.status_code,sorted(scan_text(r.text,P)))
+# worker
+from m17link_sdr import config as SC; from m17link_home.receiver_worker import Worker
+from m17link_sdr.runner import make_source
+for store_ in (False,True):
+    tmp2=tempfile.mkdtemp(); cfg2=make_cfg(tmp2); os.makedirs(cfg2.station.data_dir,exist_ok=True); os.makedirs(cfg2.run_dir(),exist_ok=True)
+    save(cfg2.station.data_dir,LocationPolicy(store_history=store_))
+    s=SC.Config(); s.receiver.source="synthetic"; s.filters.allowed_sources=["SIM1"]; s.location.format_b=True
+    items=[{"kind":"location","text":f"{P[0]},{P[1]}","src":"SIM1","msg_id":1},{"kind":"location_stream","text":f"{P[0]},{P[1]}","src":"SIM1","msg_id":3},{"kind":"meta_gnss","text":f"{P[0]},{P[1]}|hello","src":"SIM1"}]
+    w=Worker(cfg2,s,None,mode="disabled"); w.serve(seconds=8,source_factory=lambda:make_source(s,items=items,realtime=False))
+    print("worker storing",store_,"files with the place:",json.dumps(scan_folder(tmp2,P)), "hb:",{k:v for k,v in json.load(open(cfg2.status_file())).items() if k.startswith("live")} if os.path.exists(cfg2.status_file()) else None)

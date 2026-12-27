@@ -1,0 +1,28 @@
+CONTROL 0 ('', '121 passed, 1 warning in 129.47s (0:02:09)')
+CONTROL 0 ('', '20 passed in 26.78s')
+caught   S8-20/56 https connection not noted | FAILED gateway/tests/unit/test_fp31_s4_telegram_hold.py::test_over_tls_a_lost_answer_is_uncertain_and_a_failed_handshake_waits[True] 1 failed, 62 passed, 1 warning in 6.15s
+caught   S8-21 consent not asked at sending | FAILED gateway/tests/unit/test_fp31_s4_telegram_consent.py::test_both_switches_off_nothing_of_the_station_goes 1 failed, 56 passed, 1 warning in 5.67s
+caught   S8-21 location consent only | FAILED gateway/tests/unit/test_fp31_s4_telegram_consent.py::test_both_switches_off_nothing_of_the_station_goes 1 failed, 56 passed, 1 warning in 5.66s
+caught   S8-53 slowed chat stops all |  1 warning, 1 error in 0.24s
+caught   S8-32 SDK open not exclusive | FAILED gateway/tests/unit/test_fp31_s4_lock_missed.py::test_two_lock_folders 1 failed, 41 passed, 1 warning in 2.29s
+caught   S8-32 deleted lock file | FAILED gateway/tests/unit/test_fp31_s4_lock_missed.py::test_a_lock_on_a_file_that_is_gone_is_not_a_lock 1 failed, 45 passed, 1 warning in 2.32s
+caught   S8-32 name outside /dev | FAILED gateway/tests/unit/test_fp31_s4_lock_missed.py::test_a_link_outside_dev 1 failed, 42 passed, 1 warning in 2.28s
+caught   S8-33 lines after the open | FAILED gateway/tests/unit/test_fp31_s4_lock_close.py::test_the_lock_stays_while_the_port_may_be_open[gateway] 1 failed, 35 passed, 1 warning in 2.23s
+caught   S8-34 the record decides | FAILED gateway/tests/unit/test_fp31_s4_lock_own.py::test_a_stale_record_of_ours_is_not_our_lock 1 failed, 46 passed, 1 warning in 2.49s
+caught   S8-35 lock given at a failed close | FAILED gateway/tests/unit/test_fp31_s4_lock_close.py::test_the_lock_stays_while_the_port_may_be_open[gateway] 1 failed, 35 passed, 1 warning in 2.04s
+caught   S8-35 second close forgets | FAILED gateway/tests/unit/test_fp31_s4_lock_close.py::test_the_lock_stays_while_the_port_may_be_open[sdk] 1 failed, 34 passed, 1 warning in 2.03s
+caught   S8-36 the lease does not follow | FAILED gateway/tests/integration/test_fp31_s4_lease_renumber.py::test_a_returned_lease_follows_the_cable_to_its_new_number 1 failed, 91 passed, 1 warning in 51.40s
+SURVIVED S8-36 follows a held old lock |  121 passed, 1 warning in 131.65s (0:02:11)
+caught   S8-38 lease change not written through | FAILED gateway/tests/unit/test_fp31_s4_lock_points.py::test_a_lease_change_is_written_through 1 failed, 49 passed, 1 warning in 5.57s
+caught   S8-01 late audio does not end the permission | FAILED gateway/tests/integration/test_fp31_s4_radio_ended.py::test_hd_live_audio_too_late 1 failed, 88 passed, 1 warning in 41.93s
+caught   S8-01 unclean end not judged | FAILED gateway/tests/unit/test_fp31_s4_underrun.py::test_no_word_from_the_radio_then_not_armed[False] 1 failed, 83 passed, 1 warning in 35.87s
+caught   S8-01 underrun word ignored | FAILED gateway/tests/unit/test_fp31_s4_underrun.py::test_stream_underrun - as... 1 failed, 82 passed, 1 warning in 11.97s
+SURVIVED S8-01 written on an older status |  121 passed, 1 warning in 130.57s (0:02:10)
+caught   S8-01 what waits is not held | FAILED gateway/tests/unit/test_fp31_s4_underrun.py::test_no_word_from_the_radio_then_not_armed[False] 1 failed, 83 passed, 1 warning in 17.33s
+caught   S4-22 gap before the disarm | FAILED gateway/tests/integration/test_fp31_s4_radio_ended.py::test_hd_live_audio_too_late 1 failed, 88 passed, 1 warning in 38.29s
+caught   S8-55 client without the lock | FAILED tests/fp31_integration/test_diagnostic_tools.py::test_the_client_of_a_killed_tool_keeps_the_port_locked[devdiag] 1 failed, 11 passed in 23.67s
+caught   S8-56 kit reads without the guard | FAILED tests/fp31_integration/test_diagnostic_tools.py::test_nothing_is_written_into_a_held_port[fp3_kit-False] 1 failed, 1 passed in 2.58s
+caught   S8-55 kit's client without the lock | FAILED tests/fp31_integration/test_diagnostic_tools.py::test_the_client_of_a_killed_tool_keeps_the_port_locked[fp3_kit] 1 failed, 12 passed in 23.91s
+# after the log above: the first S8-53 line is void (the change was not valid Python). Corrected:
+SURVIVED S8-53 slowed chat stops all | 121 passed (only delays the other chats to the next pass)
+caught   S8-53 one slowed chat holds all | test_many_waiting_in_the_slowed_chat_do_not_hide_the_others

@@ -1,0 +1,59 @@
+"""argv: phase folder.  A(cand2) creates; B(cand3) runs: starts, 16 combos, retention, restarts; C(cand2) opens again; D(cand3) again."""
+import sys, json, time, struct, itertools, sqlite3, os, glob
+from lib import *
+from m17link import vdata
+from test_rc23_receive import env, d1, frame
+from m17link_hd import objects
+ph,folder=sys.argv[1:3]
+P=(32.4321,35.1234); F="4X1XYZ"; N="4X1NNN"
+SEC=dict(field={"station":F},hddata={"enabled":True,"speed":0,"partner":F},location={"sharing_enabled":True,"telegram_sources":[F]},telemetry={"alerts_enabled":True,"distance_m":500.0,"cooldown_s":0})
+def dump():
+    out={}
+    for f in ("gateway.sqlite3","lab.sqlite3","hddata.sqlite"):
+        q=sqlite3.connect(f"file:{folder}/{f}?mode=ro",uri=True)
+        for (t,) in q.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'").fetchall():
+            if t in ("positions","rc23_reports","live_locations","records","inbox","outgoing","experiments","messages"):
+                out[f+":"+t]=sorted(map(repr,q.execute(f"select * from {t}").fetchall()))
+        out[f+":ver"]=q.execute("pragma user_version").fetchone(), (q.execute("select value from meta where key like 'schema%'").fetchall() if "gateway" in f else None)
+        q.close()
+    return out
+gw,app=mk(folder,**SEC)
+if ph=="A":
+    with TestClient(app) as c:
+        D=lambda f:c.portal.call(gw._dispatch,f)
+        exp=c.post("/api/v1/lab/experiments",json={"name":"x"}).json()["id"]; c.post(f"/api/v1/lab/experiments/{exp}/record")
+        for i in range(5):
+            for s in (F,N): D(RxFrame("location",s,"@ALL",location={"lat":P[0]+i/1000,"lon":P[1],"fix_time":time.time()-9+i},rx_time=time.time(),simulated=True))
+        D(frame(d1(5,*P),src=F))
+        gw.hddata.session.partner_sends(objects.position(*P,fix_time=int(time.time())))
+        c.post("/api/v1/hddata/position",json={"lat":P[0],"lon":P[1]})
+        wait(lambda: c.get("/api/v1/hddata").json()["received"],20); time.sleep(1.5)
+        # make some very old
+        gw.db.execute("update positions set rx_time=rx_time-86400*400 where id in (1,2,3)"); gw.db.execute("update rc23_reports set rx_time=rx_time-86400*400")
+    json.dump(dump(),open(folder+".json","w"))
+    print({k:len(v) if isinstance(v,list) else v for k,v in dump().items()})
+elif ph in "BD":
+    ref=json.load(open(folder+".json"))
+    print("start policy",gw.location_policy, "notice/kept",gw.location_state()["notice"],gw.location_state()["kept_points"])
+    with TestClient(app) as c:
+        time.sleep(1)
+        for combo in itertools.product((True,False),repeat=4):
+            for k,v in zip(("local_display","store_history","external_sharing","export_coordinates"),combo): gw.set_location_switch(k,v,"t")
+            gw.retention(); gw.retention(now=time.time()+86400*3000) if ph=="B" else None
+            c.get("/api/v1/positions"); c.get("/api/v1/hddata"); c.get("/api/v1/lab/experiments")
+        c.patch(f"/api/v1/stations/{N}",json={"allow_location":False}); gw.retention(); c.patch(f"/api/v1/stations/{N}",json={"allow_location":True})
+        gw.cfg.retention.max_db_mb=0; gw.retention();
+        for k in ("store_history","external_sharing","export_coordinates"): gw.set_location_switch(k,True,"t")
+    d=json.loads(json.dumps(dump()))
+    for k in ref:
+        if ref[k]!=d.get(k):
+            a,b=set(map(str,ref[k])),set(map(str,d.get(k) or []))
+            print("DIFF",k,"gone/changed",len(a-b),"new",len(b-a),str(sorted(a-b))[:260],"->",str(sorted(b-a))[:260])
+    print("compared",{k:len(v) if isinstance(v,list) else v for k,v in d.items()})
+    g2,_=mk(folder,**merge(SEC,{"location":{"sharing_enabled":False}})); print("after restart",g2.location_policy); g2.db.close()
+else:
+    with TestClient(app) as c:
+        r=c.get("/api/v1/positions"); print("cand2 opens: positions",r.status_code,sorted(scan_text(r.text,P))[:3]); print("recovered_from",gw.db.recovered_from, "lab",c.get("/api/v1/lab/experiments").status_code, "hd",c.get("/api/v1/hddata").json()["info"]["running"], len(c.get("/api/v1/hddata").json()["received"]))
+        e=c.get("/api/v1/lab/experiments").json()["experiments"][0]["id"]; m=c.get(f"/api/v1/lab/experiments/{e}/map"); print("lab map",m.status_code)
+        c.portal.call(gw._dispatch,RxFrame("location",F,"@ALL",location={"lat":P[0]+.1,"lon":P[1],"fix_time":time.time()},rx_time=time.time(),simulated=True))
+        print("rows",gw.db.scalar("select count(*) from positions"),gw.db.scalar("select count(*) from tg_outbox"),gw.db.kv_get("location.policy_since"))

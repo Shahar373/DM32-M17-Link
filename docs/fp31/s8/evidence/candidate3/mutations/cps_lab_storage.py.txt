@@ -1,0 +1,62 @@
+import subprocess,os,sys,re,glob
+S="S8_BASE"; T=S+"/c3b"; D="host/sdk/python/m17link/"
+env=dict(os.environ,PYTHONDONTWRITEBYTECODE="1",M17LINK_LIB=T+"/build/core/libm17link.so",QT_QPA_PLATFORM="offscreen",M17LINK_FW_TREE=S+"/c3-cps/fwtree")
+def py(*a,pp=("gateway/vgw","gateway","sdr","updater")): return dict(cmd=[sys.executable,"-m","pytest","-q","-x","-p","no:cacheprovider",*a],pp=pp)
+CPS=[py("tests/fp31_studio","--deselect","tests/fp31_studio/test_port_guard.py::test_studio_startup_and_port_listing_open_nothing"),py("tests/fp31_integration/test_cps_real_firmware.py")]
+g=lambda k:sorted(os.path.relpath(p,T) for p in glob.glob(T+"/gateway/tests/*/"+k))
+LAB=[py(*g("test_fp31_s6*.py")),py("tests/sdr/test_correlate_evidence.py","tests/sdr/test_provider.py",pp=("sdr",)),py("tests/sdk/test_telemetry.py")]
+LOC=LAB+[py(*g("test_fp31_s4_location*.py"),*g("test_fp31_s7_location*.py"),*g("test_bridge_and_export.py"),*g("test_*location*.py"))]
+MAP=[py("tests/station_map",pp=("station_map",))]
+C=[dict(cmd=["bash","-c",f"set -e; B=$(mktemp -d {S}/c3-cps/cbXXXX); trap 'rm -rf $B' EXIT; L=research/storage/lib; for t in test_m17s_basic test_m17s_model; do gcc -O1 -DM17S_MAX_SECTORS=1024 -I$L tests/storage/c/$t.c $L/m17s.c $L/m17s_model.c $L/m17s_sim.c -lm -o $B/$t; $B/$t; done; gcc -O1 -DM17S_MAX_SECTORS=1024 -I$L tests/storage/c/m17s_campaign.c $L/m17s.c $L/m17s_model.c $L/m17s_sim.c -lm -o $B/c; for s in 7 19 1604; do $B/c powercut --count 2000 --seed $s; done"],pp=())]
+M=[
+("M1 S8-11 native_power may be dropped",D+"domain/adapters.py",'("dcs_tx", "dcs_rx", "native_power")','("dcs_tx", "dcs_rx")',CPS),
+("M2 S8-11 write() does not check unwritable (preview still does)",D+"domain/adapters.py","        if unwritable(doc):\n","        if False:\n",CPS),
+("M3 S8-15 token not spent",D+"domain/adapters.py","self._live.pop(token, (None, 0))","self._live.get(token, (None, 0))",CPS),
+("M4 S8-15 no expiry",D+"domain/adapters.py","self.clock() < until and bound","bound",CPS),
+("M5 S8-15 bound to the codeplug only",D+"domain/adapters.py","json.dumps(doc.to_dict(), sort_keys","json.dumps(doc.codeplug_dict(), sort_keys",CPS),
+("M6 S8-14 dropped area counts as whole",D+"domain/codeplug_import.py",'if v or (k == "secrets" and v is None)','if v and k != "dropped"',CPS),
+("M7 S8-16 tag needs 8, not 9 bytes",D+"domain/codeplug_native.py","(9 if tag[4:5]","(8 if tag[4:5]",CPS),
+("M8 S8-10 slot bits swapped",D+"domain/codeplug_native.py","return 2 if record[0x17] & 2 else 1","return 1 if record[0x17] & 2 else 2",CPS),
+("M9 S8-10 other contact bytes not compared",D+"domain/codeplug_snapshot.py","or (raw and raw[0] != raw[1])","",CPS),
+("M10 S8-25 z instead of t",D+"telemetry/labstats.py","z2 = t975(m - 1) ** 2","z2 = Z95 ** 2",LAB),
+("M11 S8-25 no Kish",D+"telemetry/labstats.py","n_eff = total * total / sum(n * n for _, n in pairs)","n_eff = float(m)",LAB),
+("M12 S8-26 sender's log counts",D+"telemetry/labstats.py",'r.observer != RECEIVER[r.link] if r.link in RECEIVER else r.observer == "SDR"','r.observer == "SDR"',LAB),
+("M13 S8-26 no tx_id dedupe",D+"telemetry/labstats.py","            if (r.link, r.tx_id) in seen:\n                continue\n","",LAB),
+("M14 S8-27 two anchors are enough",D+"telemetry/reconcile.py","MIN_ANCHORS = 3 ","MIN_ANCHORS = 2 ",LAB),
+("M15 S8-27 no majority needed",D+"telemetry/reconcile.py","len(agree) >= MIN_ANCHORS and 2 * len(agree) > len(flat)","len(agree) >= MIN_ANCHORS",LAB),
+("M16 S8-27 suspect log keeps its coverage",D+"telemetry/reconcile.py",'        cover.pop(key.split("|")[0], None)\n',"        pass\n",LAB),
+("M17 S8-27 SDR ambiguous bursts matched",'sdr/m17link_sdr/provider.py',"        if len({burst[j] for j in c}) > 1:\n            ambiguous += 1\n            continue\n","",LAB),
+("M18 S8-28 CSV cut line missing",D+"telemetry/labexport.py",'    if cut:\n        buf.write(f"# {cut}\\n")\n',"",LAB),
+("M19 S8-28 mixed track unlabelled",D+"telemetry/labexport.py","other = sorted({r.category for r in records} - {\"HARDWARE\"})","other = sorted({r.category for r in records}) if all(r.category != 'HARDWARE' for r in records) else []",LAB),
+("M20 S8-28 gateway GPX without cut note","gateway/vgw/m17link_vgw/location/__init__.py",'f"CUT: the newest {len(pts)} points only" if cut else ""]','""]',LOC),
+("M21 S8-29 import may claim OWNER-REPORTED","gateway/vgw/m17link_vgw/lab/service.py",'r.category in ("HARDWARE", "OWNER-REPORTED")','r.category in ("HARDWARE",)',LAB),
+("M22 S8-29 cache key without mtime","station_map/m17link_station_map/mbtiles.py","st.st_size, st.st_mtime_ns)","st.st_size)",MAP),
+("M23 S8-29 no size limit of a tile","station_map/m17link_station_map/mbtiles.py","isinstance(data, bytes) and len(data) <= MAX_TILE_BYTES","isinstance(data, bytes)",MAP),
+("M24 S7-7 magic not checked","research/storage/lib/m17s.c","if ((b[k] & want[k]) != want[k]) {","if (k > 7u) {",C),
+("M25 S7-7 rest of the sector not checked","research/storage/lib/m17s.c","return blank(s, dirty * ssz(s) + hdr, ssz(s) - hdr, is);","*is = true; return M17S_OK;",C),
+("M26 S7-7 second dirty sector allowed","research/storage/lib/m17s.c","            if (dirty != NOHEAD) {\n                return M17S_OK;\n            }\n            dirty = i;","            dirty = i;",C),
+("M27 S7-7 exact id instead of superset","research/storage/lib/m17s.c","if ((b[k] & want[k]) != want[k]) {","if (b[k] != want[k]) {",C),
+]
+def run(suite):
+    for s in suite:
+        e=dict(env); e["PYTHONPATH"]=":".join([T+"/host/sdk/python",*(f"{T}/{p}" for p in s["pp"])])
+        r=subprocess.run(s["cmd"],cwd=T,env=e,capture_output=True,text=True,timeout=560)
+        if r.returncode:
+            o=r.stdout+r.stderr; f=re.findall(r"^(?:FAILED|ERROR) (\S+)|^(FAIL.*|.*CHECK.*fail.*)$",o,re.M); e1=re.findall(r"^E  +(.*)$",o,re.M)
+            return False,(str(f[0]) if f else o[-300:])+" | "+(e1[0][:110] if e1 else "")
+    return True,""
+sel=sys.argv[1:]
+names={"CPS":CPS,"LAB":LAB,"LOC":LOC,"MAP":MAP,"C":C}
+for n,s in names.items():
+    if n in sel:
+        r=run(s); print("CONTROL",n,*r,flush=True)
+        if not r[0]: sys.exit("control failed")
+for name,f,a,b,s in M:
+    if not any(s is names[x] for x in sel): continue
+    p=f"{T}/{f}"; o=open(p,encoding="utf-8").read(); assert o.count(a)==1,(name,o.count(a))
+    try:
+        open(p,"w",encoding="utf-8").write(o.replace(a,b)); ok,why=run(s)
+    finally: open(p,"w",encoding="utf-8").write(o)
+    print("SURVIVED" if ok else "killed  ",name,"|",why,flush=True)
+for n,s in names.items():
+    if n in sel: print("CONTROL after",n,*run(s),flush=True)

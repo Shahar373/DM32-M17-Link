@@ -1,0 +1,9 @@
+"""HD DATA: a position in several frames, only some arrived, storing off."""
+import tempfile,pathlib
+from m17link_hd import objects as O, arq, wire
+from m17link_hd.store import Store
+d=pathlib.Path(tempfile.mkdtemp()); s=Store(d/"x.sqlite",keep_positions=lambda src=None:False)
+data=O.position(32.4321,35.1234,fix_time=1700000000).pack(); m=min(range(len(wire.MCS)),key=lambda i:wire.MCS[i]) if not isinstance(wire.MCS,dict) else min(wire.MCS,key=wire.MCS.get)
+n=wire.MCS[m]; print("object",len(data),"bytes, frame",n,"bytes, frames",wire.frame_count(len(data),m))
+s.partial_add(arq.Partial((11,1,2),len(data),m,0.0),0,{0:data[:n].ljust(n,b"\0")})
+print("rows of an unfinished position on disk:",s.db.execute("select count(*) from partial_frame").fetchone()[0], "| its bytes in a file:",any(data[:n][-8:] in f.read_bytes() for f in d.iterdir()))

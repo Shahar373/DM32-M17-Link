@@ -1,0 +1,38 @@
+"""S8-27 new cases. SYNTHETIC."""
+import os,random,collections
+from m17link.telemetry import measure as M, reconcile as R
+from m17link_sdr import provider as P
+T=1.7e9
+def att(i,t,traffic="voice",tx=None): return M.Record(event_id=f"a{i}",experiment_id="e",type="attempt",utc=T+t,observer="A",link=M.A_TO_B,source="a-log",category="HARDWARE",traffic=traffic,tx_id=tx)
+def heard(i,t): return M.Record(event_id=f"b{i}",experiment_id="e",type="voice",utc=T+t,observer="B",link=M.A_TO_B,source="b-log",category="HARDWARE",metrics=(M.metric("frames_expected",100,source="b"),M.metric("frames_received",100,source="b")))
+def msg(i,t): return M.Record(event_id=f"bm{i}-{t}",experiment_id="e",type="message",utc=T+t,observer="B",link=M.A_TO_B,source="b-log",category="HARDWARE",tx_id=f"m{i}",delivery=M.Delivery(f"m{i}","RECEIVED",None))
+def run(name,delays,off=0,ppm=0,sent=None,extra=(),n=40,every=30,gap=120):
+    rs=[att(i,every*i) for i in range(1,n+1)]; truth={}
+    clk=lambda t:t+off+ppm*1e-6*t
+    odd=[i for i in range(1,n+1) if i%2]; rs+=[heard(i,clk(every*i+.2)) for i in odd]
+    for k,d in enumerate(delays):
+        s=sent[k] if sent else 15+gap*k
+        rs+=[att(f"m{k}",s,"message",f"m{k}")]; rs+=[msg(k,clk(s+d))] if d is not None else []
+    rs+=list(extra)
+    o=R.reconcile(rs); c=o["clocks"].get("B|b-log"); wrong=right=0
+    for x in o["transmissions"]:
+        if x.traffic!="voice": continue
+        i=round((x.t-T)/every); real=i in odd and abs(x.t-T-every*i)<1
+        got=[r.event_id for r in x.observations.values() if r.observer=="B"]
+        for g in got: wrong+= g!=f"b{i}" ; right+= g==f"b{i}"
+    print(f"{name:46s} basis={c and c['basis']} off={c and c['offset_s']} unc={c and c['uncertainty_s']} suspect={c and c.get('suspect')} right={right}/{len(odd)} WRONG={wrong} counts={dict(o['counts']) if isinstance(o['counts'],dict) else ''}"[:330])
+L=[.3,.4,.2,.5,.3]
+run("5 prompt, clock exact",L); run("clock +40 s",L,off=40); run("clock -40 s",L,off=-40); run("clock +2 s",L,off=2); run("clock +15 s (half period)",L,off=15)
+run("drift 100 ppm, 11 msgs over 20 min",L*2,ppm=100); run("drift 5000 ppm",L*2,ppm=5000)
+run("no message at all, clock +30",[],off=30); run("no message, clock ok",[])
+run("one late 30",[30]); run("two late 30",[30,30.2]); run("three late 30 s (same retry timer)",[30,30.2,30.4]); run("4 prompt 1 late",[.3,.3,.2,.4,30]); run("3 prompt 3 late",[.3,.3,.2,30,30,30]); run("3 prompt 4 late",[.3,.3,.2,30,30,30,30]); run("3 prompt, 1 early (clock step)",[.3,.2,.3,-30])
+run("clock +30, 2 of 2",[.3,.2],off=30); run("clock +30, one msg",[.3],off=30)
+# resend: the sender logs each try with the same id; received on the first try
+run("resends logged 3x, heard at first try",[None]*0,extra=[y for k in range(5) for y in [att(f"r{k}a",15+120*k,"message",f"q{k}"),att(f"r{k}b",25+120*k,"message",f"q{k}"),att(f"r{k}c",35+120*k,"message",f"q{k}")]]+[M.replace(msg(k,15+120*k+.3),tx_id=f"q{k}",event_id=f"q{k}",delivery=M.Delivery(f"q{k}","RECEIVED",None)) for k in range(5)])
+run("resends logged 3x, heard at third try",[],extra=[y for k in range(5) for y in [att(f"r{k}a",15+120*k,"message",f"q{k}"),att(f"r{k}b",25+120*k,"message",f"q{k}"),att(f"r{k}c",35+120*k,"message",f"q{k}")]]+[M.replace(msg(k,35+120*k+.3),tx_id=f"q{k}",event_id=f"q{k}",delivery=M.Delivery(f"q{k}","RECEIVED",None)) for k in range(5)])
+print("--- correlate (SDR)")
+def rec(i,t,snr=None,obs="SDR"): return M.Record(event_id=i,experiment_id="e",type="sample" ,utc=T+t,observer=obs,link=M.A_TO_B,source="x",category="HARDWARE",metrics=() if snr is None else (M.metric("snr",snr,source="x",kind=M.ESTIMATED),))
+def cor(name,sd,rd,**k):
+    o=P.correlate([rec(f"s{i}",t,20) for i,t in enumerate(sd)],[rec(f"r{i}",t,None,"B") for i,t in enumerate(rd)],**k);
+    print(f"{name:38s}",{k:o.get(k) for k in("offset_s","offset_basis","offset_estimated","uncertainty_s","ambiguous","unmatched_sdr","unmatched_radio")},"pairs",len(o["pairs"]),[p for p in o["pairs"]][:2])
+cor("none",[],[]); cor("no match",[0,100],[50,150]); cor("no sdr",[],[1,2]); cor("one pair 1.9 off",[0],[1.9]); cor("3 agree .3",[0,10,20],[.3,10.3,20.3]); cor("2 agree",[0,10],[.3,10.3]); cor("two equal clusters",[0,10,20,30,40,50],[0,10,20,31.5,41.5,51.5]); cor("all 40 s off",[0,60,120,180],[40,100,160,220]); cor("period 3 s, true offset 3",[0,3,6,9,12],[3,6,9,12,15]); cor("declared",[0,10],[5,15],offset_s=-5.0); cor("near two bursts",[0,2.5],[1.2])

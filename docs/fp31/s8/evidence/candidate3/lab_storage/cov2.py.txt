@@ -1,0 +1,25 @@
+"""S8-25: coverage, whole-frame bursts of several lengths (Gilbert), whole calls lost, unequal lengths, few calls. SYNTHETIC. numpy."""
+import numpy as np, sys
+from m17link.telemetry import labstats as L
+g=np.random.default_rng(11); N=2500
+def gil(n,p,b):            # mean burst length b frames, delivery p, stationary start
+    q=1-p; r=1/b; a=r*q/p if p<1 else 0   # good->bad a, bad->good r
+    bad=g.random()<q; k=0; i=0
+    while i<n:
+        run=g.geometric(r) if bad else (g.geometric(a) if a>0 else n)
+        run=min(run,n-i); k+=0 if bad else run; i+=run; bad=not bad
+    return k
+worst=[]
+for p in (.5,.8,.9,.95,.99):
+  for b in (3,25,100,400,4000):
+    for lens in ("equal","skew"):
+      for m in (2,3,5,8,20,30):
+        hit=0;over=0
+        for _ in range(N//(5 if m>8 else 2)):
+            ns=[100]*m if lens=="equal" else [int(x) for x in np.clip(g.pareto(1.1,m)*40+10,10,5000)]
+            c=L.clustered([(gil(n,p,b),n) for n in ns]); hit+=c["lo"]<=p<=c["hi"]; over+=c["lo"]>p; t=_+1
+        worst.append((hit/t,over/t,p,b,lens,m))
+worst.sort(); print("lowest coverage first (cov, P(lo>truth), p, burst, lengths, calls)"); [print("  %.3f %.3f p=%s burst=%s %s calls=%s"%w) for w in worst[:12]]
+print("cells below .95:",sum(w[0]<.945 for w in worst),"of",len(worst))
+for name,pr in {"0% of 1":[(0,100)],"100% of 1":[(100,100)],"0% of 5":[(0,100)]*5,"100% of 5":[(100,100)]*5,"100% of 16":[(100,100)]*16,"100% of 20":[(100,100)]*20,"100% of 30":[(100,100)]*30,"0% of 20":[(0,100)]*20,"one long + 19 short":[(5000,5000)]+[(0,10)]*19,"k>n":[(110,100)]*20,"empty":[],"zero trials":[(0,0)]*3}.items():
+    c=L.clustered(pr); print(f"{name:22s}",c and (c["p"],c["lo"],c["hi"],c["n_effective"]))
