@@ -90,3 +90,4 @@ PT-1 to PT-4 measure HW-G4, PT-5 is part of HW-G3. A result that differs from th
 
 None of the times above changed. What changed is what comes after: a computer's voice call that ends because its data stopped now also ends the computer's permission, and the gateway holds what waits until a person allows it again
 ([evidence](evidence/s8-findings/S8-01/README.md), SIMULATION). In candidate 2 the gateway could transmit again right after the operator had released the key. Not covered: a key held during a computer's packet or HD DATA burst.
+**Only with a `dedicated` or `engineering` radio.** With `m17link-fp3-full`, a key released less than about a second after the end of the gateway's voice call leaves the permission standing, and waiting texts go out ([S8-62](evidence/s8-findings/S8-62/README.md), open).

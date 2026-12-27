@@ -6,6 +6,11 @@
 **This is a candidate for tests on a computer and for Session 8's delta review. It is not a release, not approved for a radio, and nothing in it has run on a radio or a Raspberry Pi.**
 Candidate 2, `08b389239e9d8e097c8372f0bfbeaf17540edb17`, stays as it is ([report](CANDIDATE_2.md)).
 
+## State: a correction is needed
+
+Session 8's delta review is under way. Its first finding, **S8-62 (P2), is confirmed**: with the daily image `m17link-fp3-full` the gateway may transmit waiting texts right after the operator's key has ended its voice call ([evidence](evidence/s8-findings/S8-62/README.md)). S8-01 is therefore closed for `dedicated` and `engineering` only.
+Session 8 also says that S8-22 is not closed; its reasons are not here yet. This source is **not accepted**, and its green runs stay what they are. The corrections need a new freeze with its own runs.
+
 ## What it is
 
 Candidate 2 with corrections, and the coordinator's decision about locations. No new feature. **D-1 is not in it**, nor writing the codeplug, a staging area, the write gate or S5's research. [What was allowed in](CANDIDATE_3_DELTA.md#allowed-in).
@@ -29,13 +34,14 @@ Candidate 2 with corrections, and the coordinator's decision about locations. No
 
 | | Severity | Why | In the way of |
 |---|---|---|---|
+| **S8-62**, the rest of S8-01 | P2 | with `full` and `base` the permission can outlive the operator's key | the first computer transmission on hardware |
 | S8-02, S8-04 | P2, P3 | belong to D-1 | a later candidate |
 | S8-05 | P2 | the daily image cannot be checked with the project's memory test; order written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md) | ST-02 on hardware |
 | S8-10, the digest | P2 | needs `radio_config` 2 (S2, S3) | writing the codeplug, which stays disabled |
 | S8-12, S8-13 | P2 | recorded as gaps of staging | writing the codeplug |
 | S8-37 | P2 | both halves are in; needs one real installation by the owner | installing on the Pi |
 
-Closed by S7's own runs, **not yet looked at by Session 8:** S8-01, 03, 07, 11, 14, 15, 16, 21, 22, 24 to 29, 32 to 36, 38, 53 to 56, 61. Closed by Session 8 itself: S8-20, 23, 30, 31, 40 to 52, 57 to 60.
+Closed by S7's own runs, **not yet looked at by Session 8 when this was written:** S8-03, 07, 11, 14, 15, 16, 21, 22, 24 to 29, 32 to 36, 38, 53 to 56, 61. Closed by Session 8 itself: S8-20, 23, 30, 31, 40 to 52, 57 to 60.
 Line by line: [table](CANDIDATE_3_DELTA.md#session-8s-findings).
 
 ## The two failures at `bbfaff93`

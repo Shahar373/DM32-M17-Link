@@ -2,7 +2,7 @@
 # State of the six sessions
 
 2026-12-27. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The current candidate is `66282144`: [CANDIDATE_3](CANDIDATE_3.md); Session 8 has not reviewed it yet. It has reviewed candidate 2, `08b38923`, and several corrections; the state of its 56 findings (S8-01 to S8-61, with gaps): [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
+The current candidate is `66282144`: [CANDIDATE_3](CANDIDATE_3.md); Session 8 is reviewing it; S8-62 is confirmed, so it is not accepted and a new freeze will follow. It has reviewed candidate 2, `08b38923`, and several corrections; the state of its 56 findings (S8-01 to S8-61, with gaps): [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
