@@ -133,6 +133,7 @@ class _Enc:
 
 class _Dec:
     def __init__(self, bits):
+        bits = [int(b) for b in bits]                   # numpy's small integers would overflow below
         self.b, self.at = bits, 32
         self.lo, self.hi = 0, 0xFFFFFFFF
         self.v = 0
@@ -156,7 +157,7 @@ class _Dec:
             else:
                 return
             self.lo, self.hi = 2 * (self.lo - d), 2 * (self.hi - d) + 1
-            self.v = 2 * (self.v - d) + (int(self.b[self.at]) if self.at < len(self.b) else 0)
+            self.v = 2 * (self.v - d) + (self.b[self.at] if self.at < len(self.b) else 0)
             self.at += 1
 
 

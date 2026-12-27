@@ -62,7 +62,7 @@ def job(a):
 
 def hard(k, nsym, eb, what):
     es = eb + U.db(k / nsym)
-    pe = U.ser_mfsk_nc(es, 4)
+    pe = max(0., U.ser_mfsk_nc(es, 4))                  # rounding leaves -1e-17 at high levels
     if what == "RS GF(256) hard":
         n = nsym * 2 // 8
         return float(binom.sf((n - k // 8) // 2, n, 1 - (1 - pe) ** 4))
@@ -82,7 +82,7 @@ if __name__ == "__main__":
                     if rate == "2/3" and ch == "rayleigh":
                         continue
                     lo = (5.5 if ch == "steady" else 7.) + (.5 if k == 96 else 0)
-                    J += [(k, rate, name, ch, lo + d, s, 100) for d in np.arange(0, 4.1, .5) for s in range(3)]
+                    J += [(k, rate, name, ch, lo + d, s, 100) for d in np.arange(-1, 4.6, .5) for s in range(3)]
     acc = {}
     for key, b, n in run(job, sorted(J, key=lambda j: j[:3]), 20):
         a = acc.setdefault(key, [0, 0])

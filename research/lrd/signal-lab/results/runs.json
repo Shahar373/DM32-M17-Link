@@ -1,10 +1,73 @@
 {
+ "bursts_doppler": {
+  "command": "python experiments/e6_bursts.py doppler",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 40,
+  "seconds": 207,
+  "seeds": "0..31"
+ },
+ "bursts_gps": {
+  "command": "python experiments/e6_bursts.py gps",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 55,
+  "seconds": 530,
+  "seeds": "0..47"
+ },
+ "bursts_text": {
+  "command": "python experiments/e6_bursts.py text",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 45,
+  "seconds": 299,
+  "seeds": "0..47"
+ },
+ "codes": {
+  "command": "python experiments/e4_codes.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 105,
+  "seconds": 270,
+  "seeds": "0..2"
+ },
  "dm32_path": {
   "command": "python experiments/e5_dm32_path.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 191,
   "seconds": 114,
   "seed": 3
+ },
+ "exchange_gps": {
+  "command": "python experiments/e8_exchange.py gps",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 20,
+  "seconds": 255,
+  "seeds": "0..47"
+ },
+ "exchange_linear": {
+  "command": "python experiments/e8_exchange.py linear",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 21,
+  "seconds": 120,
+  "seeds": "0..47"
+ },
+ "exchange_text": {
+  "command": "python experiments/e8_exchange.py text",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 18,
+  "seconds": 214,
+  "seeds": "0..47"
+ },
+ "fp31_check": {
+  "command": "python experiments/e7_fp31_curves.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 24,
+  "seconds": 38,
+  "seeds": "200..209"
+ },
+ "fp31_curves": {
+  "command": "python experiments/e7_fp31_curves.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 26,
+  "seconds": 4,
+  "seeds": "100..119"
  },
  "orders": {
   "command": "python experiments/e2_orders.py",
@@ -44,5 +107,18 @@
   "rows": 154,
   "seconds": 118,
   "seed": 1
+ },
+ "yardstick": {
+  "command": "python experiments/e11_yardstick.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 560,
+  "seconds": 815
+ },
+ "yardstick_bound": {
+  "command": "python experiments/e11_yardstick.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 18,
+  "seconds": 10,
+  "seeds": "0..23"
  }
 }

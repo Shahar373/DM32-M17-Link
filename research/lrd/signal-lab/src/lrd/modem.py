@@ -46,6 +46,8 @@ class Mode:
     front: int = FRONT
     tags: int = 2
     code: str = "conv"
+    word: int = 0                                       # 0: one long front per format. 8: a word of 8 tones, the same for every format of this tone
+                                                        # length, repeated; the last word names the format. This is what fits a DM32's memory (lean())
 
     @property
     def sym_s(self):
@@ -86,12 +88,46 @@ class Mode:
         return np.arange(self.front), tag, np.setdiff1d(np.arange(n), used), n
 
     @property
+    def format(self):
+        """Which of the eight formats of a tone length."""
+        return FORMATS.index(self.k) if self.k in FORMATS else len(FORMATS)
+
+    @property
     def airtime(self):
         return self.layout[3] * self.sym_s
 
     @property
     def fronts(self):
+        if self.word:
+            return np.concatenate([np.tile(word(self.reps), self.front // 8 - 1), last_words(self.reps)[self.format]])
         return seq("front " + self.name.split("/")[0], self.front, self.M)
+
+
+FORMATS = (96, 176, 288, 448, 576)
+
+
+@functools.cache
+def word(reps):
+    """Eight tones, each twice, whose cyclic shifts agree with it in few places."""
+    r, best = np.random.default_rng(reps), None
+    for _ in range(400):
+        w = r.permutation(np.repeat(np.arange(4), 2))
+        hit = max((np.roll(w, i) == w).sum() for i in range(1, 8))
+        if best is None or hit < best[0]:
+            best = (hit, w)
+    return best[1]
+
+
+@functools.cache
+def last_words(reps):
+    """Six closing words: none ever has the tone the repeated word has there; as different from each other as a random search finds."""
+    a, r, best = word(reps), np.random.default_rng(reps + 1), None
+    for _ in range(4000):
+        w = (a + r.integers(1, 4, (6, 8))) % 4
+        d = min((w[i] != w[j]).sum() for i in range(6) for j in range(i))
+        if best is None or d > best[0]:
+            best = (d, w)
+    return best[1]
 
 
 @functools.cache
@@ -197,6 +233,64 @@ def peaks(S, count, guard=(6, 4)):
     return out
 
 
+LEAN_HOPS, LEAN_PAD, STEP = 3, 1.5, .25                       # STEP: nats per count of the 8-bit accumulators
+
+
+def lean(z, m: Mode, span=1100., count=2, open_at=16.):
+    """Acquisition with 8 x LEAN_HOPS x bins bytes of memory and no stored samples: for every start phase and carrier an 8-bit running sum of the
+    log-likelihood ratios of the repeated word that never falls below zero (Page's CUSUM). Anything that does not know the word drives it down; by
+    Lorden's bound each sum reaches the threshold by chance no more often than once in exp(threshold) steps.
+    -> [(score, time of the end of the last repeated word seen, carrier)]"""
+    n = int(round(m.sym_s * FS8))
+    hop, nf = n / LEAN_HOPS, int(n * LEAN_PAD)
+    k = int((z.size - n) // hop) + 1
+    at = np.round(np.arange(k) * hop).astype(int)
+    b = np.arange(-int((span + m.dev) * nf / FS8) - 1, int((span + m.dev) * nf / FS8) + 2)
+    P = np.abs(np.fft.fft(np.lib.stride_tricks.sliding_window_view(z, n)[at], nf, axis=1)[:, b % nf]) ** 2 / n
+    off = np.round(m.tones * nf / FS8).astype(int)
+    c = np.arange(-off.min(), b.size - off.max())
+    a = word(m.reps)
+    S, q, out = np.zeros((8 * LEAN_HOPS, c.size)), None, []
+    for i in range(k):
+        med = np.median(P[i]) / np.log(2)
+        q = med if q is None else q + (med - q) * hop / FS8                          # noise level with a time constant of a second
+        l = D._lni0(np.minimum(2 * np.sqrt(DESIGN_ES * P[i] / max(q, 1e-12)), 40.))
+        T = np.stack([l[c + o] for o in off])
+        T = T - np.logaddexp.reduce(T, 0) + np.log(4)
+        for j in range(8):                                                          # the eight start phases this hop belongs to
+            s = (i % LEAN_HOPS) + LEAN_HOPS * ((i // LEAN_HOPS - j) % 8)
+            S[s] = np.clip(np.round((S[s] + T[a[j]]) / STEP), 0, 255) * STEP
+            if j == 7:
+                x = int(S[s].argmax())
+                if S[s, x] >= open_at:
+                    y0, y1, y2 = S[s, max(x - 1, 0)], S[s, x], S[s, min(x + 1, c.size - 1)]
+                    d = .5 * (y0 - y2) / min(y0 - 2 * y1 + y2, -1e-6)
+                    out.append((float(y1), (at[i] + n) / FS8, (b[c[x]] + float(np.clip(d, -.5, .5))) * FS8 / nf))
+    best = []
+    for v in sorted(out, reverse=True):                                             # one entry per burst: the best moment
+        if all(abs(v[1] - w[1]) > m.front * m.sym_s or abs(v[2] - w[2]) > 2 * FS8 / nf for w in best):
+            best.append(v)
+    return best[:count]
+
+
+def close(z, modes, end, f):
+    """Where does the front end, and which format is it? The last repeated word and the closing word, up to four words later (or one earlier)."""
+    best, m = None, modes[0]
+    t, f = refine(z, m, np.tile(word(m.reps), 3), end - 24 * m.sym_s, f)
+    end = t + 24 * m.sym_s
+    for m in modes:
+        w = np.concatenate([word(m.reps), m.fronts[-8:]])
+        for s in (-8, 0, 8, 16, 24, 32):
+            t = end + (s - 8) * m.sym_s
+            e = D.energies(z, t, f, m.tones, m.sym_s, 16)
+            x = ratio(e, w)
+            if best is None or x > best[0]:
+                best = (x, m, t, w)
+    x, m, t, w = best
+    t, f = refine(z, m, w, t, f)
+    return m, t - (m.front - 16) * m.sym_s, f
+
+
 def ratio(e, tones, es=None):
     """The same likelihood ratio from an energy table (symbols x M), level estimated or assumed."""
     n = max((e.sum(1) - e[np.arange(len(tones)), tones]).mean() / (e.shape[1] - 1), 1e-12)     # noise from the tones NOT expected: only ever too high
@@ -232,6 +326,44 @@ def _known(z, m, tones, at, t0, f0):
     return float((np.abs((z[i] * w).sum(1)) ** 2).sum() / n)
 
 
+# ---------------------------------------------------------------- following
+FINE, REACH, MOVE = 6, 50., .02                         # tracker: steps per 1/T, +- Hz around the front's carrier, chance per tone to move one step
+
+
+def track(z, m, t0, f0, whole=False):
+    """Tone energies along a carrier that drifts: a hidden Markov model over the carrier, fed by each tone's likelihood with the tone unknown.
+    Causal (what a radio keeps: one number per step), or smoothed over the whole burst for a computer. -> energies (symbols x M), carrier per symbol"""
+    n = m.layout[3]
+    N = int(round(m.sym_s * FS8))
+    j = int(np.ceil(REACH * m.sym_s * FINE))
+    off = np.arange(-j, j + 1) / (m.sym_s * FINE)
+    s = np.round((t0 + np.arange(n) * m.sym_s) * FS8).astype(int)
+    y = z[np.clip(s[:, None] + np.arange(N), 0, z.size - 1)] * ((s >= 0) & (s + N <= z.size))[:, None]
+    f = (f0 + m.tones[:, None] + off).ravel()
+    e = (np.abs(y @ np.exp(-2j * np.pi * np.arange(N)[:, None] * f / FS8)) ** 2 / N).reshape(n, m.M, off.size)
+    q = np.median(e.reshape(n, -1), 1) / np.log(2)
+    q = np.convolve(np.pad(q, 16, "edge"), np.ones(33) / 33, "same")[16:-16]
+    l = logsumexp(D._lni0(np.minimum(2 * np.sqrt(DESIGN_ES * e / np.maximum(q, 1e-12)[:, None, None]), 40.)), axis=1)
+    l[:m.front] = 0
+    l -= l.max(1, keepdims=True)
+
+    def filt(l, p):
+        out = np.empty_like(l)
+        for i, w in enumerate(np.exp(l)):
+            p = (1 - MOVE) * p + MOVE / 2 * (np.append(p[1:], 0) + np.append(0, p[:-1]))
+            out[i] = p
+            p = p * w
+            p = p / p.sum() + 1e-9
+        return out, p
+    p = np.exp(-.5 * (off * m.sym_s / .15) ** 2)
+    a, last = filt(l, p / p.sum())
+    b = np.log(a + 1e-300) + l
+    if whole:
+        b = b + np.log(filt(l[::-1], np.ones(off.size) / off.size)[0][::-1])
+    k = b.argmax(1)
+    return e[np.arange(n), :, k], f0 + off[k]
+
+
 # ---------------------------------------------------------------- receiving
 @dataclasses.dataclass
 class Store:
@@ -247,12 +379,18 @@ OPEN = 16.                                                              # nats; 
 TAG_MARGIN = 5.
 
 
-def listen(z, modes, pairs, store=None, now=0., keep_s=40., whole=False, tries=2, open_at=OPEN, metric="i0", span=1100., given=None):
-    """One stretch of samples -> events. modes: formats looked for. pairs: numbers of the known peers. whole: use every known tone of the burst to
-    set time and frequency (a computer that has stored the stretch) instead of the front only (a radio that must decide as it goes).
+def listen(z, modes, pairs, store=None, now=0., keep_s=40., whole=False, tries=2, open_at=OPEN, metric="i0", span=1100., given=None, bits8=False):
+    """One stretch of samples -> events. modes: formats looked for. pairs: numbers of the known peers. whole: follow the
+    carrier forwards and backwards (a computer that has stored the stretch) instead of only forwards (a radio that must decide as it goes).
     given: (mode, t0, f0) skips the search (oracle bound only). An event: mode, t0, f0, score, tag, info (or None), pair, combined."""
     store, out = store if store is not None else Store(), []
-    if given is None:
+    if given is None and modes[0].word:
+        c = []
+        for reps in sorted({m.reps for m in modes}):
+            g = [m for m in modes if m.reps == reps]
+            c += [(s, *close(z, g, t, f)) for s, t, f in lean(z, g[0], span, tries, open_at)]
+        c.sort(key=lambda x: -x[0])
+    elif given is None:
         c = []
         by = {}
         for m in modes:
@@ -264,21 +402,19 @@ def listen(z, modes, pairs, store=None, now=0., keep_s=40., whole=False, tries=2
     else:
         c = [(1e9, *given)]
     for s, m, t, f in c[:tries]:
-        if any(e["info"] is not None and t < e["t0"] + e["mode"].airtime and t + m.airtime > e["t0"] for e in out):
+        if any(e["info"] is not None and abs(f - e["f0"]) < 150. and t < e["t0"] + e["mode"].airtime and t + m.airtime > e["t0"] for e in out):
             continue
         front, tags, data, n = m.layout
-        if given is None:
+        if given is None and not m.word:
             t, f = refine(z, m, m.fronts, t, f)
-        e = D.energies(z, t, f, m.tones, m.sym_s, n)
+        e, fs = track(z, m, t, f, whole)
         q = [np.array([ratio(np.concatenate([e[a] for a in tags]), np.tile(w, len(tags))) for w in tag_table(m.M)])][0] if tags else np.zeros(TAGS)
         tag = int(np.argmax(q))
         margin = q[tag] - np.max(np.delete(q, np.arange(tag // VERSIONS * VERSIONS, (tag // VERSIONS + 1) * VERSIONS))) if tags else 0.
-        if whole and tags and given is None:
-            known = np.concatenate([m.fronts, *[tag_table(m.M)[tag]] * len(tags)])
-            t, f = refine(z, m, known, t, f, np.concatenate([front, *tags]))
-            e = D.energies(z, t, f, m.tones, m.sym_s, n)
         L = np.zeros(m.fec.n)
         np.add.at(L, m.places(tag % VERSIONS), D.soft_bits(e[data], m.M, metric=metric))
+        if bits8:                                       # what a radio stores: 8-bit soft values, quarter steps
+            L = np.clip(np.round(L * 4), -127, 127) / 4
         ev = dict(mode=m, t0=t, f0=f, score=s, tag=tag, info=None, pair=None, combined=False, margin=float(margin))
         key = (m.name.split("/")[0], tag // VERSIONS)
         tests = [(L, False)]
@@ -295,7 +431,7 @@ def listen(z, modes, pairs, store=None, now=0., keep_s=40., whole=False, tries=2
             if ev["info"] is not None:
                 break
         if ev["info"] is None and s >= open_at and margin >= TAG_MARGIN:                       # keep for the next try; a different message replaces it
-            store.L, store.key, store.at, store.f0 = (L + store.L if old else L), key, now + t + m.airtime, f
+            store.L, store.key, store.at, store.f0 = (L + store.L if old else L), key, now + t + m.airtime, float(fs[-1])
         elif ev["info"] is not None and store.key == key:
             store.key, store.L = None, None
         out.append(ev)

@@ -1,0 +1,561 @@
+message,bytes,tries,rayleigh_doppler_hz,cn0_dbhz,runs,confirmed,delivered,latency_median_s,latency_p95_s,sender_airtime_mean_s
+"100 Hebrew characters, UTF-8",178,3,0,40,600,0,0,nan,nan,1.68
+"100 Hebrew characters, UTF-8",178,3,0,40.5,600,0,0,nan,nan,1.68
+"100 Hebrew characters, UTF-8",178,3,0,41,600,0,0,nan,nan,1.68
+"100 Hebrew characters, UTF-8",178,3,0,41.5,600,0,0,nan,nan,1.68
+"100 Hebrew characters, UTF-8",178,3,0,42,600,0,0,nan,nan,1.6796
+"100 Hebrew characters, UTF-8",178,3,0,42.5,600,0,0,nan,nan,1.6762
+"100 Hebrew characters, UTF-8",178,3,0,43,600,0,0,nan,nan,1.6393
+"100 Hebrew characters, UTF-8",178,3,0,43.5,600,0,0,nan,nan,1.5383
+"100 Hebrew characters, UTF-8",178,3,0,44,600,0.036667,0.063333,3.1,3.358,1.33
+"100 Hebrew characters, UTF-8",178,3,0,44.5,600,0.305,0.39833,2.92,3.28,1.1237
+"100 Hebrew characters, UTF-8",178,3,0,45,600,0.72167,0.78833,1.98,3.256,0.93253
+"100 Hebrew characters, UTF-8",178,3,0,45.5,600,0.945,0.96,1.86,3.24,0.7766
+"100 Hebrew characters, UTF-8",178,3,0,46,600,0.98667,0.99167,1.86,2.84,0.68487
+"100 Hebrew characters, UTF-8",178,3,0,46.5,600,1,1,0.88,1.9,0.62207
+"100 Hebrew characters, UTF-8",178,3,0,47,600,1,1,0.88,1.86,0.59147
+"100 Hebrew characters, UTF-8",178,3,0,47.5,600,1,1,0.88,1.86,0.5716
+"100 Hebrew characters, UTF-8",178,3,0,48,600,1,1,0.88,0.88,0.5616
+"100 Hebrew characters, UTF-8",178,3,0,48.5,600,1,1,0.88,0.88,0.56307
+"100 Hebrew characters, UTF-8",178,3,1,40,600,0,0.005,nan,nan,1.6508
+"100 Hebrew characters, UTF-8",178,3,1,41,600,0.0033333,0.016667,1.51,2.077,1.6318
+"100 Hebrew characters, UTF-8",178,3,1,42,600,0.01,0.041667,2.94,3.55,1.5837
+"100 Hebrew characters, UTF-8",178,3,1,43,600,0.021667,0.091667,2.1,3.424,1.5266
+"100 Hebrew characters, UTF-8",178,3,1,44,600,0.08,0.18167,3.2,3.64,1.4568
+"100 Hebrew characters, UTF-8",178,3,1,45,600,0.16667,0.32,2.26,3.64,1.3633
+"100 Hebrew characters, UTF-8",178,3,1,46,600,0.29,0.45667,2.26,3.454,1.2586
+"100 Hebrew characters, UTF-8",178,3,1,47,600,0.40833,0.575,2.06,3.48,1.1747
+"100 Hebrew characters, UTF-8",178,3,1,48,600,0.57,0.68833,1.98,3.4,1.0689
+"100 Hebrew characters, UTF-8",178,3,10,40,600,0,0,nan,nan,1.6791
+"100 Hebrew characters, UTF-8",178,3,10,41,600,0,0,nan,nan,1.6769
+"100 Hebrew characters, UTF-8",178,3,10,42,600,0,0,nan,nan,1.6693
+"100 Hebrew characters, UTF-8",178,3,10,43,600,0,0,nan,nan,1.6488
+"100 Hebrew characters, UTF-8",178,3,10,44,600,0,0,nan,nan,1.6126
+"100 Hebrew characters, UTF-8",178,3,10,45,600,0.0016667,0.0033333,0.88,0.88,1.5526
+"100 Hebrew characters, UTF-8",178,3,10,46,600,0.0066667,0.018333,3.02,3.216,1.4572
+"100 Hebrew characters, UTF-8",178,3,10,47,600,0.03,0.061667,2.92,3.36,1.3767
+"100 Hebrew characters, UTF-8",178,3,10,48,600,0.11833,0.16667,3,3.32,1.265
+"100 Hebrew characters, UTF-8",178,until 30 s,0,40,600,0,0,nan,nan,12.32
+"100 Hebrew characters, UTF-8",178,until 30 s,0,40.5,600,0,0,nan,nan,12.32
+"100 Hebrew characters, UTF-8",178,until 30 s,0,41,600,0,0,nan,nan,12.32
+"100 Hebrew characters, UTF-8",178,until 30 s,0,41.5,600,0,0,nan,nan,12.319
+"100 Hebrew characters, UTF-8",178,until 30 s,0,42,600,0,0,nan,nan,12.277
+"100 Hebrew characters, UTF-8",178,until 30 s,0,42.5,600,0,0,nan,nan,12.053
+"100 Hebrew characters, UTF-8",178,until 30 s,0,43,600,0,0.0083333,nan,nan,10.339
+"100 Hebrew characters, UTF-8",178,until 30 s,0,43.5,600,0.54667,0.65333,21.44,28.906,6.6239
+"100 Hebrew characters, UTF-8",178,until 30 s,0,44,600,1,1,9.22,17.847,2.6013
+"100 Hebrew characters, UTF-8",178,until 30 s,0,44.5,600,1,1,4.4,10.023,1.5169
+"100 Hebrew characters, UTF-8",178,until 30 s,0,45,600,1,1,2.92,5.9,1.0475
+"100 Hebrew characters, UTF-8",178,until 30 s,0,45.5,600,1,1,1.9,3.9,0.80147
+"100 Hebrew characters, UTF-8",178,until 30 s,0,46,600,1,1,1.86,2.84,0.68393
+"100 Hebrew characters, UTF-8",178,until 30 s,0,46.5,600,1,1,0.88,1.9,0.627
+"100 Hebrew characters, UTF-8",178,until 30 s,0,47,600,1,1,0.88,1.86,0.5852
+"100 Hebrew characters, UTF-8",178,until 30 s,0,47.5,600,1,1,0.88,0.929,0.56967
+"100 Hebrew characters, UTF-8",178,until 30 s,0,48,600,1,1,0.88,0.88,0.56387
+"100 Hebrew characters, UTF-8",178,until 30 s,0,48.5,600,1,1,0.88,0.88,0.562
+"100 Hebrew characters, UTF-8",178,until 30 s,1,40,600,0.038333,0.16833,21.52,29.686,10.503
+"100 Hebrew characters, UTF-8",178,until 30 s,1,41,600,0.15833,0.43333,20.44,28.912,9.2173
+"100 Hebrew characters, UTF-8",178,until 30 s,1,42,600,0.48,0.81167,18.7,29.191,6.9819
+"100 Hebrew characters, UTF-8",178,until 30 s,1,43,600,0.74833,0.93,15.12,28.368,5.3613
+"100 Hebrew characters, UTF-8",178,until 30 s,1,44,600,0.935,0.99333,11.62,25.72,3.8709
+"100 Hebrew characters, UTF-8",178,until 30 s,1,45,600,0.99,1,8.06,19.888,2.7597
+"100 Hebrew characters, UTF-8",178,until 30 s,1,46,600,0.99833,1,5.64,16.606,2.0993
+"100 Hebrew characters, UTF-8",178,until 30 s,1,47,600,1,1,4.38,12.881,1.696
+"100 Hebrew characters, UTF-8",178,until 30 s,1,48,600,1,1,3.14,9.202,1.3491
+"100 Hebrew characters, UTF-8",178,until 30 s,10,40,600,0,0,nan,nan,12.255
+"100 Hebrew characters, UTF-8",178,until 30 s,10,41,600,0,0,nan,nan,12.108
+"100 Hebrew characters, UTF-8",178,until 30 s,10,42,600,0,0,nan,nan,11.602
+"100 Hebrew characters, UTF-8",178,until 30 s,10,43,600,0.0033333,0.01,19.77,20.157,10.653
+"100 Hebrew characters, UTF-8",178,until 30 s,10,44,600,0.081667,0.16333,22.96,29.764,9.0785
+"100 Hebrew characters, UTF-8",178,until 30 s,10,45,600,0.48333,0.68333,21.52,28.886,6.8966
+"100 Hebrew characters, UTF-8",178,until 30 s,10,46,600,0.89167,0.96167,14.92,27.616,4.4652
+"100 Hebrew characters, UTF-8",178,until 30 s,10,47,600,1,1,10.34,20.683,2.998
+"100 Hebrew characters, UTF-8",178,until 30 s,10,48,600,1,1,7.03,14.902,2.1571
+"100 Hebrew characters, compressed",42,3,0,40,600,0,0,nan,nan,0.72
+"100 Hebrew characters, compressed",42,3,0,40.5,600,0,0,nan,nan,0.72
+"100 Hebrew characters, compressed",42,3,0,41,600,0,0,nan,nan,0.72
+"100 Hebrew characters, compressed",42,3,0,41.5,600,0,0,nan,nan,0.72
+"100 Hebrew characters, compressed",42,3,0,42,600,0,0,nan,nan,0.7196
+"100 Hebrew characters, compressed",42,3,0,42.5,600,0,0,nan,nan,0.71793
+"100 Hebrew characters, compressed",42,3,0,43,600,0.0016667,0.005,2.6,2.6,0.70847
+"100 Hebrew characters, compressed",42,3,0,43.5,600,0.031667,0.08,1.58,2.68,0.67667
+"100 Hebrew characters, compressed",42,3,0,44,600,0.25333,0.36833,1.62,2.64,0.6038
+"100 Hebrew characters, compressed",42,3,0,44.5,600,0.59,0.70167,1.58,2.614,0.51613
+"100 Hebrew characters, compressed",42,3,0,45,600,0.875,0.92167,1.54,2.6,0.4148
+"100 Hebrew characters, compressed",42,3,0,45.5,600,0.98,0.98667,0.56,2.52,0.333
+"100 Hebrew characters, compressed",42,3,0,46,600,1,1,0.56,1.58,0.27913
+"100 Hebrew characters, compressed",42,3,0,46.5,600,1,1,0.56,1.54,0.262
+"100 Hebrew characters, compressed",42,3,0,47,600,1,1,0.56,0.56,0.24773
+"100 Hebrew characters, compressed",42,3,0,47.5,600,1,1,0.56,0.56,0.24227
+"100 Hebrew characters, compressed",42,3,0,48,600,1,1,0.56,0.56,0.2412
+"100 Hebrew characters, compressed",42,3,0,48.5,600,1,1,0.56,0.56,0.24027
+"100 Hebrew characters, compressed",42,3,1,40,600,0.0066667,0.083333,2.15,2.68,0.70633
+"100 Hebrew characters, compressed",42,3,1,41,600,0.028333,0.16833,1.62,2.68,0.69507
+"100 Hebrew characters, compressed",42,3,1,42,600,0.058333,0.24,1.62,2.68,0.67833
+"100 Hebrew characters, compressed",42,3,1,43,600,0.13167,0.38667,1.62,2.68,0.6496
+"100 Hebrew characters, compressed",42,3,1,44,600,0.22333,0.48167,1.62,2.68,0.62367
+"100 Hebrew characters, compressed",42,3,1,45,600,0.38167,0.65333,1.62,2.68,0.57647
+"100 Hebrew characters, compressed",42,3,1,46,600,0.51,0.76333,1.54,2.68,0.529
+"100 Hebrew characters, compressed",42,3,1,47,600,0.59833,0.78167,1.58,2.68,0.52367
+"100 Hebrew characters, compressed",42,3,1,48,600,0.71167,0.88167,1.54,2.68,0.46707
+"100 Hebrew characters, compressed",42,3,10,40,600,0,0,nan,nan,0.7198
+"100 Hebrew characters, compressed",42,3,10,41,600,0,0,nan,nan,0.719
+"100 Hebrew characters, compressed",42,3,10,42,600,0,0.0033333,nan,nan,0.71553
+"100 Hebrew characters, compressed",42,3,10,43,600,0,0.013333,nan,nan,0.71113
+"100 Hebrew characters, compressed",42,3,10,44,600,0,0.021667,nan,nan,0.70233
+"100 Hebrew characters, compressed",42,3,10,45,600,0.028333,0.085,1.62,2.68,0.67993
+"100 Hebrew characters, compressed",42,3,10,46,600,0.068333,0.15667,1.62,2.68,0.65867
+"100 Hebrew characters, compressed",42,3,10,47,600,0.20667,0.33167,1.62,2.68,0.6196
+"100 Hebrew characters, compressed",42,3,10,48,600,0.36667,0.495,1.58,2.68,0.572
+"100 Hebrew characters, compressed",42,until 30 s,0,40,600,0,0,nan,nan,6.72
+"100 Hebrew characters, compressed",42,until 30 s,0,40.5,600,0,0,nan,nan,6.72
+"100 Hebrew characters, compressed",42,until 30 s,0,41,600,0,0,nan,nan,6.72
+"100 Hebrew characters, compressed",42,until 30 s,0,41.5,600,0,0,nan,nan,6.72
+"100 Hebrew characters, compressed",42,until 30 s,0,42,600,0,0,nan,nan,6.712
+"100 Hebrew characters, compressed",42,until 30 s,0,42.5,600,0,0.0016667,nan,nan,6.6075
+"100 Hebrew characters, compressed",42,until 30 s,0,43,600,0.10667,0.225,22.08,28.674,5.8239
+"100 Hebrew characters, compressed",42,until 30 s,0,43.5,600,0.815,0.9,14.28,27.252,3.3083
+"100 Hebrew characters, compressed",42,until 30 s,0,44,600,1,1,5.5,14.284,1.2535
+"100 Hebrew characters, compressed",42,until 30 s,0,44.5,600,1,1,2.56,6.68,0.666
+"100 Hebrew characters, compressed",42,until 30 s,0,45,600,1,1,1.54,3.62,0.4352
+"100 Hebrew characters, compressed",42,until 30 s,0,45.5,600,1,1,0.56,2.6,0.32827
+"100 Hebrew characters, compressed",42,until 30 s,0,46,600,1,1,0.56,1.58,0.28247
+"100 Hebrew characters, compressed",42,until 30 s,0,46.5,600,1,1,0.56,1.54,0.25907
+"100 Hebrew characters, compressed",42,until 30 s,0,47,600,1,1,0.56,1.54,0.25073
+"100 Hebrew characters, compressed",42,until 30 s,0,47.5,600,1,1,0.56,0.56,0.24333
+"100 Hebrew characters, compressed",42,until 30 s,0,48,600,1,1,0.56,0.56,0.24147
+"100 Hebrew characters, compressed",42,until 30 s,0,48.5,600,1,1,0.56,0.56,0.24
+"100 Hebrew characters, compressed",42,until 30 s,1,40,600,0.14,0.62167,15.45,28.968,5.548
+"100 Hebrew characters, compressed",42,until 30 s,1,41,600,0.355,0.84167,17.4,28.628,4.8176
+"100 Hebrew characters, compressed",42,until 30 s,1,42,600,0.68667,0.97,13.29,27.989,3.6065
+"100 Hebrew characters, compressed",42,until 30 s,1,43,600,0.89333,0.99333,9.46,26.055,2.5185
+"100 Hebrew characters, compressed",42,until 30 s,1,44,600,0.97667,1,6.44,22.985,1.7207
+"100 Hebrew characters, compressed",42,until 30 s,1,45,600,0.99667,1,4.48,14.059,1.16
+"100 Hebrew characters, compressed",42,until 30 s,1,46,600,1,1,2.68,10.789,0.89353
+"100 Hebrew characters, compressed",42,until 30 s,1,47,600,1,1,2.52,8.602,0.71873
+"100 Hebrew characters, compressed",42,until 30 s,1,48,600,1,1,1.62,6.44,0.5682
+"100 Hebrew characters, compressed",42,until 30 s,10,40,600,0,0,nan,nan,6.7003
+"100 Hebrew characters, compressed",42,until 30 s,10,41,600,0,0.005,nan,nan,6.6019
+"100 Hebrew characters, compressed",42,until 30 s,10,42,600,0.005,0.051667,16.24,20.776,6.3719
+"100 Hebrew characters, compressed",42,until 30 s,10,43,600,0.058333,0.20333,21.36,28.058,5.9385
+"100 Hebrew characters, compressed",42,until 30 s,10,44,600,0.36167,0.6,19.7,29.048,4.9993
+"100 Hebrew characters, compressed",42,until 30 s,10,45,600,0.78667,0.91167,13.96,27.914,3.4097
+"100 Hebrew characters, compressed",42,until 30 s,10,46,600,0.96333,0.99167,9.54,23.62,2.2193
+"100 Hebrew characters, compressed",42,until 30 s,10,47,600,1,1,5.56,15.586,1.3569
+"100 Hebrew characters, compressed",42,until 30 s,10,48,600,1,1,4.48,10.364,0.99407
+"position, FP3.1 body",12,3,0,40,600,0,0,nan,nan,0.6
+"position, FP3.1 body",12,3,0,40.5,600,0,0,nan,nan,0.6
+"position, FP3.1 body",12,3,0,41,600,0,0,nan,nan,0.6
+"position, FP3.1 body",12,3,0,41.5,600,0,0,nan,nan,0.6
+"position, FP3.1 body",12,3,0,42,600,0,0,nan,nan,0.6
+"position, FP3.1 body",12,3,0,42.5,600,0,0.0016667,nan,nan,0.5992
+"position, FP3.1 body",12,3,0,43,600,0,0.016667,nan,nan,0.59393
+"position, FP3.1 body",12,3,0,43.5,600,0.046667,0.12833,2.01,2.56,0.57267
+"position, FP3.1 body",12,3,0,44,600,0.36167,0.495,1.54,2.56,0.50233
+"position, FP3.1 body",12,3,0,44.5,600,0.68167,0.77167,1.5,2.52,0.42847
+"position, FP3.1 body",12,3,0,45,600,0.91167,0.95,1.5,2.52,0.3364
+"position, FP3.1 body",12,3,0,45.5,600,0.98167,0.98833,0.52,1.54,0.25867
+"position, FP3.1 body",12,3,0,46,600,1,1,0.52,1.54,0.23193
+"position, FP3.1 body",12,3,0,46.5,600,1,1,0.52,1.5,0.2152
+"position, FP3.1 body",12,3,0,47,600,1,1,0.52,1.5,0.20933
+"position, FP3.1 body",12,3,0,47.5,600,1,1,0.52,0.52,0.202
+"position, FP3.1 body",12,3,0,48,600,1,1,0.52,0.52,0.20087
+"position, FP3.1 body",12,3,0,48.5,600,1,1,0.52,0.52,0.2006
+"position, FP3.1 body",12,3,1,40,600,0.01,0.105,1.03,2.54,0.59053
+"position, FP3.1 body",12,3,1,41,600,0.035,0.21167,1.54,2.56,0.58053
+"position, FP3.1 body",12,3,1,42,600,0.076667,0.28667,1.54,2.56,0.57133
+"position, FP3.1 body",12,3,1,43,600,0.16,0.46667,1.54,2.56,0.5446
+"position, FP3.1 body",12,3,1,44,600,0.25667,0.53167,1.54,2.56,0.5258
+"position, FP3.1 body",12,3,1,45,600,0.41833,0.70167,1.54,2.56,0.48627
+"position, FP3.1 body",12,3,1,46,600,0.53,0.76833,1.5,2.56,0.45867
+"position, FP3.1 body",12,3,1,47,600,0.645,0.875,1.5,2.56,0.42113
+"position, FP3.1 body",12,3,1,48,600,0.73833,0.895,1.5,2.52,0.3886
+"position, FP3.1 body",12,3,10,40,600,0,0,nan,nan,0.59987
+"position, FP3.1 body",12,3,10,41,600,0,0,nan,nan,0.599
+"position, FP3.1 body",12,3,10,42,600,0.0016667,0.0083333,2.52,2.52,0.59753
+"position, FP3.1 body",12,3,10,43,600,0.0016667,0.036667,1.54,1.54,0.59453
+"position, FP3.1 body",12,3,10,44,600,0.015,0.071667,2.48,2.56,0.5862
+"position, FP3.1 body",12,3,10,45,600,0.058333,0.14,1.54,2.56,0.57293
+"position, FP3.1 body",12,3,10,46,600,0.145,0.285,1.54,2.56,0.5482
+"position, FP3.1 body",12,3,10,47,600,0.31333,0.455,1.54,2.56,0.51047
+"position, FP3.1 body",12,3,10,48,600,0.47667,0.60167,1.5,2.56,0.47653
+"position, FP3.1 body",12,until 30 s,0,40,600,0,0,nan,nan,5.8
+"position, FP3.1 body",12,until 30 s,0,40.5,600,0,0,nan,nan,5.8
+"position, FP3.1 body",12,until 30 s,0,41,600,0,0,nan,nan,5.8
+"position, FP3.1 body",12,until 30 s,0,41.5,600,0,0,nan,nan,5.8
+"position, FP3.1 body",12,until 30 s,0,42,600,0,0,nan,nan,5.7898
+"position, FP3.1 body",12,until 30 s,0,42.5,600,0.0016667,0.015,14.28,14.28,5.7196
+"position, FP3.1 body",12,until 30 s,0,43,600,0.19,0.36,20.18,29.3,5.069
+"position, FP3.1 body",12,until 30 s,0,43.5,600,0.89333,0.945,12.44,26.44,2.6927
+"position, FP3.1 body",12,until 30 s,0,44,600,1,1,4.44,11.38,0.94967
+"position, FP3.1 body",12,until 30 s,0,44.5,600,1,1,2.48,6.522,0.562
+"position, FP3.1 body",12,until 30 s,0,45,600,1,1,1.5,3.5,0.35713
+"position, FP3.1 body",12,until 30 s,0,45.5,600,1,1,0.52,2.48,0.26747
+"position, FP3.1 body",12,until 30 s,0,46,600,1,1,0.52,1.5,0.23167
+"position, FP3.1 body",12,until 30 s,0,46.5,600,1,1,0.52,1.5,0.21353
+"position, FP3.1 body",12,until 30 s,0,47,600,1,1,0.52,0.52,0.20773
+"position, FP3.1 body",12,until 30 s,0,47.5,600,1,1,0.52,0.52,0.20193
+"position, FP3.1 body",12,until 30 s,0,48,600,1,1,0.52,0.52,0.20113
+"position, FP3.1 body",12,until 30 s,0,48.5,600,1,1,0.52,0.52,0.20053
+"position, FP3.1 body",12,until 30 s,1,40,600,0.14167,0.66,17.82,28.248,5.0928
+"position, FP3.1 body",12,until 30 s,1,41,600,0.36,0.87667,15.58,27.955,4.3736
+"position, FP3.1 body",12,until 30 s,1,42,600,0.735,0.98167,12.48,27.18,3.1552
+"position, FP3.1 body",12,until 30 s,1,43,600,0.88333,0.99333,9.4,24.546,2.3433
+"position, FP3.1 body",12,until 30 s,1,44,600,0.98,0.99833,6.52,20.186,1.5399
+"position, FP3.1 body",12,until 30 s,1,45,600,0.99667,1,3.58,14.6,1.049
+"position, FP3.1 body",12,until 30 s,1,46,600,1,1,2.56,10.442,0.78513
+"position, FP3.1 body",12,until 30 s,1,47,600,1,1,2.48,7.5,0.60553
+"position, FP3.1 body",12,until 30 s,1,48,600,1,1,1.54,6.4,0.50373
+"position, FP3.1 body",12,until 30 s,10,40,600,0,0,nan,nan,5.7819
+"position, FP3.1 body",12,until 30 s,10,41,600,0.0016667,0.023333,25.94,25.94,5.7297
+"position, FP3.1 body",12,until 30 s,10,42,600,0.025,0.12667,21.18,28.448,5.5886
+"position, FP3.1 body",12,until 30 s,10,43,600,0.13333,0.36333,19.68,29.023,5.18
+"position, FP3.1 body",12,until 30 s,10,44,600,0.42833,0.7,17.7,28.256,4.3391
+"position, FP3.1 body",12,until 30 s,10,45,600,0.84333,0.95167,12.42,27.74,2.8957
+"position, FP3.1 body",12,until 30 s,10,46,600,0.98333,0.99333,8.44,22.644,1.8737
+"position, FP3.1 body",12,until 30 s,10,47,600,1,1,4.6,15.26,1.1269
+"position, FP3.1 body",12,until 30 s,10,48,600,1,1,3.46,9.46,0.7944
+"position, 72 bits",9,3,0,40,600,0,0,nan,nan,0.6
+"position, 72 bits",9,3,0,40.5,600,0,0,nan,nan,0.6
+"position, 72 bits",9,3,0,41,600,0,0,nan,nan,0.6
+"position, 72 bits",9,3,0,41.5,600,0,0,nan,nan,0.6
+"position, 72 bits",9,3,0,42,600,0,0,nan,nan,0.59993
+"position, 72 bits",9,3,0,42.5,600,0,0.0016667,nan,nan,0.59947
+"position, 72 bits",9,3,0,43,600,0.0016667,0.011667,2.52,2.52,0.59373
+"position, 72 bits",9,3,0,43.5,600,0.05,0.105,1.54,2.56,0.57293
+"position, 72 bits",9,3,0,44,600,0.32833,0.46333,1.5,2.56,0.50793
+"position, 72 bits",9,3,0,44.5,600,0.71,0.79,1.5,2.52,0.40933
+"position, 72 bits",9,3,0,45,600,0.85833,0.91167,0.52,2.52,0.34873
+"position, 72 bits",9,3,0,45.5,600,0.99333,0.99333,0.52,2.48,0.26207
+"position, 72 bits",9,3,0,46,600,0.99667,0.99833,0.52,1.54,0.23013
+"position, 72 bits",9,3,0,46.5,600,1,1,0.52,1.5,0.21467
+"position, 72 bits",9,3,0,47,600,0.99833,0.99833,0.52,0.52,0.2074
+"position, 72 bits",9,3,0,47.5,600,1,1,0.52,0.52,0.20307
+"position, 72 bits",9,3,0,48,600,1,1,0.52,0.52,0.202
+"position, 72 bits",9,3,0,48.5,600,1,1,0.52,0.52,0.20087
+"position, 72 bits",9,3,1,40,600,0.011667,0.11833,1.54,2.548,0.59153
+"position, 72 bits",9,3,1,41,600,0.036667,0.17667,1.54,2.56,0.58513
+"position, 72 bits",9,3,1,42,600,0.065,0.30167,1.54,2.56,0.57173
+"position, 72 bits",9,3,1,43,600,0.15667,0.41333,1.54,2.56,0.55033
+"position, 72 bits",9,3,1,44,600,0.27333,0.56833,1.54,2.56,0.52513
+"position, 72 bits",9,3,1,45,600,0.35833,0.65,1.54,2.56,0.4986
+"position, 72 bits",9,3,1,46,600,0.52333,0.78167,1.5,2.56,0.45867
+"position, 72 bits",9,3,1,47,600,0.625,0.84167,1.5,2.56,0.42587
+"position, 72 bits",9,3,1,48,600,0.74167,0.88,1.5,2.56,0.3926
+"position, 72 bits",9,3,10,40,600,0,0,nan,nan,0.59993
+"position, 72 bits",9,3,10,41,600,0,0,nan,nan,0.59913
+"position, 72 bits",9,3,10,42,600,0.0016667,0.005,1.54,1.54,0.5966
+"position, 72 bits",9,3,10,43,600,0.0033333,0.023333,2.05,2.509,0.59413
+"position, 72 bits",9,3,10,44,600,0.018333,0.081667,1.54,2.56,0.58573
+"position, 72 bits",9,3,10,45,600,0.051667,0.14833,1.54,2.52,0.57167
+"position, 72 bits",9,3,10,46,600,0.15333,0.26833,2.48,2.56,0.55553
+"position, 72 bits",9,3,10,47,600,0.285,0.42833,1.54,2.56,0.52087
+"position, 72 bits",9,3,10,48,600,0.47167,0.61667,1.54,2.56,0.48093
+"position, 72 bits",9,until 30 s,0,40,600,0,0,nan,nan,5.8
+"position, 72 bits",9,until 30 s,0,40.5,600,0,0,nan,nan,5.8
+"position, 72 bits",9,until 30 s,0,41,600,0,0,nan,nan,5.8
+"position, 72 bits",9,until 30 s,0,41.5,600,0,0,nan,nan,5.8001
+"position, 72 bits",9,until 30 s,0,42,600,0,0,nan,nan,5.7933
+"position, 72 bits",9,until 30 s,0,42.5,600,0,0.02,nan,nan,5.7295
+"position, 72 bits",9,until 30 s,0,43,600,0.16,0.345,19.22,29.13,5.0822
+"position, 72 bits",9,until 30 s,0,43.5,600,0.90667,0.95167,11.56,26.034,2.5924
+"position, 72 bits",9,until 30 s,0,44,600,1,1,4.44,12.364,1.0035
+"position, 72 bits",9,until 30 s,0,44.5,600,1,1,2.48,6.482,0.5518
+"position, 72 bits",9,until 30 s,0,45,600,1,1,1.5,3.58,0.3804
+"position, 72 bits",9,until 30 s,0,45.5,600,1,1,0.52,2.52,0.2788
+"position, 72 bits",9,until 30 s,0,46,600,1,1,0.52,1.5,0.2338
+"position, 72 bits",9,until 30 s,0,46.5,600,1,1,0.52,1.5,0.21413
+"position, 72 bits",9,until 30 s,0,47,600,1,1,0.52,0.52,0.20793
+"position, 72 bits",9,until 30 s,0,47.5,600,1,1,0.52,0.52,0.2032
+"position, 72 bits",9,until 30 s,0,48,600,1,1,0.52,0.52,0.2014
+"position, 72 bits",9,until 30 s,0,48.5,600,1,1,0.52,0.52,0.20107
+"position, 72 bits",9,until 30 s,1,40,600,0.15,0.67667,16.34,28.092,5.0457
+"position, 72 bits",9,until 30 s,1,41,600,0.36,0.90667,13.01,28.94,4.3202
+"position, 72 bits",9,until 30 s,1,42,600,0.64167,0.98333,12.6,27.188,3.4318
+"position, 72 bits",9,until 30 s,1,43,600,0.905,0.99833,10.6,25.162,2.3615
+"position, 72 bits",9,until 30 s,1,44,600,0.98167,1,5.58,20.12,1.4744
+"position, 72 bits",9,until 30 s,1,45,600,0.99833,1,3.58,15.268,1.0305
+"position, 72 bits",9,until 30 s,1,46,600,1,1,2.56,10.492,0.76347
+"position, 72 bits",9,until 30 s,1,47,600,1,1,1.54,7.542,0.59073
+"position, 72 bits",9,until 30 s,1,48,600,1,1,1.54,5.62,0.50193
+"position, 72 bits",9,until 30 s,10,40,600,0.0016667,0.0033333,1.54,1.54,5.7781
+"position, 72 bits",9,until 30 s,10,41,600,0.0016667,0.023333,29.5,29.5,5.7443
+"position, 72 bits",9,until 30 s,10,42,600,0.013333,0.09,14.79,25.6,5.5666
+"position, 72 bits",9,until 30 s,10,43,600,0.135,0.38667,19.46,27.96,5.143
+"position, 72 bits",9,until 30 s,10,44,600,0.43833,0.69,17.58,27.536,4.3246
+"position, 72 bits",9,until 30 s,10,45,600,0.845,0.94833,13.62,27.368,2.9769
+"position, 72 bits",9,until 30 s,10,46,600,0.98,0.99333,8.56,22.106,1.8491
+"position, 72 bits",9,until 30 s,10,47,600,1,1,5.42,15.22,1.1619
+"position, 72 bits",9,until 30 s,10,48,600,1,1,3.46,10.36,0.7998
+"100 Hebrew characters, UTF-8",178,3,1,49,600,0.65167,0.765,1.98,3.4,1.014
+"100 Hebrew characters, UTF-8",178,3,1,50,600,0.76833,0.86333,1.94,3.36,0.93407
+"100 Hebrew characters, UTF-8",178,3,1,51,600,0.86167,0.89333,1.86,3.32,0.8664
+"100 Hebrew characters, UTF-8",178,3,1,52,600,0.89,0.93833,1.86,3.28,0.82833
+"100 Hebrew characters, UTF-8",178,3,1,53,600,0.935,0.96167,1.86,3.24,0.77487
+"100 Hebrew characters, UTF-8",178,3,1,54,600,0.96167,0.97833,0.88,2.968,0.74453
+"100 Hebrew characters, UTF-8",178,3,1,55,600,0.97,0.985,0.88,2.88,0.6976
+"100 Hebrew characters, UTF-8",178,3,1,56,600,0.98833,0.99,0.88,2.84,0.6692
+"100 Hebrew characters, UTF-8",178,3,1,57,600,0.99333,0.995,0.88,2.405,0.6434
+"100 Hebrew characters, UTF-8",178,3,1,58,600,0.99333,0.99667,0.88,2.26,0.6332
+"100 Hebrew characters, UTF-8",178,3,1,59,600,1,1,0.88,2.06,0.6178
+"100 Hebrew characters, UTF-8",178,3,1,60,600,1,1,0.88,1.94,0.61087
+"100 Hebrew characters, UTF-8",178,3,1,61,600,0.99833,1,0.88,1.9,0.59413
+"100 Hebrew characters, UTF-8",178,3,1,62,600,1,1,0.88,1.9,0.5896
+"100 Hebrew characters, UTF-8",178,3,1,63,600,1,1,0.88,1.86,0.58687
+"100 Hebrew characters, UTF-8",178,3,1,64,600,1,1,0.88,1.86,0.5804
+"100 Hebrew characters, UTF-8",178,3,1,65,600,1,1,0.88,1.86,0.58287
+"100 Hebrew characters, UTF-8",178,3,10,49,600,0.26,0.33,2.92,3.26,1.152
+"100 Hebrew characters, UTF-8",178,3,10,50,600,0.46167,0.53667,2.88,3.28,1.0563
+"100 Hebrew characters, UTF-8",178,3,10,51,600,0.58667,0.66167,2.02,3.174,0.97273
+"100 Hebrew characters, UTF-8",178,3,10,52,600,0.79333,0.81833,1.94,3.24,0.89727
+"100 Hebrew characters, UTF-8",178,3,10,53,600,0.89667,0.91833,1.9,3.04,0.8204
+"100 Hebrew characters, UTF-8",178,3,10,54,600,0.94333,0.95333,1.86,2.92,0.758
+"100 Hebrew characters, UTF-8",178,3,10,55,600,0.985,0.99333,1.86,2.92,0.71527
+"100 Hebrew characters, UTF-8",178,3,10,56,600,0.995,0.995,1.86,2.84,0.6768
+"100 Hebrew characters, UTF-8",178,3,10,57,600,0.99833,1,0.88,2.008,0.64713
+"100 Hebrew characters, UTF-8",178,3,10,58,600,0.99667,0.99667,0.88,1.9,0.62927
+"100 Hebrew characters, UTF-8",178,3,10,59,600,1,1,0.88,1.9,0.60953
+"100 Hebrew characters, UTF-8",178,3,10,60,600,1,1,0.88,1.86,0.59413
+"100 Hebrew characters, UTF-8",178,3,10,61,600,1,1,0.88,1.86,0.58867
+"100 Hebrew characters, UTF-8",178,3,10,62,600,1,1,0.88,1.86,0.5812
+"100 Hebrew characters, UTF-8",178,3,10,63,600,1,1,0.88,1.86,0.5754
+"100 Hebrew characters, UTF-8",178,3,10,64,600,1,1,0.88,1.86,0.5706
+"100 Hebrew characters, UTF-8",178,3,10,65,600,1,1,0.88,1.86,0.57067
+"100 Hebrew characters, UTF-8",178,until 30 s,1,49,600,1,1,3,7.002,1.2055
+"100 Hebrew characters, UTF-8",178,until 30 s,1,50,600,1,1,2.06,6.085,1.0153
+"100 Hebrew characters, UTF-8",178,until 30 s,1,51,600,1,1,1.94,5.562,0.92653
+"100 Hebrew characters, UTF-8",178,until 30 s,1,52,600,1,1,1.86,4.224,0.82
+"100 Hebrew characters, UTF-8",178,until 30 s,1,53,600,1,1,1.86,4.3,0.80267
+"100 Hebrew characters, UTF-8",178,until 30 s,1,54,600,1,1,0.88,3.36,0.73347
+"100 Hebrew characters, UTF-8",178,until 30 s,1,55,600,1,1,0.88,3.24,0.71347
+"100 Hebrew characters, UTF-8",178,until 30 s,1,56,600,1,1,0.88,2.92,0.67733
+"100 Hebrew characters, UTF-8",178,until 30 s,1,57,600,1,1,0.88,2.84,0.655
+"100 Hebrew characters, UTF-8",178,until 30 s,1,58,600,1,1,0.88,2.26,0.64293
+"100 Hebrew characters, UTF-8",178,until 30 s,1,59,600,1,1,0.88,2.02,0.6238
+"100 Hebrew characters, UTF-8",178,until 30 s,1,60,600,1,1,0.88,1.94,0.61227
+"100 Hebrew characters, UTF-8",178,until 30 s,1,61,600,1,1,0.88,1.94,0.60727
+"100 Hebrew characters, UTF-8",178,until 30 s,1,62,600,1,1,0.88,1.9,0.59253
+"100 Hebrew characters, UTF-8",178,until 30 s,1,63,600,1,1,0.88,1.86,0.58033
+"100 Hebrew characters, UTF-8",178,until 30 s,1,64,600,1,1,0.88,1.86,0.58167
+"100 Hebrew characters, UTF-8",178,until 30 s,1,65,600,1,1,0.88,1.86,0.57387
+"100 Hebrew characters, UTF-8",178,until 30 s,10,49,600,1,1,5.08,10.462,1.6321
+"100 Hebrew characters, UTF-8",178,until 30 s,10,50,600,1,1,3.86,7.9,1.2615
+"100 Hebrew characters, UTF-8",178,until 30 s,10,51,600,1,1,2.96,6.745,1.0961
+"100 Hebrew characters, UTF-8",178,until 30 s,10,52,600,1,1,2.26,4.92,0.9274
+"100 Hebrew characters, UTF-8",178,until 30 s,10,53,600,1,1,1.9,3.94,0.83573
+"100 Hebrew characters, UTF-8",178,until 30 s,10,54,600,1,1,1.86,3.862,0.78333
+"100 Hebrew characters, UTF-8",178,until 30 s,10,55,600,1,1,1.86,3.002,0.72573
+"100 Hebrew characters, UTF-8",178,until 30 s,10,56,600,1,1,1.86,2.842,0.6832
+"100 Hebrew characters, UTF-8",178,until 30 s,10,57,600,1,1,0.88,2.289,0.648
+"100 Hebrew characters, UTF-8",178,until 30 s,10,58,600,1,1,0.88,1.9,0.62687
+"100 Hebrew characters, UTF-8",178,until 30 s,10,59,600,1,1,0.88,1.9,0.6096
+"100 Hebrew characters, UTF-8",178,until 30 s,10,60,600,1,1,0.88,1.86,0.5924
+"100 Hebrew characters, UTF-8",178,until 30 s,10,61,600,1,1,0.88,1.86,0.58587
+"100 Hebrew characters, UTF-8",178,until 30 s,10,62,600,1,1,0.88,1.86,0.57827
+"100 Hebrew characters, UTF-8",178,until 30 s,10,63,600,1,1,0.88,1.86,0.57553
+"100 Hebrew characters, UTF-8",178,until 30 s,10,64,600,1,1,0.88,1.86,0.57
+"100 Hebrew characters, UTF-8",178,until 30 s,10,65,600,1,1,0.88,0.88,0.5686
+"100 Hebrew characters, compressed",42,3,1,49,600,0.83,0.92167,0.56,2.68,0.4162
+"100 Hebrew characters, compressed",42,3,1,50,600,0.895,0.955,0.56,2.68,0.4012
+"100 Hebrew characters, compressed",42,3,1,51,600,0.935,0.97,0.56,2.6,0.36647
+"100 Hebrew characters, compressed",42,3,1,52,600,0.96,0.98167,0.56,2.56,0.3436
+"100 Hebrew characters, compressed",42,3,1,53,600,0.97167,0.985,0.56,2.596,0.3376
+"100 Hebrew characters, compressed",42,3,1,54,600,0.97833,0.995,0.56,2.52,0.31033
+"100 Hebrew characters, compressed",42,3,1,55,600,0.99,0.995,0.56,1.62,0.29133
+"100 Hebrew characters, compressed",42,3,1,56,600,0.98833,0.99333,0.56,1.62,0.28567
+"100 Hebrew characters, compressed",42,3,1,57,600,0.99667,0.99833,0.56,1.62,0.27493
+"100 Hebrew characters, compressed",42,3,1,58,600,1,1,0.56,1.62,0.26567
+"100 Hebrew characters, compressed",42,3,1,59,600,0.99833,0.99833,0.56,1.584,0.267
+"100 Hebrew characters, compressed",42,3,1,60,600,1,1,0.56,1.54,0.26033
+"100 Hebrew characters, compressed",42,3,1,61,600,1,1,0.56,1.54,0.25607
+"100 Hebrew characters, compressed",42,3,1,62,600,1,1,0.56,1.54,0.2556
+"100 Hebrew characters, compressed",42,3,1,63,600,1,1,0.56,0.56,0.2488
+"100 Hebrew characters, compressed",42,3,1,64,600,1,1,0.56,0.56,0.2454
+"100 Hebrew characters, compressed",42,3,1,65,600,1,1,0.56,0.56,0.24273
+"100 Hebrew characters, compressed",42,3,10,49,600,0.55167,0.65833,1.58,2.64,0.53707
+"100 Hebrew characters, compressed",42,3,10,50,600,0.70833,0.8,1.54,2.6,0.47107
+"100 Hebrew characters, compressed",42,3,10,51,600,0.87,0.89667,1.54,2.6,0.42133
+"100 Hebrew characters, compressed",42,3,10,52,600,0.92,0.94333,1.54,2.56,0.381
+"100 Hebrew characters, compressed",42,3,10,53,600,0.97333,0.98,0.56,2.52,0.33247
+"100 Hebrew characters, compressed",42,3,10,54,600,0.98667,0.99333,0.56,2.52,0.32647
+"100 Hebrew characters, compressed",42,3,10,55,600,0.995,0.995,0.56,1.62,0.3014
+"100 Hebrew characters, compressed",42,3,10,56,600,1,1,0.56,1.62,0.289
+"100 Hebrew characters, compressed",42,3,10,57,600,0.99667,0.99833,0.56,1.54,0.2726
+"100 Hebrew characters, compressed",42,3,10,58,600,1,1,0.56,1.54,0.25827
+"100 Hebrew characters, compressed",42,3,10,59,600,0.99833,1,0.56,1.54,0.2578
+"100 Hebrew characters, compressed",42,3,10,60,600,1,1,0.56,1.54,0.25173
+"100 Hebrew characters, compressed",42,3,10,61,600,1,1,0.56,0.56,0.24547
+"100 Hebrew characters, compressed",42,3,10,62,600,1,1,0.56,0.56,0.2464
+"100 Hebrew characters, compressed",42,3,10,63,600,1,1,0.56,0.56,0.243
+"100 Hebrew characters, compressed",42,3,10,64,600,1,1,0.56,0.56,0.24227
+"100 Hebrew characters, compressed",42,3,10,65,600,1,1,0.56,0.56,0.24187
+"100 Hebrew characters, compressed",42,until 30 s,1,49,600,1,1,1.54,4.64,0.49067
+"100 Hebrew characters, compressed",42,until 30 s,1,50,600,1,1,1.54,3.777,0.43133
+"100 Hebrew characters, compressed",42,until 30 s,1,51,600,1,1,0.56,3.58,0.38247
+"100 Hebrew characters, compressed",42,until 30 s,1,52,600,1,1,0.56,2.68,0.3518
+"100 Hebrew characters, compressed",42,until 30 s,1,53,600,1,1,0.56,2.602,0.33153
+"100 Hebrew characters, compressed",42,until 30 s,1,54,600,1,1,0.56,2.52,0.3116
+"100 Hebrew characters, compressed",42,until 30 s,1,55,600,1,1,0.56,1.62,0.29693
+"100 Hebrew characters, compressed",42,until 30 s,1,56,600,1,1,0.56,1.62,0.28847
+"100 Hebrew characters, compressed",42,until 30 s,1,57,600,1,1,0.56,1.62,0.27647
+"100 Hebrew characters, compressed",42,until 30 s,1,58,600,1,1,0.56,1.54,0.2634
+"100 Hebrew characters, compressed",42,until 30 s,1,59,600,1,1,0.56,1.58,0.26327
+"100 Hebrew characters, compressed",42,until 30 s,1,60,600,1,1,0.56,1.54,0.25867
+"100 Hebrew characters, compressed",42,until 30 s,1,61,600,1,1,0.56,1.54,0.25807
+"100 Hebrew characters, compressed",42,until 30 s,1,62,600,1,1,0.56,1.54,0.25627
+"100 Hebrew characters, compressed",42,until 30 s,1,63,600,1,1,0.56,1.54,0.2512
+"100 Hebrew characters, compressed",42,until 30 s,1,64,600,1,1,0.56,0.56,0.247
+"100 Hebrew characters, compressed",42,until 30 s,1,65,600,1,1,0.56,0.56,0.247
+"100 Hebrew characters, compressed",42,until 30 s,10,49,600,1,1,2.6,7.428,0.71433
+"100 Hebrew characters, compressed",42,until 30 s,10,50,600,1,1,2.52,5.62,0.58573
+"100 Hebrew characters, compressed",42,until 30 s,10,51,600,1,1,1.54,4.64,0.4698
+"100 Hebrew characters, compressed",42,until 30 s,10,52,600,1,1,1.54,3.502,0.4048
+"100 Hebrew characters, compressed",42,until 30 s,10,53,600,1,1,1.54,2.642,0.36527
+"100 Hebrew characters, compressed",42,until 30 s,10,54,600,1,1,0.56,2.52,0.31773
+"100 Hebrew characters, compressed",42,until 30 s,10,55,600,1,1,0.56,1.62,0.30453
+"100 Hebrew characters, compressed",42,until 30 s,10,56,600,1,1,0.56,1.58,0.28353
+"100 Hebrew characters, compressed",42,until 30 s,10,57,600,1,1,0.56,1.54,0.27307
+"100 Hebrew characters, compressed",42,until 30 s,10,58,600,1,1,0.56,1.54,0.26687
+"100 Hebrew characters, compressed",42,until 30 s,10,59,600,1,1,0.56,1.54,0.25613
+"100 Hebrew characters, compressed",42,until 30 s,10,60,600,1,1,0.56,1.54,0.25347
+"100 Hebrew characters, compressed",42,until 30 s,10,61,600,1,1,0.56,0.56,0.24813
+"100 Hebrew characters, compressed",42,until 30 s,10,62,600,1,1,0.56,0.56,0.2464
+"100 Hebrew characters, compressed",42,until 30 s,10,63,600,1,1,0.56,0.56,0.24587
+"100 Hebrew characters, compressed",42,until 30 s,10,64,600,1,1,0.56,0.56,0.2448
+"100 Hebrew characters, compressed",42,until 30 s,10,65,600,1,1,0.56,0.56,0.24267
+"position, FP3.1 body",12,3,1,49,600,0.81667,0.945,0.52,2.52,0.3612
+"position, FP3.1 body",12,3,1,50,600,0.91,0.965,0.52,2.51,0.32047
+"position, FP3.1 body",12,3,1,51,600,0.94167,0.98333,0.52,2.52,0.30527
+"position, FP3.1 body",12,3,1,52,600,0.96,0.98833,0.52,2.48,0.28833
+"position, FP3.1 body",12,3,1,53,600,0.97,0.985,0.52,2.48,0.26673
+"position, FP3.1 body",12,3,1,54,600,0.98667,0.99833,0.52,2.48,0.2574
+"position, FP3.1 body",12,3,1,55,600,0.99333,0.99833,0.52,1.54,0.24613
+"position, FP3.1 body",12,3,1,56,600,0.995,1,0.52,1.54,0.23413
+"position, FP3.1 body",12,3,1,57,600,0.99667,1,0.52,1.54,0.228
+"position, FP3.1 body",12,3,1,58,600,0.99833,0.99833,0.52,1.54,0.22267
+"position, FP3.1 body",12,3,1,59,600,0.99833,1,0.52,1.5,0.21893
+"position, FP3.1 body",12,3,1,60,600,1,1,0.52,1.5,0.21773
+"position, FP3.1 body",12,3,1,61,600,1,1,0.52,1.5,0.21333
+"position, FP3.1 body",12,3,1,62,600,1,1,0.52,0.52,0.20887
+"position, FP3.1 body",12,3,1,63,600,1,1,0.52,0.52,0.20673
+"position, FP3.1 body",12,3,1,64,600,1,1,0.52,0.52,0.20727
+"position, FP3.1 body",12,3,1,65,600,1,1,0.52,0.52,0.20613
+"position, FP3.1 body",12,3,10,49,600,0.68,0.765,1.5,2.546,0.43167
+"position, FP3.1 body",12,3,10,50,600,0.78,0.85667,1.5,2.52,0.38493
+"position, FP3.1 body",12,3,10,51,600,0.89167,0.92,1.5,2.52,0.35207
+"position, FP3.1 body",12,3,10,52,600,0.94333,0.95833,0.52,2.48,0.30133
+"position, FP3.1 body",12,3,10,53,600,0.97667,0.98833,0.52,2.48,0.2708
+"position, FP3.1 body",12,3,10,54,600,0.98833,0.99167,0.52,2.48,0.26587
+"position, FP3.1 body",12,3,10,55,600,0.99333,0.995,0.52,1.54,0.24467
+"position, FP3.1 body",12,3,10,56,600,0.99833,0.99833,0.52,1.5,0.22953
+"position, FP3.1 body",12,3,10,57,600,1,1,0.52,1.5,0.22
+"position, FP3.1 body",12,3,10,58,600,1,1,0.52,1.5,0.21313
+"position, FP3.1 body",12,3,10,59,600,1,1,0.52,1.5,0.21013
+"position, FP3.1 body",12,3,10,60,600,1,1,0.52,0.52,0.2084
+"position, FP3.1 body",12,3,10,61,600,1,1,0.52,0.52,0.20813
+"position, FP3.1 body",12,3,10,62,600,1,1,0.52,0.52,0.203
+"position, FP3.1 body",12,3,10,63,600,1,1,0.52,0.52,0.2032
+"position, FP3.1 body",12,3,10,64,600,1,1,0.52,0.52,0.2024
+"position, FP3.1 body",12,3,10,65,600,1,1,0.52,0.52,0.202
+"position, FP3.1 body",12,until 30 s,1,49,600,1,1,0.52,4.52,0.38433
+"position, FP3.1 body",12,until 30 s,1,50,600,1,1,0.52,3.54,0.355
+"position, FP3.1 body",12,until 30 s,1,51,600,1,1,0.52,2.56,0.3078
+"position, FP3.1 body",12,until 30 s,1,52,600,1,1,0.52,2.56,0.29587
+"position, FP3.1 body",12,until 30 s,1,53,600,1,1,0.52,2.52,0.28073
+"position, FP3.1 body",12,until 30 s,1,54,600,1,1,0.52,2.48,0.25787
+"position, FP3.1 body",12,until 30 s,1,55,600,1,1,0.52,1.54,0.24113
+"position, FP3.1 body",12,until 30 s,1,56,600,1,1,0.52,1.54,0.2342
+"position, FP3.1 body",12,until 30 s,1,57,600,1,1,0.52,1.54,0.231
+"position, FP3.1 body",12,until 30 s,1,58,600,1,1,0.52,1.54,0.2262
+"position, FP3.1 body",12,until 30 s,1,59,600,1,1,0.52,1.54,0.22193
+"position, FP3.1 body",12,until 30 s,1,60,600,1,1,0.52,1.5,0.2172
+"position, FP3.1 body",12,until 30 s,1,61,600,1,1,0.52,1.5,0.21207
+"position, FP3.1 body",12,until 30 s,1,62,600,1,1,0.52,0.52,0.20847
+"position, FP3.1 body",12,until 30 s,1,63,600,1,1,0.52,0.52,0.20687
+"position, FP3.1 body",12,until 30 s,1,64,600,1,1,0.52,0.52,0.20793
+"position, FP3.1 body",12,until 30 s,1,65,600,1,1,0.52,0.52,0.20393
+"position, FP3.1 body",12,until 30 s,10,49,600,1,1,2.48,6.562,0.56913
+"position, FP3.1 body",12,until 30 s,10,50,600,1,1,1.5,5.42,0.4646
+"position, FP3.1 body",12,until 30 s,10,51,600,1,1,1.5,3.54,0.38493
+"position, FP3.1 body",12,until 30 s,10,52,600,1,1,0.52,3.46,0.3162
+"position, FP3.1 body",12,until 30 s,10,53,600,1,1,0.52,2.52,0.28913
+"position, FP3.1 body",12,until 30 s,10,54,600,1,1,0.52,2.48,0.2586
+"position, FP3.1 body",12,until 30 s,10,55,600,1,1,0.52,1.5,0.23873
+"position, FP3.1 body",12,until 30 s,10,56,600,1,1,0.52,1.5,0.23253
+"position, FP3.1 body",12,until 30 s,10,57,600,1,1,0.52,1.5,0.228
+"position, FP3.1 body",12,until 30 s,10,58,600,1,1,0.52,1.5,0.21427
+"position, FP3.1 body",12,until 30 s,10,59,600,1,1,0.52,1.5,0.20987
+"position, FP3.1 body",12,until 30 s,10,60,600,1,1,0.52,1.5,0.2096
+"position, FP3.1 body",12,until 30 s,10,61,600,1,1,0.52,0.52,0.2056
+"position, FP3.1 body",12,until 30 s,10,62,600,1,1,0.52,0.52,0.20447
+"position, FP3.1 body",12,until 30 s,10,63,600,1,1,0.52,0.52,0.20213
+"position, FP3.1 body",12,until 30 s,10,64,600,1,1,0.52,0.52,0.20327
+"position, FP3.1 body",12,until 30 s,10,65,600,1,1,0.52,0.52,0.20053
+"position, 72 bits",9,3,1,49,600,0.86167,0.94167,0.52,2.56,0.3442
+"position, 72 bits",9,3,1,50,600,0.90333,0.96833,0.52,2.52,0.32613
+"position, 72 bits",9,3,1,51,600,0.94667,0.98167,0.52,2.52,0.30453
+"position, 72 bits",9,3,1,52,600,0.96667,0.995,0.52,2.48,0.28407
+"position, 72 bits",9,3,1,53,600,0.97167,0.99167,0.52,1.54,0.2648
+"position, 72 bits",9,3,1,54,600,0.97667,0.98833,0.52,1.54,0.2626
+"position, 72 bits",9,3,1,55,600,0.99,0.995,0.52,1.54,0.24767
+"position, 72 bits",9,3,1,56,600,0.995,0.99833,0.52,1.54,0.237
+"position, 72 bits",9,3,1,57,600,0.995,0.99667,0.52,1.54,0.22873
+"position, 72 bits",9,3,1,58,600,0.99667,0.99833,0.52,1.54,0.22707
+"position, 72 bits",9,3,1,59,600,0.99833,1,0.52,1.5,0.2154
+"position, 72 bits",9,3,1,60,600,1,1,0.52,1.5,0.21793
+"position, 72 bits",9,3,1,61,600,1,1,0.52,1.5,0.2106
+"position, 72 bits",9,3,1,62,600,1,1,0.52,0.52,0.2086
+"position, 72 bits",9,3,1,63,600,1,1,0.52,0.52,0.20713
+"position, 72 bits",9,3,1,64,600,1,1,0.52,0.52,0.2068
+"position, 72 bits",9,3,1,65,600,1,1,0.52,0.52,0.204
+"position, 72 bits",9,3,10,49,600,0.64667,0.74,1.5,2.52,0.42153
+"position, 72 bits",9,3,10,50,600,0.795,0.86,1.5,2.52,0.3862
+"position, 72 bits",9,3,10,51,600,0.86167,0.90333,1.5,2.52,0.34867
+"position, 72 bits",9,3,10,52,600,0.95167,0.965,0.52,2.48,0.31613
+"position, 72 bits",9,3,10,53,600,0.97667,0.98,0.52,2.48,0.28973
+"position, 72 bits",9,3,10,54,600,0.985,0.99167,0.52,2.48,0.26927
+"position, 72 bits",9,3,10,55,600,0.99333,0.99333,0.52,1.54,0.23807
+"position, 72 bits",9,3,10,56,600,0.99667,0.99833,0.52,1.5,0.23553
+"position, 72 bits",9,3,10,57,600,0.99833,0.99833,0.52,1.5,0.2234
+"position, 72 bits",9,3,10,58,600,1,1,0.52,1.5,0.21653
+"position, 72 bits",9,3,10,59,600,1,1,0.52,1.5,0.21087
+"position, 72 bits",9,3,10,60,600,0.99833,1,0.52,0.52,0.20773
+"position, 72 bits",9,3,10,61,600,1,1,0.52,0.52,0.206
+"position, 72 bits",9,3,10,62,600,1,1,0.52,0.52,0.2046
+"position, 72 bits",9,3,10,63,600,1,1,0.52,0.52,0.20353
+"position, 72 bits",9,3,10,64,600,1,1,0.52,0.52,0.2024
+"position, 72 bits",9,3,10,65,600,1,1,0.52,0.52,0.2014
+"position, 72 bits",9,until 30 s,1,49,600,1,1,1.5,4.522,0.40953
+"position, 72 bits",9,until 30 s,1,50,600,1,1,0.52,3.58,0.3564
+"position, 72 bits",9,until 30 s,1,51,600,1,1,0.52,3.46,0.31747
+"position, 72 bits",9,until 30 s,1,52,600,1,1,0.52,2.56,0.29487
+"position, 72 bits",9,until 30 s,1,53,600,1,1,0.52,2.52,0.2732
+"position, 72 bits",9,until 30 s,1,54,600,1,1,0.52,1.54,0.2518
+"position, 72 bits",9,until 30 s,1,55,600,1,1,0.52,1.54,0.24953
+"position, 72 bits",9,until 30 s,1,56,600,1,1,0.52,1.54,0.24513
+"position, 72 bits",9,until 30 s,1,57,600,1,1,0.52,1.54,0.22767
+"position, 72 bits",9,until 30 s,1,58,600,1,1,0.52,1.502,0.2226
+"position, 72 bits",9,until 30 s,1,59,600,1,1,0.52,1.54,0.22287
+"position, 72 bits",9,until 30 s,1,60,600,1,1,0.52,1.5,0.213
+"position, 72 bits",9,until 30 s,1,61,600,1,1,0.52,1.5,0.2116
+"position, 72 bits",9,until 30 s,1,62,600,1,1,0.52,1.5,0.20973
+"position, 72 bits",9,until 30 s,1,63,600,1,1,0.52,0.52,0.2094
+"position, 72 bits",9,until 30 s,1,64,600,1,1,0.52,0.52,0.2068
+"position, 72 bits",9,until 30 s,1,65,600,1,1,0.52,0.52,0.204
+"position, 72 bits",9,until 30 s,10,49,600,1,1,2.48,7.38,0.60147
+"position, 72 bits",9,until 30 s,10,50,600,1,1,1.5,5.42,0.45233
+"position, 72 bits",9,until 30 s,10,51,600,1,1,1.5,4.44,0.379
+"position, 72 bits",9,until 30 s,10,52,600,1,1,0.52,3.46,0.32727
+"position, 72 bits",9,until 30 s,10,53,600,1,1,0.52,2.52,0.28807
+"position, 72 bits",9,until 30 s,10,54,600,1,1,0.52,2.48,0.2598
+"position, 72 bits",9,until 30 s,10,55,600,1,1,0.52,1.54,0.24213
+"position, 72 bits",9,until 30 s,10,56,600,1,1,0.52,1.5,0.22967
+"position, 72 bits",9,until 30 s,10,57,600,1,1,0.52,1.5,0.22933
+"position, 72 bits",9,until 30 s,10,58,600,1,1,0.52,1.5,0.2142
+"position, 72 bits",9,until 30 s,10,59,600,1,1,0.52,1.5,0.21153
+"position, 72 bits",9,until 30 s,10,60,600,1,1,0.52,1.5,0.20893
+"position, 72 bits",9,until 30 s,10,61,600,1,1,0.52,0.52,0.20527
+"position, 72 bits",9,until 30 s,10,62,600,1,1,0.52,0.52,0.20333
+"position, 72 bits",9,until 30 s,10,63,600,1,1,0.52,0.52,0.2046
+"position, 72 bits",9,until 30 s,10,64,600,1,1,0.52,0.52,0.2028
+"position, 72 bits",9,until 30 s,10,65,600,1,1,0.52,0.52,0.20133

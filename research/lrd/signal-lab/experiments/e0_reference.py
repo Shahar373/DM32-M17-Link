@@ -13,18 +13,19 @@ PUBLISHED = {"mcs1": {43: .94375, 44: .69375, 45: .31, 46: .08, 47: .015}, "m17_
 LV = np.array([-3., -1., 1., 3.])
 
 
-def frames(a):
+def frames(a, doppler=0.):
     kind, half, cn0, seed = a
     r, nf = np.random.default_rng([seed, int(cn0 * 10), int(half), len(kind)]), 40
     n = 368
-    gens, info = (F.K7, 184) if kind == "mcs1" else (F.K5, 210)
-    code = F.Conv(info - (6 if kind == "mcs1" else 4), n, gens, tb=False, crc=0)
+    gens, info = {"mcs1": (F.K7, 178), "header_x2": (F.K7, 240), "m17_packet": (F.K5, 206)}[kind]
+    copies = 2 if kind == "header_x2" else 1
+    code = F.Conv(info, n, gens, tb=False, crc=0)
     perm = np.arange(n) * 229 % n
     u = r.integers(0, 2, (nf, code.k)).astype(np.uint8)
-    c = np.stack([code.encode(x)[perm] for x in u]).ravel()
+    c = np.stack([np.tile(code.encode(x)[perm], copies) for x in u]).ravel()
     lv = LV[D.map_tones(c, 4)]
     lv = np.concatenate([[3., -3.] * 8, lv, [3., -3.] * 8])
-    z = R.Channel(cn0).apply(R.chip_tx(lv, 2400.), r, .02, .02)
+    z = R.Channel(cn0, doppler=doppler).apply(R.chip_tx(lv, 2400.), r, .02, .02)
     x = R.linear(R.dm32(z, R.Dm32(half_hz=half)))
     # receive filter: the pulse again, at 48 kHz; ideal timing, level and offset by least squares on each frame
     y = signal.resample_poly(x, 6, 1)
@@ -32,7 +33,7 @@ def frames(a):
     y = np.convolve(y, h / h.sum(), "same")
     s = y[960 + 5 + 10 * np.arange(lv.size)][16:-16].reshape(nf, -1)
     w = lv[16:-16].reshape(nf, -1)
-    bad = 0
+    bad = wrong_bits = 0
     for i in range(nf):
         g, o = np.polyfit(w[i], s[i], 1)
         v = (s[i] - o) / g
@@ -40,9 +41,10 @@ def frames(a):
         B = D.gray(4).astype(bool)
         L = np.stack([np.logaddexp.reduce(q[:, ~B[:, j]], 1) - np.logaddexp.reduce(q[:, B[:, j]], 1) for j in (0, 1)], 1).ravel()
         M = np.empty(n)
-        M[perm] = L
+        M[perm] = L.reshape(copies, n).sum(0)
+        wrong_bits += int(((L < 0) != c.reshape(nf, -1)[i]).sum())
         bad += (code.decode(M)[0] != u[i]).any()
-    return kind, half, cn0, bad, nf
+    return kind, half, cn0, bad, nf, wrong_bits / c.size
 
 
 def rates(a):
@@ -63,7 +65,7 @@ if __name__ == "__main__":
     t = time.time()
     J = [(k, h, c, s) for k in ("mcs1", "m17_packet") for h in (5000., 3750.) for c in (43, 44, 45, 46, 47, 48) for s in range(10)]
     acc = {}
-    for *k, b, n in run(frames, J, 4):
+    for *k, b, n, _ in run(frames, J, 4):
         a = acc.setdefault(tuple(k), [0, 0])
         a[0] += b
         a[1] += n
