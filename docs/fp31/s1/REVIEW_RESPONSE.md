@@ -129,3 +129,4 @@ Known limits:
 - **S8-60.** The program saved before a write that nobody here knew is offered by its own name only, with a warning and
   its own confirmation digits; never as "last that worked" or the plain recovery. Before a first update the window and page
   say to add and approve the running version first, and `gateway/deployment/updater/README_HE.md` has the step.
+- **S8-61.** The offer of the saved program ends once it, or a later version, was seen to work.

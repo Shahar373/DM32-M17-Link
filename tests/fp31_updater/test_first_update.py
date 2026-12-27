@@ -42,3 +42,20 @@ def test_a_known_program_is_not_offered_as_saved(w):
     finish(c, False)
     d = c.status()["device"]
     assert d["saved_confirm"] is None and d["saved_warning_he"] is None and d["before_confirm"]
+
+
+@pytest.mark.parametrize("what", ["the saved program", "a later version"])
+def test_the_offer_ends_once_something_was_seen_to_work(w, what):
+    shutil.rmtree(w.data / "artifacts" / w.sha1)
+    c, dev = controller(w), w.record["device_id"]
+    c.start("update", dev, w.sha2, w.sha2[-8:])
+    finish(c, False)
+    saved = c.status()["device"]["saved_confirm"]
+    assert saved
+    if what == "the saved program":
+        c.start("recover", dev, "saved", saved)
+    else:
+        c.start("recover", dev, w.sha2, w.sha2[-8:])
+    assert finish(c)["state"] == "DONE"
+    d = c.status()["device"]
+    assert d["saved_confirm"] is None and d["saved_warning_he"] is None and d["recovery_confirm"]
