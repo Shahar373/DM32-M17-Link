@@ -339,10 +339,9 @@ static int walk(m17s_t *s, uint32_t i, bool check_payload, bool count, walk_fn f
 }
 
 /* ---- sector header ---- */
-static int write_sec_hdr(m17s_t *s, uint32_t i, uint32_t erase)
+/* Its first 8 bytes: what is the same in every sector of this area */
+static void sec_hdr_id(const m17s_t *s, uint8_t b[8])
 {
-    uint8_t b[32];
-    memset(b, 0xFF, sizeof(b));
     uint32_t sl = 0;
     while ((1u << sl) < ssz(s)) {
         sl++;
@@ -356,6 +355,13 @@ static int write_sec_hdr(m17s_t *s, uint32_t i, uint32_t erase)
     b[5] = (uint8_t)al;
     b[6] = (uint8_t)sl;
     b[7] = 0xFF;
+}
+
+static int write_sec_hdr(m17s_t *s, uint32_t i, uint32_t erase)
+{
+    uint8_t b[32];
+    memset(b, 0xFF, sizeof(b));
+    sec_hdr_id(s, b);
     put32(b + 8, erase);
     put32(b + 12, s->next_seq);
     put32(b + 16, 0xFFFFFFFFu);
@@ -1562,6 +1568,41 @@ static void setup(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
     }
 }
 
+/* The very first header of a new area was cut off: the area is blank but for that header, and there every bit that is
+ * programmed is one that our header programs too (programming only clears bits; a cut erase of it only sets them back).
+ * Without this, a power cut in the first write ever looks like someone else's data, and the store refuses its own area
+ * (found by the power-cut campaign, seed 19). Nothing can be lost: no record was ever complete. */
+static int torn_first_header(m17s_t *s, bool *is)
+{
+    uint8_t want[8], b[M17S_SEC_HDR];
+    uint32_t hdr = up(M17S_SEC_HDR, s->dev->prog_unit), dirty = NOHEAD;
+    sec_hdr_id(s, want);
+    *is = false;
+    for (uint32_t i = 0; i < nsec(s); i++) {
+        if (s->sec[i].state != S_BLANK) {
+            if (dirty != NOHEAD) {
+                return M17S_OK;
+            }
+            dirty = i;
+        }
+    }
+    if (dirty == NOHEAD) {
+        return M17S_OK;
+    }
+    if (rd(s, dirty * ssz(s), b, M17S_SEC_HDR) != M17S_OK) {
+        return M17S_ERR_IO;
+    }
+    for (uint32_t k = 0; k < sizeof(want); k++) {
+        if ((b[k] & want[k]) != want[k]) {
+            return M17S_OK;
+        }
+    }
+    if (!all_is(b + 16, 4, 0xFF)) {   /* reserved in our header, never programmed */
+        return M17S_OK;
+    }
+    return blank(s, dirty * ssz(s) + hdr, ssz(s) - hdr, is);
+}
+
 int m17s_mount(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
 {
     if (!s || !dev || check_geometry(dev, cfg) != M17S_OK) {
@@ -1643,7 +1684,11 @@ int m17s_mount(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
             }
         }
     }
-    if (any_dirty && !any_hdr && !any_rec) {
+    bool ours = false;
+    if (any_dirty && !any_hdr && !any_rec && torn_first_header(s, &ours) != M17S_OK) {
+        return M17S_ERR_IO;
+    }
+    if (any_dirty && !any_hdr && !any_rec && !ours) {
         s->foreign = true;   /* bytes that are not ours and nothing of ours: someone else's data */
         s->mounted = true;
         s->rdonly = true;

@@ -200,6 +200,74 @@ static void test_foreign_and_newer(void)
     m17s_sim_free(&f);
 }
 
+/* A power cut in the first write that a new area ever sees, and in the repair of it (the campaign found it with seed 19) */
+static void test_cut_in_the_first_header(void)
+{
+    static const uint32_t G[][3] = { { 4096, 8, 4 }, { 4096, 16, 1 }, { 4096, 5, 16 }, { 1024, 12, 8 }, { 4096, 32, 4 } };
+    int torn = 0;
+    for (uint64_t seed = 0; seed < 1000; seed++) {
+        m17s_sim_t f;
+        m17s_dev_t d;
+        m17s_t s;
+        m17s_cfg_t c = cfg();
+        const uint32_t *g = G[seed % 5u];
+        m17s_cut_mode_t mode = seed & 1u ? M17S_CUT_SCATTER : M17S_CUT_PREFIX;
+        CHECK_EQ(m17s_sim_init(&f, g[0], g[1], 256, g[2], seed + 1u), 0);
+        m17s_sim_dev(&f, &d);
+        CHECK_EQ(m17s_mount(&s, &d, &c), M17S_OK);
+        m17s_sim_cut_after(&f, 0, mode);
+        CHECK(m17s_put(&s, 1, 1, 1, "x", 1) != M17S_OK);
+        for (int again = 0; again < 3; again++) {   /* the repair is cut too: its erase, then its header */
+            m17s_sim_power_on(&f);
+            m17s_sim_cut_after(&f, again & 1, mode);
+            int r = m17s_mount(&s, &d, &c);
+            CHECK(!f.powered || r == M17S_OK);
+            torn += !f.powered;
+        }
+        m17s_sim_power_on(&f);
+        CHECK_EQ(m17s_mount(&s, &d, &c), M17S_OK);
+        CHECK_EQ(m17s_put(&s, 1, 1, 1, "x", 1), M17S_OK);
+        CHECK_EQ(m17s_check(&s), 0);
+        m17s_sim_free(&f);
+    }
+    CHECK(torn > 500);
+}
+
+/* One wrong bit, or one byte elsewhere, and it is someone else's data as before: nothing is written */
+static void test_nearly_a_torn_header_is_foreign(void)
+{
+    for (int k = 0; k < 4; k++) {
+        m17s_sim_t f;
+        m17s_dev_t d;
+        m17s_t s;
+        m17s_cfg_t c = cfg();
+        CHECK_EQ(m17s_sim_init(&f, 4096, 4, 256, 4, 5), 0);
+        m17s_sim_dev(&f, &d);
+        CHECK_EQ(m17s_mount(&s, &d, &c), M17S_OK);
+        CHECK_EQ(m17s_put(&s, 1, 1, 1, "x", 1), M17S_OK);
+        uint8_t h[24];
+        memcpy(h, f.mem, sizeof(h));
+        memset(f.mem, 0xFF, 4 * 4096);
+        memcpy(f.mem, h, sizeof(h));
+        f.mem[20] |= (uint8_t)~h[20];            /* its CRC is not finished */
+        if (k == 0) {
+            f.mem[0] &= 0;
+        } else if (k == 1) {
+            f.mem[4095] = 0x7F;
+        } else if (k == 2) {
+            f.mem[2 * 4096 + 100] = 0;
+        } else {
+            f.mem[16] = 0xFE;
+        }
+        uint64_t pb = f.prog_bytes, eb = f.erases;
+        CHECK_EQ(m17s_mount(&s, &d, &c), M17S_ERR_FOREIGN);
+        CHECK_EQ(m17s_put(&s, 1, 1, 1, "x", 1), M17S_ERR_FOREIGN);
+        CHECK_EQ(f.prog_bytes, pb);
+        CHECK_EQ(f.erases, eb);
+        m17s_sim_free(&f);
+    }
+}
+
 int main(void)
 {
     test_blank_mount_put_get();
@@ -207,5 +275,7 @@ int main(void)
     test_full_and_quota();
     test_blob();
     test_foreign_and_newer();
+    test_cut_in_the_first_header();
+    test_nearly_a_torn_header_is_foreign();
     T_DONE("test_m17s_basic");
 }
