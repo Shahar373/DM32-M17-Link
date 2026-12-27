@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hardware contract for LRD-S2
 
-**Preliminary 1, 2026-12-27.** From source, upstream bench figures and images built here. No radio was touched. Machine-readable: [hardware_contract.json](hardware_contract.json).
+**Revision 1.0, 2026-12-27.** Replaces preliminary-1 (`a571930`); its numbers all stand, this adds to them. From source, upstream bench figures, images built here and a path model. No radio was touched. Machine-readable: [hardware_contract.json](hardware_contract.json).
 
 ## Use these as constraints
 
@@ -15,16 +15,30 @@
 | Slower symbols | repeat the symbol: 4800/N per second, any N | source; N = 2 on air upstream |
 | D | 100 Hz to 6 kHz in 25 to 27 Hz steps, one value per transmission | upstream bench to 2.4 kHz |
 | Holding one frequency, sending | droop under 0.2 % in 300 ms | upstream bench |
-| Holding one frequency, receiving | fine to about 100 ms; longer depends on the RF chip's AFC | **unknown** |
+| Holding one frequency, receiving | fine to about 100 ms; longer depends on the RF chip's AFC and on any high-pass under 6 Hz | **unknown** |
+| Symbols that survive a high-pass left alone | 0.1 Hz: 75/s and faster. 0.3 Hz: 150/s. 1 Hz: 300/s, 150/s with 1 dB lost. If the corner is known within 10 % and undone: 50/s and faster | synthetic |
+| Gain under 100 Hz | must be calibrated within 2 % for the phase to be rebuilt | synthetic |
+| Start of every transmission | about 45 ms of bare carrier | upstream bench |
+| Room for a detector | the prototype takes 1.8 KB flash, 3.9 or 6.6 KB RAM, 3 to 11 % CPU | built; CPU estimated |
 | Frequency offset | plan for ±1 kHz untrimmed, ±200 Hz trimmed; drift 2 Hz in 5 min | assumption; one radio measured |
 | Clock error | plan for 10 ppm | assumption; under 3 ppm measured |
 | Flash and RAM free under the 85 % gate | `m17link-dedicated` 76.9 KB and 9.0 KB; `m17link-fp3-full` 1.8 KB and 2.4 KB | built here |
 
-## The trap
+## The trap, and the way around it
 
-**Do not give a slow mode the full 10·log(rate) gain.** The limiter and discriminator come before our filter. Below the FM threshold a slower matched filter *after* the discriminator gains
-about half as many dB as the rate falls. Model the chain in order: channel filter, discriminator, 3 kHz audio, 8 kHz samples, then your receiver. Numbers follow in the next revision.
+Averaging or low-passing the discriminator does **not** give the full 10·log(rate): below the FM threshold its noise is clicks, and slowing down gains 3 dB for 48 times the time.
+**Adding the samples up to a phase and filtering `exp(j·phase)` does** give it, within 0.5 to 1 dB of real IQ, on condition that the low end is as clean as assumed above. S2's front end `remod` is the same thing; the two simulators agree.
+Figures by rate: [WAVEFORM_FEASIBILITY.md](WAVEFORM_FEASIBILITY.md).
+
+Run every candidate both ways: with the low end intact, and with a 0.3 Hz high-pass undone 10 % wrong. Do not lean on noise in the discriminator being Gaussian: soft values of the present modem must be limited.
+
+## Rules the hardware imposes on the frame
+
+1. Rates that divide 4800 and 8000: 160, 100, 80, 50.
+2. The sync is found on provisional hits. A starting carrier trips a 16-symbol pattern on most key-ups, so a better hit must replace an earlier one, and only a header with a checksum may open anything.
+3. One slow header rate for all slow modes: memory allows one detector, two at most.
+4. One transmission holds its frequency to within a quarter of the symbol rate, as far as anyone knows; plan tracking if the message is over 10 s.
 
 ## Not for S2 to assume
 
-IQ or coherent reception; more than 4 tones; changing D within a transmission; a sensitivity gain from the 1.7 kHz filter; a signal wider than the filter in use.
+IQ; more than 4 tones; changing D within a transmission; the 1.7 kHz filter while also listening for M17 (cost: 1 dB in data, 1.5 to 2.3 dB at a 16-symbol sync); a signal wider than the filter in use.

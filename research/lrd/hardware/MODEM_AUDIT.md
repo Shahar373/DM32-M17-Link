@@ -62,7 +62,7 @@ its filter is one symbol long but works behind the threshold, and its 8-symbol s
 **Long runs:** 960 equal symbols (0.8 s at 1200/s) come out at the level they went in: the offset average is frozen while locked. Before lock it follows a held tone within about 130 ms, so a slow signal cannot be *acquired* by it.
 
 **False calls:** none in 24 minutes of noise and 3 hours of slow 4-FSK (50 to 1200/s, three deviations, weak and strong). Chance syncs are frequent, up to 34 a second, but the header check stops them all.
-HD's opening rule was not run here; S5 found two-level signals could open false calls and set a tighter limit, which any slow mode should be tested against.
+The HD receiver, also unmodified: none in 13 hours of slow 2-FSK and 4-FSK and 2 hours of noise (`results/hd_false.json`; a true header opens it). A call needs a checked header or a complete identity record.
 
 ## Information thrown away
 

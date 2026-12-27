@@ -1,0 +1,83 @@
+{
+ "label": "HOST code, SYNTHETIC signal",
+ "control_true_header_twice": {
+  "hd_calls": 1,
+  "m17_calls": 0,
+  "voice_frames_refused": 0,
+  "silent_openings": 0,
+  "headers_failed": 0,
+  "halves_held": 0
+ },
+ "rows": [
+  {
+   "signal": "noise",
+   "minutes": 120,
+   "hd_calls": 0,
+   "m17_calls": 0,
+   "voice_frames_refused": 4763,
+   "silent_openings": 0,
+   "headers_failed": 4627,
+   "halves_held": 0
+  },
+  {
+   "signal": "4-FSK, D 1000 Hz",
+   "minutes": 150,
+   "hd_calls": 0,
+   "m17_calls": 0,
+   "voice_frames_refused": 1463,
+   "silent_openings": 0,
+   "headers_failed": 1717,
+   "halves_held": 0
+  },
+  {
+   "signal": "4-FSK, D 2400 Hz",
+   "minutes": 150,
+   "hd_calls": 0,
+   "m17_calls": 0,
+   "voice_frames_refused": 6005,
+   "silent_openings": 0,
+   "headers_failed": 5682,
+   "halves_held": 0
+  },
+  {
+   "signal": "4-FSK, D 300 Hz",
+   "minutes": 90,
+   "hd_calls": 0,
+   "m17_calls": 0,
+   "voice_frames_refused": 488,
+   "silent_openings": 0,
+   "headers_failed": 459,
+   "halves_held": 0
+  },
+  {
+   "signal": "2-FSK, D 1000 Hz",
+   "minutes": 150,
+   "hd_calls": 0,
+   "m17_calls": 0,
+   "voice_frames_refused": 2266,
+   "silent_openings": 0,
+   "headers_failed": 2549,
+   "halves_held": 0
+  },
+  {
+   "signal": "2-FSK, D 2400 Hz",
+   "minutes": 150,
+   "hd_calls": 0,
+   "m17_calls": 0,
+   "voice_frames_refused": 15542,
+   "silent_openings": 0,
+   "headers_failed": 13657,
+   "halves_held": 0
+  },
+  {
+   "signal": "2-FSK, D 300 Hz",
+   "minutes": 90,
+   "hd_calls": 0,
+   "m17_calls": 0,
+   "voice_frames_refused": 402,
+   "silent_openings": 0,
+   "headers_failed": 461,
+   "halves_held": 0
+  }
+ ]
+}

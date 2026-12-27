@@ -94,6 +94,16 @@ def test_limited_soft_values_beat_sliced_bits_and_raw_ones_do_not():
     assert t[4] > t[2] > t[3]
 
 
+@needs_fw
+def test_hd_receiver_opens_on_a_true_header_and_not_on_slow_fsk():
+    import exp_hd_false as H
+    from exp_production import receive
+    rng = np.random.default_rng(1)
+    f = np.r_[np.zeros(9600), pm.chip_tx(np.tile(H.header(), 2), 2400), np.zeros(9600)]
+    assert H.run(receive(f, 60, rng))["hd_calls"] == 1
+    assert H.job((4, 80, 300, 45, 1, 0))["hd_calls"] == 0
+
+
 def test_contract_has_every_agreed_field():
     c = json.load(open(os.path.join(HERE, "hardware_contract.json")))
     for f in ("baseline_commit hardware_revision rx_sample_domain rx_sample_rate_hz rx_sample_format tx_sample_domain tx_sample_rate_hz tx_deviation_control rx_filtering "

@@ -16,7 +16,8 @@ import path_model as pm, detector as D
 from exp_threshold import GRAY, LOW_GAIN, needed
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEV, LIMIT, SHARE = 300, {80: 231, 50: 133}, 128        # limits: about one false hit a day (detect.json)
+DEV, SHARE = 300, 128
+LIMIT = {(80, 1700): 231, (50, 1700): 133, (80, 3750): 144, (50, 3750): 93}        # about one false hit a day (detect.json)
 PAT = np.array(D.pattern()[1])
 
 
@@ -56,7 +57,7 @@ def link(a):
         x = np.interp(np.arange(0, len(x) - 2, fine), np.arange(len(x)), x)          # the sender's clock is fast
         k = pm.firmware_samples(pm.discriminator(pm.if_filter(pm.add_noise(x, cn0, rng), edge)), .5 * 1.02, highpass_hz=hp)
         b = D.run(k, rate, DEV)
-        ok = np.nonzero((b[:, 0] > LIMIT[rate]) & (b[:, 3] >= SHARE) & (b[:, 2] > 17 * spt))[0]
+        ok = np.nonzero((b[:, 0] > LIMIT[rate, edge]) & (b[:, 3] >= SHARE) & (b[:, 2] > 17 * spt))[0]
         if not len(ok):
             continue
         if first == "first":                                                        # stay with the first hit's surroundings
