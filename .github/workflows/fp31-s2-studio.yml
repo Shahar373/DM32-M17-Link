@@ -5,6 +5,7 @@ on:
   push:
     branches: ["**", "!validation/**"]
     paths:
+      - "docs/fp31/CANDIDATE_REVISION"   # a frozen candidate runs everything (S7)
       - "host/sdk/python/m17link/cps.py"
       - "host/sdk/python/m17link/domain/**"
       - "studio/m17link_studio/**"

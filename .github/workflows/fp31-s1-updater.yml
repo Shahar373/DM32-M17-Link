@@ -4,7 +4,7 @@ name: fp31-s1-updater
 on:
   push:
     branches: ["**", "!validation/**"]
-    paths: ["updater/**", "tests/fp31_updater/**", "gateway/vgw/**", "host/sdk/python/**", "gateway/deployment/updater/**", ".github/workflows/fp31-s1-*"]
+    paths: ["docs/fp31/CANDIDATE_REVISION", "updater/**", "tests/fp31_updater/**", "gateway/vgw/**", "host/sdk/python/**", "gateway/deployment/updater/**", ".github/workflows/fp31-s1-*"]
   pull_request:
     paths: ["updater/**", "tests/fp31_updater/**", "gateway/vgw/**", "host/sdk/python/**", "gateway/deployment/updater/**", ".github/workflows/fp31-s1-*"]
 permissions:

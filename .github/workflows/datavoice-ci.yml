@@ -9,6 +9,7 @@ on:
     branches: ["**", "!validation/**"]
     tags: ["**"]
     paths:
+      - "docs/fp31/CANDIDATE_REVISION"   # a frozen candidate runs everything (S7)
       - "datavoice/**"
       - "tests/datavoice/**"
       - "docs/data-only-voice/**"

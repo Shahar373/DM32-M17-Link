@@ -8,7 +8,7 @@ on:
     # validation/fp31-* branches run fp31-validation.yml alone; everything else as before, tags too
     branches: ["**", "!validation/**"]
     tags: ["**"]
-    paths: ["sdr/**", "core/**", "host/sdk/python/m17link/**", "tests/sdr/**", ".github/workflows/sdr-modem-ci.yml"]
+    paths: ["docs/fp31/CANDIDATE_REVISION", "sdr/**", "core/**", "host/sdk/python/m17link/**", "tests/sdr/**", ".github/workflows/sdr-modem-ci.yml"]
   pull_request:
     paths: ["sdr/**", "core/**", "host/sdk/python/m17link/**", "tests/sdr/**", ".github/workflows/sdr-modem-ci.yml"]
   workflow_dispatch:

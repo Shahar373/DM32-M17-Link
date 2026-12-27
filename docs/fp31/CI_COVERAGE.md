@@ -17,6 +17,9 @@
 | `tests/system_integration` | `ci`, `system-integration` | every push | yes; `guard.py` fixes the count at 209 and names the expected xfail | 206 passed, 2 skipped, 1 xfail |
 | `tests/hddata`, `tests/datavoice` | own workflows | paths; every pull request | no | not started |
 
+**A frozen candidate runs everything** (2026-12-27): the path filters start only what a commit touches, so the candidate itself could have two green workflows and seven taken over from earlier commits.
+A change of [`CANDIDATE_REVISION`](CANDIDATE_REVISION) starts all of them. Change it only to freeze a candidate.
+
 ## Tests skipped without RadioFoundry
 
 | Tests | Without it | Covered by | State |

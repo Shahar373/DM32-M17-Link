@@ -6,6 +6,7 @@ on:
   push:
     branches: ["feature/fp31-firmware-experience", "integration/field-preview-3.1"]
     paths: &paths
+      - "docs/fp31/CANDIDATE_REVISION"   # a frozen candidate runs everything (S7)
       - "firmware/**"
       - "core/**"
       - "host/kiss/**"

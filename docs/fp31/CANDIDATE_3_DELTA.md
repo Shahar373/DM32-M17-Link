@@ -19,6 +19,7 @@ Corrections only. A line that is not here needs the coordinator.
 | 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-01, 03, 10 (without the digest), 11, 14, 15, 16 (in part), 20, 21, 23, 24, 30 to 36, 38, 40 and 53 to 56 | S7, S4, S1, S3, S2 | – | merged |
 | 9 | **S8-22**, the coordinator's decision of 2026-12-26: four location switches ([LOCATION_POLICY](LOCATION_POLICY.md)) | S7, S4, S6 | contract C13 (on the branch) | in. S7, S4; S6's half written by S7, because S6's session is stopped with its own unpushed. Joint test over every GET route: 360 of 2384 answers wrong [before](evidence/s8-22/README.md), none now. Changes behaviour: storing positions needs an opt-in |
 | 10 | S7-7, the research store refuses its own area after a power cut in its first write | S7 | – | in. Not on the coordinator's list: a gate of the candidate found it, and the two-hour run needs green gates. No image and no program contains this library |
+| 11 | The path filters of nine workflows name `CANDIDATE_REVISION`, so the frozen commit runs all of CI | S7, and one line each in S1's, S2's and S3's workflow | – | in. No product file |
 
 **Not in:** writing the codeplug, a staging area, the gate in a production image ([CPS_WRITE_STATUS](CPS_WRITE_STATUS.md)), S5's research, remote configuration, new screens, other features, a change of the RadioFoundry pin.
 

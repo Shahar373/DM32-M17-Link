@@ -7,6 +7,7 @@ on:
     branches: ["**", "!validation/**"]
     tags: ["**"]
     paths:
+      - "docs/fp31/CANDIDATE_REVISION"   # a frozen candidate runs everything (S7)
       - "hddata/**"
       - "tests/hddata/**"
       - "tests/integration/test_hddata_studio.py"

@@ -8,6 +8,7 @@ on:
     branches: ["**", "!validation/**"]
     tags: ["**"]
     paths: &paths
+      - "docs/fp31/CANDIDATE_REVISION"   # a frozen candidate runs everything (S7)
       - "tools/fp3-kit/**"
       - "docs/fp3-kit/**"
       - "tests/fp3_kit/**"
