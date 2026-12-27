@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """The question of the study: a message confirmed within 30 s. Whole waveforms both ways, blind, with drift, offset and clock error.
 usage: e8_exchange.py [part ...] [--seeds first count] -> results/exchange_<part>.csv
-parts: text (100 characters, steady) | gps | fading | sdr | linear | uneven"""
+parts: text (100 characters, steady) | gps | fading | sdr | linear | uneven | extremes (vehicle on UHF; fades of many seconds)"""
 import sys
 import time
 from common import run, save
@@ -49,6 +49,12 @@ def linear():
 @part
 def uneven():
     return [(p, E.World(c, back_db=b), "remod") for p in (T1, T60) for b in (-3., 3.) for c in (19., 20., 21., 22.)]
+
+
+@part
+def extremes():
+    t15 = E.plan(448, 1, 15, 96, 192, tags=4)
+    return [(p, E.World(c, doppler=36.), "remod") for p, cs in ((t15, (25., 28., 31., 34.)), (L1, (32., 34., 36., 38.))) for c in cs] + [(T60, E.World(c, doppler=.1), "remod") for c in (22., 26., 30., 34., 38.)]
 
 
 def job(a):

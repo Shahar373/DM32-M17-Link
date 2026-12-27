@@ -1,0 +1,39 @@
+case,mode,cn0_dbhz,trials,decoded,lo95,hi95,wrong
+4FSK next channel (12.5 kHz) +20 dB,text30,23.5,40,1,0.91238,1,0
+4FSK next channel (12.5 kHz) +20 dB,text60,22.5,40,1,0.91238,1,0
+4FSK next channel (12.5 kHz) +35 dB,text30,23.5,40,1,0.91238,1,0
+4FSK next channel (12.5 kHz) +35 dB,text60,22.5,40,1,0.91238,1,0
+4FSK next channel (12.5 kHz) +50 dB,text30,23.5,40,1,0.91238,1,0
+4FSK next channel (12.5 kHz) +50 dB,text60,22.5,40,1,0.91238,1,0
+4FSK same channel -10 dB,text30,23.5,40,1,0.91238,1,0
+4FSK same channel -10 dB,text60,22.5,40,1,0.91238,1,0
+4FSK same channel -6 dB,text30,23.5,40,1,0.91238,1,0
+4FSK same channel -6 dB,text60,22.5,40,1,0.91238,1,0
+4FSK same channel -3 dB,text30,23.5,40,1,0.91238,1,0
+4FSK same channel -3 dB,text60,22.5,40,1,0.91238,1,0
+4FSK same channel +0 dB,text30,23.5,40,1,0.91238,1,0
+4FSK same channel +0 dB,text60,22.5,40,1,0.91238,1,0
+carrier 700 Hz away -10 dB,text30,23.5,40,1,0.91238,1,0
+carrier 700 Hz away -10 dB,text60,22.5,40,1,0.91238,1,0
+carrier 700 Hz away -3 dB,text30,23.5,40,1,0.91238,1,0
+carrier 700 Hz away -3 dB,text60,22.5,40,1,0.91238,1,0
+carrier 700 Hz away +0 dB,text30,23.5,40,1,0.91238,1,0
+carrier 700 Hz away +0 dB,text60,22.5,40,1,0.91238,1,0
+carrier 700 Hz away +6 dB,text30,23.5,40,1,0.91238,1,0
+carrier 700 Hz away +6 dB,text60,22.5,40,1,0.91238,1,0
+carrier 2500 Hz away -3 dB,text30,23.5,40,1,0.91238,1,0
+carrier 2500 Hz away -3 dB,text60,22.5,40,1,0.91238,1,0
+carrier 2500 Hz away +6 dB,text30,23.5,40,1,0.91238,1,0
+carrier 2500 Hz away +6 dB,text60,22.5,40,1,0.91238,1,0
+"ignition: 50 pulses/s of 0.2 ms, +20 dB",text30,23.5,40,1,0.91238,1,0
+"ignition: 50 pulses/s of 0.2 ms, +20 dB",text60,22.5,40,1,0.91238,1,0
+"clicks: 5/s of 5 ms, +20 dB",text30,23.5,40,1,0.91238,1,0
+"clicks: 5/s of 5 ms, +20 dB",text60,22.5,40,1,0.91238,1,0
+"bursts: 0.1/s of 2 s, +20 dB",text30,23.5,40,0.75,0.59806,0.85813,0
+"bursts: 0.1/s of 2 s, +20 dB",text60,22.5,40,0.6,0.44596,0.73652,0
+"bursts: 0.3/s of 1 s, +20 dB",text30,23.5,40,0.625,0.47032,0.75777,0
+"bursts: 0.3/s of 1 s, +20 dB",text60,22.5,40,0.325,0.20085,0.47982,0
+"Rayleigh 1 Hz, two paths 50 us apart",text30,29.5,40,1,0.91238,1,0
+"Rayleigh 1 Hz, two paths 50 us apart",text60,28.5,40,1,0.91238,1,0
+"Rayleigh 10 Hz, two paths 50 us apart",text30,29.5,40,1,0.91238,1,0
+"Rayleigh 10 Hz, two paths 50 us apart",text60,28.5,40,1,0.91238,1,0

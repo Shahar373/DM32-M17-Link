@@ -35,7 +35,7 @@ if __name__ == "__main__":
             chars = np.array([T.visible(s) for s, _ in a])
             for m in a[0][1]:
                 b = np.array([x[m] for _, x in a]) * n / chars
-                rows.append(dict(text=kind, visible_chars=n, method=m, mean_bits=float(b.mean()), p95_bits=float(np.quantile(b, .95)), max_bits=float(b.max()), bits_per_char=float(b.mean() / n), messages=len(a),
+                rows.append(dict(text=kind, visible_chars=n, method=m, mean_bits=float(b.mean()), p95_bits=float(np.quantile(b, .95)), max_bits=float(b.max()), bits_per_char=float(b.mean() / n), messages=len(a), fits_448=float(np.mean([x[m] + 33 <= 448 for _, x in a])), fits_576=float(np.mean([x[m] + 33 <= 576 for _, x in a])),
                                  table_bytes=T.Model.load(m[1:]).flash_bytes() if m[0] == "o" else 0))
     save("payload_text", rows, t, seed=3)
     for k in ("Hebrew", "mixed", "English"):

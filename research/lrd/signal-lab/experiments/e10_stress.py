@@ -14,9 +14,9 @@ CASES = {"radio": [("nothing", {}, {})]
          + [(f"channel filter +-{h:.0f} Hz", {}, dict(half_hz=h)) for h in (1700., 3000., 5000.)] + [("soft filter 3.75 kHz", {}, dict(shape="butter"))]
          + [(f"receiver believes a gain {g:+.0%} off", {}, dict(gain_err=g)) for g in (-.05, -.02, .02, .05)]
          + [(f"high-pass {f} Hz nobody knows of", {}, dict(hp=f)) for f in (.02, .1, .5, 5.)] + [(f"AFC, first order, {f} Hz", {}, dict(afc_hz=f)) for f in (.02, .1, .5)]
-         + [("audio level x 1.4", {}, dict(counts=8.)), ("audio level x 2", {}, dict(counts=11.6)), ("drift 3 Hz/s", dict(drift=3.), {}), ("drift 6 Hz/s", dict(drift=6.), {}), ("offset 1000 Hz", dict(cfo=1000.), {}), ("clock 30 ppm", dict(ppm=30.), {})],
-         "air": [(f"4FSK next channel (12.5 kHz) {u:+.0f} dB", dict(fm=(12500., u)), {}) for u in (20., 35., 50.)] + [(f"4FSK same channel {u:+.0f} dB", dict(fm=(0., u)), {}) for u in (-10., -6., -3., 0.)]
-         + [(f"carrier 700 Hz away {u:+.0f} dB", dict(tone=(700., u)), {}) for u in (-10., -3., 0., 6.)] + [(f"carrier 2500 Hz away {u:+.0f} dB", dict(tone=(2500., u)), {}) for u in (-3., 6.)]
+         + [("audio level x 1.4", {}, dict(counts=8.)), ("audio level x 2", {}, dict(counts=11.6)), ("drift 3 Hz/s", dict(drift=3.), {}), ("drift 6 Hz/s", dict(drift=6.), {}), ("drift 10 Hz/s", dict(drift=10.), {}), ("offset 1000 Hz", dict(cfo=1000.), {}), ("clock 30 ppm", dict(ppm=30.), {})],
+         "air": [(f"4FSK next channel (12.5 kHz) {u:+.0f} dB", dict(fm=(12500., u)), {}) for u in (35., 50., 65.)] + [(f"4FSK same channel {u:+.0f} dB", dict(fm=(0., u)), {}) for u in (10., 15., 20., 25.)]
+         + [(f"carrier 700 Hz away {u:+.0f} dB", dict(tone=(700., u)), {}) for u in (10., 15., 20., 25.)] + [(f"carrier 2500 Hz away {u:+.0f} dB", dict(tone=(2500., u)), {}) for u in (15., 25.)]
          + [("ignition: 50 pulses/s of 0.2 ms, +20 dB", dict(impulses=(50., .0002, 20.)), {}), ("clicks: 5/s of 5 ms, +20 dB", dict(impulses=(5., .005, 20.)), {}), ("bursts: 0.1/s of 2 s, +20 dB", dict(impulses=(.1, 2., 20.)), {}), ("bursts: 0.3/s of 1 s, +20 dB", dict(impulses=(.3, 1., 20.)), {})]
          + [(f"Rayleigh {d:.0f} Hz, two paths 50 us apart", dict(doppler=d, delay_s=50e-6, cn0_up=6.), {}) for d in (1., 10.)]}
 

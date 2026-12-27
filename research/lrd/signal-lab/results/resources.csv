@@ -1,0 +1,16 @@
+part,ram_bytes,flash_bytes,cpu_percent_while_active,note
+"samples to phase to unit vectors, down to 2.67 kHz",512,1500,0.29,"running sum, 1024-entry sine table shared with others, three-stage decimator"
+"finding a burst, 60 ms tones, +-1100 Hz",7104,2500,1.76,8 phases x 3 hops x bins accumulators of 8 bits; +-300 Hz (trimmed radios) needs a third
+"finding a burst, 30 ms tones, +-1100 Hz",3552,2500,1.63,8 phases x 3 hops x bins accumulators of 8 bits; +-300 Hz (trimmed radios) needs a third
+following the carrier and tone energies,660,1500,0.97,68 sliding correlators at 2.67 kHz (30 ms) or 132 at half the rate needed (60 ms)
+tag: 1024 sequences,128,700,0.35,32 tones; sequences made from a small table on the fly
+"soft values, 8 bits, one message kept for adding",1728,0,0,mother code of the longest format
+"Viterbi K = 9, tail-biting, 8-bit input, 16-bit metrics",4096,1500,7.68,decodes in 0.3 s; takes turns in memory with the burst finder
+answer: sending,80,300,0,a tone sequence from a hash
+answer: finding,1944,400,0.69,9 start times x bins; shares memory with the burst finder
+text model o2s and range coder,200,32521,0,"table measured (configs/text_o2s.tbl), code estimated"
+text model o1 instead,200,6565,0,18 % more bits
+"polar code, list 8, N = 1024 (for comparison)",36864,3000,0,does not fit
+full-front search with stored spectra (for comparison),50688,2500,0,does not fit
+the same with two tries (soft values kept while searching),10412,0,0,over the 9.0 KB: needs +-800 Hz instead of +-1100 Hz
+"TOTAL, 60 ms formats",8684,46921,3.02,"with 6 KB for the exchange itself. Free in m17link-dedicated: 9.0 KB RAM, 76.9 KB flash (contract)"

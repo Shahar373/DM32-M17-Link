@@ -327,7 +327,7 @@ def _known(z, m, tones, at, t0, f0):
 
 
 # ---------------------------------------------------------------- following
-FINE, REACH, MOVE = 6, 50., .02                         # tracker: steps per 1/T, +- Hz around the front's carrier, chance per tone to move one step
+FINE, REACH, MOVE = 6, 120., .05                        # tracker: steps per 1/T, +- Hz around the front's carrier, chance per tone to move one step
 
 
 def track(z, m, t0, f0, whole=False):

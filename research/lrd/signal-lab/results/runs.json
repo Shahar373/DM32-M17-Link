@@ -34,6 +34,13 @@
   "seconds": 114,
   "seed": 3
  },
+ "exchange_fading": {
+  "command": "python experiments/e8_exchange.py fading",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 54,
+  "seconds": 698,
+  "seeds": "0..47"
+ },
  "exchange_gps": {
   "command": "python experiments/e8_exchange.py gps",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
@@ -48,12 +55,33 @@
   "seconds": 120,
   "seeds": "0..47"
  },
+ "exchange_sdr": {
+  "command": "python experiments/e8_exchange.py sdr",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 20,
+  "seconds": 114,
+  "seeds": "0..47"
+ },
  "exchange_text": {
   "command": "python experiments/e8_exchange.py text",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 18,
   "seconds": 214,
   "seeds": "0..47"
+ },
+ "exchange_uneven": {
+  "command": "python experiments/e8_exchange.py uneven",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 16,
+  "seconds": 103,
+  "seeds": "0..47"
+ },
+ "families": {
+  "command": "python experiments/e13_analysis.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 14,
+  "seconds": 4,
+  "seeds": "0..299"
  },
  "fp31_check": {
   "command": "python experiments/e7_fp31_curves.py",
@@ -100,6 +128,26 @@
   "rows": 24,
   "seconds": 2,
   "seeds": "0..9"
+ },
+ "resources": {
+  "command": "python experiments/e13_analysis.py resources",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 15,
+  "seconds": null
+ },
+ "stress_air": {
+  "command": "python experiments/e10_stress.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 38,
+  "seconds": 203,
+  "seeds": "0..39"
+ },
+ "stress_radio": {
+  "command": "python experiments/e10_stress.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 44,
+  "seconds": 218,
+  "seeds": "0..39"
  },
  "waveforms": {
   "command": "python experiments/e1_waveforms.py",
