@@ -1,0 +1,41 @@
+{
+ "orders": {
+  "command": "python experiments/e2_orders.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 112,
+  "seconds": 29
+ },
+ "payload_messages": {
+  "command": "python experiments/e3_payload.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 32,
+  "seconds": null
+ },
+ "payload_text": {
+  "command": "python experiments/e3_payload.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 84,
+  "seconds": 5,
+  "seed": 3
+ },
+ "rate_check": {
+  "command": "python experiments/e0_reference.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 8,
+  "seconds": 12
+ },
+ "reference_frames": {
+  "command": "python experiments/e0_reference.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 24,
+  "seconds": 2,
+  "seeds": "0..9"
+ },
+ "waveforms": {
+  "command": "python experiments/e1_waveforms.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 154,
+  "seconds": 118,
+  "seed": 1
+ }
+}

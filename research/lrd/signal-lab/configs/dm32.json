@@ -1,0 +1,12 @@
+{
+  "contract": {"revision": "preliminary-1", "commit": "a57193017b408a79c26838ceb8b25a88ac1d8250", "path": "research/lrd/hardware/hardware_contract.json"},
+  "half_hz": 3750.0,
+  "half_hz_options": [1700, 2000, 2500, 3000, 3750, 4000, 4250, 4500],
+  "counts_per_hz": 5.8,
+  "audio_hz": [0, 10, 50, 100, 1000, 2000, 2500, 3000, 3300, 3600, 3900, 4000],
+  "audio_db": [0.8, 0.8, 0.6, 0.6, 0.0, -0.1, -1.4, -4.1, -12.4, -32.8, -50, -60],
+  "notes": "audio below 10 Hz and above 3.6 kHz is ASSUMED flat / falling; filter shape ASSUMED (steep FIR), a soft one is a sensitivity case",
+  "min_dev_hz": 100.0,
+  "design_cfo_hz": 1000.0,
+  "design_ppm": 10.0
+}

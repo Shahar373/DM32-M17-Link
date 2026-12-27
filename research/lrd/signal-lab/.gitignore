@@ -1,0 +1,6 @@
+_work/
+__pycache__/
+.pytest_cache/
+*.npy
+*.npz
+*.iq
