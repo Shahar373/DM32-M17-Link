@@ -124,10 +124,10 @@ Lessons of candidate 2 are in **bold**: three tries were rejected.
 
 - [x] `ci`, `gateway-ci`, `sdr-modem`, updater, Studio and firmware workflows on exactly this source; one that did not start is named, with the last source it passed on
 - [x] 30 minutes: `gateway,lease,apps,storage,sdr,firmware`, new and clean, with the expected hashes
-- [ ] Two hours, `gateway`, if a gateway or lease file changed; `apps` if maps or home changed; `sdr` if the receiver changed. Otherwise candidate 2's run is quoted as **candidate 2's**. Two hours need the coordinator's approval
-- [ ] **The numbers read in the artifact, not only the colour of the job**: heartbeats, sessions, sent by itself = 0, gaps = 0, nothing left unchecked
+- [x] Two hours, `gateway`, if a gateway or lease file changed; `apps` if maps or home changed; `sdr` if the receiver changed. Otherwise candidate 2's run is quoted as **candidate 2's**. Two hours need the coordinator's approval
+- [x] **The numbers read in the artifact, not only the colour of the job**: heartbeats, sessions, sent by itself = 0, gaps = 0, nothing left unchecked
 - [x] Red runs classified and kept apart; a red run is never read again as a pass
-- [ ] The artifacts kept in [evidence](evidence/README.md) with GitHub's digests
-- [ ] Report, review package, coordination, status; what is not verified is said
+- [x] The artifacts kept in [evidence](evidence/README.md) with GitHub's digests
+- [x] Report, review package, coordination, status; what is not verified is said
 
 Hardware, flashing, the Pi, a release and `main` are outside this list.

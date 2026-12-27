@@ -108,7 +108,11 @@ SIMULATION and SYNTHETIC, on GitHub runners; not Raspberry Pi numbers. Every num
 | Length | Suites | Result |
 |---|---|---|
 | 30 minutes, [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) | `gateway`, `lease`, `apps`, `storage`, `sdr`, `firmware` | **pass**, nothing left unchecked. Vehicle story 28 of 28; 78 texts waiting at the kill, none sent by itself; no gap in 15,716 events; locations: 561 changes of a switch, 22 kills, 3,264 answers, 0 wrong, old points unchanged; SDR 839 of 839 texts, 154 of 154 voice |
-| two hours, [52167652358](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52167652358) | `gateway`, `apps`, `sdr` | **running, no result yet** |
+| two hours, [52167652358](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52167652358) | `gateway`, `apps`, `sdr` | **pass**, nothing left unchecked. Vehicle story 28 of 28, 102 heartbeats, none missing; 200 texts waiting at the kill, none sent by itself; no gap in 59,073 events; locations: 2,252 changes of a switch, 88 kills, 12,804 answers, 0 wrong, old points unchanged; memory at most +0.9 MB/h; SDR 3,411 of 3,411 texts, 593 of 593 voice |
+
+`lease` and `storage` ran 30 minutes, not two hours. The SDR times are lengths of signal, decoded faster than real time.
+GitHub shows both runs under a temporary commit that adds only the request file `.fp31-validation.json` to the candidate; each job checked out and verified `66282144` itself.
+Positions are not stored by default now, so the vehicle and load runs store none; storing is covered by the location run (6,864 points).
 
 ## Known limits
 
