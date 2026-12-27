@@ -13,7 +13,7 @@ The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 ha
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | S8-37 needs a real installation. S8-40 to 52, 57 to 59, S1-15 closed. S8-60 closed, S8-61 (P3) open | S8-10 (the digest, with format 2), S8-16 (a note about the DTMF codes) | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-22 waits for the coordinator | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
+| Open findings | S8-37 needs a real installation. S8-40 to 52, 57 to 59, S1-15 closed. S8-60 and 61 closed | S8-10 (the digest, with format 2), S8-16 (a note about the DTMF codes) | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-22 waits for the coordinator | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
@@ -48,6 +48,7 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `gateway-ci`, `10449e6e` ([52009316941](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52009316941)) | the HD DATA pin above, nothing else: 1336 passed | S7's omission, corrected |
 | `tests/fp31_integration`, local, with S1 `aa071515` and later | all 107 passed, then the process waited up to 10 minutes before it ended: S7's `test_i14_the_router` did not answer the new question "is the radio off", and its teardown gave up without a word after 90 s | test, S7's; it answers now, over the web route, both ways, and a job that is left waiting fails the test |
 | `ci` job `windows-validation`, `fa407985` ([52016495888](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52016495888)) | the same new test of S6 did not put `sdr/` on its path, as its neighbours do; the other jobs passed | test; two lines added by S7 |
+| `gateway-ci` job `browser`, `a04c130d` ([52028125587](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52028125587)) | "GPX export downloads" and "geojson export": the export of coordinates is off by default since S4 `f40e3471`, and the pages do not know it yet; 50 others and all other jobs passed | expected half of S8-22, open with S6 (pages and these two tests). Not reverted, the tests stay as they are |
 
 Nothing was reverted.
 
