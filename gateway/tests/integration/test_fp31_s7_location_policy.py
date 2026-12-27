@@ -156,3 +156,57 @@ def test_switches_only_by_an_admin_and_one_at_a_time(client):
     for bad in (1, "true", None):
         with pytest.raises((TypeError, ValueError)):
             c.gw.set_location_switch("store_history", bad, "t")
+
+
+# ---- the other two ways a position comes in: a record of the firmware (D1), and an object over HD DATA --------------------------------------
+WAY = (32.0853, 34.7818)
+
+
+def traces(folder, *bodies):
+    """Files with the place in them: as a number, as text, or still in the received record."""
+    near = re.compile(rb"32\.08[45]\d|34\.78[12]\d")      # to about 100 m
+    out = []
+    for d, _, fs in os.walk(folder):
+        for f in fs:
+            b = open(os.path.join(d, f), "rb").read()
+            nums = any(abs(struct.unpack(">d", b[i:i + 8])[0] - x) < 1e-3 for i in range(len(b) - 7) if b[i] == 0x40 and b[i + 1] in (0x40, 0x41) for x in WAY)
+            if nums or near.search(b) or any(x in b or x.hex().encode() in b.lower() for x in bodies):
+                out.append(f)
+    return out
+
+
+@pytest.mark.parametrize("keep", [False, True])
+def test_a_firmware_record_leaves_no_trace_without_storing(sim_app, keep):
+    from m17link.telemetry import locv2d
+    from test_rc23_receive import FIELD, GW, d1, frame
+    gw, app = sim_app(gateway={"callsign": GW}, field={"station": FIELD}, security={"auth_required": False}, location={"store_history": keep})
+    with TestClient(app) as c:
+        body = d1(1, lat=WAY[0], lon=WAY[1])
+        c.portal.call(gw._dispatch, frame(body))
+        assert "32.085" in c.get("/api/v1/positions").text                  # it did arrive
+    record = locv2d.encode(fix=locv2d.FIX_3D, lat=WAY[0], lon=WAY[1], age_s=0, alt_m=30)
+    assert bool(traces(gw.cfg.gateway.data_dir, record[:8])) is keep
+
+
+def on_disk_values(folder, x):
+    needle = struct.pack(">d", x)
+    return [f for d, _, fs in os.walk(folder) for f in fs if needle in open(os.path.join(d, f), "rb").read()]
+
+
+@pytest.mark.parametrize("keep", [False, True])
+def test_a_position_over_hd_data_leaves_no_trace_without_storing(sim_app, keep):
+    from vgw_fakes import wait_until
+    gw, app = sim_app("hdloc", hddata={"enabled": True, "speed": 0}, location={"store_history": keep})
+    with TestClient(app) as c:
+        if not c.get("/api/v1/hddata").json()["info"]["enabled"]:
+            pytest.skip("hddata/ is not in this checkout")
+        assert c.post("/api/v1/hddata/position", json={"lat": WAY[0], "lon": WAY[1]}).status_code == 201
+        wait_until(lambda: c.get("/api/v1/hddata").json()["transfers"][0]["final"], what="the end of it", timeout=20)
+        assert c.post("/api/v1/hddata/sim/position").status_code == 201                   # and one received
+        wait_until(lambda: c.get("/api/v1/hddata").json()["info"]["ingested"], what="the partner's position", timeout=20)
+        got = next(r for r in c.get("/api/v1/hddata").json()["received"] if r["kind"] == "position")["value"]
+        assert c.get("/api/v1/hddata").json()["info"]["ingested"] == {"position_stored" if keep else "position_not_stored": 1}
+    from m17link_hd import objects
+    raw = objects.position(got["latitude"], got["longitude"], fix_time=got["fix_time"]).body
+    assert bool(traces(gw.cfg.gateway.data_dir, raw[:8])) is keep
+    assert bool(on_disk_values(gw.cfg.gateway.data_dir, got["latitude"])) is keep
