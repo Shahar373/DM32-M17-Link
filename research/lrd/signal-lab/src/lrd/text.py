@@ -3,7 +3,7 @@
 comes out; what the model does not know costs an escape and 21 bits. No state is shared between messages.
 
 Model: contexts of 0..ORDER earlier symbols, each a short list of (next symbol, weight 1..255) and an escape weight; a missing symbol escapes to the
-shorter context. All arithmetic is 32-bit integer, so a radio and a computer agree bit for bit. Files: configs/text_o*.bin."""
+shorter context. All arithmetic is 32-bit integer, so a radio and a computer agree bit for bit. Files: configs/text_o*.tbl."""
 from __future__ import annotations
 
 import functools
@@ -84,7 +84,7 @@ class Model:
 
 @functools.cache
 def _load(name):
-    return Model.unpack((DATA / f"text_o{name}.bin").read_bytes())
+    return Model.unpack((DATA / f"text_o{name}.tbl").read_bytes())
 
 
 class _Enc:

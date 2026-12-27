@@ -62,7 +62,7 @@ def main(heb, eng):
             rest = tot - sum(k[s] for s, _ in items)
             t[c] = (max(1, min(255, round((rest + .5 * len(k)) * scale))), items)
         m = T.Model(order, t)
-        (ROOT / "configs" / f"text_o{name}.bin").write_bytes(m.pack())
+        (ROOT / "configs" / f"text_o{name}.tbl").write_bytes(m.pack())
         print(name, len(t), "contexts, flash estimate", m.flash_bytes())
     out = {}
     for name, h in zip(("heb", "eng"), held):

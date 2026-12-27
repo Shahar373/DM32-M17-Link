@@ -1,4 +1,11 @@
 {
+ "dm32_path": {
+  "command": "python experiments/e5_dm32_path.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 191,
+  "seconds": 114,
+  "seed": 3
+ },
  "orders": {
   "command": "python experiments/e2_orders.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",

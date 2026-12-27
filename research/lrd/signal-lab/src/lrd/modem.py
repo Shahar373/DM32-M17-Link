@@ -3,7 +3,8 @@
 
   burst   [front: 32 known tones, which of a few sequences = the format] [data ... tag ... data ... tag]
   data    information + CRC-24 (masked with the pair's number) -> tail-biting code -> golden-ratio interleaver -> Gray -> tones
-  tag     16 tones, twice: one of 64 sequences chosen by pair + message number. Soft values are added only when tag and format agree
+  tag     16 tones, twice: one of 1024 sequences = 256 message tags x 4 versions. The tag moves by one with every message of a pair, so neighbours never
+          share one. Soft values are added only when format, message tag and carrier (+-100 Hz) agree, in the mother code's places; each version sends other coded bits
   answer  a tone sequence only the sender of that message expects; no decoder, no CRC. Its test is a likelihood ratio, so for noise, for random
           tones and for other people's answers  P(false) <= (positions searched) * exp(-threshold)
 
@@ -21,7 +22,8 @@ from scipy.special import logsumexp
 from . import detect as D, fec, radio as R
 
 FS8 = 8000
-FRONT, TAG, TAGS = 32, 16, 64
+FRONT, TAG, TAGS, VERSIONS = 32, 16, 1024, 4
+SAME_HZ = 100.                                          # two bursts of one message come from one oscillator
 DESIGN_ES = 10 ** .4                                    # level the likelihood ratios assume, linear Es/N0
 
 
@@ -44,7 +46,6 @@ class Mode:
     front: int = FRONT
     tags: int = 2
     code: str = "conv"
-    skip: int = 0                                       # first coded bit sent: other versions of incremental redundancy start elsewhere
 
     @property
     def sym_s(self):
@@ -60,17 +61,20 @@ class Mode:
 
     @functools.cached_property
     def fec(self):
+        """The mother code: everything it can send, or for a polar code exactly what is sent."""
         if self.code == "polar":
             return fec.Polar(self.k, self.ncoded, crc=self.crc)
-        return fec.Conv(self.k, self.ncoded, self.gens, crc=self.crc)
+        return fec.Conv(self.k, self.k * len(self.gens), self.gens, crc=self.crc)
 
     @functools.cached_property
-    def perm(self):
-        n = self.ncoded
-        s = int(n * .6180339887)
-        while np.gcd(s, n) != 1:
-            s += 1
-        return np.arange(n) * s % n
+    def order(self):
+        """Golden-ratio order over the coded bits: any stretch of it is spread evenly over the message and over the generators."""
+        return np.argsort(np.arange(self.fec.n) * .6180339887498949 % 1., kind="stable")
+
+    def places(self, version=0):
+        """Which coded bit each sent bit is."""
+        n = self.fec.n
+        return self.order[(version * self.ncoded + np.arange(self.ncoded)) % n]
 
     @functools.cached_property
     def layout(self):
@@ -95,8 +99,8 @@ def tag_table(M=4):
     return np.stack([seq(f"tag {i}", TAG, M) for i in range(TAGS)])
 
 
-def tag_of(pair, msg):
-    return hashlib.sha256(f"tag {pair} {msg}".encode()).digest()[0] % TAGS
+def tag_of(pair, msg, version=0):
+    return VERSIONS * ((hashlib.sha256(f"tag {pair}".encode()).digest()[0] + msg) % (TAGS // VERSIONS)) + version % VERSIONS
 
 
 def seal(info, pair, n=24):
@@ -112,14 +116,14 @@ def unseal(u, pair, n=24):
 
 
 def tones_of(m: Mode, u, tag):
-    """k sealed bits -> tone numbers of the whole burst."""
+    """k sealed bits -> tone numbers of the whole burst; the tag carries the version."""
     c = m.fec.encode(u)
     f, tg, d, n = m.layout
     t = np.empty(n, int)
     t[f] = m.fronts
     for a in tg:
         t[a] = tag_table(m.M)[tag]
-    t[d] = D.map_tones(c[m.perm], m.M)
+    t[d] = D.map_tones(c[m.places(tag % VERSIONS)], m.M)
     return t
 
 
@@ -235,6 +239,7 @@ class Store:
     key: tuple | None = None
     L: np.ndarray | None = None
     at: float = -1e9
+    f0: float = 0.
     done: set = dataclasses.field(default_factory=set)                 # (pair, msg) already delivered: answer again, show once
 
 
@@ -267,17 +272,17 @@ def listen(z, modes, pairs, store=None, now=0., keep_s=40., whole=False, tries=2
         e = D.energies(z, t, f, m.tones, m.sym_s, n)
         q = [np.array([ratio(np.concatenate([e[a] for a in tags]), np.tile(w, len(tags))) for w in tag_table(m.M)])][0] if tags else np.zeros(TAGS)
         tag = int(np.argmax(q))
-        margin = q[tag] - np.partition(q, -2)[-2] if tags else 0.
+        margin = q[tag] - np.max(np.delete(q, np.arange(tag // VERSIONS * VERSIONS, (tag // VERSIONS + 1) * VERSIONS))) if tags else 0.
         if whole and tags and given is None:
             known = np.concatenate([m.fronts, *[tag_table(m.M)[tag]] * len(tags)])
             t, f = refine(z, m, known, t, f, np.concatenate([front, *tags]))
             e = D.energies(z, t, f, m.tones, m.sym_s, n)
-        L = np.empty(m.ncoded)
-        L[m.perm] = D.soft_bits(e[data], m.M, metric=metric)
+        L = np.zeros(m.fec.n)
+        np.add.at(L, m.places(tag % VERSIONS), D.soft_bits(e[data], m.M, metric=metric))
         ev = dict(mode=m, t0=t, f0=f, score=s, tag=tag, info=None, pair=None, combined=False, margin=float(margin))
-        key = (m.name.split("/")[0], tag)
+        key = (m.name.split("/")[0], tag // VERSIONS)
         tests = [(L, False)]
-        old = store.key == key and margin >= TAG_MARGIN and now + t - store.at <= keep_s
+        old = store.key == key and abs(f - store.f0) <= SAME_HZ and margin >= TAG_MARGIN and now + t - store.at <= keep_s
         if old:
             tests.append((L + store.L, True))
         for x, comb in tests:
@@ -290,7 +295,7 @@ def listen(z, modes, pairs, store=None, now=0., keep_s=40., whole=False, tries=2
             if ev["info"] is not None:
                 break
         if ev["info"] is None and s >= open_at and margin >= TAG_MARGIN:                       # keep for the next try; a different message replaces it
-            store.L, store.key, store.at = (L + store.L if old else L), key, now + t + m.airtime
+            store.L, store.key, store.at, store.f0 = (L + store.L if old else L), key, now + t + m.airtime, f
         elif ev["info"] is not None and store.key == key:
             store.key, store.L = None, None
         out.append(ev)

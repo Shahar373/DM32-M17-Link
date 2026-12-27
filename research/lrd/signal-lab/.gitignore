@@ -4,3 +4,4 @@ __pycache__/
 *.npy
 *.npz
 *.iq
+configs/text_o3.tbl

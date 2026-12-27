@@ -7,7 +7,7 @@ import numpy as np
 from common import ROOT, save
 from lrd import text as T
 
-MODELS = ("0", "1", "2s", "2", "3")
+MODELS = tuple(m for m in ("0", "1", "2s", "2", "3") if (ROOT / "configs" / f"text_o{m}.tbl").exists())          # o3 (278 KB) is not kept in git: build_textmodel.py
 
 
 def sizes(s):

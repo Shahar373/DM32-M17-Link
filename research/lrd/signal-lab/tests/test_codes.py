@@ -78,12 +78,11 @@ def test_soft_values_of_two_messages_are_never_added():
     r, st = np.random.default_rng(5), X.Store()
     a, b = r.integers(0, 2, (2, 72)).astype(np.uint8)
     f = lambda p, msg: R.front(R.Channel(18.).apply(X.send(X.tones_of(M4, X.seal(p, 5), X.tag_of(5, msg)), M4), r, .5, .3), "iq")       # noqa: E731
-    m2 = next(m for m in range(2, 99) if X.tag_of(5, m) != X.tag_of(5, 1))
-    for i, (p, msg) in enumerate([(a, 1), (b, m2), (a, 1), (b, m2)] * 2):
+    for i, (p, msg) in enumerate([(a, 1), (b, 2), (a, 1), (b, 2)] * 2):
         k0 = st.key
         for e in X.listen(f(p, msg), [M4], [5], st, now=8. * i):
             if e["combined"]:
-                assert k0 == ("t", e["tag"])
+                assert k0 == ("t", e["tag"] // X.VERSIONS)
             if e["info"] is not None:
                 assert (e["info"] == p).all()
 
@@ -97,3 +96,34 @@ def test_answer_is_specific():
     assert ok and s > th
     for other in ((5, 8, 1), (5, 9, 0), (6, 9, 1)):
         assert not X.hear_answer(y, M4, X.answer_tones(*other, 64), (0., .9))[0]
+
+
+def test_versions_send_other_bits_and_add_up():
+    m = X.Mode("v", 96, 72)                                               # half of the mother code in each burst
+    assert not set(m.places(0)) & set(m.places(1)) and (m.places(2) == m.places(0)).all()
+    r, one, two = np.random.default_rng(7), 0, 0
+    for i in range(14):
+        p, st, done = r.integers(0, 2, 72).astype(np.uint8), X.Store(), False
+        for v in (0, 1):
+            y = R.front(R.Channel(20.5, cfo=200.).apply(X.send(X.tones_of(m, X.seal(p, 5), X.tag_of(5, i, v)), m), r, .4, .2), "iq")
+            e = X.listen(y, [m], [5], st, now=5. * v)
+            ok = any(x["info"] is not None and (x["info"] == p).all() for x in e)
+            assert ok or all(x["info"] is None for x in e)
+            one += ok and v == 0
+            done |= ok
+        two += done
+    assert two >= one + 4
+
+
+def test_linear_fallback_needs_no_zero_frequency_response():
+    import dataclasses
+    from lrd import linear as N
+    m, rx = N.Mode("lt", 96, 18), dataclasses.replace(R.Dm32(), hp=5.)
+    r = np.random.default_rng(8)
+    p = r.integers(0, 2, 72).astype(np.uint8)
+    x = R.dm32(R.Channel(34., cfo=800.).apply(N.send(m, X.seal(p, 5), X.tag_of(5, 3)), r, .6, .3), rx, .4)
+    e = N.listen(x, [m], [5, 6], rx=rx)
+    assert e and e[0]["pair"] == 5 and (e[0]["info"] == p).all() and e[0]["tag"] == X.tag_of(5, 3)
+    c = N.answer((5, 3, 1), 1536, m)
+    x = R.dm32(R.Channel(33., cfo=-500.).apply(N.send_chips(c, m), r, .5, .5), rx, .1)
+    assert N.hear_answer(x, m, c, (0., .8), rx)[0] and not N.hear_answer(x, m, N.answer((5, 4, 1), 1536, m), (0., .8), rx)[0]
