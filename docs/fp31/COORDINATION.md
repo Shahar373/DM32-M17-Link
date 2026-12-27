@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # State of the six sessions
 
-2026-12-26, 11:40 UTC. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 has reviewed it (`review/fp31-independent-s8`, `a1b15ab5`); the state of its 52 findings: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
+2026-12-27. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
+The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 has reviewed it (`review/fp31-independent-s8`, `a1b15ab5`); the state of its 61 findings: [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
@@ -13,7 +13,7 @@ The current candidate is `08b38923`: [CANDIDATE_2](CANDIDATE_2.md). Session 8 ha
 | Not merged | – | – | – | – | all | – |
 | Contracts | 3 | 2 | 1 | gateway reports `contracts.fp31 = 2` | does not apply | 3 |
 | Port ownership | passes, managed and direct | passes | opens no port | passes | opens no port | opens no port |
-| Open findings | S8-37 needs a real installation. S8-40 to 52, 57 to 59, S1-15 closed. S8-60 and 61 closed | S8-10 (the digest, with format 2), S8-16 (a note about the DTMF codes) | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-22 waits for the coordinator | none known | **S6-7, 8, 11 (S8-27, 25, 29), S8-26, 28, before field use.** Asked on 2026-12-26 in the coordinator's name; the session wants the word typed by its user in its own window |
+| Open findings | S8-37 needs a real installation. S8-40 to 52, 57 to 59, S1-15 closed. S8-60 and 61 closed | S8-10 (the digest, with format 2) | none of its own; with D-1: S8-02, 04; S3-7 | S4-14: no attach, so Automatic stays "עצמאי" (D-1: approved as a direction, not started); S4-15: a refused stream is written to its end; S8-22 done | none known | S8-25 to 29 closed by S7's runs. **Its session was stopped by its user with four local commits, its own half of S8-22, unpushed.** S7 wrote that half on the integration branch; nobody has read those commits. What becomes of them is the user's word, in S6's window |
 | Hardware evidence | none | none | none | none | none | none |
 
 Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has run on a radio. What the owner reported about the installed FP3 firmware stays an owner report ([BASELINE_AUDIT](BASELINE_AUDIT.md)).
@@ -48,7 +48,8 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `gateway-ci`, `10449e6e` ([52009316941](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52009316941)) | the HD DATA pin above, nothing else: 1336 passed | S7's omission, corrected |
 | `tests/fp31_integration`, local, with S1 `aa071515` and later | all 107 passed, then the process waited up to 10 minutes before it ended: S7's `test_i14_the_router` did not answer the new question "is the radio off", and its teardown gave up without a word after 90 s | test, S7's; it answers now, over the web route, both ways, and a job that is left waiting fails the test |
 | `ci` job `windows-validation`, `fa407985` ([52016495888](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52016495888)) | the same new test of S6 did not put `sdr/` on its path, as its neighbours do; the other jobs passed | test; two lines added by S7 |
-| `gateway-ci` job `browser`, `a04c130d` ([52028125587](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52028125587)) | "GPX export downloads" and "geojson export": the export of coordinates is off by default since S4 `f40e3471`, and the pages do not know it yet; 50 others and all other jobs passed | expected half of S8-22, open with S6 (pages and these two tests). Not reverted, the tests stay as they are |
+| `gateway-ci` job `browser`, `a04c130d` ([52028125587](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52028125587)) | "GPX export downloads" and "geojson export": the export of coordinates is off by default since S4 `f40e3471`, and the pages do not know it yet; 50 others and all other jobs passed | expected half of S8-22. Not a product regression, not reverted. The same two failed at `bbfaff93` ([52034753882](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52034753882)). **Corrected** with S6's half: the pages say that the export is off and where to switch it on; the tests first check that it is refused, then switch it on as a person does; their old assertions are unchanged |
+| `gateway/tests/browser`, local, twice, on the tree with S8-22 | "control center … HE/EN at four widths": the test itself goes over the gateway's 600 requests a minute on a fast computer; `bbfaff93` too, with luck ([measured](evidence/s8-22/README.md)) | existing weakness of the test, made likelier by this change; both corrected, the limit stays |
 
 Nothing was reverted.
 

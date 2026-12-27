@@ -36,9 +36,8 @@ python tools/fp31/validate.py run lease --out results
 
 ## Unmerged commits together
 
-`tools/fp31/composite.py request BASE SHA [SHA…]` prints the push command for a branch `validation/composite-*`. There, [`fp31-composite.yml`](../../.github/workflows/fp31-composite.yml)
-merges the named commits in the runner and runs the S1/S4 scenarios, S1's own suite and the port ownership tests. The merge is thrown away. Locally: `composite.py make`, with
-`M17LINK_RF_TOOL` set to the pinned flasher.
+Locally: `tools/fp31/composite.py make REQUEST.json DIR`, with `M17LINK_RF_TOOL` set to the pinned flasher. The workflow that did this in CI was never green in its two runs (S8-07) and is
+removed: the owners' corrections were merged one by one, and every suite ran on the merged tree.
 
 ## Suites
 

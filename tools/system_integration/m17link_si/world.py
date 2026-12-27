@@ -33,6 +33,13 @@ def setup_paths(tree: str) -> None:
     os.environ.setdefault("M17LINK_LIB", root + "/build/core/libm17link.so")
 
 
+def keep_positions(gw):
+    """This scenario follows stored positions: switched on by name, as its user would (docs/fp31/LOCATION_POLICY.md). The harness also runs
+    against older trees, which have no switch and always store."""
+    if hasattr(gw, "set_location_switch"):
+        gw.set_location_switch("store_history", True, "test")
+
+
 class Air:
     """Packet or stream over synthetic IQ: real Gateway modulator, optional impairments, real Gateway demodulator."""
 

@@ -92,6 +92,8 @@ async def test_gps_updates_while_messages_are_pending(tmp_path, need_fw, matrix)
     positions stored and messages delivered in the same time window, neither starves the other."""
     from m17link_vgw.radio.base import RxFrame
     r, op = await bring_up(tmp_path)
+    from m17link_si.world import keep_positions
+    keep_positions(r.gw)
     try:
         mids = [r.gw.messages.create(FW_CALL, f"gps pending {i}", origin="web")["id"] for i in range(4)]
         for i in range(20):
@@ -197,6 +199,7 @@ async def test_concurrent_voice_gps_and_text_one_to_one(tmp_path, need_fw, matri
         return heard[0].voice_frames if heard else None
     r = world.ReliableRig(tmp_path / "t")
     await r.start()
+    world.keep_positions(r.gw)
     try:
         vt = asyncio.create_task(asyncio.to_thread(voice_job))
         m = r.gw.messages.create(FW_CALL, "text during voice", origin="telegram")

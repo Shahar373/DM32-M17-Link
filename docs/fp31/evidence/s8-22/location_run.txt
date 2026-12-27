@@ -1,0 +1,135 @@
+tools/fp31/location_run.py --minutes 3, on 6bdb6981 and later documents
+{
+ "label": "SIMULATION, HOST",
+ "duration_s": 185.0,
+ "seed": 2026,
+ "phases": 28,
+ "switches": 63,
+ "answers": 336,
+ "kills": 2,
+ "stored": 169,
+ "withheld": 13,
+ "refused": 26,
+ "combinations_seen": 16,
+ "old_points": 10,
+ "old_points_unchanged": true,
+ "points_at_end": 195,
+ "ws_events": 1558,
+ "with_and_without_a_coordinate": {
+  "stored, storing on": [
+   13,
+   0
+  ],
+  "view positions, display on": [
+   14,
+   0
+  ],
+  "view dashboard, display on": [
+   14,
+   0
+  ],
+  "view tracks/4X1ABC, display on": [
+   14,
+   0
+  ],
+  "view stations, display on": [
+   14,
+   0
+  ],
+  "view status, display on": [
+   0,
+   14
+  ],
+  "view field, display on": [
+   0,
+   14
+  ],
+  "view gateway/position, display on": [
+   14,
+   0
+  ],
+  "view telemetry/field, display on": [
+   0,
+   14
+  ],
+  "view hddata, display on": [
+   0,
+   14
+  ],
+  "file gpx, export on": [
+   15,
+   0
+  ],
+  "file geojson, export on": [
+   15,
+   0
+  ],
+  "file csv, export on": [
+   15,
+   0
+  ],
+  "event stream, display on": [
+   14,
+   0
+  ],
+  "view positions, display off": [
+   0,
+   14
+  ],
+  "view dashboard, display off": [
+   0,
+   14
+  ],
+  "view tracks/4X1ABC, display off": [
+   0,
+   14
+  ],
+  "view stations, display off": [
+   0,
+   14
+  ],
+  "view status, display off": [
+   0,
+   14
+  ],
+  "view field, display off": [
+   0,
+   14
+  ],
+  "view gateway/position, display off": [
+   0,
+   14
+  ],
+  "view telemetry/field, display off": [
+   0,
+   14
+  ],
+  "view hddata, display off": [
+   0,
+   14
+  ],
+  "file gpx, export off": [
+   0,
+   13
+  ],
+  "file geojson, export off": [
+   0,
+   13
+  ],
+  "file csv, export off": [
+   0,
+   13
+  ],
+  "event stream, display off": [
+   0,
+   14
+  ],
+  "stored, storing off": [
+   0,
+   15
+  ]
+ },
+ "wrong_count": 0,
+ "wrong": [],
+ "clean_exit_code": -15
+}

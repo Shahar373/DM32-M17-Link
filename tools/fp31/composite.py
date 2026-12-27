@@ -3,7 +3,6 @@
 """A tree of several FP3.1 commits together, for a test before any of them is merged (docs/fp31/VALIDATION.md).
 
     composite.py make REQUEST.json DIR       a detached worktree: `base`, then each of `merge` with --no-ff; S7's tests on top
-    composite.py request BASE SHA [SHA…]     the push command for a temporary branch that runs it in CI
 
 Every commit is named by its full SHA and must be on an FP3.1 branch. A conflict ends it: nothing is resolved here. Nothing is pushed."""
 import json
@@ -11,7 +10,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,18 +47,7 @@ def make(path, folder):
     print(json.dumps({"base": q["base"], "merged": q["merge"], "tree": git("rev-parse", "HEAD^{tree}", cwd=folder)}, indent=1))
 
 
-def request(base, *merge):
-    if git("status", "--porcelain", "--", ".github", "tools", "tests"):
-        sys.exit("commit the tests first")
-    body = json.dumps({"schema": "fp31.composite", "base": base, "merge": list(merge)}, indent=1)
-    blob = git("hash-object", "-w", "--stdin", data=body)
-    tree = git("ls-tree", "HEAD") + f"\n100644 blob {blob}\t.fp31-composite.json"
-    c = git("commit-tree", git("mktree", data=tree + "\n"), "-p", "HEAD", "-m", f"Composite test: {base[:8]} with {', '.join(m[:8] for m in merge)} (temporary, never merged)")
-    print(f"git push origin {c}:refs/heads/validation/composite-{time.strftime('%m%d%H%M%S', time.gmtime())}")
-
-
 if __name__ == "__main__":
-    cmds = {"make": make, "request": request}
-    if len(sys.argv) < 4 or sys.argv[1] not in cmds:
+    if len(sys.argv) != 4 or sys.argv[1] != "make":
         sys.exit(__doc__)
-    cmds[sys.argv[1]](*sys.argv[2:])
+    make(*sys.argv[2:])

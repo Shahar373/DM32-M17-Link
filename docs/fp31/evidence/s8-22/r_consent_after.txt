@@ -1,0 +1,9 @@
+SIMULATION. Session 8's test_r_consent, unchanged, on the tree with all parts.
+patch 200 False
+stored rows: 0
+/api/v1/tracks/4X1ABC/export?fmt=csv 200 coordinates present: False | simulated marked: True
+/api/v1/tracks/4X1ABC/export?fmt=gpx 409 coordinates present: False | simulated marked: False
+/api/v1/stations/4X1ABC/telemetry/export?fmt=csv 200 coordinates present: False | simulated marked: True
+/api/v1/positions 200 coordinates present: True | simulated marked: True
+.
+1 passed in 0.32s

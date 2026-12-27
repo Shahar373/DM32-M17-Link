@@ -327,6 +327,8 @@ per-station `allow_location`, `[location] sharing_enabled` off by default.
 **Adds:** `fp31.location-policy` 1, four independent switches: local display (on), stored history, external sharing, coordinates in
 files (all three off until a person switches them on). Rules, owners and acceptance: [LOCATION_POLICY](LOCATION_POLICY.md). Every view
 shows age; `stale` is never drawn as current; a coordinate that is withheld says so and is never shown as "no position".
+Additive in the vehicle gateway: `location_policy` in `/api/v1/status`; `allow_location: false` or `position_withheld` in an answer that has no coordinate for that
+reason; the header `X-Location-Withheld` on a file. Whoever does not know them sees no position, as before.
 
 ## C14. Store & Forward, expiry and deduplication
 

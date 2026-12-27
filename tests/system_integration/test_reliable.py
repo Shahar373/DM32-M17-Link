@@ -327,6 +327,8 @@ async def test_concurrent_gps_voice_and_messaging_do_not_interfere(tmp_path, cod
     from m17link_vgw.radio.base import RxFrame
     import test_voice_chain as tv
     r = await rig_(tmp_path, glue_vd_ack=True, glue_rx_fields=True)
+    from m17link_si.world import keep_positions
+    keep_positions(r.gw)
     try:
         codec, n = tv.ptt_frames(1.5, 3200)
         heard, _ = tv.hear(tv.air(codec, 3200, "4X1ABC", "GW1TST"), tv.imp())

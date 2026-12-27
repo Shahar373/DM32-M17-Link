@@ -36,12 +36,16 @@ export function LocationExport({ url, id, label, stationAllows = true }: { url: 
   );
 }
 
+// Asked for once: with storing off the number can only shrink. Forgotten when storing is on.
+let kept: LocationState | undefined;
+
 /** Why there is no track to show, where one could be expected. */
 export function HistoryOff({ stationAllows = true }: { stationAllows?: boolean }) {
   const { t, locale } = usePrefs();
   const sw = useLive().status?.location_policy;
-  // how many points are kept from before is asked for only where it is said
-  const loc = useResource<LocationState>(sw && !sw.store_history && stationAllows ? '/settings/location' : null).data;
+  const asked = useResource<LocationState>(sw && !sw.store_history && stationAllows && !kept ? '/settings/location' : null).data;
+  if (sw?.store_history) kept = undefined; else if (asked) kept = asked;
+  const loc = asked ?? kept;
   if (!sw || (sw.store_history && stationAllows)) return null;
   return (
     <p className="text-[11px] text-warn" data-testid="history-off">

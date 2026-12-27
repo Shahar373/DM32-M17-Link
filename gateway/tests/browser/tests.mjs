@@ -1043,10 +1043,22 @@ async function assertNoOverflow(p, what) {
   assert(o <= 1, `${what}: the page scrolls sideways by ${o}px`);
 }
 
+// The gateway answers 429 beyond 600 requests a minute from one address, and a sweep on a fast computer asks for more: it stays below the limit,
+// by its own count, and a 429 is an error of its own instead of a page that never fills.
+const asked = [];
+async function belowTheRateLimit() {
+  const lastMinute = () => { while (asked.length && Date.now() - asked[0] > 61000) asked.shift(); return asked.length; };
+  await until(async () => lastMinute() < 500, 'room below the API rate limit', 65000);
+}
+
 async function sweep(base, what) {
   for (const lang of ['he', 'en']) {
     for (const viewport of VIEWPORTS) {
+      await belowTheRateLimit();
       const p = await page({ lang, ctx: { viewport } });
+      const refused = [];
+      p.on('request', (r) => { if (r.url().startsWith(`${base}/api/`)) asked.push(Date.now()); });
+      p.on('response', (r) => { if (r.status() === 429) refused.push(r.url()); });
       // one load per width, then in-app navigation: dozens of full reloads a minute would (rightly) hit the API rate limit
       await p.goto(base + '/');
       for (const url of CC_ROUTES) {
@@ -1059,6 +1071,7 @@ async function sweep(base, what) {
       }
       assert(await p.evaluate(() => document.documentElement.dir) === (lang === 'he' ? 'rtl' : 'ltr'), `${lang}: direction`);
       assert(p.errors.length === 0, `page errors: ${p.errors}`);
+      assert(refused.length === 0, `refused by the API rate limit: ${refused.slice(0, 3)}`);
       await close(p);
     }
   }

@@ -9,15 +9,15 @@ Corrections only. A line that is not here needs the coordinator.
 
 | # | Change | Owner | Needs first | State |
 |---|---|---|---|---|
-| 1 | S6-7: comparison of clocks; no match is `null` | S6 | – | S6 works on it |
-| 2 | S6-8: intervals and "met" with few calls | S6 | – | the same |
-| 3 | S6-11: damaged map files are reported, one scan for many viewers | S6 | – | the same |
-| 4 | G-16: the lab's screen check without S5's results; then S7 adds it to CI | S6, S7 | 3 | the same |
-| 5 | S6-13: one sentence in the RF lab's help | S6 | – | the same |
+| 1 | S6-7: comparison of clocks; no match is `null` | S6 | – | in (S8-27) |
+| 2 | S6-8: intervals and "met" with few calls | S6 | – | in (S8-25) |
+| 3 | S6-11: damaged map files are reported, one scan for many viewers | S6 | – | in (S8-29) |
+| 4 | G-16: the lab's screen check without S5's results; then S7 adds it to CI | S6, S7 | 3 | in: S6 `d88f67a2`, a step of `gateway-ci` |
+| 5 | S6-13: one sentence in the RF lab's help | S6 | – | in: S6 `eac973a9` |
 | 6 | Findings of Session 8, except those of D-1 and of staging | by finding | – | 47 received; table below |
 | 7 | **D-1** ([direction](D1_DIRECTION.md)) | S3, S4, S7 | Session 8's findings **and** the coordinator's go | **not to be started.** Session 8: conditional go for the design, no go for a build before its ten conditions. The coordinator, 2026-12-26: a separate, later candidate, after the review's conditions |
 | 8 | Already on the branch after candidate 2: S7's guard test for writes, the kept evidence, documents; corrections of S8-01, 03, 10 (without the digest), 11, 14, 15, 16 (in part), 20, 21, 23, 24, 30 to 36, 38, 40 and 53 to 56 | S7, S4, S1, S3, S2 | – | merged |
-| 9 | **S8-22**, the coordinator's decision of 2026-12-26: four location switches ([LOCATION_POLICY](LOCATION_POLICY.md)) | S7, S4, S6 | contract C13 (on the branch) | Home Station and HD DATA store done; S4 and S6 build theirs. Joint test over every GET route: 360 of 2384 answers wrong [before](evidence/s8-22/README.md). Changes behaviour: storing positions needs an opt-in |
+| 9 | **S8-22**, the coordinator's decision of 2026-12-26: four location switches ([LOCATION_POLICY](LOCATION_POLICY.md)) | S7, S4, S6 | contract C13 (on the branch) | in. S7, S4; S6's half written by S7, because S6's session is stopped with its own unpushed. Joint test over every GET route: 360 of 2384 answers wrong [before](evidence/s8-22/README.md), none now. Changes behaviour: storing positions needs an opt-in |
 
 **Not in:** writing the codeplug, a staging area, the gate in a production image ([CPS_WRITE_STATUS](CPS_WRITE_STATUS.md)), S5's research, remote configuration, new screens, other features, a change of the RadioFoundry pin.
 
@@ -47,7 +47,7 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-13](s8/FINDINGS.md#s8-13) | P2 | Staging: a commit record that could not be erased is applied again later | S3 | – | recorded as G-7; writing stays disabled |
 | [S8-14](s8/FINDINGS.md#s8-14) | P2 | A backup without its secrets can be written back as if whole | S2 | – | **closed** by S2's tests: `af2a625c`; documents S3 `3f7bdc34` |
 | [S8-21](s8/FINDINGS.md#s8-21) | P2 | Consent taken back does not stop what waits for Telegram | S4 | yes | **closed** by S7's run of Session 8's script: S4 `4d39aab6`, [before/after](evidence/s8-findings/S4-batch/README.md) |
-| [S8-22](s8/FINDINGS.md#s8-22) | P2 | The location switch says "store and share" but storing and exporting ignore it | S4, S6, S7 | – | decided: four switches ([LOCATION_POLICY](LOCATION_POLICY.md)); being built, row 9 |
+| [S8-22](s8/FINDINGS.md#s8-22) | P2 | The location switch says "store and share" but storing and exporting ignore it | S4, S6, S7 | – | decided: four switches ([LOCATION_POLICY](LOCATION_POLICY.md)); all parts in; [before and after](evidence/s8-22/README.md). **Closed** by S7's runs; Session 8 has not looked yet |
 | [S8-23](s8/FINDINGS.md#s8-23) | P2 | An answer from Telegram that is not JSON leaves rows stuck | S4 | yes | **closed**: S4 `024ddf3b` (S7-5) |
 | [S8-25](s8/FINDINGS.md#s8-25) | P2 | The "95 %" interval of voice delivery covers 70 to 87 % when losses come in bursts (S6-8) | S6 | yes | **closed** by S7's run: S6 `fa42f841`, [before/after](evidence/s8-findings/S6-batch/README.md) |
 | [S8-26](s8/FINDINGS.md#s8-26) | P2 | A call heard by the radio and by the SDR counts twice as delivery | S6 | yes | **closed** by S7's run: S6 `7134a91f`, [before/after](evidence/s8-findings/S6-batch/README.md) |
@@ -70,10 +70,10 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-03](s8/FINDINGS.md#s8-03) | P3 | No test holds the rule that attach drops an older permission | S3 | – | **closed** by S7's run: S3 `cfdcd7c6` |
 | [S8-04](s8/FINDINGS.md#s8-04) | P3 | A hand-over of the receipts can lose or double one | S3, S4 | – | with D-1, not to be started |
 | [S8-06](s8/FINDINGS.md#s8-06) | P3 | The long port-hand-over run is short | S7 | – | **closed**: said in [VALIDATION](VALIDATION.md) |
-| [S8-07](s8/FINDINGS.md#s8-07) | P3 | The workflow for composites was never green | S7 | – | open: used for the owners' corrections together; removed if it is not green then |
+| [S8-07](s8/FINDINGS.md#s8-07) | P3 | The workflow for composites was never green | S7 | – | **closed**: the workflow was never green in its two runs and is removed; every suite runs on the merged tree instead |
 | [S8-09](s8/FINDINGS.md#s8-09) | P3 | A second program can inherit the permission for longer than documented | S3 (K14: S7) | – | **closed** as a document: K14 and HOST_CONTRACT give the true times, S3 `317570d2` holds them; the firmware cannot tell the two programs apart |
 | [S8-15](s8/FINDINGS.md#s8-15) | P3 | The approval of a write can be computed by anyone and used again | S2 | yes | **closed** by S7's run of Session 8's script: S2 `c61d7a0a`, [before/after](evidence/s8-findings/S2-batch/README.md) |
-| [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | partly: S2 `79c7fc04`; a damaged tag is read as the radio does, S3 `c9df9943` and S2 `25270b4d`. **Open:** a note about the DTMF codes |
+| [S8-16](s8/FINDINGS.md#s8-16) | P3 | Small CPS points | S2 | – | **closed** by S7's run: S2 `79c7fc04`; a damaged tag is read as the radio does, S3 `c9df9943` and S2 `25270b4d`; the note about the DTMF codes: [CODEPLUG_READ](s2/CODEPLUG_READ.md) |
 | [S8-24](s8/FINDINGS.md#s8-24) | P3 | Small gateway points | S4 | yes | **closed** by S7's run of Session 8's script: S4 `bce828ad`, [before/after](evidence/s8-findings/S4-batch/README.md) |
 | [S8-28](s8/FINDINGS.md#s8-28) | P3 | Exports lose the label "synthetic", and records above 50,000 | S6, S4 | yes | **closed** by S7's run: S6 `bf9f45e4`, `fa562330`, [before/after](evidence/s8-findings/S6-batch/README.md) |
 | [S8-29](s8/FINDINGS.md#s8-29) | P3 | Bad map files, and two labels | S6 | yes | **closed** by S7's run: S6 `58e6a9a4`, `e6811b58`, [before/after](evidence/s8-findings/S6-batch/README.md) |

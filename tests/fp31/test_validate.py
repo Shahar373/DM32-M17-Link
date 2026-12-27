@@ -93,7 +93,7 @@ def test_independent_builds_need_two_equal_records(tmp_path):
     assert not V.judge(V.compare(tmp_path))["pass"]
 
 
-TEMPORARY = {"fp31-validation.yml": "validation/fp31-*", "fp31-composite.yml": "validation/composite-*"}
+TEMPORARY = {"fp31-validation.yml": "validation/fp31-*"}
 
 
 def test_a_temporary_branch_starts_its_own_workflow_and_nothing_else():

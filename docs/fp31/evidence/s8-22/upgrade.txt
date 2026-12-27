@@ -1,0 +1,15 @@
+{
+ "label": "SIMULATION, HOST",
+ "candidate_2": "08b389239e9d8e097c8372f0bfbeaf17540edb17",
+ "now": "6bdb698154ff94bd4d40c6572b5d3794ed26f257",
+ "candidate_2_has_no_switches": true,
+ "points_of_candidate_2": 13,
+ "only_display_is_on_and_it_is_said": true,
+ "same_after_start": true,
+ "same_after_all_combinations": true,
+ "retention_ran": true,
+ "same_after_retention": true,
+ "same_after_restart": true,
+ "candidate_2_opens_it_again": true,
+ "ok": true
+}

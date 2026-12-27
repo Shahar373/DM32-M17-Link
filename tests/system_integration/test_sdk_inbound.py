@@ -210,6 +210,8 @@ async def test_59_the_gateway_stores_a_field_position_without_inventing_fix_time
     from m17link_si.pathb_helpers import bring_up, until
     from m17link_si.world import FW_CALL, addr
     r, op = await bring_up(tmp_path)
+    from m17link_si.world import keep_positions
+    keep_positions(r.gw)
     try:
         r.cfg.field.station = FW_CALL
         f_a, bc = addr(FW_CALL), 0xFFFFFFFFFFFF
@@ -253,6 +255,8 @@ async def test_gps_single_station_history_is_continuous_ordered_and_only_the_fie
     from m17link_si.pathb_helpers import bring_up, until
     from m17link_si.world import FW_CALL, addr
     r, op = await bring_up(tmp_path)
+    from m17link_si.world import keep_positions
+    keep_positions(r.gw)
     try:
         assert r.be.capabilities().rx_location is True
         r.cfg.field.station = FW_CALL

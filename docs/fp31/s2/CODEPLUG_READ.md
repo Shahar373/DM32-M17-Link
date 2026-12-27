@@ -35,6 +35,8 @@ Any operation other than 0, 1, 2 cannot be built (`PermissionError`). There is n
   of those two blocks are not stored. A writer takes them from the radio. Session 7 checked the upstream specification:
   it names no other password or key.
 - The radio's serial number (EE `0x0098`, 16 bytes) is kept and said: it is private, not secret.
+- DTMF codes stay in the file, those that stun and wake a radio included (S8-16). The radio sends them in the clear, so they
+  are not treated as keys, but whoever gets the file can read them: look at them before you pass a backup on.
 - So a backup **cannot restore keys**, and a future writer has to take block `0xE000` from the radio, not from a backup.
 - The DMR ID database, calibration and firmware are not read.
 

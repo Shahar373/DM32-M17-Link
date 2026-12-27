@@ -253,6 +253,8 @@ async def test_concurrent_gps_voice_text_from_all_stations(tmp_path, codec2, nee
     from m17link_vgw.radio.base import RxFrame
     f = Fleet(tmp_path)
     await f.start()
+    from m17link_si.world import keep_positions
+    keep_positions(f.gw)
     try:
         ids = {c: f.gw.messages.create(c, "mixed " + c, origin="web")["id"] for c in f.calls}
         for c, n in f.nodes.items():
