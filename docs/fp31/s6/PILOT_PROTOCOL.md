@@ -53,5 +53,5 @@ each P3 codec in its own experiment.
 ## What must not be concluded
 
 No range, no maximum, no codec ranking. Ten words cannot reach the 80 % lower bound the full protocol asks for
-(10 of 10 gives 72 %), so the report will say the sample is too small. That is correct. The next step after a clean
+(10 of 10 voice calls give about 66 %, and "met" needs 20), so the report will say the sample is too small. That is correct. The next step after a clean
 pilot is a reduced campaign from the full plan, approved separately.

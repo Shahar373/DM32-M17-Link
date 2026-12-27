@@ -57,8 +57,10 @@ Rules enforced by the code (a record that breaks one is refused):
 
 ### Statistics
 
-- Voice frames of one transmission fade together. The 95 % interval uses the variance between transmissions, not the
-  frame count, and the page shows the number of transmissions.
+- Voice frames of one transmission fade together, so each transmission counts as at most one observation (unequal
+  lengths reduce the number), with Student's t. Seeded simulations cover at least 93 % for 2 to 100 calls. It assumes
+  independent calls of one service probability and says nothing about what all calls share (place, day, antenna).
+  Only the intended receiver's record is a delivery; "met" needs 20 calls.
 - Ratios of messages use the Wilson interval. `compare` says `better` only when intervals do not overlap and there
   are enough samples; otherwise `no_difference_shown` or `insufficient`.
 - Ranges are reported apart for voice, text, position and recovery, only at measured checkpoints. Voice and position
@@ -98,7 +100,7 @@ python -m m17link_sdr.provider --provider synthetic --out sdr.jsonl
 ```
 
 The JSONL is imported with `POST /api/v1/lab/experiments/{id}/records`. `correlate()` pairs SDR and radio records by
-UTC and estimates the clock offset. `record_iq()` writes SigMF with a size limit and never overwrites.
+UTC; it states a clock offset only when three records agree, else `null`. `record_iq()` writes SigMF with a size limit and never overwrites.
 
 Without SDR software or a device, the provider reports `ProviderUnavailable` and everything else works.
 
@@ -114,7 +116,10 @@ full is dropped and counted (`dropped`).
 
 `reconcile.reconcile(records)` turns several logs into one list of transmissions. Matching is by id, else sequence
 number with time, else time alone, and only when exactly one candidate fits; otherwise the entry is left ambiguous.
-Clock offset and drift of each log are estimated from id-matched pairs, or declared. Several receivers of one
+Clock offset and drift of each log are declared, or estimated from id-matched pairs when
+at least three and most agree (uncertainty at least 1 s: a constant delay of one path cannot be told from an offset).
+Otherwise the log is `insufficient` or `unverified` (time matching then assumes synchronised clocks, and the report
+says so); where the pairs show the clocks differ, its times pair nothing. Several receivers of one
 transmission count once. See [FIELD_PROTOCOL](FIELD_PROTOCOL.md#logs) for the field sheet.
 
 ## Session 5 research (SIMULATED)

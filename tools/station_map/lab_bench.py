@@ -53,6 +53,61 @@ def records(n: int) -> list:
     return out[:n]
 
 
+def poll(svc: LabService, seconds: float = 60.0, every: float = 3.0) -> dict:
+    """The workload of an open lab page: every ``every`` s it asks for summary, map and events of the whole experiment,
+    while a second client asks for the experiment list every 0.1 s. Served by uvicorn on 127.0.0.1."""
+    import socket
+    import threading
+    import urllib.request
+    import uvicorn
+    from fastapi import FastAPI
+    from m17link_vgw.api.routers import lab as lab_routes
+    app = FastAPI()
+    who = {"name": "bench", "role": "admin"}
+    app.include_router(lab_routes.create_router(svc, viewer=lambda: who, admin=lambda: who))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    threading.Thread(target=server.run, daemon=True).start()
+    while not server.started:
+        time.sleep(0.02)
+    base = f"http://127.0.0.1:{port}/api/v1/lab/experiments"
+    ms: dict = {"page": [], "list": []}
+    errors = [0]
+    end = time.monotonic() + seconds
+
+    def get(url, into):
+        t = time.perf_counter()
+        try:
+            urllib.request.urlopen(url, timeout=60).read()
+            into.append((time.perf_counter() - t) * 1000)
+        except OSError:
+            errors[0] += 1
+
+    def page():
+        while time.monotonic() < end:
+            start = time.monotonic()
+            for view in ("summary", "map", "events"):
+                get(f"{base}/b/{view}", ms["page"])
+            time.sleep(max(0.0, every - (time.monotonic() - start)))
+
+    t = threading.Thread(target=page)
+    t.start()
+    while time.monotonic() < end:
+        get(base, ms["list"])
+        time.sleep(0.1)
+    t.join()
+    server.should_exit = True
+
+    def stats(v):
+        v = sorted(v)
+        return {"requests": len(v), **{f"p{q}_ms": round(v[min(len(v) - 1, int(q / 100 * len(v)))], 1)
+                                       for q in (50, 95, 99)}} if v else {"requests": 0}
+    return {"seconds": seconds, "every_s": every, "errors": errors[0], "page_views": stats(ms["page"]),
+            "list_while_polling": stats(ms["list"])}
+
+
 def run(n: int, tmp: Path) -> dict:
     res = {"machine": {"system": platform.system(), "arch": platform.machine(), "python": platform.python_version(),
                        "cpus": os.cpu_count()}, "records": n, "note": "this machine only; not a Raspberry Pi result"
@@ -80,6 +135,8 @@ def run(n: int, tmp: Path) -> dict:
         out, t = timed(fn)
         res["views"][name] = {**t, "response_kb": round(len(json.dumps(out, default=str)) / 1024, 1)}
     res["rss_after_views_mb"] = rss_mb()
+    res["polling"] = poll(svc)
+    res["rss_peak_mb"] = rss_mb()
     from m17link_station_map.mbtiles import open_source
     import m17link_station_map
     src = open_source(Path(m17link_station_map.__file__).parent / "data" / "demo-natural-earth.mbtiles")
