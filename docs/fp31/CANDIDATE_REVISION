@@ -1,4 +1,4 @@
-candidate 3, third freeze
+candidate 3, fourth freeze
 
 A change of this file starts every workflow of the repository on that commit, whatever else the commit changed.
 Change it only to freeze a candidate. What the candidate is: CANDIDATE_3_DELTA.md.

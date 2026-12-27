@@ -149,10 +149,14 @@ def send_again(gw, radio, v):
 
 def on_the_air(gw, radio, v):
     """The call of ``v`` has started. A computer that stands still for a second (seen once in CI) keeps the radio's answer back, and then the Gateway
-    does not start and does not try again, which is right (the test at the end). Only after exactly that a person's "send again" is pressed, once."""
+    does not start and does not try again, which is right
+    (gateway/tests/unit/test_fp31_s7_silent_radio.py). Only after exactly that a person's "send again" is pressed, once."""
     def started():
         return bool(radio.get("tx_calls") == 1 and radio.x.on)
-    item = rig.wait(lambda: started() or (lambda i: i["state"] == "FAILED" and i)(voice(gw, v)), "the call is on the air, or refused", 20)
+    try:
+        item = rig.wait(lambda: started() or (lambda i: i["state"] == "FAILED" and i)(voice(gw, v)), "the call is on the air, or refused", 20)
+    except AssertionError as e:
+        raise AssertionError(f"{e}: {voice(gw, v)}") from None
     if item is not True:
         assert SILENT in item["error"] and radio.get("tx_calls") == 0, item
         print("the radio was silent before the call; sent again by hand:", item["error"])
@@ -192,18 +196,3 @@ def test_a_held_key_ends_the_gateways_call_and_everything_after_it(setup, longer
     assert radio.get("tx_calls") == 1, "what was held went out because of a new permission"
     assert gw.call("POST", f"/messages/release?mid={text['id']}")[1]["released"] == 1
     rig.wait(lambda: radio.get("tx_calls") == 2, "the released message goes out", 20)
-
-
-def test_no_call_starts_when_the_radio_is_silent_just_before_it(setup):
-    """No answer for more than a second before the first frame: nothing goes on the air, not later either, and the page says why."""
-    gw, radio = setup
-    armed(gw, radio)
-    threading.Timer(.1, setattr, (radio, "grounded", True)).start()
-    v = voice_message(gw, 2)
-    item = rig.wait(lambda: (lambda i: i["state"] not in ("CONVERTING", "TRANSMITTING") and i["error"] and i)(voice(gw, v)), "the gateway gives up", 15)
-    radio.grounded = False
-    assert item["state"] == "FAILED" and SILENT in item["error"] and "not resent" in item["error"], item
-    time.sleep(5)
-    assert radio.get("tx_calls") == 0 and voice(gw, v)["state"] == "FAILED"
-    send_again(gw, radio, v)                                           # a person may
-    rig.wait(lambda: radio.get("tx_calls") == 1, "sent again by a person", 20)
