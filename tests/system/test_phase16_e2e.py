@@ -6,6 +6,7 @@ hardware, Telegram and the Internet are simulated or mocked. Nothing transmits a
 """
 import json
 import os
+import re
 import sqlite3
 import time
 
@@ -403,7 +404,7 @@ def test_s22_consent_disabled(make_map, make_home):
                           "received_at": "2026-06-01T12:00:00.000Z"}])
     r = c.get("/api/v1/stations/SIM1/locations", headers={"Authorization": f"Bearer {tok}"})
     assert r.json()["position_withheld"] is True and len(r.json()["items"]) == 1
-    assert "31.95" not in r.text and "35.05" not in r.text
+    assert not re.search(r"(?<!\d{8})(?<!\d\d:\d\d:)(?:31\.95|35\.05)", r.text)      # and not the seconds of a time
     c.close()
 
 

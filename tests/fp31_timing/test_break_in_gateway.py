@@ -133,13 +133,41 @@ def armed(gw, radio):
     rig.wait(lambda: radio.armed, "the radio lets the gateway send", 15)
 
 
+SILENT = "did not answer before the stream"
+
+
+def voice(gw, v):
+    return next(i for i in gw.get("/voice")["items"] if i["id"] == v["id"])
+
+
+def send_again(gw, radio, v):
+    """By a person. A longer silence has ended the permission too; then both sides must allow it again first."""
+    if not gw.get("/status")["radio"]["tx"]["armed"]:
+        armed(gw, radio)
+    assert gw.call("POST", f"/voice/{v['id']}/retry")[0] == 200
+
+
+def on_the_air(gw, radio, v):
+    """The call of ``v`` has started. A computer that stands still for a second (seen once in CI) keeps the radio's answer back, and then the Gateway
+    does not start and does not try again, which is right (the test at the end). Only after exactly that a person's "send again" is pressed, once."""
+    def started():
+        return bool(radio.get("tx_calls") == 1 and radio.x.on)
+    item = rig.wait(lambda: started() or (lambda i: i["state"] == "FAILED" and i)(voice(gw, v)), "the call is on the air, or refused", 20)
+    if item is not True:
+        assert SILENT in item["error"] and radio.get("tx_calls") == 0, item
+        print("the radio was silent before the call; sent again by hand:", item["error"])
+        time.sleep(2)
+        send_again(gw, radio, v)
+        rig.wait(started, "the call is on the air", 20)
+
+
 @pytest.mark.parametrize("longer", [0, 3.0])
 def test_a_held_key_ends_the_gateways_call_and_everything_after_it(setup, longer):
     """``longer``: how long the key stays down after the radio has ended the call. Until it is up the Gateway's questions do not arrive either."""
     gw, radio = setup
     armed(gw, radio)
     v = voice_message(gw, 6)
-    rig.wait(lambda: radio.get("tx_calls") == 1 and radio.x.on, "the call is on the air", 20)
+    on_the_air(gw, radio, v)
     text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
     time.sleep(1.5)
     assert radio.x.on
@@ -150,7 +178,7 @@ def test_a_held_key_ends_the_gateways_call_and_everything_after_it(setup, longer
     radio.grounded = False                                             # and up again
     time.sleep(10)
     st = gw.get("/status")
-    item = next(i for i in gw.get("/voice")["items"] if i["id"] == v["id"])
+    item = voice(gw, v)
     waits = gw.get(f"/messages/{text['id']}")
     assert radio.get("tx_calls") == 1, "the radio sent for the gateway again"
     assert radio.role() == HANDHELD and radio.armed is False
@@ -164,3 +192,18 @@ def test_a_held_key_ends_the_gateways_call_and_everything_after_it(setup, longer
     assert radio.get("tx_calls") == 1, "what was held went out because of a new permission"
     assert gw.call("POST", f"/messages/release?mid={text['id']}")[1]["released"] == 1
     rig.wait(lambda: radio.get("tx_calls") == 2, "the released message goes out", 20)
+
+
+def test_no_call_starts_when_the_radio_is_silent_just_before_it(setup):
+    """No answer for more than a second before the first frame: nothing goes on the air, not later either, and the page says why."""
+    gw, radio = setup
+    armed(gw, radio)
+    threading.Timer(.1, setattr, (radio, "grounded", True)).start()
+    v = voice_message(gw, 2)
+    item = rig.wait(lambda: (lambda i: i["state"] not in ("CONVERTING", "TRANSMITTING") and i["error"] and i)(voice(gw, v)), "the gateway gives up", 15)
+    radio.grounded = False
+    assert item["state"] == "FAILED" and SILENT in item["error"] and "not resent" in item["error"], item
+    time.sleep(5)
+    assert radio.get("tx_calls") == 0 and voice(gw, v)["state"] == "FAILED"
+    send_again(gw, radio, v)                                           # a person may
+    rig.wait(lambda: radio.get("tx_calls") == 1, "sent again by a person", 20)

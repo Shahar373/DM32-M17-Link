@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -199,4 +200,5 @@ def test_the_session_log_holds_no_coordinate_without_an_opt_in(tmp_path):
     assert loc[0]["latitude"] is None and loc[0]["location_v1"]["latitude"] is None
     assert len(seen) == 1 and abs(seen[0].location["latitude"] - 31.5125) < 1e-4          # live it is known
     files = [f for f in tmp_path.rglob("*") if f.is_file()]
-    assert files and not [f for f in files if b"31.51" in f.read_bytes() or b"34.53" in f.read_bytes()]
+    near = re.compile(rb"(?<!\d{8})(?<!\d\d:\d\d:)(?:31\.51|34\.53)")      # and not the seconds of a time
+    assert files and not [f for f in files if near.search(f.read_bytes())]

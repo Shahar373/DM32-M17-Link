@@ -3,6 +3,7 @@
 and for a station that says no. Written by S7 for S6's part."""
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
@@ -17,6 +18,7 @@ from m17link_vgw.lab.service import LabService
 from m17link_vgw.lab.store import LabError, LabStore
 
 SID = "4X1ABC"
+PLACE = r"(?<!\d{8})(?<!\d\d:\d\d:)(?:31\.51|34\.53)"      # and not the seconds of a time
 
 
 @pytest.fixture
@@ -113,7 +115,7 @@ def test_the_lab_writes_no_coordinate_and_says_how_many(tmp_path):
     out = st.add([_record(i, now - 10 + i) for i in range(4)])
     assert out["positions_withheld"] == 4 and out["added"] == 4
     st.close()
-    assert not [f for f in tmp_path.rglob("*") if f.is_file() and (b"31.51" in f.read_bytes() or b"34.53" in f.read_bytes())]
+    assert not [f for f in tmp_path.rglob("*") if f.is_file() and re.search(PLACE.encode(), f.read_bytes())]
     st, sv = _lab(tmp_path, lambda _c: on["v"])
     assert labstats.position_delivery(list(st.records("x")))["k"] == 4                                # that they arrived is still counted
     m = sv.map("x")
@@ -131,14 +133,14 @@ def test_the_lab_under_the_display_and_export_switches(tmp_path):
     st, sv = _lab(tmp_path, lambda _c: True, may_show=lambda: sw["show"], may_export=lambda: sw["export"])
     st.add([_record(i, now - 10 + i) for i in range(4)])
     body, _ = sv.export("x", "csv", True)
-    assert "31.51" not in body and "34.53" not in body
+    assert not re.search(PLACE, body)
     p = sv.export_preview("x", True)
     assert (p["with_coordinates"], p["coordinates_withheld"], p["positions_allowed"]) == (0, 4, False)
     with pytest.raises(LabError) as e:
         sv.export("x", "gpx", True)
     assert e.value.code == "location_export_off" and e.value.status == 409
     sw["export"] = True
-    assert "31.51" in sv.export("x", "csv", True)[0] and "31.51" not in sv.export("x", "csv", False)[0]
+    assert "31.51" in sv.export("x", "csv", True)[0] and not re.search(PLACE, sv.export("x", "csv", False)[0])
     assert "<trkpt" in sv.export("x", "gpx", True)[0]
     shown = sv.map("x")
     sw["show"] = False

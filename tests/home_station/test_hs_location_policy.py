@@ -3,6 +3,7 @@
 import itertools
 import json
 import os
+import re
 import sqlite3
 import tarfile
 import types
@@ -19,6 +20,7 @@ from .conftest import Session, make_cfg
 
 LAT, LON = 31.951234, 35.054321
 SEEN = ("31.951234", "35.054321")
+NEAR = re.compile(rb"(?<!\d{8})(?<!\d\d:\d\d:)(?:31\.95|35\.05)")      # and not the seconds of a time
 V1 = {"latitude": LAT, "longitude": LON, "fix_valid": True, "fix_time_utc": None}
 
 
@@ -160,7 +162,7 @@ def test_the_real_decoder_behind_the_gate(cfg, tmp_path):
 
 def on_disk_near(folder):
     """As on_disk, for coordinates that a coarser format has rounded, and for the packet's own bytes."""
-    return [p for d, _, fs in os.walk(folder) for p in (os.path.join(d, f) for f in fs) if any(n in open(p, "rb").read() for n in (b"31.95", b"35.05"))]
+    return [p for d, _, fs in os.walk(folder) for p in (os.path.join(d, f) for f in fs) if NEAR.search(open(p, "rb").read())]
 
 
 def test_what_counts_as_memory(tmp_path):

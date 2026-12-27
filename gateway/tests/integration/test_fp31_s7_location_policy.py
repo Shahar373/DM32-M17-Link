@@ -16,7 +16,9 @@ from vgw_fakes import location_rx_frame
 
 ST, OFF = "4X1ABC", "4X1OFF"
 OLD, LIVE, HIS = (31.951234, 35.054321), (31.961235, 35.064322), (31.971236, 35.074323)      # HIS: stored of OFF before it was switched off
-SEEN = re.compile(r"31\.9[567]\d|35\.0[567]\d")
+CLOCK = r"(?<!\d{8})(?<!\d\d:\d\d:)"             # 1798397835.0612 and 18:20:35.061 are times, not a longitude of 35.061 (the first was seen in CI)
+SEEN = re.compile(CLOCK + r"(?:31\.9[567]\d|35\.0[567]\d)")
+HIS_SEEN = re.compile(CLOCK + r"(?:31\.971|35\.074)")
 FILE = re.compile(r"/export$|/settings/backup$|/report")
 COMBOS = list(itertools.product((True, False), repeat=4))
 
@@ -27,6 +29,14 @@ def client(sim_app):
     with TestClient(app) as c:
         c.gw = gw
         yield c
+
+
+def test_the_search_knows_a_clock_from_a_coordinate():
+    for t in ('{"last_ok":1798397835.0612}', "1798397831.9561", '"at": 1798397835.0745', "2026-12-27T18:20:31.961Z"):
+        assert not SEEN.search(t) and not HIS_SEEN.search(t)
+    for t in ("35.0612", '"lon":35.064322', "31.961235,35.064322", "at 1798397835.1 35.0612", "E035.0612", "12345 31.9612", "4X1ABC:31.9612", "20: 31.9612"):
+        assert SEEN.search(t), t
+    assert HIS_SEEN.search("31.971236") and HIS_SEEN.search('"lon":35.074323')
 
 
 def switch(c, policy):
@@ -104,7 +114,7 @@ def test_every_route_in_every_combination(client):
             assert r.status_code != 429, u                       # or this test looks at nothing
             if coordinate_in(path, r):
                 shown.add(path)
-                if not (p.export_coordinates if FILE.search(path) else p.local_display) or "31.971" in r.text or "35.074" in r.text:
+                if not (p.export_coordinates if FILE.search(path) else p.local_display) or HIS_SEEN.search(r.text):
                     wrong.append((combo, u, r.status_code))
                 asked_for.add((path, u.split("fmt=")[-1])) if FILE.search(path) else None
             if path.endswith("/export") and "fmt=csv" in u and r.status_code == 200:
@@ -164,7 +174,7 @@ WAY = (32.0853, 34.7818)
 
 def traces(folder, *bodies):
     """Files with the place in them: as a number, as text, or still in the received record."""
-    near = re.compile(rb"32\.08[45]\d|34\.78[12]\d")      # to about 100 m
+    near = re.compile(rb"(?<!\d{8})(?<!\d\d:\d\d:)(?:32\.08[45]\d|34\.78[12]\d)")      # to about 100 m
     out = []
     for d, _, fs in os.walk(folder):
         for f in fs:
