@@ -1,0 +1,981 @@
+{
+ "label": "SYNTHETIC",
+ "signal": "4-FSK, D = 300 Hz (450 at 300/s), channel filter 1.7 kHz unless swept",
+ "unit": "C/N0 in dB-Hz at 5 % raw bit errors",
+ "rows": {
+  "scale_err": {
+   "0": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "0.003": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.9,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.1,
+     "iq": 18.5
+    }
+   },
+   "0.01": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.9,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.3,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.2,
+     "iq": 18.5
+    }
+   },
+   "0.02": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.7,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.9,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.9,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.9,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.5,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.5,
+     "iq": 18.5
+    }
+   },
+   "0.03": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.7,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 30.0,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 27.0,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 25.0,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.6,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 20.4,
+     "iq": 18.5
+    }
+   },
+   "0.05": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.9,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 30.2,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 27.4,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 25.6,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 23.5,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 22.9,
+     "iq": 18.5
+    }
+   }
+  },
+  "gain": {
+   "1": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "0.5": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "0.25": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   }
+  },
+  "hp": {
+   "0": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "0.1": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.7,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 30.0,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.6,
+     "rebuilt_raw": 27.3,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 26.2,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.6,
+     "rebuilt_raw": 34.8,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 38.5,
+     "rebuilt_raw": 44.7,
+     "iq": 18.5
+    }
+   },
+   "0.3": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.7,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 30.2,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 28.3,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.6,
+     "rebuilt_raw": 30.2,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 39.0,
+     "rebuilt_raw": 42.3,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 18.5
+    }
+   },
+   "1": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.9,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 30.9,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 40.6,
+     "rebuilt_raw": null,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 40.9,
+     "rebuilt_raw": 41.2,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 18.5
+    }
+   },
+   "3": {
+    "300": {
+     "discriminator": 40.4,
+     "rebuilt_raw": 33.8,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 42.5,
+     "rebuilt_raw": 33.9,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 18.5
+    }
+   },
+   "6": {
+    "300": {
+     "discriminator": 41.7,
+     "rebuilt_raw": 35.4,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": null,
+     "rebuilt_raw": null,
+     "iq": 18.5
+    }
+   }
+  },
+  "undo": {
+   "1": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.1,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "1.03": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.5,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.1,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.4,
+     "rebuilt_raw": 19.2,
+     "iq": 18.5
+    }
+   },
+   "1.1": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 27.0,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.3,
+     "rebuilt_raw": 22.5,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.4,
+     "rebuilt_raw": 21.3,
+     "iq": 18.5
+    }
+   },
+   "1.3": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.9,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 27.2,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.3,
+     "rebuilt_raw": 26.0,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.3,
+     "rebuilt_raw": 30.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.4,
+     "rebuilt_raw": 37.7,
+     "iq": 18.5
+    }
+   }
+  },
+  "adc": {
+   "0": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "20": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.9,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.7,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.1,
+     "iq": 18.5
+    }
+   },
+   "60": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.7,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 30.0,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 27.1,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.9,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.5,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.6,
+     "rebuilt_raw": 20.2,
+     "iq": 18.5
+    }
+   },
+   "150": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 33.0,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 30.5,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.6,
+     "rebuilt_raw": 28.1,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 26.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.3,
+     "rebuilt_raw": 26.9,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.6,
+     "rebuilt_raw": 27.5,
+     "iq": 18.5
+    }
+   }
+  },
+  "skirt": {
+   "1.25": {
+    "300": {
+     "discriminator": 39.7,
+     "rebuilt_raw": 32.5,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.4,
+     "rebuilt_raw": 29.7,
+     "iq": 29.0
+    },
+    "75": {
+     "discriminator": 38.6,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 38.8,
+     "rebuilt_raw": 24.7,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.1,
+     "rebuilt_raw": 22.0,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.1,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "1.5": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "2.0": {
+    "300": {
+     "discriminator": 41.0,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 41.8,
+     "rebuilt_raw": 29.7,
+     "iq": 29.0
+    },
+    "75": {
+     "discriminator": 40.2,
+     "rebuilt_raw": 26.9,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 40.2,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 39.0,
+     "rebuilt_raw": 22.1,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 19.1,
+     "iq": 18.5
+    }
+   }
+  },
+  "edge": {
+   "1700": {
+    "300": {
+     "discriminator": 40.1,
+     "rebuilt_raw": 32.6,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 40.8,
+     "rebuilt_raw": 29.8,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 39.2,
+     "rebuilt_raw": 26.8,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 39.4,
+     "rebuilt_raw": 24.8,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 38.4,
+     "rebuilt_raw": 22.2,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 37.5,
+     "rebuilt_raw": 19.0,
+     "iq": 18.5
+    }
+   },
+   "2500": {
+    "300": {
+     "discriminator": 42.2,
+     "rebuilt_raw": 32.8,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 42.8,
+     "rebuilt_raw": 30.0,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 41.1,
+     "rebuilt_raw": 27.0,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 41.1,
+     "rebuilt_raw": 24.9,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 40.4,
+     "rebuilt_raw": 22.3,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 39.7,
+     "rebuilt_raw": 19.4,
+     "iq": 18.5
+    }
+   },
+   "3000": {
+    "300": {
+     "discriminator": 43.0,
+     "rebuilt_raw": 33.1,
+     "iq": 32.0
+    },
+    "150": {
+     "discriminator": 43.8,
+     "rebuilt_raw": 30.2,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 42.2,
+     "rebuilt_raw": 27.1,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 42.2,
+     "rebuilt_raw": 25.2,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 41.2,
+     "rebuilt_raw": 22.3,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 40.5,
+     "rebuilt_raw": 19.6,
+     "iq": 18.5
+    }
+   },
+   "3750": {
+    "300": {
+     "discriminator": 44.2,
+     "rebuilt_raw": 33.4,
+     "iq": 32.1
+    },
+    "150": {
+     "discriminator": 45.0,
+     "rebuilt_raw": 30.6,
+     "iq": 29.1
+    },
+    "75": {
+     "discriminator": 43.2,
+     "rebuilt_raw": 27.7,
+     "iq": 26.3
+    },
+    "50": {
+     "discriminator": 43.3,
+     "rebuilt_raw": 26.0,
+     "iq": 24.2
+    },
+    "25": {
+     "discriminator": 42.3,
+     "rebuilt_raw": 22.8,
+     "iq": 21.6
+    },
+    "12.5": {
+     "discriminator": 41.9,
+     "rebuilt_raw": 20.1,
+     "iq": 18.5
+    }
+   }
+  }
+ }
+}

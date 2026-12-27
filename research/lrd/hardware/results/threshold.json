@@ -1,0 +1,2679 @@
+{
+ "label": "SYNTHETIC",
+ "unit": "C/N0 in dB-Hz for a raw bit error rate of 5 % / 1 %",
+ "rows": [
+  {
+   "rate": 2400,
+   "m": 2,
+   "dev": 1200,
+   "edge": 3750,
+   "bits_per_s": 2400,
+   "discriminator": {
+    "ber5": 43.0,
+    "ber1": 45.5
+   },
+   "rebuilt_raw": {
+    "ber5": 42.2,
+    "ber1": 44.7
+   },
+   "rebuilt_scaled": {
+    "ber5": 42.5,
+    "ber1": 45.0
+   },
+   "rebuilt_level": {
+    "ber5": 42.1,
+    "ber1": 44.6
+   },
+   "iq": {
+    "ber5": 40.2,
+    "ber1": 42.4
+   }
+  },
+  {
+   "rate": 2400,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 2400,
+   "discriminator": {
+    "ber5": 43.2,
+    "ber1": 45.6
+   },
+   "rebuilt_raw": {
+    "ber5": 42.8,
+    "ber1": 45.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 42.8,
+    "ber1": 45.3
+   },
+   "rebuilt_level": {
+    "ber5": 42.7,
+    "ber1": 45.3
+   },
+   "iq": {
+    "ber5": 40.2,
+    "ber1": 42.5
+   }
+  },
+  {
+   "rate": 1200,
+   "m": 2,
+   "dev": 600,
+   "edge": 3750,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 43.5,
+    "ber1": 45.5
+   },
+   "rebuilt_raw": {
+    "ber5": 38.4,
+    "ber1": 41.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 38.9,
+    "ber1": 41.3
+   },
+   "rebuilt_level": {
+    "ber5": 38.4,
+    "ber1": 40.9
+   },
+   "iq": {
+    "ber5": 37.2,
+    "ber1": 39.6
+   }
+  },
+  {
+   "rate": 1200,
+   "m": 2,
+   "dev": 600,
+   "edge": 1700,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 39.8,
+    "ber1": 42.0
+   },
+   "rebuilt_raw": {
+    "ber5": 37.5,
+    "ber1": 40.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 38.2,
+    "ber1": 40.7
+   },
+   "rebuilt_level": {
+    "ber5": 37.7,
+    "ber1": 40.3
+   },
+   "iq": {
+    "ber5": 37.0,
+    "ber1": 39.4
+   }
+  },
+  {
+   "rate": 1200,
+   "m": 2,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 43.8,
+    "ber1": 45.9
+   },
+   "rebuilt_raw": {
+    "ber5": 38.5,
+    "ber1": 40.9
+   },
+   "rebuilt_scaled": {
+    "ber5": 38.8,
+    "ber1": 41.4
+   },
+   "rebuilt_level": {
+    "ber5": 38.5,
+    "ber1": 40.9
+   },
+   "iq": {
+    "ber5": 37.3,
+    "ber1": 39.6
+   }
+  },
+  {
+   "rate": 1200,
+   "m": 2,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 40.1,
+    "ber1": 42.3
+   },
+   "rebuilt_raw": {
+    "ber5": 38.1,
+    "ber1": 40.5
+   },
+   "rebuilt_scaled": {
+    "ber5": 38.4,
+    "ber1": 40.8
+   },
+   "rebuilt_level": {
+    "ber5": 38.1,
+    "ber1": 40.5
+   },
+   "iq": {
+    "ber5": 37.1,
+    "ber1": 39.4
+   }
+  },
+  {
+   "rate": 1200,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 40.8,
+    "ber1": 42.9
+   },
+   "rebuilt_raw": {
+    "ber5": 39.2,
+    "ber1": 41.5
+   },
+   "rebuilt_scaled": {
+    "ber5": 39.3,
+    "ber1": 41.5
+   },
+   "rebuilt_level": {
+    "ber5": 39.1,
+    "ber1": 41.4
+   },
+   "iq": {
+    "ber5": 37.2,
+    "ber1": 39.5
+   }
+  },
+  {
+   "rate": 600,
+   "m": 2,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 44.0,
+    "ber1": 46.0
+   },
+   "rebuilt_raw": {
+    "ber5": 35.9,
+    "ber1": 38.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 36.1,
+    "ber1": 38.3
+   },
+   "rebuilt_level": {
+    "ber5": 35.8,
+    "ber1": 38.1
+   },
+   "iq": {
+    "ber5": 34.3,
+    "ber1": 36.6
+   }
+  },
+  {
+   "rate": 600,
+   "m": 2,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 40.0,
+    "ber1": 42.1
+   },
+   "rebuilt_raw": {
+    "ber5": 34.7,
+    "ber1": 37.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 35.0,
+    "ber1": 37.3
+   },
+   "rebuilt_level": {
+    "ber5": 34.7,
+    "ber1": 37.0
+   },
+   "iq": {
+    "ber5": 34.3,
+    "ber1": 36.6
+   }
+  },
+  {
+   "rate": 600,
+   "m": 2,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 41.3,
+    "ber1": 43.2
+   },
+   "rebuilt_raw": {
+    "ber5": 35.9,
+    "ber1": 38.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 36.1,
+    "ber1": 38.3
+   },
+   "rebuilt_level": {
+    "ber5": 35.8,
+    "ber1": 38.0
+   },
+   "iq": {
+    "ber5": 34.4,
+    "ber1": 36.8
+   }
+  },
+  {
+   "rate": 600,
+   "m": 2,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 37.5,
+    "ber1": 39.7
+   },
+   "rebuilt_raw": {
+    "ber5": 35.0,
+    "ber1": 37.4
+   },
+   "rebuilt_scaled": {
+    "ber5": 35.3,
+    "ber1": 37.7
+   },
+   "rebuilt_level": {
+    "ber5": 35.0,
+    "ber1": 37.4
+   },
+   "iq": {
+    "ber5": 34.4,
+    "ber1": 36.7
+   }
+  },
+  {
+   "rate": 600,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 38.6,
+    "ber1": 40.6
+   },
+   "rebuilt_raw": {
+    "ber5": 36.3,
+    "ber1": 38.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 36.3,
+    "ber1": 38.6
+   },
+   "rebuilt_level": {
+    "ber5": 36.2,
+    "ber1": 38.5
+   },
+   "iq": {
+    "ber5": 34.2,
+    "ber1": 36.6
+   }
+  },
+  {
+   "rate": 300,
+   "m": 2,
+   "dev": 150,
+   "edge": 3750,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 44.6,
+    "ber1": 46.3
+   },
+   "rebuilt_raw": {
+    "ber5": 33.7,
+    "ber1": 36.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 33.1,
+    "ber1": 35.4
+   },
+   "rebuilt_level": {
+    "ber5": 32.8,
+    "ber1": 35.0
+   },
+   "iq": {
+    "ber5": 31.3,
+    "ber1": 33.6
+   }
+  },
+  {
+   "rate": 300,
+   "m": 2,
+   "dev": 150,
+   "edge": 1700,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 40.4,
+    "ber1": 42.4
+   },
+   "rebuilt_raw": {
+    "ber5": 32.3,
+    "ber1": 34.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 32.3,
+    "ber1": 34.6
+   },
+   "rebuilt_level": {
+    "ber5": 32.1,
+    "ber1": 34.2
+   },
+   "iq": {
+    "ber5": 31.3,
+    "ber1": 33.6
+   }
+  },
+  {
+   "rate": 300,
+   "m": 2,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 44.1,
+    "ber1": 45.9
+   },
+   "rebuilt_raw": {
+    "ber5": 33.3,
+    "ber1": 35.4
+   },
+   "rebuilt_scaled": {
+    "ber5": 33.0,
+    "ber1": 35.2
+   },
+   "rebuilt_level": {
+    "ber5": 32.7,
+    "ber1": 34.9
+   },
+   "iq": {
+    "ber5": 31.2,
+    "ber1": 33.6
+   }
+  },
+  {
+   "rate": 300,
+   "m": 2,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 40.0,
+    "ber1": 42.0
+   },
+   "rebuilt_raw": {
+    "ber5": 32.1,
+    "ber1": 34.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 32.2,
+    "ber1": 34.4
+   },
+   "rebuilt_level": {
+    "ber5": 31.9,
+    "ber1": 34.2
+   },
+   "iq": {
+    "ber5": 31.2,
+    "ber1": 33.5
+   }
+  },
+  {
+   "rate": 300,
+   "m": 2,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 39.2,
+    "ber1": 41.0
+   },
+   "rebuilt_raw": {
+    "ber5": 33.1,
+    "ber1": 35.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 32.9,
+    "ber1": 35.0
+   },
+   "rebuilt_level": {
+    "ber5": 32.7,
+    "ber1": 34.8
+   },
+   "iq": {
+    "ber5": 31.5,
+    "ber1": 33.7
+   }
+  },
+  {
+   "rate": 300,
+   "m": 2,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 35.1,
+    "ber1": 37.0
+   },
+   "rebuilt_raw": {
+    "ber5": 32.2,
+    "ber1": 34.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 32.3,
+    "ber1": 34.4
+   },
+   "rebuilt_level": {
+    "ber5": 32.1,
+    "ber1": 34.2
+   },
+   "iq": {
+    "ber5": 31.3,
+    "ber1": 33.5
+   }
+  },
+  {
+   "rate": 300,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 36.7,
+    "ber1": 38.6
+   },
+   "rebuilt_raw": {
+    "ber5": 33.4,
+    "ber1": 36.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 33.1,
+    "ber1": 35.7
+   },
+   "rebuilt_level": {
+    "ber5": 32.9,
+    "ber1": 35.4
+   },
+   "iq": {
+    "ber5": 31.2,
+    "ber1": 33.7
+   }
+  },
+  {
+   "rate": 150,
+   "m": 2,
+   "dev": 100,
+   "edge": 3750,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 45.2,
+    "ber1": 46.8
+   },
+   "rebuilt_raw": {
+    "ber5": 31.9,
+    "ber1": 34.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.4,
+    "ber1": 32.7
+   },
+   "rebuilt_level": {
+    "ber5": 30.0,
+    "ber1": 32.3
+   },
+   "iq": {
+    "ber5": 28.6,
+    "ber1": 31.1
+   }
+  },
+  {
+   "rate": 150,
+   "m": 2,
+   "dev": 100,
+   "edge": 1700,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 41.2,
+    "ber1": 42.8
+   },
+   "rebuilt_raw": {
+    "ber5": 29.8,
+    "ber1": 32.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 29.5,
+    "ber1": 32.1
+   },
+   "rebuilt_level": {
+    "ber5": 29.1,
+    "ber1": 31.7
+   },
+   "iq": {
+    "ber5": 28.6,
+    "ber1": 31.1
+   }
+  },
+  {
+   "rate": 150,
+   "m": 2,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 42.4,
+    "ber1": 44.2
+   },
+   "rebuilt_raw": {
+    "ber5": 31.1,
+    "ber1": 34.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.1,
+    "ber1": 32.2
+   },
+   "rebuilt_level": {
+    "ber5": 29.8,
+    "ber1": 32.0
+   },
+   "iq": {
+    "ber5": 28.4,
+    "ber1": 30.5
+   }
+  },
+  {
+   "rate": 150,
+   "m": 2,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 38.1,
+    "ber1": 40.1
+   },
+   "rebuilt_raw": {
+    "ber5": 29.3,
+    "ber1": 32.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 29.1,
+    "ber1": 31.9
+   },
+   "rebuilt_level": {
+    "ber5": 28.9,
+    "ber1": 31.3
+   },
+   "iq": {
+    "ber5": 28.3,
+    "ber1": 30.6
+   }
+  },
+  {
+   "rate": 150,
+   "m": 2,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 38.2,
+    "ber1": 40.0
+   },
+   "rebuilt_raw": {
+    "ber5": 31.0,
+    "ber1": 34.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.0,
+    "ber1": 32.6
+   },
+   "rebuilt_level": {
+    "ber5": 29.7,
+    "ber1": 32.0
+   },
+   "iq": {
+    "ber5": 28.2,
+    "ber1": 30.6
+   }
+  },
+  {
+   "rate": 150,
+   "m": 2,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 33.8,
+    "ber1": 35.5
+   },
+   "rebuilt_raw": {
+    "ber5": 29.8,
+    "ber1": 31.9
+   },
+   "rebuilt_scaled": {
+    "ber5": 29.2,
+    "ber1": 31.7
+   },
+   "rebuilt_level": {
+    "ber5": 29.0,
+    "ber1": 31.3
+   },
+   "iq": {
+    "ber5": 28.2,
+    "ber1": 30.6
+   }
+  },
+  {
+   "rate": 150,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 35.1,
+    "ber1": 36.9
+   },
+   "rebuilt_raw": {
+    "ber5": 43.5,
+    "ber1": 45.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.4,
+    "ber1": 32.6
+   },
+   "rebuilt_level": {
+    "ber5": 30.1,
+    "ber1": 32.4
+   },
+   "iq": {
+    "ber5": 28.4,
+    "ber1": 30.7
+   }
+  },
+  {
+   "rate": 75,
+   "m": 2,
+   "dev": 100,
+   "edge": 3750,
+   "bits_per_s": 75,
+   "discriminator": {
+    "ber5": 43.5,
+    "ber1": 44.9
+   },
+   "rebuilt_raw": {
+    "ber5": 31.0,
+    "ber1": 35.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 27.2,
+    "ber1": 29.4
+   },
+   "rebuilt_level": {
+    "ber5": 26.9,
+    "ber1": 29.2
+   },
+   "iq": {
+    "ber5": 25.2,
+    "ber1": 27.6
+   }
+  },
+  {
+   "rate": 75,
+   "m": 2,
+   "dev": 100,
+   "edge": 1700,
+   "bits_per_s": 75,
+   "discriminator": {
+    "ber5": 39.0,
+    "ber1": 40.5
+   },
+   "rebuilt_raw": {
+    "ber5": 27.9,
+    "ber1": 30.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 26.2,
+    "ber1": 28.4
+   },
+   "rebuilt_level": {
+    "ber5": 25.9,
+    "ber1": 28.3
+   },
+   "iq": {
+    "ber5": 25.2,
+    "ber1": 27.7
+   }
+  },
+  {
+   "rate": 75,
+   "m": 2,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 75,
+   "discriminator": {
+    "ber5": 40.9,
+    "ber1": 42.1
+   },
+   "rebuilt_raw": {
+    "ber5": 30.6,
+    "ber1": 35.4
+   },
+   "rebuilt_scaled": {
+    "ber5": 27.3,
+    "ber1": 29.9
+   },
+   "rebuilt_level": {
+    "ber5": 26.9,
+    "ber1": 29.5
+   },
+   "iq": {
+    "ber5": 25.4,
+    "ber1": 27.7
+   }
+  },
+  {
+   "rate": 75,
+   "m": 2,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 75,
+   "discriminator": {
+    "ber5": 36.4,
+    "ber1": 38.1
+   },
+   "rebuilt_raw": {
+    "ber5": 27.7,
+    "ber1": 30.9
+   },
+   "rebuilt_scaled": {
+    "ber5": 26.4,
+    "ber1": 28.7
+   },
+   "rebuilt_level": {
+    "ber5": 26.1,
+    "ber1": 28.5
+   },
+   "iq": {
+    "ber5": 25.4,
+    "ber1": 27.7
+   }
+  },
+  {
+   "rate": 75,
+   "m": 2,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 75,
+   "discriminator": {
+    "ber5": 36.3,
+    "ber1": 38.1
+   },
+   "rebuilt_raw": {
+    "ber5": 44.8,
+    "ber1": 48.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 27.0,
+    "ber1": 29.2
+   },
+   "rebuilt_level": {
+    "ber5": 26.8,
+    "ber1": 28.9
+   },
+   "iq": {
+    "ber5": 25.3,
+    "ber1": 27.7
+   }
+  },
+  {
+   "rate": 75,
+   "m": 2,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 75,
+   "discriminator": {
+    "ber5": 31.9,
+    "ber1": 33.9
+   },
+   "rebuilt_raw": {
+    "ber5": 42.5,
+    "ber1": 46.4
+   },
+   "rebuilt_scaled": {
+    "ber5": 26.2,
+    "ber1": 28.5
+   },
+   "rebuilt_level": {
+    "ber5": 26.1,
+    "ber1": 28.5
+   },
+   "iq": {
+    "ber5": 25.2,
+    "ber1": 27.7
+   }
+  },
+  {
+   "rate": 75,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 75,
+   "discriminator": {
+    "ber5": 33.2,
+    "ber1": 34.9
+   },
+   "rebuilt_raw": {
+    "ber5": 43.1,
+    "ber1": 46.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 27.4,
+    "ber1": 29.4
+   },
+   "rebuilt_level": {
+    "ber5": 26.9,
+    "ber1": 29.0
+   },
+   "iq": {
+    "ber5": 25.2,
+    "ber1": 27.6
+   }
+  },
+  {
+   "rate": 50,
+   "m": 2,
+   "dev": 100,
+   "edge": 3750,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 43.6,
+    "ber1": 45.0
+   },
+   "rebuilt_raw": {
+    "ber5": 31.9,
+    "ber1": 35.9
+   },
+   "rebuilt_scaled": {
+    "ber5": 25.2,
+    "ber1": 27.7
+   },
+   "rebuilt_level": {
+    "ber5": 25.2,
+    "ber1": 27.6
+   },
+   "iq": {
+    "ber5": 24.0,
+    "ber1": 25.8
+   }
+  },
+  {
+   "rate": 50,
+   "m": 2,
+   "dev": 100,
+   "edge": 1700,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 39.1,
+    "ber1": 40.7
+   },
+   "rebuilt_raw": {
+    "ber5": 26.8,
+    "ber1": 30.7
+   },
+   "rebuilt_scaled": {
+    "ber5": 24.5,
+    "ber1": 26.7
+   },
+   "rebuilt_level": {
+    "ber5": 24.4,
+    "ber1": 26.4
+   },
+   "iq": {
+    "ber5": 23.9,
+    "ber1": 25.8
+   }
+  },
+  {
+   "rate": 50,
+   "m": 2,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 40.2,
+    "ber1": 41.7
+   },
+   "rebuilt_raw": {
+    "ber5": 32.2,
+    "ber1": 37.5
+   },
+   "rebuilt_scaled": {
+    "ber5": 25.4,
+    "ber1": 27.4
+   },
+   "rebuilt_level": {
+    "ber5": 25.3,
+    "ber1": 27.5
+   },
+   "iq": {
+    "ber5": 23.7,
+    "ber1": 25.8
+   }
+  },
+  {
+   "rate": 50,
+   "m": 2,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 35.5,
+    "ber1": 36.8
+   },
+   "rebuilt_raw": {
+    "ber5": 27.0,
+    "ber1": 32.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 24.5,
+    "ber1": 26.2
+   },
+   "rebuilt_level": {
+    "ber5": 24.3,
+    "ber1": 26.1
+   },
+   "iq": {
+    "ber5": 23.6,
+    "ber1": 25.8
+   }
+  },
+  {
+   "rate": 50,
+   "m": 2,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 35.8,
+    "ber1": 36.7
+   },
+   "rebuilt_raw": {
+    "ber5": 48.3,
+    "ber1": 53.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 25.3,
+    "ber1": 27.5
+   },
+   "rebuilt_level": {
+    "ber5": 25.0,
+    "ber1": 27.6
+   },
+   "iq": {
+    "ber5": 23.2,
+    "ber1": 26.0
+   }
+  },
+  {
+   "rate": 50,
+   "m": 2,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 30.8,
+    "ber1": 32.5
+   },
+   "rebuilt_raw": {
+    "ber5": 46.2,
+    "ber1": 50.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 24.5,
+    "ber1": 26.2
+   },
+   "rebuilt_level": {
+    "ber5": 24.1,
+    "ber1": 26.1
+   },
+   "iq": {
+    "ber5": 23.1,
+    "ber1": 26.0
+   }
+  },
+  {
+   "rate": 50,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 32.4,
+    "ber1": 33.7
+   },
+   "rebuilt_raw": {
+    "ber5": 46.4,
+    "ber1": 52.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 25.4,
+    "ber1": 28.1
+   },
+   "rebuilt_level": {
+    "ber5": 25.3,
+    "ber1": 28.1
+   },
+   "iq": {
+    "ber5": 23.8,
+    "ber1": 25.4
+   }
+  },
+  {
+   "rate": 25,
+   "m": 2,
+   "dev": 100,
+   "edge": 3750,
+   "bits_per_s": 25,
+   "discriminator": {
+    "ber5": 42.4,
+    "ber1": 43.8
+   },
+   "rebuilt_raw": {
+    "ber5": 32.9,
+    "ber1": 36.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 21.9,
+    "ber1": 24.4
+   },
+   "rebuilt_level": {
+    "ber5": 21.7,
+    "ber1": 24.0
+   },
+   "iq": {
+    "ber5": 20.5,
+    "ber1": 22.8
+   }
+  },
+  {
+   "rate": 25,
+   "m": 2,
+   "dev": 100,
+   "edge": 1700,
+   "bits_per_s": 25,
+   "discriminator": {
+    "ber5": 37.9,
+    "ber1": 40.1
+   },
+   "rebuilt_raw": {
+    "ber5": 28.0,
+    "ber1": 34.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 21.1,
+    "ber1": 24.0
+   },
+   "rebuilt_level": {
+    "ber5": 21.0,
+    "ber1": 23.4
+   },
+   "iq": {
+    "ber5": 20.5,
+    "ber1": 22.9
+   }
+  },
+  {
+   "rate": 25,
+   "m": 2,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 25,
+   "discriminator": {
+    "ber5": 38.8,
+    "ber1": 40.2
+   },
+   "rebuilt_raw": {
+    "ber5": 32.2,
+    "ber1": 44.9
+   },
+   "rebuilt_scaled": {
+    "ber5": 22.0,
+    "ber1": 24.4
+   },
+   "rebuilt_level": {
+    "ber5": 22.0,
+    "ber1": 24.5
+   },
+   "iq": {
+    "ber5": 20.4,
+    "ber1": 22.7
+   }
+  },
+  {
+   "rate": 25,
+   "m": 2,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 25,
+   "discriminator": {
+    "ber5": 33.7,
+    "ber1": 34.9
+   },
+   "rebuilt_raw": {
+    "ber5": 40.3,
+    "ber1": 43.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 21.1,
+    "ber1": 24.0
+   },
+   "rebuilt_level": {
+    "ber5": 20.9,
+    "ber1": 24.0
+   },
+   "iq": {
+    "ber5": 20.5,
+    "ber1": 22.6
+   }
+  },
+  {
+   "rate": 25,
+   "m": 2,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 25,
+   "discriminator": {
+    "ber5": 33.9,
+    "ber1": 35.2
+   },
+   "rebuilt_raw": {
+    "ber5": 42.9,
+    "ber1": 47.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 22.3,
+    "ber1": 24.9
+   },
+   "rebuilt_level": {
+    "ber5": 22.1,
+    "ber1": 24.3
+   },
+   "iq": {
+    "ber5": 20.3,
+    "ber1": 22.5
+   }
+  },
+  {
+   "rate": 25,
+   "m": 2,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 25,
+   "discriminator": {
+    "ber5": 29.5,
+    "ber1": 30.3
+   },
+   "rebuilt_raw": {
+    "ber5": 39.8,
+    "ber1": 46.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 22.1,
+    "ber1": 23.4
+   },
+   "rebuilt_level": {
+    "ber5": 21.8,
+    "ber1": 23.2
+   },
+   "iq": {
+    "ber5": 20.3,
+    "ber1": 22.4
+   }
+  },
+  {
+   "rate": 25,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 25,
+   "discriminator": {
+    "ber5": 30.6,
+    "ber1": 32.2
+   },
+   "rebuilt_raw": {
+    "ber5": 53.4,
+    "ber1": null
+   },
+   "rebuilt_scaled": {
+    "ber5": 22.9,
+    "ber1": 25.2
+   },
+   "rebuilt_level": {
+    "ber5": 22.5,
+    "ber1": 24.9
+   },
+   "iq": {
+    "ber5": 20.3,
+    "ber1": 23.2
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 2,
+   "dev": 100,
+   "edge": 3750,
+   "bits_per_s": 12.5,
+   "discriminator": {
+    "ber5": 41.2,
+    "ber1": 42.7
+   },
+   "rebuilt_raw": {
+    "ber5": 32.7,
+    "ber1": 36.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 19.5,
+    "ber1": 22.1
+   },
+   "rebuilt_level": {
+    "ber5": 19.3,
+    "ber1": 22.0
+   },
+   "iq": {
+    "ber5": 17.3,
+    "ber1": 20.0
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 2,
+   "dev": 100,
+   "edge": 1700,
+   "bits_per_s": 12.5,
+   "discriminator": {
+    "ber5": 36.5,
+    "ber1": 38.0
+   },
+   "rebuilt_raw": {
+    "ber5": 28.3,
+    "ber1": 33.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 18.6,
+    "ber1": 21.2
+   },
+   "rebuilt_level": {
+    "ber5": 18.1,
+    "ber1": 20.6
+   },
+   "iq": {
+    "ber5": 17.3,
+    "ber1": 20.0
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 2,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 12.5,
+   "discriminator": {
+    "ber5": 37.3,
+    "ber1": 38.3
+   },
+   "rebuilt_raw": {
+    "ber5": 31.7,
+    "ber1": 44.7
+   },
+   "rebuilt_scaled": {
+    "ber5": 19.2,
+    "ber1": 21.8
+   },
+   "rebuilt_level": {
+    "ber5": 19.0,
+    "ber1": 21.8
+   },
+   "iq": {
+    "ber5": 17.6,
+    "ber1": 20.2
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 2,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 12.5,
+   "discriminator": {
+    "ber5": 32.3,
+    "ber1": 33.7
+   },
+   "rebuilt_raw": {
+    "ber5": 40.2,
+    "ber1": 41.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 18.7,
+    "ber1": 21.1
+   },
+   "rebuilt_level": {
+    "ber5": 18.4,
+    "ber1": 21.0
+   },
+   "iq": {
+    "ber5": 17.6,
+    "ber1": 20.2
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 2,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 12.5,
+   "discriminator": {
+    "ber5": 32.6,
+    "ber1": 34.4
+   },
+   "rebuilt_raw": {
+    "ber5": 44.9,
+    "ber1": 46.4
+   },
+   "rebuilt_scaled": {
+    "ber5": 19.5,
+    "ber1": 21.5
+   },
+   "rebuilt_level": {
+    "ber5": 19.1,
+    "ber1": 20.7
+   },
+   "iq": {
+    "ber5": 17.8,
+    "ber1": 19.2
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 2,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 12.5,
+   "discriminator": {
+    "ber5": 28.1,
+    "ber1": 29.6
+   },
+   "rebuilt_raw": {
+    "ber5": 41.8,
+    "ber1": 44.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 18.7,
+    "ber1": 20.2
+   },
+   "rebuilt_level": {
+    "ber5": 18.4,
+    "ber1": 20.2
+   },
+   "iq": {
+    "ber5": 17.9,
+    "ber1": 19.2
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 2,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 12.5,
+   "discriminator": {
+    "ber5": 29.1,
+    "ber1": 30.3
+   },
+   "rebuilt_raw": {
+    "ber5": 49.4,
+    "ber1": null
+   },
+   "rebuilt_scaled": {
+    "ber5": 20.1,
+    "ber1": 22.2
+   },
+   "rebuilt_level": {
+    "ber5": 20.0,
+    "ber1": 22.2
+   },
+   "iq": {
+    "ber5": 17.1,
+    "ber1": 19.5
+   }
+  },
+  {
+   "rate": 1200,
+   "m": 4,
+   "dev": 1800,
+   "edge": 3750,
+   "bits_per_s": 2400,
+   "discriminator": {
+    "ber5": 43.3,
+    "ber1": 45.4
+   },
+   "rebuilt_raw": {
+    "ber5": 39.3,
+    "ber1": 41.4
+   },
+   "rebuilt_scaled": {
+    "ber5": 39.8,
+    "ber1": 41.9
+   },
+   "rebuilt_level": {
+    "ber5": 39.3,
+    "ber1": 41.3
+   },
+   "iq": {
+    "ber5": 38.0,
+    "ber1": 40.1
+   }
+  },
+  {
+   "rate": 1200,
+   "m": 4,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 2400,
+   "discriminator": {
+    "ber5": 43.6,
+    "ber1": 45.9
+   },
+   "rebuilt_raw": {
+    "ber5": 40.0,
+    "ber1": 42.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 40.2,
+    "ber1": 42.4
+   },
+   "rebuilt_level": {
+    "ber5": 39.9,
+    "ber1": 42.2
+   },
+   "iq": {
+    "ber5": 38.1,
+    "ber1": 40.3
+   }
+  },
+  {
+   "rate": 600,
+   "m": 4,
+   "dev": 900,
+   "edge": 3750,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 43.7,
+    "ber1": 45.6
+   },
+   "rebuilt_raw": {
+    "ber5": 36.5,
+    "ber1": 38.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 36.7,
+    "ber1": 38.7
+   },
+   "rebuilt_level": {
+    "ber5": 36.4,
+    "ber1": 38.4
+   },
+   "iq": {
+    "ber5": 35.0,
+    "ber1": 37.2
+   }
+  },
+  {
+   "rate": 600,
+   "m": 4,
+   "dev": 900,
+   "edge": 1700,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 39.8,
+    "ber1": 42.1
+   },
+   "rebuilt_raw": {
+    "ber5": 35.5,
+    "ber1": 37.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 35.8,
+    "ber1": 38.0
+   },
+   "rebuilt_level": {
+    "ber5": 35.5,
+    "ber1": 37.7
+   },
+   "iq": {
+    "ber5": 34.9,
+    "ber1": 37.1
+   }
+  },
+  {
+   "rate": 600,
+   "m": 4,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 43.9,
+    "ber1": 45.8
+   },
+   "rebuilt_raw": {
+    "ber5": 36.5,
+    "ber1": 38.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 36.7,
+    "ber1": 39.0
+   },
+   "rebuilt_level": {
+    "ber5": 36.4,
+    "ber1": 38.7
+   },
+   "iq": {
+    "ber5": 34.9,
+    "ber1": 37.1
+   }
+  },
+  {
+   "rate": 600,
+   "m": 4,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 40.0,
+    "ber1": 42.1
+   },
+   "rebuilt_raw": {
+    "ber5": 35.5,
+    "ber1": 37.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 35.9,
+    "ber1": 38.1
+   },
+   "rebuilt_level": {
+    "ber5": 35.5,
+    "ber1": 37.7
+   },
+   "iq": {
+    "ber5": 34.9,
+    "ber1": 37.1
+   }
+  },
+  {
+   "rate": 600,
+   "m": 4,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 1200,
+   "discriminator": {
+    "ber5": 41.8,
+    "ber1": 43.8
+   },
+   "rebuilt_raw": {
+    "ber5": 36.9,
+    "ber1": 39.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 37.2,
+    "ber1": 39.4
+   },
+   "rebuilt_level": {
+    "ber5": 36.8,
+    "ber1": 39.1
+   },
+   "iq": {
+    "ber5": 35.0,
+    "ber1": 37.2
+   }
+  },
+  {
+   "rate": 300,
+   "m": 4,
+   "dev": 450,
+   "edge": 3750,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 44.3,
+    "ber1": 45.9
+   },
+   "rebuilt_raw": {
+    "ber5": 34.1,
+    "ber1": 36.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 33.7,
+    "ber1": 36.1
+   },
+   "rebuilt_level": {
+    "ber5": 33.4,
+    "ber1": 35.5
+   },
+   "iq": {
+    "ber5": 32.2,
+    "ber1": 34.1
+   }
+  },
+  {
+   "rate": 300,
+   "m": 4,
+   "dev": 450,
+   "edge": 1700,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 40.2,
+    "ber1": 42.2
+   },
+   "rebuilt_raw": {
+    "ber5": 32.9,
+    "ber1": 34.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 32.8,
+    "ber1": 34.8
+   },
+   "rebuilt_level": {
+    "ber5": 32.6,
+    "ber1": 34.6
+   },
+   "iq": {
+    "ber5": 32.1,
+    "ber1": 34.1
+   }
+  },
+  {
+   "rate": 300,
+   "m": 4,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 42.4,
+    "ber1": 44.4
+   },
+   "rebuilt_raw": {
+    "ber5": 34.0,
+    "ber1": 36.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 33.9,
+    "ber1": 36.1
+   },
+   "rebuilt_level": {
+    "ber5": 33.5,
+    "ber1": 35.8
+   },
+   "iq": {
+    "ber5": 32.1,
+    "ber1": 34.3
+   }
+  },
+  {
+   "rate": 300,
+   "m": 4,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 38.5,
+    "ber1": 40.6
+   },
+   "rebuilt_raw": {
+    "ber5": 32.8,
+    "ber1": 35.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 33.0,
+    "ber1": 35.3
+   },
+   "rebuilt_level": {
+    "ber5": 32.7,
+    "ber1": 35.0
+   },
+   "iq": {
+    "ber5": 32.0,
+    "ber1": 34.3
+   }
+  },
+  {
+   "rate": 300,
+   "m": 4,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 600,
+   "discriminator": {
+    "ber5": 41.3,
+    "ber1": 42.9
+   },
+   "rebuilt_raw": {
+    "ber5": 34.4,
+    "ber1": 36.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 34.3,
+    "ber1": 36.5
+   },
+   "rebuilt_level": {
+    "ber5": 33.9,
+    "ber1": 36.3
+   },
+   "iq": {
+    "ber5": 32.0,
+    "ber1": 34.2
+   }
+  },
+  {
+   "rate": 150,
+   "m": 4,
+   "dev": 225,
+   "edge": 3750,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 44.9,
+    "ber1": 46.6
+   },
+   "rebuilt_raw": {
+    "ber5": 32.8,
+    "ber1": 35.9
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.9,
+    "ber1": 33.0
+   },
+   "rebuilt_level": {
+    "ber5": 30.5,
+    "ber1": 32.6
+   },
+   "iq": {
+    "ber5": 29.1,
+    "ber1": 31.1
+   }
+  },
+  {
+   "rate": 150,
+   "m": 4,
+   "dev": 225,
+   "edge": 1700,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 40.8,
+    "ber1": 42.7
+   },
+   "rebuilt_raw": {
+    "ber5": 30.5,
+    "ber1": 32.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.0,
+    "ber1": 32.0
+   },
+   "rebuilt_level": {
+    "ber5": 29.7,
+    "ber1": 31.7
+   },
+   "iq": {
+    "ber5": 29.0,
+    "ber1": 31.1
+   }
+  },
+  {
+   "rate": 150,
+   "m": 4,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 45.0,
+    "ber1": 46.6
+   },
+   "rebuilt_raw": {
+    "ber5": 32.3,
+    "ber1": 34.7
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.9,
+    "ber1": 33.1
+   },
+   "rebuilt_level": {
+    "ber5": 30.7,
+    "ber1": 32.8
+   },
+   "iq": {
+    "ber5": 29.1,
+    "ber1": 31.2
+   }
+  },
+  {
+   "rate": 150,
+   "m": 4,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 40.8,
+    "ber1": 42.6
+   },
+   "rebuilt_raw": {
+    "ber5": 30.2,
+    "ber1": 32.5
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.1,
+    "ber1": 32.3
+   },
+   "rebuilt_level": {
+    "ber5": 29.8,
+    "ber1": 32.0
+   },
+   "iq": {
+    "ber5": 29.1,
+    "ber1": 31.2
+   }
+  },
+  {
+   "rate": 150,
+   "m": 4,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 41.7,
+    "ber1": 43.1
+   },
+   "rebuilt_raw": {
+    "ber5": 32.1,
+    "ber1": 34.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 30.8,
+    "ber1": 33.0
+   },
+   "rebuilt_level": {
+    "ber5": 30.4,
+    "ber1": 32.6
+   },
+   "iq": {
+    "ber5": 28.9,
+    "ber1": 31.4
+   }
+  },
+  {
+   "rate": 150,
+   "m": 4,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 37.9,
+    "ber1": 39.4
+   },
+   "rebuilt_raw": {
+    "ber5": 30.3,
+    "ber1": 32.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 29.8,
+    "ber1": 32.2
+   },
+   "rebuilt_level": {
+    "ber5": 29.6,
+    "ber1": 32.1
+   },
+   "iq": {
+    "ber5": 28.9,
+    "ber1": 31.5
+   }
+  },
+  {
+   "rate": 150,
+   "m": 4,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 300,
+   "discriminator": {
+    "ber5": 40.5,
+    "ber1": 41.9
+   },
+   "rebuilt_raw": {
+    "ber5": 43.5,
+    "ber1": 45.5
+   },
+   "rebuilt_scaled": {
+    "ber5": 31.1,
+    "ber1": 33.4
+   },
+   "rebuilt_level": {
+    "ber5": 30.7,
+    "ber1": 32.9
+   },
+   "iq": {
+    "ber5": 28.9,
+    "ber1": 30.8
+   }
+  },
+  {
+   "rate": 75,
+   "m": 4,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 43.5,
+    "ber1": 45.0
+   },
+   "rebuilt_raw": {
+    "ber5": 31.2,
+    "ber1": 35.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 27.7,
+    "ber1": 30.2
+   },
+   "rebuilt_level": {
+    "ber5": 27.4,
+    "ber1": 30.1
+   },
+   "iq": {
+    "ber5": 26.2,
+    "ber1": 28.2
+   }
+  },
+  {
+   "rate": 75,
+   "m": 4,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 39.1,
+    "ber1": 40.9
+   },
+   "rebuilt_raw": {
+    "ber5": 28.2,
+    "ber1": 30.7
+   },
+   "rebuilt_scaled": {
+    "ber5": 27.0,
+    "ber1": 29.3
+   },
+   "rebuilt_level": {
+    "ber5": 26.7,
+    "ber1": 28.9
+   },
+   "iq": {
+    "ber5": 26.2,
+    "ber1": 28.1
+   }
+  },
+  {
+   "rate": 75,
+   "m": 4,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 40.6,
+    "ber1": 42.1
+   },
+   "rebuilt_raw": {
+    "ber5": 44.0,
+    "ber1": 45.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 28.0,
+    "ber1": 30.0
+   },
+   "rebuilt_level": {
+    "ber5": 27.4,
+    "ber1": 29.5
+   },
+   "iq": {
+    "ber5": 26.2,
+    "ber1": 28.2
+   }
+  },
+  {
+   "rate": 75,
+   "m": 4,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 37.0,
+    "ber1": 38.4
+   },
+   "rebuilt_raw": {
+    "ber5": 41.2,
+    "ber1": 44.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 27.1,
+    "ber1": 28.9
+   },
+   "rebuilt_level": {
+    "ber5": 26.9,
+    "ber1": 28.7
+   },
+   "iq": {
+    "ber5": 26.1,
+    "ber1": 28.2
+   }
+  },
+  {
+   "rate": 75,
+   "m": 4,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 150,
+   "discriminator": {
+    "ber5": 40.2,
+    "ber1": 41.0
+   },
+   "rebuilt_raw": {
+    "ber5": 43.9,
+    "ber1": null
+   },
+   "rebuilt_scaled": {
+    "ber5": 28.3,
+    "ber1": 30.7
+   },
+   "rebuilt_level": {
+    "ber5": 28.0,
+    "ber1": 30.3
+   },
+   "iq": {
+    "ber5": 26.0,
+    "ber1": 28.4
+   }
+  },
+  {
+   "rate": 50,
+   "m": 4,
+   "dev": 100,
+   "edge": 3750,
+   "bits_per_s": 100,
+   "discriminator": {
+    "ber5": 46.1,
+    "ber1": 47.5
+   },
+   "rebuilt_raw": {
+    "ber5": 35.3,
+    "ber1": 38.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 26.4,
+    "ber1": 28.3
+   },
+   "rebuilt_level": {
+    "ber5": 26.2,
+    "ber1": 28.0
+   },
+   "iq": {
+    "ber5": 24.4,
+    "ber1": 26.7
+   }
+  },
+  {
+   "rate": 50,
+   "m": 4,
+   "dev": 100,
+   "edge": 1700,
+   "bits_per_s": 100,
+   "discriminator": {
+    "ber5": 41.9,
+    "ber1": 43.3
+   },
+   "rebuilt_raw": {
+    "ber5": 28.7,
+    "ber1": 31.9
+   },
+   "rebuilt_scaled": {
+    "ber5": 25.5,
+    "ber1": 27.4
+   },
+   "rebuilt_level": {
+    "ber5": 25.1,
+    "ber1": 27.2
+   },
+   "iq": {
+    "ber5": 24.4,
+    "ber1": 26.6
+   }
+  },
+  {
+   "rate": 50,
+   "m": 4,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 100,
+   "discriminator": {
+    "ber5": 43.0,
+    "ber1": 44.6
+   },
+   "rebuilt_raw": {
+    "ber5": 32.6,
+    "ber1": 36.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 26.1,
+    "ber1": 28.0
+   },
+   "rebuilt_level": {
+    "ber5": 26.0,
+    "ber1": 28.0
+   },
+   "iq": {
+    "ber5": 24.2,
+    "ber1": 26.0
+   }
+  },
+  {
+   "rate": 50,
+   "m": 4,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 100,
+   "discriminator": {
+    "ber5": 38.7,
+    "ber1": 40.4
+   },
+   "rebuilt_raw": {
+    "ber5": 27.4,
+    "ber1": 31.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 25.1,
+    "ber1": 27.0
+   },
+   "rebuilt_level": {
+    "ber5": 24.7,
+    "ber1": 26.3
+   },
+   "iq": {
+    "ber5": 24.2,
+    "ber1": 26.0
+   }
+  },
+  {
+   "rate": 50,
+   "m": 4,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 100,
+   "discriminator": {
+    "ber5": 40.6,
+    "ber1": 42.0
+   },
+   "rebuilt_raw": {
+    "ber5": 38.2,
+    "ber1": 50.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 26.1,
+    "ber1": 28.0
+   },
+   "rebuilt_level": {
+    "ber5": 26.1,
+    "ber1": 27.9
+   },
+   "iq": {
+    "ber5": 24.3,
+    "ber1": 26.3
+   }
+  },
+  {
+   "rate": 50,
+   "m": 4,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 100,
+   "discriminator": {
+    "ber5": 36.7,
+    "ber1": 37.9
+   },
+   "rebuilt_raw": {
+    "ber5": 36.7,
+    "ber1": 47.7
+   },
+   "rebuilt_scaled": {
+    "ber5": 25.1,
+    "ber1": 27.0
+   },
+   "rebuilt_level": {
+    "ber5": 24.8,
+    "ber1": 26.8
+   },
+   "iq": {
+    "ber5": 24.2,
+    "ber1": 26.3
+   }
+  },
+  {
+   "rate": 50,
+   "m": 4,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 100,
+   "discriminator": {
+    "ber5": 40.0,
+    "ber1": 40.4
+   },
+   "rebuilt_raw": {
+    "ber5": 45.4,
+    "ber1": 47.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 26.4,
+    "ber1": 28.2
+   },
+   "rebuilt_level": {
+    "ber5": 26.3,
+    "ber1": 28.1
+   },
+   "iq": {
+    "ber5": 24.1,
+    "ber1": 26.5
+   }
+  },
+  {
+   "rate": 25,
+   "m": 4,
+   "dev": 100,
+   "edge": 3750,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 44.5,
+    "ber1": 45.6
+   },
+   "rebuilt_raw": {
+    "ber5": 36.7,
+    "ber1": 39.9
+   },
+   "rebuilt_scaled": {
+    "ber5": 22.9,
+    "ber1": 25.2
+   },
+   "rebuilt_level": {
+    "ber5": 22.7,
+    "ber1": 24.9
+   },
+   "iq": {
+    "ber5": 20.9,
+    "ber1": 23.1
+   }
+  },
+  {
+   "rate": 25,
+   "m": 4,
+   "dev": 100,
+   "edge": 1700,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 40.3,
+    "ber1": 41.6
+   },
+   "rebuilt_raw": {
+    "ber5": 29.6,
+    "ber1": 33.8
+   },
+   "rebuilt_scaled": {
+    "ber5": 21.7,
+    "ber1": 23.9
+   },
+   "rebuilt_level": {
+    "ber5": 21.7,
+    "ber1": 23.8
+   },
+   "iq": {
+    "ber5": 20.9,
+    "ber1": 23.0
+   }
+  },
+  {
+   "rate": 25,
+   "m": 4,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 42.2,
+    "ber1": 43.1
+   },
+   "rebuilt_raw": {
+    "ber5": 32.7,
+    "ber1": 44.4
+   },
+   "rebuilt_scaled": {
+    "ber5": 23.0,
+    "ber1": 25.3
+   },
+   "rebuilt_level": {
+    "ber5": 22.8,
+    "ber1": 25.1
+   },
+   "iq": {
+    "ber5": 21.1,
+    "ber1": 23.1
+   }
+  },
+  {
+   "rate": 25,
+   "m": 4,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 38.0,
+    "ber1": 39.0
+   },
+   "rebuilt_raw": {
+    "ber5": 40.1,
+    "ber1": 42.0
+   },
+   "rebuilt_scaled": {
+    "ber5": 22.0,
+    "ber1": 23.7
+   },
+   "rebuilt_level": {
+    "ber5": 21.7,
+    "ber1": 24.0
+   },
+   "iq": {
+    "ber5": 21.1,
+    "ber1": 22.9
+   }
+  },
+  {
+   "rate": 25,
+   "m": 4,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 40.1,
+    "ber1": 40.4
+   },
+   "rebuilt_raw": {
+    "ber5": 42.6,
+    "ber1": 46.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 23.2,
+    "ber1": 24.9
+   },
+   "rebuilt_level": {
+    "ber5": 22.8,
+    "ber1": 24.6
+   },
+   "iq": {
+    "ber5": 21.1,
+    "ber1": 23.2
+   }
+  },
+  {
+   "rate": 25,
+   "m": 4,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 36.5,
+    "ber1": 37.4
+   },
+   "rebuilt_raw": {
+    "ber5": 40.6,
+    "ber1": 45.2
+   },
+   "rebuilt_scaled": {
+    "ber5": 22.1,
+    "ber1": 23.5
+   },
+   "rebuilt_level": {
+    "ber5": 21.9,
+    "ber1": 23.3
+   },
+   "iq": {
+    "ber5": 21.1,
+    "ber1": 23.3
+   }
+  },
+  {
+   "rate": 25,
+   "m": 4,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 50,
+   "discriminator": {
+    "ber5": 39.6,
+    "ber1": 40.3
+   },
+   "rebuilt_raw": {
+    "ber5": null,
+    "ber1": null
+   },
+   "rebuilt_scaled": {
+    "ber5": 23.2,
+    "ber1": 25.4
+   },
+   "rebuilt_level": {
+    "ber5": 23.1,
+    "ber1": 25.3
+   },
+   "iq": {
+    "ber5": 21.4,
+    "ber1": 23.5
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 4,
+   "dev": 100,
+   "edge": 3750,
+   "bits_per_s": 25.0,
+   "discriminator": {
+    "ber5": 44.1,
+    "ber1": 44.4
+   },
+   "rebuilt_raw": {
+    "ber5": 35.3,
+    "ber1": 41.7
+   },
+   "rebuilt_scaled": {
+    "ber5": 20.2,
+    "ber1": 22.3
+   },
+   "rebuilt_level": {
+    "ber5": 20.1,
+    "ber1": 22.3
+   },
+   "iq": {
+    "ber5": 18.0,
+    "ber1": 20.4
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 4,
+   "dev": 100,
+   "edge": 1700,
+   "bits_per_s": 25.0,
+   "discriminator": {
+    "ber5": 39.7,
+    "ber1": 40.9
+   },
+   "rebuilt_raw": {
+    "ber5": 29.6,
+    "ber1": 40.3
+   },
+   "rebuilt_scaled": {
+    "ber5": 19.0,
+    "ber1": 21.3
+   },
+   "rebuilt_level": {
+    "ber5": 18.7,
+    "ber1": 21.3
+   },
+   "iq": {
+    "ber5": 18.0,
+    "ber1": 20.4
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 4,
+   "dev": 300,
+   "edge": 3750,
+   "bits_per_s": 25.0,
+   "discriminator": {
+    "ber5": 41.2,
+    "ber1": 42.3
+   },
+   "rebuilt_raw": {
+    "ber5": 34.0,
+    "ber1": 43.1
+   },
+   "rebuilt_scaled": {
+    "ber5": 20.3,
+    "ber1": 22.3
+   },
+   "rebuilt_level": {
+    "ber5": 20.1,
+    "ber1": 22.3
+   },
+   "iq": {
+    "ber5": 18.5,
+    "ber1": 20.7
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 4,
+   "dev": 300,
+   "edge": 1700,
+   "bits_per_s": 25.0,
+   "discriminator": {
+    "ber5": 36.9,
+    "ber1": 38.1
+   },
+   "rebuilt_raw": {
+    "ber5": 30.2,
+    "ber1": 41.4
+   },
+   "rebuilt_scaled": {
+    "ber5": 19.3,
+    "ber1": 21.6
+   },
+   "rebuilt_level": {
+    "ber5": 19.0,
+    "ber1": 21.4
+   },
+   "iq": {
+    "ber5": 18.5,
+    "ber1": 20.6
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 4,
+   "dev": 1000,
+   "edge": 3750,
+   "bits_per_s": 25.0,
+   "discriminator": {
+    "ber5": 39.8,
+    "ber1": 40.3
+   },
+   "rebuilt_raw": {
+    "ber5": 44.5,
+    "ber1": 45.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 19.7,
+    "ber1": 22.5
+   },
+   "rebuilt_level": {
+    "ber5": 19.5,
+    "ber1": 22.2
+   },
+   "iq": {
+    "ber5": 18.0,
+    "ber1": 20.4
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 4,
+   "dev": 1000,
+   "edge": 1700,
+   "bits_per_s": 25.0,
+   "discriminator": {
+    "ber5": 36.2,
+    "ber1": 36.5
+   },
+   "rebuilt_raw": {
+    "ber5": 41.5,
+    "ber1": 43.6
+   },
+   "rebuilt_scaled": {
+    "ber5": 18.9,
+    "ber1": 21.3
+   },
+   "rebuilt_level": {
+    "ber5": 18.5,
+    "ber1": 20.8
+   },
+   "iq": {
+    "ber5": 18.0,
+    "ber1": 20.3
+   }
+  },
+  {
+   "rate": 12.5,
+   "m": 4,
+   "dev": 2400,
+   "edge": 3750,
+   "bits_per_s": 25.0,
+   "discriminator": {
+    "ber5": 39.3,
+    "ber1": 40.2
+   },
+   "rebuilt_raw": {
+    "ber5": 50.6,
+    "ber1": null
+   },
+   "rebuilt_scaled": {
+    "ber5": 20.2,
+    "ber1": 22.6
+   },
+   "rebuilt_level": {
+    "ber5": 20.2,
+    "ber1": 22.4
+   },
+   "iq": {
+    "ber5": 18.4,
+    "ber1": 20.1
+   }
+  }
+ ]
+}
