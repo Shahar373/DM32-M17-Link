@@ -1,0 +1,21 @@
+{
+ "schema": "fp31.validation",
+ "version": 1,
+ "candidate": "8ca22736b6f0865c498243bc6ab56993378c53c0",
+ "suites": [
+  "gateway",
+  "lease",
+  "apps",
+  "storage",
+  "sdr",
+  "firmware"
+ ],
+ "minutes": 30,
+ "profiles": [
+  "m17link-fp3-full",
+  "m17link-fp3-base",
+  "m17link-dedicated",
+  "m17link-engineering"
+ ],
+ "expect": {}
+}
