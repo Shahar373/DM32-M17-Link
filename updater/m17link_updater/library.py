@@ -77,6 +77,7 @@ def observed(record, boot, identity, image=...):
     entry.update(boot=boot, identity=identity)
     if works(entry):
         of(record)["confirmed"] = dict(entry)
+        record.pop("saved_unknown", None)       # there is a way back that was seen to work: the offer ends (S8-61)
 
 
 def works(entry):
