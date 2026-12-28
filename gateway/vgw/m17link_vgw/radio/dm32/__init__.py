@@ -344,7 +344,9 @@ class Dm32SerialBackend(RadioBackend):
 
     def _send_segment(self, seg) -> tuple[int, str]:
         """One stream on the wire (pump thread excluded by the lock), paced by the SDK on 40 ms deadlines. -> (frames written, the radio's
-        own result word for that stream, or why there is none)."""
+        own result word for that stream, or why there is none). The radio's result is this stream's only when its stream_id moved by exactly one
+        since the status asked right before the stream (S8-77): a radio that missed the LSF still says what became of the stream before."""
+        from m17link import kiss as K
         with self._lock:
             c = self.adapter.client
             if c is None or not self.adapter.connected:
@@ -352,24 +354,29 @@ class Dm32SerialBackend(RadioBackend):
             if self.stops.owed:
                 return 0, "TX was stopped"
             try:
-                c.get_status()                                # contract revision 4: a stream is taken only right after a request with the next number
+                base = c.get_status()                         # contract revision 4: a stream is taken only right after a request with the next number
             except Exception as e:  # noqa: BLE001
                 return 0, f"the radio did not answer before the stream ({type(e).__name__})"
             n = c.send_stream(seg.lsf, seg.payloads)
             if n < len(seg.payloads) and self.stops.owed:
                 self._stop_step(time.monotonic(), force=True)      # our own stream was all that used the line
             # the result stays NONE while the radio drains its ring (up to ~0.4 s after the last frame): ask a few times, slowly
-            end, st = time.monotonic() + 3.0, {}
+            end, st, moved = time.monotonic() + 3.0, {}, 0
             while time.monotonic() < end:
                 try:
                     st = c.get_status()
                 except Exception as e:  # noqa: BLE001
                     return n, f"no stream result from the radio ({type(e).__name__})"
-                if st.get("stream_result_code", 1):
+                if "stream_id" not in base or "stream_id" not in st:
+                    break                                     # nothing says whose result it would be
+                moved = K.seq_advanced(base["stream_id"], st["stream_id"])       # u8, wraps
+                if moved > 1 or moved == 1 and st.get("stream_result_code", 1):
                     break
                 time.sleep(0.3)
-        if "stream_result" not in st:
+        if "stream_result" not in st or "stream_id" not in base or "stream_id" not in st:
             return n, "no stream result in the radio's status (firmware without the v3 status)"
+        if moved != 1:                                        # not taken, or the radio is at somebody else's stream (or restarted)
+            return n, "no stream result for this stream: the radio did not take it, or has taken another since"
         return n, str(st["stream_result"])
 
     async def _transmit_voice(self, frame: TxFrame) -> TxResult:
@@ -849,7 +856,8 @@ class Dm32SerialBackend(RadioBackend):
         now, inflight = m.mono(), m._inflight
         if inflight is not None and (h is None or h["t0"] != m._inflight_t0):
             base = m._inflight_base
-            if st.get("tx_bursts", 0) <= base.get("tx_bursts", 0) and st.get("packet_id") == base.get("packet_id") or st.get("packet_result_code") == 6:
+            unseen = st.get("packet_id") == base.get("packet_id") and (st.get("packet_id") is not None or st.get("tx_bursts", 0) <= base.get("tx_bursts", 0))
+            if unseen or st.get("packet_result_code") == 6:
                 return "none", None                           # refused, or never understood
             h = {"local": inflight.local, "id": st.get("packet_id"), "at": now, "air_s": m._inflight_air, "ended": False}
         if h is None or h["ended"]:
