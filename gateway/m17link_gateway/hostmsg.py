@@ -19,7 +19,6 @@ from __future__ import annotations
 import inspect
 import time
 
-from m17link import kiss as K
 from m17link import vdata as V
 from m17link.bearer import decode_callsign, encode_callsign, make_lsf, packet_air_time
 from m17link.messenger import OUTBOX_MAX, VD_RAW, Messenger, MessengerError, State
@@ -194,31 +193,24 @@ class HostMessenger(Messenger):
         pid, code = st.get("packet_id"), st.get("packet_result_code")
         aired = st.get("tx_bursts", 0) > base.get("tx_bursts", 0)
         # ours only when the radio's packet number moved by exactly one: otherwise the result it shows is another packet's (S8-77)
-        own = pid is not None and base.get("packet_id") is not None and K.seq_advanced(base["packet_id"], pid) == 1
+        own = self._packet_own(st, base)
         final = bool(int(st.get("valid") or 0) & self.V_PACKET_END)
         if own and code == 3 and final and not aired:
             m.never_aired = "taken_back"
             if self.handed_packet and self.handed_packet["t0"] == self._inflight_t0:
                 self.handed_packet["ended"] = True
             return self._fail(m, self.NOT_AIRED)
-        if st.get("tx_refused", 0) > base.get("tx_refused", 0):
-            if own and code == 6 and st.get("packet_refusal_code") in (3, 12):      # it waited in vain, or our question before it got lost
+        if own and code == 6:
+            if st.get("packet_refusal_code") in (3, 12):      # it waited in vain, or our question before it got lost
                 m.never_aired = "busy"
             if self.handed_packet and self.handed_packet["t0"] == self._inflight_t0:
                 self.handed_packet["ended"] = True
             return super()._pump(now)
-        if pid is not None and not own:
-            # not taken yet, or not at all. A burst counted meanwhile is not this packet's: nothing of the status is believed
-            if now - self._inflight_t0 > self._inflight_air + 5.0:
-                return self._fail(m, "the radio did not report the transmission")
-            return
-        if not aired and not own:
-            return super()._pump(now)                       # the radio has not looked at it yet
+        if not own:
+            return super()._pump(now)                       # not taken yet, or not at all: nothing of the status is believed (S8-77)
         if self.handed_packet is None or self.handed_packet["local"] != m.local or self.handed_packet["t0"] != self._inflight_t0:
             self.handed_packet = {"local": m.local, "t0": self._inflight_t0, "id": pid, "at": self.mono(), "air_s": self._inflight_air, "ended": False}
-        if code is None:                                    # status before version 3: a counter is all there is
-            m.evidence = "handed_over"
-        elif code == 3:
+        if code == 3:
             self.handed_packet["ended"] = True
             return self._fail(m, self.TAKEN_BACK)
         elif code == 7:
