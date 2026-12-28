@@ -268,6 +268,83 @@ static void test_nearly_a_torn_header_is_foreign(void)
     }
 }
 
+/* S8-68: one cut in any step of the first write or the format, and then up to three more in the repair */
+static void test_cuts_before_the_area_is_known(void)
+{
+    int torn = 0;
+    for (uint64_t seed = 0; seed < 6000; seed++) {
+        m17s_sim_t f;
+        m17s_dev_t d;
+        m17s_t s;
+        m17s_cfg_t c = cfg();
+        m17s_cut_mode_t mode = seed & 1u ? M17S_CUT_SCATTER : M17S_CUT_PREFIX;
+        CHECK_EQ(m17s_sim_init(&f, 4096, seed % 7u ? 8 : 3, 256, seed % 3u ? 4 : 16, seed + 1u), 0);
+        m17s_sim_dev(&f, &d);
+        CHECK_EQ(m17s_mount(&s, &d, &c), M17S_OK);
+        m17s_sim_cut_after(&f, (int64_t)(seed / 2u % 6u), mode);
+        if (seed % 5u == 0) {
+            m17s_format(&s, &d, &c);
+        } else {
+            m17s_put(&s, 1, 1, 1, "hello", 5);
+        }
+        for (uint64_t again = 0; again < seed % 4u; again++) {
+            m17s_sim_power_on(&f);
+            m17s_sim_cut_after(&f, (int64_t)((seed / 12u + again) % 4u), mode);
+            int r = m17s_mount(&s, &d, &c);
+            CHECK(!f.powered || r == M17S_OK);
+            torn += !f.powered;
+        }
+        m17s_sim_power_on(&f);
+        CHECK_EQ(m17s_mount(&s, &d, &c), M17S_OK);
+        CHECK_EQ(m17s_put(&s, 1, 1, 1, "x", 1), M17S_OK);
+        CHECK_EQ(m17s_check(&s), 0);
+        m17s_sim_free(&f);
+    }
+    printf("cuts_before_the_area_is_known: %d repairs cut\n", torn);
+    CHECK(torn > 1000);
+}
+
+/* S8-69: a blank area with a few bytes of somebody else is refused, and not one byte of it changes */
+static void test_foreign_bytes_are_never_erased(void)
+{
+    static const struct { uint32_t at; const char *text; uint32_t sector, unit; } X[] = {
+        { 8, "MY-DATA!", 0, 4 }, { 8, "MY-DATA!", 2, 4 }, { 8, "SERIAL01", 0, 16 }, { 20, "KEY1", 0, 4 }, { 24, "CALIBRAT", 0, 4 },
+        { 24, "CALIBRAT", 0, 16 }, { 0, "M71P", 0, 4 }, { 100, "SOMEONE ELSE", 1, 4 },
+    };
+    for (unsigned k = 0; k < sizeof(X) / sizeof(X[0]) + 4u; k++) {
+        m17s_sim_t f;
+        m17s_dev_t d;
+        m17s_t s;
+        m17s_cfg_t c = cfg();
+        unsigned n = (unsigned)(sizeof(X) / sizeof(X[0]));
+        CHECK_EQ(m17s_sim_init(&f, 4096, 4, 256, k < n ? X[k].unit : 4, 5), 0);
+        m17s_sim_dev(&f, &d);
+        if (k < n) {
+            memcpy(f.mem + X[k].sector * 4096u + X[k].at, X[k].text, strlen(X[k].text));
+        } else {   /* a whole header of a newer format with one flipped bit of its CRC; then ours torn in two sectors, one not possible */
+            CHECK_EQ(m17s_mount(&s, &d, &c), M17S_OK);
+            CHECK_EQ(m17s_put(&s, 1, 1, 1, "x", 1), M17S_OK);
+            memset(f.mem + 24, 0xFF, 4096 - 24);
+            if (k < n + 2u) {
+                f.mem[4] = (uint8_t)(2u + k - n);
+                uint32_t crc = m17s_crc32(0, f.mem, 20) ^ 1u;
+                memcpy(f.mem + 20, &crc, 4);
+            } else {
+                f.mem[20] = 0xFF;
+                memcpy(f.mem + 4096, f.mem, 24);
+                f.mem[4096 + (k == n + 2u ? 4u : 16u)] = 0;
+            }
+        }
+        uint8_t *was = (uint8_t *)malloc(4u * 4096u);
+        memcpy(was, f.mem, 4u * 4096u);
+        CHECK_EQ(m17s_mount(&s, &d, &c), M17S_ERR_FOREIGN);
+        CHECK_EQ(m17s_put(&s, 1, 1, 1, "x", 1), M17S_ERR_FOREIGN);
+        CHECK(!memcmp(was, f.mem, 4u * 4096u));
+        free(was);
+        m17s_sim_free(&f);
+    }
+}
+
 int main(void)
 {
     test_blank_mount_put_get();
@@ -277,5 +354,7 @@ int main(void)
     test_foreign_and_newer();
     test_cut_in_the_first_header();
     test_nearly_a_torn_header_is_foreign();
+    test_cuts_before_the_area_is_known();
+    test_foreign_bytes_are_never_erased();
     T_DONE("test_m17s_basic");
 }
