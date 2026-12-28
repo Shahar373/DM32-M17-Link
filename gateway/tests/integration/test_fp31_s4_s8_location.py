@@ -7,6 +7,7 @@ import json
 import sqlite3
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -153,3 +154,86 @@ def test_s8_67_a_clock_that_is_behind_does_not_let_old_points_be_removed_by_age(
     assert gw.retention(now=real() + 40 * 86400)["positions"] == 0
     assert gw.db.scalar("SELECT COUNT(*) FROM positions") == 3
     gw.db.close()
+
+
+# ---- S8-72: rules that no test held ----------------------------------------------------------------------------------
+
+def test_s8_72_the_event_socket_says_nowhere_with_the_display_off_live_and_replayed(make_cfg):
+    gw, app = build(make_cfg, telegram={"enabled": False})
+
+    def heard(n):
+        gw.location.ingest(RxFrame("location", FIELD, "@ALL", location={"lat": LAT + n * .001, "lon": LON, "fix_time": time.time()},
+                                   rx_time=time.time(), simulated=True))
+
+    def read(ws) -> str:                                     # up to the marker that is published after what is looked for
+        got = []
+        while True:
+            got.append(ws.receive_text())
+            if "end-of-it" in got[-1]:
+                return "".join(got)
+
+    def marker():
+        gw.bus.publish("log", {"level": "info", "kind": "test", "message": "end-of-it"})
+    with TestClient(app) as c:
+        heard(0)
+        marker()
+        with c.websocket_connect("/api/v1/ws?since=1") as ws:
+            assert "32.43" in read(ws)                       # with the display on it is there, so the checks can fail
+        gw.set_location_switch("local_display", False, "test")
+        with c.websocket_connect("/api/v1/ws?since=1") as ws:
+            assert "32.43" not in read(ws)                   # replayed
+            heard(1)
+            gw.bus.publish("log", {"level": "info", "kind": "test", "message": "end-of-it"})
+            live = read(ws)
+            assert "position.new" in live and "32.43" not in live
+
+
+def test_s8_72_the_raw_report_with_the_display_off(make_cfg):
+    gw, app = build(make_cfg, telegram={"enabled": False})
+    with TestClient(app) as c:
+        on(gw, "store_history")
+        raw = d1(1, LAT, LON)
+        assert gw.rc23.ingest(frame(raw, src=FIELD))["accepted"]
+        url = f"/api/v1/stations/{FIELD}/telemetry/reports"
+        assert raw.hex() in c.get(url).text
+        gw.set_location_switch("local_display", False, "test")
+        assert raw.hex() not in c.get(url).text and c.get(url).json()["reports"][0]["raw"] == ""
+
+
+def test_s8_72_the_live_messages_place_is_not_in_a_backup(make_cfg, tmp_path):
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    gw.db.execute("INSERT INTO live_locations(station_id,chat_id,state,last_lat,last_lon) VALUES(?,?,?,?,?)", (FIELD, 5, "live", LAT, LON))
+    locbackup.write(gw.cfg, gw.db, str(tmp_path / "b.sqlite3"))
+    with sqlite3.connect(tmp_path / "b.sqlite3") as db:
+        assert db.execute("SELECT last_lat, last_lon FROM live_locations").fetchall() == [(None, None)]
+    gw.db.close()
+
+
+@pytest.mark.parametrize("store", [False, True])
+def test_s8_72_an_alerts_distance_and_latitude_on_disk(make_cfg, store):
+    gw, app = build(make_cfg, telegram={"enabled": False}, telemetry={"alerts_enabled": True, "distance_m": 500.0, "cooldown_s": 0})
+    with TestClient(app):
+        if store:
+            on(gw, "store_history")
+        assert gw.rc23.ingest(frame(d1(1, LAT, LON), src=FIELD))["accepted"]
+        gw.rc23.tick()
+        kept = gw.db.one("SELECT value FROM meta WHERE key=?", (gw.rc23._META,))["value"]
+        assert '"distance"' in kept
+        assert ('"distance_m"' in kept) is store and ('"latitude": 32.43' in kept) is store, kept
+
+
+@pytest.mark.parametrize("why", ["switch", "station", ""])
+def test_s8_72_parts_of_an_hd_position_on_disk(make_cfg, why):
+    """A position too short to tell from its parts: while one may not be stored, no part of anything this small is."""
+    gw, app = build(make_cfg, telegram={"enabled": False}, hddata={"enabled": True, "speed": 0, "partner": FIELD})
+    with TestClient(app):
+        if why != "switch":
+            on(gw, "store_history")
+        if why == "station":
+            gw.stations.ensure(FIELD, simulated=True)
+            gw.stations.update(FIELD, {"allow_location": False})
+        from m17link.bearer import encode_callsign
+        store = gw.hddata.session.store
+        part = SimpleNamespace(key=(encode_callsign(FIELD), 7, 9), size=26, mcs=1, t=1.0)
+        store.partial_add(part, 0, {0: b"half a place"})
+        assert store.db.execute("SELECT COUNT(*) FROM partial_frame").fetchone()[0] == (0 if why else 1)
