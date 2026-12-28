@@ -35,7 +35,7 @@ Steps A0 to A7 are LRD-S1's (`MEASUREMENT_PLAN.md`). All are receive-only. **Eac
 
 | Step | Settles | Does not settle |
 |---|---|---|
-| A3, A4: noise, 20 × 5 s or 60 s | clipping, audio response, a capacitor or an AFC that follows noise, from a corner of about 0.1 to 0.3 Hz up | **whether the phase survives.** Neither recording length nor statistics help |
+| A3, A4: noise, 20 × 5 s or 60 s | clipping, audio response, a capacitor or an AFC that follows noise: corners from 0.3 Hz up with 20 × 5 s; one gapless 60 s also shows 0.1 Hz about every second time | **whether the phase survives.** Neither recording length nor statistics help |
 | A5: the same with AFC off | whether a dip is the AFC | |
 | **A7: a weak steady carrier, 5 s or more** | **LRD-M or LRD-L.** Clicks, phase, gain to about 0.3 %, AFC on a signal, drift | sensitivity in dBm |
 | Pair with the RSP1B, two antennas | the same for a modulated signal; the clock difference | which receiver hears better |
@@ -47,6 +47,7 @@ Steps A0 to A7 are LRD-S1's (`MEASUREMENT_PLAN.md`). All are receive-only. **Eac
 * **Length:** 5 s, the quiet capture S1's proven cable speed allows. Three or more.
 * **Source:** something that is on the air or in the room anyway: S1 looks for lines the radio makes itself; also a distant beacon, an unmodulated carrier, a leak of a computer or clock. **Nobody transmits for this.**
 * **Steady?** Record it at the same time with the RSP1B on its own antenna. `python -m lrdlab sdr FILE --offset HZ` says whether the source itself holds.
+* **No tone found is a result too**, when the SDR sees the carrier in the channel at the same time: a high-pass of 0.3 Hz or a detector that stops at ±20 to 50 kHz makes the tone vanish from the rebuilt phase. Without the SDR it may simply not be there.
 * **Then once more** 10 to 15 dB stronger or weaker, still in the window: a shortfall that grows with level is slow phase noise, one that does not is the clicks.
 
 ## What stays blocked

@@ -144,7 +144,9 @@ function fall(w,title,note){const box=$("section",{class:"card"},$("h3",{},title
 
 const card=(h,...k)=>$("section",{class:"card"},h?$("h3",{},h):null,...k),no=()=>card(null,$("p",{class:"mute"},t("nodata"))),two=(...k)=>$("div",{class:"two"},k);
 // numbers with signs and units keep their order inside Hebrew
-const iso=s=>L==="he"?s.replace(/[+\-±]?\d[\d.,]*\d|[+\-±]?\d/g,m=>"\u2066"+m+"\u2069").replace(/\u2069( ?(?:± )?)(?=\u2066±)/g,"\u2069$1"):s,ltr=s=>$("span",{class:"ltr n"},s);
+// a number with its sign and unit, or English words, keep their own direction inside Hebrew. A hyphen after a Hebrew letter belongs to the Hebrew.
+const LTR=/(?<![\u0590-\u05FF])[+\-±]?\d(?:[\w.,:\/%-]*[\w%])?(?: ± \d(?:[\w.,-]*[\w%])?)?|[A-Za-z](?:[\w.\/&-]*\w)?(?: [A-Za-z](?:[\w.\/&-]*\w)?)*/g;
+const iso=s=>L==="he"?s.replace(LTR,m=>"\u2066"+m.replace(/ ± /," ±\u00a0").replace(/^(\d\S*) /,"$1\u00a0")+"\u2069"):s,ltr=s=>$("span",{class:"ltr n"},s);
 const say=j=>$("div",{},iso(j[L==="he"?"he":"en"]));
 const HE={"whether the DM32's rebuilt phase follows the signal's, with the modulation taken off by the SDR (no common phase assumed)":"האם הפאזה המשוחזרת של ה-DM32 עוקבת אחרי הפאזה של האות, אחרי שה-SDR הסיר את האפנון (בלי להניח פאזה משותפת)","sensitivity of one receiver against the other: separate antennas see different levels, fading and interference":"רגישות של מקלט אחד מול השני: אנטנות נפרדות רואות רמות, דעיכות והפרעות שונות","noise sample by sample: the noise of two receivers is independent":"השוואת רעש דגימה מול דגימה: הרעש של שני מקלטים בלתי תלוי","the DM32's phase: no stretch of 4.5 s in which both recordings carry the same signal":"הפאזה של ה-DM32: אין קטע של 4.5 שניות שבו שתי ההקלטות נושאות אותו אות","frequency response sample by sample: the signal is not strong enough on both sides":"תגובת תדר: האות לא חזק מספיק בשני הצדדים","everything else: the recordings could not be matched":"כל השאר: לא הצלחנו להתאים בין ההקלטות","gain and frequency response of the DM32 against the SDR where their coherence is high":"הגבר ותגובת תדר של ה-DM32 מול ה-SDR היכן שהקוהרנטיות גבוהה","level against level: both saw the same signal":"רמה מול רמה: שניהם ראו אותו אות","no steady tone":"לא נמצא נושא יציב בהקלטה","no steady tone at any scale":"לא נמצא נושא יציב, בשום הגבר","shorter than 4.5 s":"קצר מ-4.5 שניות"},w=s=>L==="he"&&HE[s]||s;
 function origin(l){return $("div",{class:"banner",style:`--c:var(${l==="HARDWARE"?"--good":"--warn"})`},$("strong",{class:"ltr"},l)," · ",t(l))}
@@ -175,7 +177,7 @@ const p=document.getElementById("pick");D.captures.forEach((c,i)=>p.append($("op
 document.getElementById("lang").onclick=()=>{L=L==="he"?"en":"he";render()};
 document.getElementById("json").onclick=()=>save("lrd-results.json","application/json",JSON.stringify(D,(k,v)=>["wave","w","wh","waterfall","slow","data"].includes(k)?undefined:v,1));
 document.getElementById("csv").onclick=()=>save("lrd-summary.csv","text/csv","﻿"+[["recording","origin","criterion","class","reason"],...D.captures.flatMap(c=>Object.entries(c.judge).map(([k,j])=>[c.id,c.label,D.names[k][0],j.cls,j.en]))].map(r=>r.map(q).join(",")).join("\n"));
-const h=/^#(\d+)\.(he|en)/.exec(location.hash);if(h){view=Math.min(V.length-1,h[1]-1);L=h[2]}else if(D.lang)L=D.lang;
+const h=/^#(\d+)\.(he|en)/.exec(location.hash);if(h){view=Math.max(0,Math.min(V.length-1,h[1]-1));L=h[2]}else if(D.lang)L=D.lang;
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change",render);render();
 </script>
 </body>
