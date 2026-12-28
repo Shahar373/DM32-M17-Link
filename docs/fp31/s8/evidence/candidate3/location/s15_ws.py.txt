@@ -1,0 +1,14 @@
+"""A socket that was open before display was switched off; a position arrives afterwards."""
+import json,time
+from lib import *
+P=(32.4321,35.1234); F="4X1XYZ"
+g,app=mk()
+with TestClient(app) as c:
+    with c.websocket_connect("/api/v1/ws") as w:
+        w.receive_json(); pol(g,local_display=False)
+        c.portal.call(g._dispatch,RxFrame("location",F,"@ALL",location={"lat":P[0],"lon":P[1]},rx_time=time.time(),simulated=True))
+        g.bus.publish("log",{"message":"end","level":"info","kind":"x"}); got=[]; pos=0
+        while True:
+            m=w.receive_json(); got+=scan_text(json.dumps(m),P); pos+=m["type"]=="position.new"
+            if m["type"]=="log" and m["data"].get("message")=="end": break
+        print("position events",pos,"coordinates",sorted(set(got)))

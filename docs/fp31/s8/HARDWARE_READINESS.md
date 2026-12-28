@@ -5,6 +5,8 @@ Session 8, 2026-12-26. Revision `08b389239e9d8e097c8372f0bfbeaf17540edb17`. **A 
 
 Radio A: handheld, data flash `852018`. Radio B: vehicle base, `ef4018`, on the Pi's CH340 cable. Both run FP3 from `5ea1b0d` by the owner's report.
 
+**For candidate 3, `66282144`:** the order and the verdicts below stay. The software reasons named in steps 5 to 7 are closed, see [CANDIDATE_3_REVIEW](CANDIDATE_3_REVIEW.md#nine-verdicts). New: S8-62 before a computer transmits with the daily image.
+
 ## Order
 
 | Step | What | Verdict | Before it |

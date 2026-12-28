@@ -1,0 +1,50 @@
+"""Single mutations, one at a time. Usage: mut.py control|<index>...  Restores the file's bytes each time."""
+import os,sys,subprocess,glob,re,time
+T=os.environ["TREE"]; V="gateway/vgw/m17link_vgw/"
+G=T+"/gateway/tests/"
+gw=sorted(set(sum([glob.glob(G+p) for p in ("unit/test_fp31_s7_live_only.py","unit/test_fp31_s4_location_*.py","integration/test_fp31_s7_location_policy.py","integration/test_fp31_s4_location_*.py","unit/test_fp31_s4_telegram_*.py","unit/test_live_location.py","unit/test_location.py","integration/test_dm32_location.py","integration/test_rc23_receive.py")],[])))
+S={"gw":(T+"/gateway",gw),"hd":(T,["tests/hddata/test_hd_location_policy.py"]),"sdr":(T,["tests/sdr/test_location.py","tests/sdr/test_hd_reception.py"]),
+   "map":(T,["tests/station_map"]),"home":(T,["tests/home_station/test_hs_location_policy.py"])}
+M=[
+("vgw storing ignores the station's no",V+"location/__init__.py","return self.cfg.location.store_history is True and self.shows_stored(sid)","return self.cfg.location.store_history is True","gw"),
+("current() shows what was stored of a station that says no",V+"location/__init__.py","if self.shows_stored(sid) else None\n        r = self._newest","if True else None\n        r = self._newest","gw"),
+("rc23: raw bytes stay on disk",V+"rc23.py",'            row["raw"] = ""\n','            pass\n',"gw"),
+("rc23: alert distance stays in meta",V+"rc23.py","near = self.gw.may_store_position(self.field or None)","near = True","gw"),
+("rc23: alert engine keeps latitude",V+"rc23.py",'latest.pop("latitude", None)','pass',"gw"),
+("display off: raw report bytes are answered",V+"api/locpriv.py","out = _no_bytes(withhold(obj))","out = withhold(obj)","gw"),
+("display off: websocket events not stripped",V+"api/__init__.py","                d = locpriv.shown(gw, ev.to_dict())","                d = ev.to_dict()","gw"),
+("display off: websocket replay not stripped",V+"api/__init__.py","await sock.send_json(locpriv.shown(gw, ev.to_dict()))","await sock.send_json(ev.to_dict())","gw"),
+("export ignores the station's no",V+"api/locpriv.py","station_allows=not st or bool(st[\"allow_location\"])","station_allows=True","gw"),
+("lab GPX not refused",V+"lab/service.py",'if fmt == "gpx" and not self.may_export():','if False:',"gw"),
+("lab store not told of the switch",V+"api/routers/lab.py","may_store_position=lambda c: gw.may_store_position(c.upper() if c else None)","may_store_position=None","gw"),
+("live message coordinates written",V+"telegram/live.py",'                f["last_lat"] = f["last_lon"] = None','                pass',"gw"),
+("sent Telegram position not emptied",V+"telegram/service.py","        self.db.execute(\"UPDATE tg_outbox SET body='' WHERE kind='location' AND body<>'' AND state NOT IN (?,?)\",\n                        (QUEUED, SENDING))","        return","gw"),
+("backup: live message coordinates left in",V+"locbackup.py",'    db.execute("UPDATE live_locations SET last_lat=NULL, last_lon=NULL")\n','',"gw"),
+("backup: no VACUUM",V+"locbackup.py",'        out.execute("VACUUM")','        pass',"gw"),
+("retention takes old positions",V+"core/gateway.py",'"DELETE FROM positions WHERE rx_time < ? AND rx_time >= ?",\n                                           (now - r.positions_days * day, since)','"DELETE FROM positions WHERE rx_time < ? AND rx_time >= ?",\n                                           (now - r.positions_days * day, 0)',"gw"),
+("retention takes old rc23 reports",V+"core/gateway.py",'"DELETE FROM rc23_reports WHERE rx_time < ? AND rx_time >= ?",\n                                              (now - r.positions_days * day, since)','"DELETE FROM rc23_reports WHERE rx_time < ? AND rx_time >= ?",\n                                              (now - r.positions_days * day, 0)',"gw"),
+("damaged policy file leaves sharing on",V+"core/gateway.py","                loc.sharing_enabled = False\n        try:","                pass\n        try:","gw"),
+("queued position goes out after consent is gone",V+"telegram/service.py","if not self._shares_location(sid, r[\"chat_id\"]):\n                    return True","if not self._shares_location(sid, r[\"chat_id\"]):\n                    return False","gw"),
+("hddata: partial frames of a position stored","hddata/m17link_hd/store.py","if p.size <= SMALL and not self.keep_positions(p.key[0]):","if False:","hd"),
+("hddata: received position stored","hddata/m17link_hd/store.py","hold = obj.kind == objects.POSITION and not self.keep_positions(key[0])","hold = False","hd"),
+("hddata: sent position stored","hddata/m17link_hd/store.py","obj.kind == objects.POSITION and not self.keep_positions() else","False else","hd"),
+("sdr: HD events not stripped","sdr/m17link_sdr/session.py",'(name == "LOCATION" or name.startswith("HD_"))','(name == "LOCATION")',"sdr"),
+("map: last position written with history off","station_map/m17link_station_map/engine.py","        if (h.simulation_enabled if ev.simulation else h.real_enabled):\n            st.stored_position = st.position\n","        st.stored_position = st.position\n        if (h.simulation_enabled if ev.simulation else h.real_enabled):\n","map"),
+("home: storing switch ignored","home_station/m17link_home/station.py","return self.location_policy.store_history or (","return True or (","home"),
+]
+if os.environ.get("TIER2"): S["gw"]=(T+"/gateway",open(T+"/../c3-loc/tier2b.txt").read().split()); S["hd"]=(T,["tests/hddata"])
+def run(suite):
+    cwd,files=S[suite]; e=dict(os.environ)
+    if suite!="gw": e["PYTHONPATH"]=e["PYTHONPATH"]+":"+T
+    p=subprocess.run([sys.executable,"-m","pytest","-q","-x" if len(sys.argv)>2 and sys.argv[1]!="control" else "-q","-p","no:cacheprovider","--basetemp",f"{os.environ['TMPDIR']}/pt-{os.getpid()}",*files],cwd=cwd,env=e,capture_output=True,text=True,timeout=560)
+    out=p.stdout.strip().splitlines(); return p.returncode,[l for l in out if l.startswith(("FAILED","ERROR","E  "))][:3],out[-1] if out else p.stderr[-300:]
+if sys.argv[1]=="control":
+    for s in (sys.argv[2:] or S): t=time.time(); print("CONTROL",s,*run(s),round(time.time()-t),"s",flush=True)
+else:
+    for i in map(int,sys.argv[1:]):
+        n,f,a,b,s=M[i]; p=T+"/"+f; o=open(p,encoding="utf-8",newline="").read()
+        if o.count(a)!=1: print(i,n,"PATTERN x",o.count(a)); continue
+        try:
+            open(p,"w",encoding="utf-8",newline="").write(o.replace(a,b)); r=run(s)
+        finally: open(p,"w",encoding="utf-8",newline="").write(o)
+        print(i,"KILLED " if r[0]==1 else "SURVIVED" if r[0]==0 else f"RC{r[0]}",n,"|",r[1],r[2],flush=True)

@@ -1,0 +1,17 @@
+"""Sharing on, storing off: what stays on disk of positions that were already sent."""
+import json,time,sys,os,asyncio
+from lib import *
+P=(32.4321,35.1234); F="4X1XYZ"
+async def main():
+    gw,_=mk(location={"sharing_enabled":True,"telegram_sources":[F]},telegram={"allowed_users":[1001]})
+    d=gw.cfg.gateway.data_dir
+    gw.location.ingest(RxFrame("location",F,"@ALL",location={"lat":P[0],"lon":P[1],"fix_time":time.time()},rx_time=time.time(),simulated=True))
+    gw.telegram.api.online=False
+    await gw.telegram._command(1001,"/stations","t","user",{"message_id":1,"date":time.time()},"k") if False else None
+    for i in range(5): gw.telegram.enqueue(1001,"location",json.dumps({"lat":P[0],"lon":P[1]}),ref=F,about=[("location",F)]); gw.telegram.enqueue(1001,"text",f"filler {i} "*20)
+    gw.db.checkpoint(); print("waiting   :",scan_folder(d,P))
+    gw.telegram.api.online=True; gw.db.execute("update tg_outbox set next_attempt_at=NULL")
+    for _ in range(5): await gw.telegram.flush()
+    print("states",[ (r["kind"],r["state"],r["body"][:12]) for r in gw.db.all("select * from tg_outbox")][:4])
+    print("after sent, running:",scan_folder(d,P)); gw.db.checkpoint(); print("after a checkpoint :",scan_folder(d,P)); gw.db.close(); print("after a clean stop :",scan_folder(d,P))
+asyncio.run(main())

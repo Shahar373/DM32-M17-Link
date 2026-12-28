@@ -1,0 +1,12 @@
+"""A map package whose `tiles` is an endless view: does building the registry (gateway start) ever answer?"""
+import os,sys,sqlite3,tempfile,pathlib,multiprocessing as mp
+sys.path.insert(0,os.environ["TREE"]+"/station_map")
+def start(d,q):
+    from m17link_station_map import mbtiles as T
+    q.put(len(T.MapRegistry([d]).list()))
+for name,sql in (("control: ordinary view","CREATE TABLE t(zoom_level,tile_column,tile_row,tile_data);INSERT INTO t VALUES(0,0,0,x'89504E470D0A1A0A');CREATE VIEW tiles AS SELECT * FROM t;"),("endless view","CREATE VIEW tiles AS WITH RECURSIVE t(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM t) SELECT 0 AS zoom_level,n AS tile_column,0 AS tile_row,x'89504E47' AS tile_data FROM t;")):
+    d=tempfile.mkdtemp(dir=os.environ["W"]); p=pathlib.Path(d)/"m.mbtiles"; c=sqlite3.connect(p); c.executescript("CREATE TABLE metadata(name,value);"+sql); c.commit(); c.close()
+    q=mp.Queue(); x=mp.Process(target=start,args=(pathlib.Path(d),q)); x.start()
+    try: r=q.get(timeout=20)
+    except Exception: r="no answer in 20 s"
+    x.kill(); print(name,p.stat().st_size,"bytes ->",r)

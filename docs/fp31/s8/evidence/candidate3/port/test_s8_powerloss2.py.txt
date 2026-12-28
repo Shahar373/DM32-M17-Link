@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. S8-38: a power cut right after a hand-over keeps exactly what was synced (disk.c), not less and not more."""
+import os
+import shutil
+import time
+
+
+def test_power_loss_after_release(gateway, program, cable, tmp_path):
+    disk = tmp_path / "disk"
+    disk.mkdir()
+    gateway.env = dict(gateway.env, LD_PRELOAD=os.environ["S8_DISK_SO"], S8_DISK=str(disk))
+    gateway.start().connected()
+    gateway.p.terminate(); gateway.p.wait(30)
+    gateway.start().connected()
+    assert gateway.call("POST", "/radio/lease/release", {"owner": "updater", "purpose": "firmware update"})[0] == 200
+    at_answer = {p.name: p.read_bytes() for p in disk.iterdir() if p.name in ("gateway.sqlite3", "gateway.sqlite3-wal")}           # the other side may write from now on
+    h = program("lease"); assert h.held; gateway.lease("held")
+    if os.environ.get("S8_AT") == "held":                                  # a moment later: the updater has the port and writes
+        time.sleep(.5)
+        at_answer = {p.name: p.read_bytes() for p in disk.iterdir() if p.name in ("gateway.sqlite3", "gateway.sqlite3-wal")}
+    h.kill(); gateway.kill()
+    db = next(p for p in gateway.data.rglob("gateway.sqlite3"))
+    for p in db.parent.glob(db.name + "*"):
+        p.unlink()
+    for n, b in at_answer.items():
+        (db.parent / n).write_bytes(b)
+    import sqlite3
+    copy = tmp_path / "look"; copy.mkdir()
+    for n, b in at_answer.items():
+        (copy / n).write_bytes(b)
+    c = sqlite3.connect(copy / db.name)
+    print("\non disk:", [r for r in c.execute("SELECT key, value FROM kv WHERE key LIKE '%lease%'")])
+    c.close()
+    before = cable.written
+    gateway.env.pop("LD_PRELOAD")
+    gateway.start(); time.sleep(4)
+    print("\nkept:", {k: len(v) for k, v in at_answer.items()}, "after:", gateway.lease()["state"], "written to the radio:", cable.written - before)
+    assert gateway.lease()["state"] != "gateway" and cable.written == before

@@ -1,0 +1,13 @@
+# S8 review evidence: one wrong change in the prepared firmware tree at a time, then the whole simulated radio is built and tests/fp3/test_role_radio.py is run.
+mut(){ f=$M17LINK_FW_TREE/$2; cp $f $OUT.keep; python - "$f" "$3" "$4" <<'P' || { echo "NOT APPLIED $1"; return; }
+import sys; p, a, b = sys.argv[1:]; s = open(p).read(); assert s.count(a) == 1, s.count(a); open(p, "w").write(s.replace(a, b))
+P
+ RADIO_PROFILE=m17link-dedicated RADIO_EXTRA="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192" sh tests/fp3/build_radio.sh $OUT | tail -1 | cut -c1-20
+ M17LINK_RADIO_LIB=$OUT/libradio.so timeout 300 python -m pytest -q -x --tb=no -p no:cacheprovider tests/fp3/test_role_radio.py 2>&1 | grep "^FAILED\|passed\|failed" | cut -c1-190 | sed "s/^/$1: /"; cp $OUT.keep $f; }
+mut S8-03-attach-keeps-permission core/m17link/m17link_autorole.c "    m17l_port_disarm(port);              /* a permission given before the attach was given to something else */" ""
+mut S8-01-starved-not-seen core/m17link/m17link_autorole.c "pressed != 0 || env->ptt || starved" "pressed != 0 || env->ptt"
+mut S8-01-attach-behind-it core/m17link/m17link_autorole.c " || env->starved != a->starved_seen) return" ") return"
+mut S8-01-stream-keeps-permission core/m17link/m17_tnc.c "if (t->hal.role_hold) m17_tnc_disarm(t);" ";"
+mut S8-01-live-keeps-until-next-poll core/m17link/m17link_rf.c "	live_starved++;
+	m17l_port_disarm(&port);" "	live_starved++;"
+mut S8-01-time-limit core/m17hd/m17hd_live.inc "(m17hd_live.why == M17HD_LIVE_LATE || (m17hd_live.total == 0xFFFFu && now - v.heard >= V_TURN_MS))" "(m17hd_live.why == M17HD_LIVE_LATE)"

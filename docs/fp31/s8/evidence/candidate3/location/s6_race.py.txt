@@ -1,0 +1,28 @@
+"""Sharing is switched off while the live-location pass (and the queue) is waiting for Telegram."""
+import asyncio, json, time
+from lib import *
+P=(32.4321,35.1234)
+async def main():
+    ss=[f"4X1A{c}{c}" for c in "ABCDE"]
+    gw,_=mk(location={"sharing_enabled":True,"telegram_sources":ss},telegram={"routes":[{"chat_id":5001+i,"station":s,"forward_location":True} for i,s in enumerate(ss)]})
+    for s in ss: gw.location.ingest(RxFrame("location",s,"@ALL",location={"lat":P[0],"lon":P[1],"fix_time":time.time()},rx_time=time.time(),simulated=True))
+    api=gw.telegram.api; real=api.send_location; t0=time.time(); log=[]
+    async def slow(chat,lat,lon,**k):
+        await asyncio.sleep(0.3)                      # a slow line; the request timeout of the real transport is much longer
+        log.append((round(time.time()-t0,2),chat,lat)); return await real(chat,lat,lon,**k)
+    api.send_location=slow
+    job=asyncio.create_task(gw.live.reconcile()); await asyncio.sleep(0.45)
+    gw.set_location_switch("external_sharing",False,"operator"); off=round(time.time()-t0,2)
+    await job
+    print("switched off at",off,"; positions that left:",log); print("left AFTER the switch, and begun after it:",sum(t>off+0.3 for t,_,_ in log))
+    # the queue
+    gw.set_location_switch("external_sharing",True,"operator"); log.clear(); api.sent.clear()
+    for i,s in enumerate(ss): gw.telegram.enqueue(5001+i,"location",json.dumps({"lat":P[0],"lon":P[1]}),ref=s,about=[("location",s)])
+    t0=time.time(); job=asyncio.create_task(gw.telegram.flush()); await asyncio.sleep(.45); gw.set_location_switch("external_sharing",False,"operator"); await job
+    print("queue: sent",len(log),[r["state"] for r in gw.db.all("select state from tg_outbox")])
+    # one station says no in the middle of a pass
+    gw.set_location_switch("external_sharing",True,"operator"); gw.db.execute("delete from live_locations"); log.clear(); t0=time.time()
+    job=asyncio.create_task(gw.live.reconcile()); await asyncio.sleep(.45); gw.stations.update(ss[4],{"allow_location":False}); await job
+    print("station 5 said no at .45; sent",log)
+    gw.db.close()
+asyncio.run(main())

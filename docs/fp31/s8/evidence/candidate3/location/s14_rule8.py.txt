@@ -1,0 +1,25 @@
+"""Rule 8: a station that says no; what was stored of it before is not shown, not exported."""
+import json,time,struct,sqlite3,sys
+from lib import *
+from test_rc23_receive import d1,frame
+from m17link_hd import objects
+P=(32.4321,35.1234); F="4X1XYZ"
+gw,app=mk(field={"station":F},hddata={"enabled":True,"speed":0,"partner":F},location={"sharing_enabled":True,"telegram_sources":[F]},telemetry={"alerts_enabled":True,"distance_m":500.0,"cooldown_s":0})
+with TestClient(app) as c:
+    if hasattr(gw,"set_location_switch"): pol(gw,store_history=True,external_sharing=True,export_coordinates=True)
+    c.portal.call(gw._dispatch,frame(d1(11,*P),src=F)); gw.hddata.session.partner_sends(objects.position(*P,fix_time=int(time.time())))
+    wait(lambda:c.get("/api/v1/hddata").json()["received"],20); time.sleep(1)
+    ctl={}
+    U=["positions",f"tracks/{F}",f"stations/{F}/telemetry/history",f"stations/{F}/telemetry/reports","hddata","telegram","telemetry/alerts"]
+    for u in U: ctl[u]=bool(scan_text(c.get("/api/v1/"+u).text,P))
+    c.patch(f"/api/v1/stations/{F}",json={"allow_location":False})
+    gw.location._live.clear() if hasattr(gw.location,"_live") else None
+    time.sleep(1)
+    for u in U: print(f"{u:40} before={ctl[u]} after 'no'={sorted(scan_text(c.get('/api/v1/'+u).text,P))[:4]}")
+    r=c.get(f"/api/v1/stations/{F}/telemetry/reports").json()["reports"][0]; print("report:",r["fields"]["lat"],r["fields"]["lon"],r["raw"])
+    print("hddata received:",[x["value"] for x in c.get("/api/v1/hddata").json()["received"]][0])
+    print("telegram live:",[{k:e[k] for k in e if "last_l" in k or k=="state"} for e in c.get("/api/v1/telegram").json().get("live_locations",[])] or [k for k in c.get("/api/v1/telegram").json()])
+    if hasattr(gw,"set_location_switch"):
+        from m17link_vgw import locbackup
+        gw.cfg.location.export_coordinates=True
+        d=gw.cfg.gateway.data_dir+"-b.sqlite3"; print(locbackup.write(gw.cfg,gw.db,d,include_positions=True)); print("in the exported backup:",sqlite3.connect(d).execute("select station_id,lat,lon from positions").fetchall()[:2])

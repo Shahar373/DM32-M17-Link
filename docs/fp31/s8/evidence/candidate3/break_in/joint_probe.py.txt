@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. S8-01 with a real Gateway process and a whole radio in the firmware's own code, on cases the project's joint test does
+not have: the daily image's radio (m17link-fp3-full), other lengths of the key, a browser's HD LIVE call, a text that comes in after the break-in.
+
+    TREE=<checkout> M17LINK_RADIO_LIB=<libradio.so> M17LINK_LIB=<libm17link.so> M17LINK_FW_TREE=<prepared tree> python joint_probe.py [case ...]"""
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE, TREE = Path(__file__).resolve().parent, Path(os.environ["TREE"])
+sys.path[:0] = [str(TREE / p) for p in ("tests/fp31_timing", "tests/fp3", "tests/fp31_integration", "sdr", "hddata", "host/sdk/python", "gateway/vgw", "gateway",
+                                        "research/m17link-hd-voice-data", "research/m17link-hd-voice-data/tests")]
+import ctypes
+FULL = not hasattr(ctypes.CDLL(os.environ["M17LINK_RADIO_LIB"]), "m17l_ar_op")
+src = (TREE / "tests/fp31_timing/test_break_in_gateway.py").read_text().split("@pytest.mark.parametrize")[0].replace("@pytest.fixture\n", "")
+src = src.replace('if not LIB or not hasattr(ctypes.CDLL(LIB), "m17l_ar_op"):', "if not LIB:").replace("Path(__file__)", f"Path({str(TREE / 'tests/fp31_timing/x.py')!r})")
+exec(compile(src, "joint", "exec"))
+import websockets  # noqa: E402
+rig.ROOT = Path(os.environ.get("PRODUCT", TREE))                 # the gateway of another checkout, e.g. candidate 2 as a control
+rig.environment = (lambda real: lambda *a: (lambda e: dict(e, PYTHONPATH=f"{HERE / 'imbe'}{os.pathsep}{e['PYTHONPATH']}", S8_PTY_LINES=str(TREE / "tests/fp31_integration/pty_lines/sitecustomize.py")))(real(*a)))(rig.environment)
+
+
+def make(tmp, hd=False):
+    dirs = (tmp / "run", tmp / "p10")
+    for d in dirs:
+        d.mkdir()
+    cable, radio = rig.Cable(), RealRadio()
+    gw = rig.Gateway(tmp, cable, dirs)
+    gw.conf.write_text(gw.conf.read_text().replace(f'port = "{cable.port}"', f'port = "{cable.port}"\nvoice_tx = true') +
+                       ("\n[hdlive]\nenabled = true\ntransmit = true\nreal_transmit = true\n" if hd else ""))
+    cable.radio = radio
+    if hd:
+        with radio.lock:
+            for r in (radio.x, radio.y):
+                r.mode(two.LIVE)
+            assert radio.x.codec(two.IMBE)
+            radio.air.run(1)
+    gw.start().connected()
+    return gw, radio, cable
+
+
+def role(radio):
+    return None if FULL else radio.role()
+
+
+def after(gw, radio, text, calls, asked, wait=float(os.environ.get("S8_WAIT", 12))):
+    late = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "written after the break-in"})[1]
+    time.sleep(wait)
+    st = gw.get("/status")["radio"]["tx"]
+    m = [gw.get(f"/messages/{t['id']}") if t.get("id") else t for t in (text, late)]
+    r = dict(sent_again=radio.get("tx_calls") - calls, asked_again=radio.asked - asked, gateway_armed=st["armed"], radio_armed=radio.armed, role=role(radio),
+             waiting=[(x.get("state"), bool(x.get("held"))) for x in m])
+    r["log"] = [x.split("gateway: ", 1)[-1][11:200] for x in gw.log.read_text().splitlines() if "arm" in x or "permission" in x or "conn" in x or "serial" in x][-6:]
+    r["ok"] = r["sent_again"] == 0 and not r["asked_again"] and not r["gateway_armed"]
+    return r
+
+
+def recorded(gw, radio, hold, press_after=1.5):
+    armed(gw, radio)
+    v = voice_message(gw, 6)
+    on_the_air(gw, radio, v)
+    text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+    time.sleep(press_after)
+    asked = radio.asked
+    radio.grounded = True
+    rig.wait(lambda: not radio.x.on, "the call ends", 9)
+    time.sleep(hold)
+    radio.grounded = False
+    r = after(gw, radio, text, 1, asked)
+    return dict(r, voice=voice(gw, v)["state"], error=voice(gw, v)["error"][:110])
+
+
+async def browser(gw, radio, hold):
+    await asyncio.to_thread(armed, gw, radio)
+    async with websockets.connect(f"ws://127.0.0.1:{gw.http}/api/v1/audio/ptt?token={gw.token}", additional_headers={"Authorization": f"Bearer {gw.token}"}) as s:
+        await s.send(json.dumps(dict(type="start", dst=rig.FIELD, codec="imbe_4400")))
+        said, t0, n, down, asked = [], None, 0, None, 0
+
+        async def listen():
+            try:
+                async for m in s:
+                    said.append(json.loads(m))
+            except websockets.ConnectionClosed:
+                pass
+        task = asyncio.create_task(listen())
+        text, t0 = None, time.monotonic()
+        while time.monotonic() - t0 < 12:
+            await s.send(bytes(640))
+            n += 1
+            on = radio.x.on
+            if on and text is None:
+                text = (await asyncio.to_thread(gw.call, "POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"}))[1]
+                began = time.monotonic()
+            if text and down is None and time.monotonic() - began > 1.5:
+                radio.grounded, down, asked = True, time.monotonic(), radio.asked
+            if down and not on:
+                break
+            if any(m["type"] in ("refused", "end") for m in said):
+                break
+            await asyncio.sleep(max(0, t0 + n * .04 - time.monotonic()))
+        assert down, said
+        ended = time.monotonic() - down
+        await asyncio.sleep(hold)
+        radio.grounded = False
+        await asyncio.sleep(1)
+        r = await asyncio.to_thread(after, gw, radio, text, 1, asked)
+        task.cancel()
+        return dict(r, ended_after_s=round(ended, 2), browser=[(m["type"], m.get("why") or m.get("reason") or m.get("state")) for m in said])
+
+
+CASES = {"voice_0": lambda g, r: recorded(g, r, 0), "voice_05": lambda g, r: recorded(g, r, .5), "voice_1": lambda g, r: recorded(g, r, 1), "voice_12": lambda g, r: recorded(g, r, 12), "voice_45": lambda g, r: recorded(g, r, 45),
+         "voice_early": lambda g, r: recorded(g, r, .2, .05), "hd_0": lambda g, r: asyncio.run(browser(g, r, 0)), "hd_3": lambda g, r: asyncio.run(browser(g, r, 3)),
+         "hd_12": lambda g, r: asyncio.run(browser(g, r, 12))}
+for name in sys.argv[1:] or CASES:
+    with tempfile.TemporaryDirectory(dir=os.environ.get("S8_TMP")) as d:
+        gw, radio, cable = make(Path(d), name.startswith("hd"))
+        try:
+            print("fp3-full" if FULL else "dedicated", name, json.dumps(CASES[name](gw, radio)), flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(name, "ERROR", type(e).__name__, str(e)[:300], (gw.log.read_text()[-300:]), flush=True)
+        finally:
+            gw.stop()
+            cable.close()

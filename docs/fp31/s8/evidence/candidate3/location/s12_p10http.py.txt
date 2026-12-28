@@ -1,0 +1,16 @@
+"""Phase 10 gateway over HTTP, storing on, display off."""
+import os,sys,json,tempfile,time
+TREE=os.environ["TREE"]; sys.path.insert(0,TREE)
+from lib import scan_text, scan_folder
+from tests.gateway.conftest import make_cfg
+from types import SimpleNamespace
+from m17link_gateway import auth as A; from m17link_gateway.app import Gateway
+from m17link_gateway.web.server import create_app; from fastapi.testclient import TestClient
+P=(32.4321,35.1234); d=tempfile.mkdtemp()
+gw=Gateway(make_cfg(d,location={"store_history":True,"local_display":False},telegram={"enabled": True, "mode": "mock", "admins": [1001]})); core=gw.core
+core._on_station(SimpleNamespace(callsign="4X1QQQ",battery_mv=7400,battery_pct=80,lat=P[0],lon=P[1],loc_heard=time.time()))
+tok=A.create_token(gw.db,"t","operator"); c=TestClient(create_app(gw),base_url="http://127.0.0.1",headers={"Authorization":"Bearer "+tok})
+print("display",core.location_policy.local_display)
+for u in ("/api/v1/contacts","/api/v1/devices","/api/v1/link/4X1QQQ","/api/v1/events?kind=radio","/api/v1/messages","/api/v1/settings","/api/v1/status"): r=c.get(u); print("GET",u,r.status_code,sorted(scan_text(r.text,P)))
+r=c.put("/api/v1/contacts/4X1QQQ",json={"name":"x","note":"","saved":True}); print("PUT contacts",r.status_code,r.text[:400])
+gw.stop()

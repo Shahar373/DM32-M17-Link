@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, child processes of joint_probe.py only: the project's own pseudo-terminal shim, and constant bytes in the place of the IMBE codec."""
+import importlib.abc, importlib.util, os, sys
+exec(compile(open(os.environ["S8_PTY_LINES"]).read(), "pty_lines", "exec"))
+
+
+class Hook(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path, target=None):
+        if name != "m17link_vgw.core.live":
+            return None
+        sys.meta_path.remove(self)
+        spec = importlib.util.find_spec(name)
+        run = spec.loader.exec_module
+
+        def patched(m):
+            run(m)
+
+            class Fake:
+                def encode(self, pcm):
+                    return bytes(range(22))
+
+                def close(self):
+                    pass
+            m.ImbeEncoder = Fake
+        spec.loader.exec_module = patched
+        return spec
+
+
+sys.meta_path.insert(0, Hook())

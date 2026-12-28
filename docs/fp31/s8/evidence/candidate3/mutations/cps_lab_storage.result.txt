@@ -1,0 +1,28 @@
+CONTROL CPS True
+CONTROL LAB True
+CONTROL MAP True
+killed   M1 S8-11 native_power may be dropped | ('tests/fp31_studio/test_review_s8.py::test_an_empty_stored_name_and_a_raw_power_byte_would_be_lost_too', '') | AssertionError: assert ['device_name'] == ['device_name...native_power']
+killed   M2 S8-11 write() does not check unwritable (preview still does) | ('tests/fp31_studio/test_review_s8.py::test_what_cannot_be_written_is_refused_not_dropped[ext0]', '') | AssertionError: assert ('not_started' == 'not_started'
+killed   M3 S8-15 token not spent | ('tests/fp31_studio/test_review_s8.py::test_an_approval_is_used_once_even_after_the_radio_is_put_back', '') | AssertionError: assert None == 'approval_required'
+killed   M4 S8-15 no expiry | ('tests/fp31_studio/test_review_s8.py::test_an_approval_expires_and_belongs_to_one_operator_and_one_content', '') | AssertionError: assert None == 'approval_required'
+SURVIVED M5 S8-15 bound to the codeplug only |
+SURVIVED M6 S8-14 dropped area counts as whole |
+killed   M7 S8-16 tag needs 8, not 9 bytes | ('tests/fp31_studio/test_codeplug_real_firmware.py::test_a_cut_tag_is_read_as_the_radio_reads_it', '') | AssertionError: (10, [(0, 0, 6, 8, 0, 0, ...), (0, 0, 7, 8, 0, 0, ...), (0, 1, 6, 8, 1, 0, ...), (0, 1, 7, 8,
+killed   M8 S8-10 slot bits swapped | ('tests/fp31_studio/test_codeplug_real_firmware.py::test_the_contact_timeslot_is_read_as_the_firmware_wrote_it', '') | AssertionError: ['544731ffffffffffffffffffffffffff0000070100000000', '544732ffffffffffffffffffffffffff00000702
+killed   M9 S8-10 other contact bytes not compared | ('tests/fp31_studio/test_review_s8.py::test_any_other_changed_byte_of_a_contact_is_listed_too', '') | AssertionError: assert [] == ['other_bytes', 'other_bytes']
+killed   M10 S8-25 z instead of t | ('gateway/tests/unit/test_fp31_s6_measure.py::test_compare_needs_enough_transmissions', '') | AssertionError: assert 'better' == 'no_difference_shown'
+SURVIVED M11 S8-25 no Kish |
+killed   M12 S8-26 sender's log counts | ('gateway/tests/integration/test_fp31_s6_receivers_and_labels.py::test_a_call_heard_by_the_radio_and_the_sdr_counts_once', '') | AssertionError: {'p': 0.8, 'lo': 0.679496, 'hi': 0.882998, 'n': 6000, ...}
+SURVIVED M13 S8-26 no tx_id dedupe |
+killed   M14 S8-27 two anchors are enough | ('gateway/tests/unit/test_fp31_s6_clocks.py::test_two_that_agree_on_a_large_offset_stop_matching_by_time', '') | KeyError: 'suspect'
+SURVIVED M15 S8-27 no majority needed |
+SURVIVED M16 S8-27 suspect log keeps its coverage |
+killed   M17 S8-27 SDR ambiguous bursts matched | ('tests/sdr/test_correlate_evidence.py::test_two_separate_signals_in_the_window_are_ambiguous', '') | AssertionError: assert ([{'radio': 'r...ual_s': -1.8}] == []
+killed   M18 S8-28 CSV cut line missing | ('gateway/tests/integration/test_fp31_s6_receivers_and_labels.py::test_an_export_says_it_is_synthetic_and_when_it_is_cut', '') | AssertionError: assert 'CUT: the newest 40 of 358 records' in 'event_id,experiment_id,type,utc_iso,utc,observe
+SURVIVED M19 S8-28 mixed track unlabelled |
+SURVIVED M21 S8-29 import may claim OWNER-REPORTED |
+killed   M22 S8-29 cache key without mtime | ('tests/station_map/test_mbtiles_damaged.py::test_many_viewers_cause_one_scan_and_a_changed_file_another', '') | assert 0 == 1
+SURVIVED M23 S8-29 no size limit of a tile |
+CONTROL after CPS True
+CONTROL after LAB True
+CONTROL after MAP True

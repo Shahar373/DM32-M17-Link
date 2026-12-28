@@ -1,0 +1,69 @@
+/* reviewer's S7-7 tests; SIMULATION */
+#include "m17s.h"
+#include "m17s_sim.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static uint32_t work[8192];
+static m17s_cfg_t cfg(void){ m17s_cfg_t c; memset(&c,0,sizeof c); c.work=(uint8_t*)work; c.work_size=sizeof work; return c; }
+static const uint32_t G[][3]={{4096,8,4},{4096,3,1},{4096,5,16},{512,12,8},{32768,4,2},{1024,16,16}};
+static int bad;
+/* enumerate every first cut point, any number of repeated repair cuts at random op, mode random; final must mount & work */
+static void cuts(void){
+  long torn=0, runs=0, foreign=0; long hist[8]={0};
+  for(unsigned g=0;g<6;g++) for(uint64_t seed=1;seed<=20000;seed++){
+    m17s_sim_t f; m17s_dev_t d; m17s_t s; m17s_cfg_t c=cfg();
+    if (G[g][0]==32768 && seed>2000) break;
+    m17s_sim_init(&f,G[g][0],G[g][1],256,G[g][2],seed*7919); m17s_sim_dev(&f,&d); f.strict=false;
+    srand((unsigned)(seed*31+g));
+    int first=rand()%6;  /* cut in op 0..5 : header, record hdr, payload, commit ... */
+    bool fmt=rand()%3==0;
+    int r=m17s_mount(&s,&d,&c); if(r) {bad++; printf("mount0 %d\n",r);}
+    m17s_sim_cut_after(&f,first,rand()&1?M17S_CUT_SCATTER:M17S_CUT_PREFIX);
+    if(fmt) m17s_format(&s,&d,&c); else m17s_put(&s,1,1,1,"hello",5);
+    int k=rand()%8;
+    for(int i=0;i<k;i++){
+      m17s_sim_power_on(&f); m17s_sim_cut_after(&f,rand()%4,rand()&1?M17S_CUT_SCATTER:M17S_CUT_PREFIX);
+      r=m17s_mount(&s,&d,&c);
+      if(f.powered){ if(r){ foreign++; if(foreign<4) printf("refused g=%u seed=%lu i=%d fmt=%d first=%d r=%d\n",g,(unsigned long)seed,i,fmt,first,r);} else m17s_put(&s,1,(uint32_t)(2+i),1,"zz",2);}
+      torn+=!f.powered;
+    }
+    m17s_sim_power_on(&f); r=m17s_mount(&s,&d,&c); runs++;
+    if(r){ foreign++; hist[fmt]++; if(foreign<6) printf("final refused g=%u seed=%lu fmt=%d first=%d r=%d\n",g,(unsigned long)seed,fmt,first,r); }
+    else { if(m17s_put(&s,1,1,1,"x",1)||m17s_check(&s)){bad++; printf("unusable g=%u seed=%lu\n",g,(unsigned long)seed);}
+      if(f.violations_01||f.violations_page||f.violations_align){bad++; printf("violation %lu %lu %lu g=%u seed=%lu\n",(unsigned long)f.violations_01,(unsigned long)f.violations_page,(unsigned long)f.violations_align,g,(unsigned long)seed);} }
+    m17s_sim_free(&f);
+  }
+  printf("cuts: runs %ld torn %ld refused %ld (put %ld, format %ld) bad %d\n",runs,torn,foreign,hist[0],hist[1],bad);
+}
+/* foreign data: set first bytes, see whether erased */
+static void try(const char*what,const uint8_t*h,unsigned n,unsigned at,uint32_t pu){
+  m17s_sim_t f; m17s_dev_t d; m17s_t s; m17s_cfg_t c=cfg();
+  m17s_sim_init(&f,4096,4,256,pu,5); m17s_sim_dev(&f,&d); memcpy(f.mem+at,h,n);
+  uint8_t *copy=malloc(4*4096); memcpy(copy,f.mem,4*4096);
+  int r=m17s_mount(&s,&d,&c); int same=!memcmp(copy,f.mem,4*4096);
+  printf("%-58s pu=%2u mount=%-28s erases=%lu %s\n",what,pu,m17s_strerror(r),(unsigned long)f.erases, same?"flash untouched":"*** FLASH CHANGED");
+  free(copy); m17s_sim_free(&f);
+}
+int main(int argc,char**argv){
+  (void)argc;(void)argv;
+  uint8_t b[64];
+  #define F memset(b,0xFF,sizeof b)
+  F; memcpy(b+8,"MY-DATA!",8); try("8 FF, 8 bytes of text, rest FF",b,64,0,4);
+  F; memcpy(b+8,"SERIAL01",8); memcpy(b+20,"KEY1",4); try("text at 8..15 and 20..23",b,64,0,4);
+  F; memcpy(b+20,"KEY1",4); try("text at 20..23 only",b,64,0,4);
+  F; memcpy(b+24,"CALIBRAT",8); try("text at 24..31, pu 4",b,64,0,4);
+  F; memcpy(b+24,"CALIBRAT",8); try("text at 24..31, pu 16 (header padded to 32)",b,64,0,16);
+  F; b[0]=0xFF; b[1]=0x7F; try("one bit cleared in byte 1 (0x7F & 0x37 kept)",b,64,0,4);
+  F; memcpy(b,"\x4D\x37\x31\x50",4); try("magic only",b,64,0,4);
+  F; memset(b+8,0,8); try("16 zero... 8 zero bytes at 8",b,64,0,4);
+  F; memcpy(b+8,"MY-DATA!",8); try("same, in sector 2",b,64,2*4096,4);
+  /* newer version */
+  { uint8_t h[24]; memset(h,0xFF,24); h[0]=0x4D;h[1]=0x31;h[2]=0x37;h[3]=0x50; uint32_t m=M17S_SEC_MAGIC; memcpy(h,&m,4); h[4]=3;h[5]=2;h[6]=12; memset(h+8,0,8); h[8]=1;h[12]=1; uint32_t cr=m17s_crc32(0,h,20); memcpy(h+20,&cr,4);
+    F; memcpy(b,h,24); try("valid header of format 3",b,64,0,4);
+    F; memcpy(b,h,24); b[20]^=1; try("format 3 header, one CRC bit flipped",b,64,0,4);
+    h[4]=2; cr=m17s_crc32(0,h,20); memcpy(h+20,&cr,4);
+    F; memcpy(b,h,24); b[20]^=1; try("format 2 header, one CRC bit flipped",b,64,0,4);
+    h[4]=1; cr=m17s_crc32(0,h,20); memcpy(h+20,&cr,4);
+    for(int bit=0;bit<192;bit++){ F; memcpy(b,h,24); b[bit/8]^=(uint8_t)(1<<(bit%8)); m17s_sim_t f; m17s_dev_t d; m17s_t s; m17s_cfg_t c=cfg(); m17s_sim_init(&f,4096,4,256,4,5); m17s_sim_dev(&f,&d); memcpy(f.mem,b,64); int r=m17s_mount(&s,&d,&c); static int ok,fo; if(r) fo++; else ok++; if(bit==191) printf("own complete header, each bit flipped: recovered %d, foreign %d\n",ok,fo); m17s_sim_free(&f);} }
+  cuts(); return bad!=0; }

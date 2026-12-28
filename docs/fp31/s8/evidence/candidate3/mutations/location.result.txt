@@ -1,0 +1,8 @@
+3 SURVIVED rc23: alert distance stays in meta | [] 150 passed, 1 warning in 43.67s
+4 SURVIVED rc23: alert engine keeps latitude | [] 150 passed, 1 warning in 43.58s
+5 SURVIVED display off: raw report bytes are answered | [] 150 passed, 1 warning in 40.60s
+6 SURVIVED display off: websocket events not stripped | [] 150 passed, 1 warning in 40.84s
+7 SURVIVED display off: websocket replay not stripped | [] 150 passed, 1 warning in 36.03s
+10 SURVIVED lab store not told of the switch | [] 150 passed, 1 warning in 40.97s
+13 SURVIVED backup: live message coordinates left in | [] 150 passed, 1 warning in 41.41s
+19 SURVIVED hddata: partial frames of a position stored | [] 4 passed in 0.60s
