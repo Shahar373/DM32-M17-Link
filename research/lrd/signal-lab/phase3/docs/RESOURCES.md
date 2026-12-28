@@ -13,14 +13,16 @@ For FP3.1-S7. The same numbers for programs: [`results/resources.json`](../resul
 
 | Added to `m17link-dedicated` | flash | static RAM | flash left to the 85 % line | RAM left to the 85 % line | every task's stack floor |
 |---|---:|---:|---:|---:|---:|
-| **K = 9, memory lent by the HD DATA pool** | +21,348 B | +544 B | 55,768 B | 8,457 B | kept, no task changed |
-| K = 9, memory of its own | +21,344 B | +5,048 B | 55,772 B | 3,953 B | kept, no task changed |
-| K = 7, lent | +21,208 B | +544 B | 55,908 B | 8,457 B | kept, no task changed |
-| K = 7, own | +21,204 B | +3,872 B | 55,912 B | 5,129 B | kept, no task changed |
-| K = 9 with 48 rows, own | +21,316 B | +4,536 B | 55,800 B | 4,465 B | kept, no task changed |
-| K = 9 rate 1/2, own | +21,280 B | +4,600 B | 55,836 B | 4,401 B | kept, no task changed |
-| K = 9, lent, larger text model | +47,312 B | +544 B | 29,804 B | 8,457 B | kept, no task changed |
-| K = 9, lent, receiver at -O2 | +22,928 B | +544 B | 54,188 B | 8,457 B | kept, no task changed |
+| **K = 9, memory lent by the HD DATA pool** | +21,372 B | +544 B | 55,744 B | 8,457 B | kept, no task changed |
+| K = 9, memory of its own | +21,368 B | +5,048 B | 55,748 B | 3,953 B | kept, no task changed |
+| K = 7, lent | +21,228 B | +544 B | 55,888 B | 8,457 B | kept, no task changed |
+| K = 7, own | +21,224 B | +3,872 B | 55,892 B | 5,129 B | kept, no task changed |
+| K = 9 with 48 rows, own | +21,336 B | +4,536 B | 55,780 B | 4,465 B | kept, no task changed |
+| K = 9 rate 1/2, own | +21,300 B | +4,600 B | 55,816 B | 4,401 B | kept, no task changed |
+| **K = 9, 48 rows, four-bit soft values, own: proposed** | +21,576 B | +3,872 B | 55,540 B | 5,129 B | kept, no task changed |
+| K = 9, lent, larger text model | +47,336 B | +544 B | 29,780 B | 8,457 B | kept, no task changed |
+| K = 9, lent, receiver at -O2 | +22,952 B | +544 B | 54,164 B | 8,457 B | kept, no task changed |
+| K = 9, lent, the hook compiled into its caller (a trial) | +21,360 B | +544 B | 55,756 B | 8,457 B | kept, no task changed |
 
 <!-- end -->
 
@@ -37,14 +39,14 @@ One structure, no heap, no static state. One state is live at a time; the parts 
 
 <!-- table memory -->
 
-| Bytes, real compiler | K = 9, 1/3 | 48 rows | K = 9, 1/2 | K = 7, 1/3 | K = 7, 1/2 |
-|---|---:|---:|---:|---:|---:|
-| always: filters, ring, position, tag, result | 456 | 456 | 456 | 456 | 456 |
-| + searching: finder | 2,732 | 2,732 | 2,732 | 2,732 | 2,732 |
-| + receiving: soft bits and tracker | 1,792 | 1,792 | 1,344 | 1,792 | 1,344 |
-| + decoding: soft bits and decoder | 3,908 | 3,396 | 3,460 | 1,988 | 1,412 |
-| + waiting for the answer | 2,368 | 2,368 | 2,368 | 2,368 | 2,368 |
-| **receiver, peak** | **4,364** | **3,852** | **3,916** | **3,188** | **3,188** |
+| Bytes, real compiler | K = 9, 1/3 | **48 rows, four-bit: proposed** | 48 rows | K = 9, 1/2 | K = 7, 1/3 | K = 7, 1/2 |
+|---|---:|---:|---:|---:|---:|---:|
+| always: filters, ring, position, tag, result | 456 | 456 | 456 | 456 | 456 | 456 |
+| + searching: finder | 2,732 | 2,732 | 2,732 | 2,732 | 2,732 | 2,732 |
+| + receiving: soft bits and tracker | 1,792 | 1,792 | 1,792 | 1,344 | 1,792 | 1,344 |
+| + decoding: soft bits and decoder | 3,908 | 2,724 | 3,396 | 3,460 | 1,988 | 1,412 |
+| + waiting for the answer | 2,368 | 2,368 | 2,368 | 2,368 | 2,368 | 2,368 |
+| **receiver, peak** | **4,364** | **3,188** | **3,852** | **3,916** | **3,188** | **3,188** |
 
 <!-- end -->
 

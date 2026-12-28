@@ -29,6 +29,6 @@ Not verified: everything that needs a radio. [HARDWARE_UNCERTAINTY](docs/HARDWAR
 - For FP3.1-S7: [docs/INTEGRATION_HANDOFF.md](docs/INTEGRATION_HANDOFF.md), numbers for programs in `results/resources.json`.
 - **An error in phase 2's published pages, left as it is there:** the column "95 % range" of the table "Whole messages through a detector that stops" holds the 5th to the 95th percentile, a 90 % interval. The figures are right, the heading is not. Phase 3 had the same wrong heading; it is corrected.
 - For S1: the first question is still whether the phase survives the detector (step A7).
-- Tests: `./run.sh test` here; phase 1 170 and phase 2 113 passed at the last run of phase 3's first part; nothing outside `phase3/` changed since, phase 2's tables are unchanged. (Phase 2's `./run.sh test` runs 81 of its 113: `tests/test_review.py` is missing from its list. It was run by itself; phase 2's files stay as published.)
+- Tests, all passed at the end: phase 3 77 (`./run.sh test`; the ones that run the compiled code need `CSKY_BIN`), phase 1 170, phase 2 113. Nothing outside `phase3/` was changed. (Phase 2's `./run.sh test` runs 81 of its 113: `tests/test_review.py` is missing from its list. It was run by itself; phase 2's files stay as published.)
 - Contracts changed: none. Hot files touched: none.
 - Next step, not this session's: the owner decides on S1's receive-only laboratory image for one named radio.

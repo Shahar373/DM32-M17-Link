@@ -8,6 +8,14 @@
 In the long run of [`false.csv`](RESULTS.md#what-it-takes-for-a-signal) the receiver was busy for 73 % of the time with bursts between other radios. That traffic is a worst case on purpose: exchange after exchange on one frequency, one second apart, among them the 26 s reference burst that is not meant for production.
 
 <!-- table occupancy -->
+
+| Of the time | % |
+|---|---:|
+| a burst for somebody else is on the air | 82.0 |
+| the receiver is busy | 73.4 |
+| ... while such a burst is on the air | 72.6 |
+| ... while none is (answers, decoding, letting go) | 0.8 |
+
 <!-- end -->
 
 * **It is the air time, not waste of the receiver's own.** The receiver is busy only while a burst is on the air, less the 2 s that its front takes. On a quieter channel it is busy for just as much less.
@@ -17,6 +25,21 @@ In the long run of [`false.csv`](RESULTS.md#what-it-takes-for-a-signal) the rece
 **What it does cost: an own message that begins while another burst is being followed.**
 
 <!-- table collide -->
+
+| An own position message | read by the receiver as it is | had the receiver been free |
+|---|---:|---:|
+| begins during the other burst, 10 dB weaker | 0 % | 12 % |
+| begins during the other burst, 3 dB weaker | 0 % | 89 % |
+| begins during the other burst, equally strong | 0 % | 100 % |
+| begins during the other burst, 3 dB stronger | 0 % | 100 % |
+| begins during the other burst, 6 dB stronger | 0 % | 100 % |
+| begins during the other burst, 10 dB stronger | 0 % | 100 % |
+| begins during the other burst, 20 dB stronger | 12 % | 100 % |
+| begins 0 s after its end | 100 % | 100 % |
+| begins 0.1 s after its end | 100 % | 100 % |
+| begins 0.3 s after its end | 100 % | 100 % |
+| begins 1 s after its end | 100 % | 100 % |
+
 <!-- end -->
 
 * **It is lost even if it is 10 dB stronger.** Had the receiver been free at that moment, it would have read it, even at the other's own level, and nearly always 3 dB below: the tones are narrow and two radios seldom have the same carrier error. (That error was up to 900 Hz here. Radios trimmed to ±200 Hz lie closer together and would disturb each other more. Not simulated.)

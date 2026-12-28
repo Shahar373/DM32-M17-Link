@@ -138,3 +138,12 @@ def test_duplicates():
         assert new(3, 100 + i)
     assert new(1, 5) and not new(3, 107) and new(3, 100)
 
+
+
+def test_filling_tables_keeps_the_text_between_them():
+    import tables
+    s = "a\n<!-- table x -->\n<!-- end -->\nkeep me\n<!-- table y -->\nold\n<!-- end -->\nb\n"
+    n = tables.fill(s, "\n", str.upper)
+    assert "keep me" in n and "old" not in n and n.count("<!-- end -->") == 2 and tables.fill(n, "\n", str.upper) == n
+    with pytest.raises(AssertionError):
+        tables.fill("<!-- table x -->\n<!-- table y -->\n<!-- end -->\n<!-- end -->\n", "\n", str.upper)

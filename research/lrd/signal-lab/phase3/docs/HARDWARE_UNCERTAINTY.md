@@ -51,6 +51,13 @@ How to read it:
 * **The two stops at 300 and 100 kHz were measured again, better**, on the same noise with and without the stop. These figures replace the two lines above:
 
 <!-- table saturation_paired -->
+
+| C receiver, 50 symbols/s, the same noise with and without the stop | 90 % decoded, dB-Hz | 95 % interval | cost of the stop, dB | 95 % interval |
+|---|---:|---:|---:|---:|
+| no stop | 21.61 | 21.50–21.72 | – | – |
+| the detector stops at 300 kHz | 22.28 | 22.18–22.37 | **+0.67** | +0.56 to +0.78 |
+| the detector stops at 100 kHz | 23.55 | 23.45–23.64 | **+1.94** | +1.80 to +2.08 |
+
 <!-- end -->
 
 * 40 bursts a level and coarse steps: the figures are good to about half a dB, the worse ones to one or two.
@@ -63,7 +70,7 @@ How to read it:
 | Case | What it means here | Judgement |
 |---|---|---|
 | Favourable | a digital detector that does not stop, or takes steps modulo one turn; samples wide; no high-pass | full sensitivity |
-| Moderate saturation | the detector stops at ±300 or ±100 kHz | about 1 to 2 dB lost, most of the lead stays |
+| Moderate saturation | the detector stops at ±300 or ±100 kHz | about 0.7 and 1.9 dB lost, most of the lead stays |
 | Strong saturation | ±50 kHz: about 3.5 dB lost. ±20 kHz: the whole lead | still useful at the first, not at the second |
 | Unknown response near zero | high-pass, AFC that follows noise, not known beforehand | **the worst risk**: a corner of 0.1 Hz already takes most of the lead, 1 Hz more than all of it |
 | Known high-pass | the same corner, measured and undone | recovered in full up to 5 Hz. At 1 Hz an error of 10 % in the corner did no harm |

@@ -195,11 +195,11 @@
   "seeds": "0..59"
  },
  "tight_bursts": {
-  "command": "python experiments/x17_tight.py bursts 4",
+  "command": "python experiments/x17_tight.py bursts 200",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 19,
-  "seconds": 9,
-  "seeds": "0..3, the same samples for both"
+  "seconds": 269,
+  "seeds": "0..199, the same samples for both"
  },
  "transactions_fading": {
   "command": "python experiments/x5_transactions.py fading 100",
@@ -241,6 +241,13 @@
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 5,
   "seconds": 181,
+  "seeds": "0..149"
+ },
+ "transactions_tight": {
+  "command": "python experiments/x17_tight.py exchanges 150",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 195,
   "seeds": "0..149"
  }
 }

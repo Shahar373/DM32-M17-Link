@@ -9,9 +9,9 @@ taken for a burst,"tone FM, 50 dB-Hz",8,5,hour,1.6,0.69077,3.1526,
 taken for a burst,"other people's LRD, 30 dB-Hz",851,5,hour,170.2,158.96,182.03,
 false message,"all of these, 16 pairs known",0,55,hour,0,0,0.054468,767 words came to the checksum
 false message,"noise alone, 16 pairs known",0,20,hour,0,0,0.14979,
-false message,a wrong text in a whole exchange,0,20950,exchange,0,0,0.00014298,
-false message,a message shown twice,0,2850,exchange,0,0,0.0010506,only those that try the ordinary way first
-false answer,a confirmation although the message had not arrived,0,6114,exchange,0,0,0.00048986,only those in which no answer was on the air
+false message,a wrong text in a whole exchange,0,25450,exchange,0,0,0.0001177,
+false message,a message shown twice,0,4350,exchange,0,0,0.00068844,only those that try the ordinary way first
+false answer,a confirmation although the message had not arrived,0,6983,exchange,0,0,0.00042891,only those in which no answer was on the air
 false answer,noise,0,40032,window,0,0,7.4831e-05,
 false answer,answers to other pairs,0,40128,window,0,0,7.4652e-05,
 false answer,answers to my other messages,0,40128,window,0,0,7.4652e-05,

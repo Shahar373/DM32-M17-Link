@@ -2,9 +2,9 @@
  "what": "LRD, 50 symbols/s, K = 9: what it adds to m17link-dedicated. BUILD (sizes, stacks), COUNTED instructions, ESTIMATED cycles. Nothing here was measured on a radio.",
  "variants": {
   "k9-shared": {
-   "flash_delta": 21348,
+   "flash_delta": 21372,
    "static_ram_delta": 544,
-   "flash_margin": 55768,
+   "flash_margin": 55744,
    "ram_margin": 8457,
    "stack_free": {
     "start": 680,
@@ -24,9 +24,9 @@
    "stack_floors_kept": true
   },
   "k9-static": {
-   "flash_delta": 21344,
+   "flash_delta": 21368,
    "static_ram_delta": 5048,
-   "flash_margin": 55772,
+   "flash_margin": 55748,
    "ram_margin": 3953,
    "stack_free": {
     "start": 680,
@@ -46,9 +46,9 @@
    "stack_floors_kept": true
   },
   "k7-shared": {
-   "flash_delta": 21208,
+   "flash_delta": 21228,
    "static_ram_delta": 544,
-   "flash_margin": 55908,
+   "flash_margin": 55888,
    "ram_margin": 8457,
    "stack_free": {
     "start": 680,
@@ -68,9 +68,9 @@
    "stack_floors_kept": true
   },
   "k7-static": {
-   "flash_delta": 21204,
+   "flash_delta": 21224,
    "static_ram_delta": 3872,
-   "flash_margin": 55912,
+   "flash_margin": 55892,
    "ram_margin": 5129,
    "stack_free": {
     "start": 680,
@@ -90,9 +90,9 @@
    "stack_floors_kept": true
   },
   "k9-48-static": {
-   "flash_delta": 21316,
+   "flash_delta": 21336,
    "static_ram_delta": 4536,
-   "flash_margin": 55800,
+   "flash_margin": 55780,
    "ram_margin": 4465,
    "stack_free": {
     "start": 680,
@@ -112,9 +112,9 @@
    "stack_floors_kept": true
   },
   "k9-half-static": {
-   "flash_delta": 21280,
+   "flash_delta": 21300,
    "static_ram_delta": 4600,
-   "flash_margin": 55836,
+   "flash_margin": 55816,
    "ram_margin": 4401,
    "stack_free": {
     "start": 680,
@@ -133,10 +133,32 @@
    },
    "stack_floors_kept": true
   },
+  "k9-tight-static": {
+   "flash_delta": 21576,
+   "static_ram_delta": 3872,
+   "flash_margin": 55540,
+   "ram_margin": 5129,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
   "k9-text2-shared": {
-   "flash_delta": 47312,
+   "flash_delta": 47336,
    "static_ram_delta": 544,
-   "flash_margin": 29804,
+   "flash_margin": 29780,
    "ram_margin": 8457,
    "stack_free": {
     "start": 680,
@@ -156,9 +178,31 @@
    "stack_floors_kept": true
   },
   "k9-O2-shared": {
-   "flash_delta": 22928,
+   "flash_delta": 22952,
    "static_ram_delta": 544,
-   "flash_margin": 54188,
+   "flash_margin": 54164,
+   "ram_margin": 8457,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
+  "k9-inlined-hook": {
+   "flash_delta": 21360,
+   "static_ram_delta": 544,
+   "flash_margin": 55756,
    "ram_margin": 8457,
    "stack_free": {
     "start": 680,
@@ -186,9 +230,43 @@
    "RAM": 179737
   }
  },
+ "preferred": {
+  "variant": "k9-tight-static",
+  "receiver_bytes": 3188,
+  "sender_or_answer_bytes": 144,
+  "working_bytes": 3332,
+  "own_memory": true,
+  "uses_m17l_pool": false,
+  "stack_dmr_through_lrd": 392,
+  "stack_dmr_deepest": 1156,
+  "worst_block_load_percent": {
+   "search": [
+    9.1,
+    15.2
+   ],
+   "data": [
+    4.3,
+    7.4
+   ],
+   "decoding": [
+    10.6,
+    16.5
+   ],
+   "answer": [
+    8.3,
+    13.6
+   ]
+  },
+  "hd_data_decoder_one_frame_percent_of_a_block": [
+   9.8,
+   15.9
+  ],
+  "measured_on_a_radio": false
+ },
  "peak_working_ram": {
+  "note": "the first layout, k9",
   "receiver": 4364,
-  "with_sender": 4504,
+  "with_sender": 4508,
   "of": "m17l_pool (7,912 B), LRD or HD DATA, never both"
  },
  "cpu": {

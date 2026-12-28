@@ -363,20 +363,26 @@ def resources():
         if k != "none":
             out["variants"][k] = dict(flash_delta=q["FLASH"] - z["FLASH"], static_ram_delta=q["RAM"] - z["RAM"], flash_margin=lim["FLASH"] - q["FLASH"], ram_margin=lim["RAM"] - q["RAM"], stack_free=q["free"], stack_floors_kept=q["stack_check"])
     g, together = read("detector_sizes")[0], {q["what"]: q for q in read("detector_cost")}
-    out["preferred"] = dict(variant="k9-tight-static", receiver_bytes=int(g["receiver_bytes"]), sender_bytes=int(g["sender"]), own_memory=True, uses_m17l_pool=False, stack_dmr_through_lrd=392, stack_dmr_deepest=1156,
+    out["preferred"] = dict(variant="k9-tight-static", receiver_bytes=int(g["receiver_bytes"]), sender_or_answer_bytes=144, working_bytes=int(g["receiver_bytes"]) + 144, own_memory=True, uses_m17l_pool=False, stack_dmr_through_lrd=392, stack_dmr_deepest=1156,
                             worst_block_load_percent={k.split(", ")[-1]: [round(q["load_max_low_pct"], 1), round(q["load_max_high_pct"], 1)] for k, q in together.items() if k.startswith("k9")},
                             hd_data_decoder_one_frame_percent_of_a_block=next([round(q["load_max_low_pct"], 1), round(q["load_max_high_pct"], 1)] for k, q in together.items() if k.startswith("HD")), measured_on_a_radio=False)
-    out["peak_working_ram"] = dict(note="the first layout, k9",receiver=int(s["k9"]["receiver_bytes"]), with_sender=t["k9-static"]["RAM"] - t["k9-shared"]["RAM"], of="m17l_pool (7,912 B), LRD or HD DATA, never both")
+    out["peak_working_ram"] = dict(note="the first layout, k9",receiver=int(s["k9"]["receiver_bytes"]), with_sender=int(s["k9"]["receiver_bytes"]) + 144, of="m17l_pool (7,912 B), LRD or HD DATA, never both")
     out["cpu"] = dict(clock_mhz=168, block_ms=32, states={q["state"]: dict(instructions_worst=int(q["instructions_max"]), load_mean_percent=[round(q["load_mean_low_pct"], 1), round(q["load_mean_high_pct"], 1)], load_worst_block_percent=[round(q["load_max_low_pct"], 1), round(q["load_max_high_pct"], 1)],
                                                                           worst_block_ms=round(q["worst_ms_high"], 2), deadline_margin_ms=round(32 - q["worst_ms_high"], 1), stack_bytes=int(q["stack_max"])) for q in c}, ordinary_modem_percent=8.5)
     return json.dumps(out, indent=1) + "\n"
+
+
+def fill(s, air, table=lambda n: T[n]()):
+    """Everything between a table's two marks is replaced, and nothing else: an empty place must not reach for the end mark of the next one"""
+    assert s.count("<!-- table ") == s.count("<!-- end -->") == len(re.findall(r"<!-- table \w+ -->\n(?:(?!<!-- table ).)*?<!-- end -->", s, flags=re.S)), "marks do not match"
+    return re.sub(r"(<!-- table (\w+) -->\n).*?(<!-- end -->)", lambda m: m[1] + air + table(m[2]) + air + "\n" + m[3], s, flags=re.S)
 
 
 if __name__ == "__main__":
     old = 0
     for p in [*sorted((P3 / "docs").glob("*.md")), P3 / "windows-lab" / "files" / "START_HERE_HE.html"]:
         s = p.read_text("utf-8")
-        n = re.sub(r"(<!-- table (\w+) -->\n).*?(\n<!-- end -->)", lambda m: m[1] + ("\n" if p.suffix == ".md" else "") + T[m[2]]() + ("\n" if p.suffix == ".md" else "") + m[3], s, flags=re.S)
+        n = fill(s, "\n" if p.suffix == ".md" else "")
         if n != s:
             old += 1
             print(p.name, "differs" if "--check" in sys.argv else "filled")

@@ -9,17 +9,18 @@ The reference in Python is phase 2's "50 symbols/s, long": 1190 tones, 448 bits,
 
 <!-- table sense -->
 
-| Receiver | whole burst decoded, 90 % | 95 % interval | found, 90 % | code alone, against the chosen one |
+| Receiver | whole burst decoded, 90 % | 90 % interval | found, 90 % | code alone, against the first row of C |
 |---|---:|---:|---:|---:|
-| Python reference, K = 9, 1/3 | 21.6 | 21.5–21.8 | 20.0 | – |
-| K = 9, 1/3, 64 rows (**chosen**) | 21.6 | 21.4–21.7 | 20.7 | +0.00 dB |
-| K = 9, 1/3, 96 rows | 21.5 | 21.4–21.7 | 20.7 | -0.02 dB |
-| K = 9, 1/3, 48 rows | 21.5 | 21.5–21.7 | 20.7 | +0.06 dB |
-| K = 9, 1/2, 64 rows | 21.6 | 21.6–21.8 | 20.7 | +0.24 dB |
-| K = 9, 1/2, 48 rows | 21.8 | 21.7–22.0 | 20.7 | +0.36 dB |
-| K = 7, 1/3, tail-biting, 64 rows | 21.7 | 21.7–21.9 | 20.7 | +0.27 dB |
-| K = 7, 1/3, tail-biting, 48 rows | 21.7 | 21.7–21.9 | 20.7 | +0.28 dB |
-| K = 7, 1/2, tail-biting (FP3.1's polynomials) | 21.9 | 21.8–22.1 | 20.8 | +0.50 dB |
+| Python reference, K = 9, 1/3 | 21.6 | 21.5–21.7 | 20.2 | – |
+| K = 9, 1/3, 64 rows (measured everywhere) | 21.4 | 21.3–21.5 | 20.4 | +0.00 dB |
+| K = 9, 1/3, 96 rows | 21.4 | 21.3–21.5 | 20.4 | -0.02 dB |
+| K = 9, 1/3, 48 rows | 21.4 | 21.4–21.5 | 20.4 | +0.06 dB |
+| K = 9, 1/3, 48 rows, four-bit soft values | – | – | – | +0.09 dB |
+| K = 9, 1/2, 64 rows | 21.6 | 21.6–21.7 | 20.3 | +0.24 dB |
+| K = 9, 1/2, 48 rows | 21.7 | 21.7–21.8 | 20.3 | +0.36 dB |
+| K = 7, 1/3, tail-biting, 64 rows | 21.6 | 21.5–21.7 | 20.4 | +0.27 dB |
+| K = 7, 1/3, tail-biting, 48 rows | 21.6 | 21.6–21.7 | 20.4 | +0.28 dB |
+| K = 7, 1/2, tail-biting (FP3.1's polynomials) | 21.8 | 21.7–21.9 | 20.4 | +0.50 dB |
 | FP3.1's own decoder, unchanged, two blocks | – | – | – | +0.83 dB |
 
 <!-- end -->
@@ -32,10 +33,10 @@ The reference finds bursts from recordings held in memory with the whole front a
 
 | Fading at 433.5 MHz | Python | C, K = 9 1/3 | C, 48 rows | C, K = 7 1/3 | C, K = 7 1/2 |
 |---|---:|---:|---:|---:|---:|
-| 1 Hz, walking | 27.6 | 28.9 | 28.9 | 28.8 | 28.9 |
-| 10 Hz, 25 km/h | 22.7 | 23.3 | 23.3 | 23.6 | 24.6 |
-| 36 Hz, 90 km/h | 25.5 | – | – | 51.0 | – |
-| 72 Hz, 180 km/h | 26.6 | – | – | – | – |
+| 1 Hz, walking | 26.1 | 27.2 | 27.2 | 27.2 | 27.1 |
+| 10 Hz, 25 km/h | 23.2 | 23.6 | 23.6 | 23.9 | 23.9 |
+| 36 Hz, 90 km/h | 25.3 | 25.1 | 25.2 | 25.2 | 25.7 |
+| 72 Hz, 180 km/h | 27.2 | 27.6 | 27.7 | 27.7 | 28.5 |
 
 <!-- end -->
 
@@ -105,9 +106,13 @@ Two stations run the service that the firmware would run. The time is counted fr
 
 | Confirmed, 90 %, dB-Hz | 1 Hz | 10 Hz | 36 Hz |
 |---|---:|---:|---:|
-| text 30 s | 27.3 | 23.9 | 25.7 |
-| text 30 s, ordinary first | 27.6 | 24.2 | 26.4 |
-| position 15 s | 27.0 | 23.1 | 24.6 |
+| text 30 s | 27.3 | 23.9 | 25.5 |
+| text 30 s, ordinary first | 27.5 | 24.2 | 26.2 |
+| position 15 s | 26.9 | 22.9 | 24.6 |
+| text 27 s | 27.7 | – | 26.0 |
+| position 20 s | 26.0 | – | 24.9 |
+| telemetry 15 s | 27.6 | – | 25.8 |
+| telemetry 20 s | 26.2 | – | 24.9 |
 
 <!-- end -->
 
@@ -174,14 +179,14 @@ An early version lost one message in thirty at 60 dB-Hz: full sums at neighbouri
 
 | On the channel | level, dB-Hz | hours | taken for a burst, an hour | receiver busy with it | taken for a message (16 pairs) | false answers |
 |---|---:|---:|---:|---:|---:|---:|
-| noise | – | 2.0 | 0.5 | 0.03 % | 0 | 0 of 2160 |
-| M17-like | 60 | 0.5 | 0.0 | 0.00 % | 0 | 0 of 540 |
-| HD-like | 60 | 0.5 | 2.0 | 0.12 % | 0 | 0 of 540 |
-| M17-like | 40 | 0.5 | 0.0 | 0.00 % | 0 | 0 of 540 |
-| voice-like FM | 60 | 0.5 | 0.0 | 0.00 % | 0 | 0 of 540 |
-| drifting carrier | 40 | 0.5 | 6.0 | 2.69 % | 0 | 0 of 540 |
-| tone FM | 50 | 0.5 | 2.0 | 0.52 % | 0 | 0 of 540 |
-| other people's LRD | 30 | 0.5 | 162.0 | 75.26 % | 0 | 0 of 540 |
+| noise | – | 20.0 | 2.8 | 0.17 % | 0 | 0 of 21600 |
+| M17-like | 60 | 5.0 | 3.0 | 0.33 % | 0 | 0 of 5400 |
+| HD-like | 60 | 5.0 | 2.0 | 0.14 % | 0 | 0 of 5400 |
+| M17-like | 40 | 5.0 | 1.4 | 0.09 % | 0 | 0 of 5400 |
+| voice-like FM | 60 | 5.0 | 0.2 | 0.05 % | 0 | 0 of 5400 |
+| drifting carrier | 40 | 5.0 | 2.8 | 0.54 % | 0 | 0 of 5400 |
+| tone FM | 50 | 5.0 | 1.6 | 0.37 % | 0 | 0 of 5400 |
+| other people's LRD | 30 | 5.0 | 170.2 | 73.36 % | 0 | 0 of 5400 |
 
 <!-- end -->
 
@@ -196,13 +201,13 @@ FP3.1's own modem, framer and receiver, compiled for this computer, listen to th
 
 | Between the M17 packets | level, dB-Hz | packets sent | lost | wrong | messages that nobody sent | false sync words, all rejected |
 |---|---:|---:|---:|---:|---:|---:|
-| noise | – | 6 | 0 | 0 | 0 | 553 |
-| 50-symbol/s bursts | 22 | 6 | 0 | 0 | 0 | 724 |
-| 50-symbol/s bursts | 30 | 6 | 0 | 0 | 0 | 561 |
-| 50-symbol/s bursts | 40 | 6 | 0 | 0 | 0 | 345 |
-| 50-symbol/s bursts | 50 | 6 | 0 | 0 | 0 | 656 |
-| 50-symbol/s bursts | 60 | 6 | 0 | 0 | 0 | 805 |
-| 50-symbol/s bursts | 80 | 6 | 0 | 0 | 0 | 598 |
+| noise | – | 120 | 0 | 0 | 0 | 12356 |
+| 50-symbol/s bursts | 22 | 120 | 0 | 0 | 0 | 16654 |
+| 50-symbol/s bursts | 30 | 120 | 0 | 0 | 0 | 13560 |
+| 50-symbol/s bursts | 40 | 120 | 0 | 0 | 0 | 7846 |
+| 50-symbol/s bursts | 50 | 120 | 0 | 0 | 0 | 9886 |
+| 50-symbol/s bursts | 60 | 120 | 0 | 0 | 0 | 12469 |
+| 50-symbol/s bursts | 80 | 120 | 0 | 0 | 0 | 8444 |
 
 <!-- end -->
 

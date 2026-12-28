@@ -10,6 +10,13 @@
 **The figure of phase 3 itself was too kind.** "About 0.5 dB" came from 40 bursts a level with different noise for every case. Measured on the same noise with and without the stop:
 
 <!-- table saturation_paired -->
+
+| C receiver, 50 symbols/s, the same noise with and without the stop | 90 % decoded, dB-Hz | 95 % interval | cost of the stop, dB | 95 % interval |
+|---|---:|---:|---:|---:|
+| no stop | 21.61 | 21.50–21.72 | – | – |
+| the detector stops at 300 kHz | 22.28 | 22.18–22.37 | **+0.67** | +0.56 to +0.78 |
+| the detector stops at 100 kHz | 23.55 | 23.45–23.64 | **+1.94** | +1.80 to +2.08 |
+
 <!-- end -->
 
 So the figure to use is **0.7 dB**. It replaces the 0.4 dB in the older table of faults. The last steps of the next table come from a smaller run (60 bursts a level) and agree with it within their error.
@@ -17,6 +24,18 @@ So the figure to use is **0.7 dB**. It replaces the 0.4 dB in the older table of
 One thing changed at a time, from phase 2's figure to phase 3's:
 
 <!-- table saturation_steps -->
+
+| One step after the other | from 30 ms: loss, dB | step | from 60 ms: loss, dB | step |
+|---|---:|---:|---:|---:|
+| phase 2's figure, simulated again: single tones at 9 dB, stop simulated at 6 MHz, against an IQ receiver | 2.89 |  | 3.74 |  |
+| **sample rate:** the stop computed exactly | 2.95 | +0.06 | 3.85 | +0.11 |
+| **reference:** only what the stop adds; a detector that never stops loses the rest, too | 1.75 | -1.19 | 2.95 | -0.90 |
+| **waveform:** tones three times as far apart | 1.46 | -0.29 | 2.62 | -0.33 |
+| **tone length:** 20 ms, still 9 dB a tone | 1.04 | -0.42 | 1.04 | -1.58 |
+| **level:** 22 dB-Hz, where the new mode works | 0.91 | -0.12 | 0.91 | -0.12 |
+| **criterion:** 90 % of whole coded messages, Python | 0.84 | -0.08 | 0.84 | -0.08 |
+| **receiver:** the same in C | 0.76 | -0.08 | 0.76 | -0.08 |
+
 <!-- end -->
 
 | Asked for | Finding |
@@ -36,9 +55,44 @@ What follows:
 Every step, with its range:
 
 <!-- table saturation_tones -->
+
+| Tones | C/N0, dB-Hz | no stop, against IQ | the stop alone, simulated at 768 kHz | 1.5 MHz | 3 MHz | 6 MHz | exact (95 %) | all, against IQ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 50/s: 20 ms, +-100 +-300 Hz | 26.0 (9.0 dB a tone) | 1.2 | +0.0 | +0.5 | +0.9 | +1.0 | **+1.0** (0.9 to 1.2) | 2.2 |
+| 50/s: 20 ms, +-100 +-300 Hz | 22.0 (5.0 dB a tone) | 1.0 | +0.0 | +0.6 | +0.8 | +0.9 | **+0.9** (0.8 to 1.1) | 1.9 |
+| 50/s: 20 ms, +-100 +-300 Hz | 24.0 (7.0 dB a tone) | 1.0 | +0.0 | +0.6 | +0.8 | +0.9 | **+1.0** (0.9 to 1.1) | 2.0 |
+| 30 ms, +-33 +-100 Hz (LRD-M) | 24.2 (9.0 dB a tone) | 1.2 | +0.1 | +1.0 | +1.5 | +1.7 | **+1.8** (1.6 to 2.0) | 2.9 |
+| 30 ms, +-33 +-100 Hz (LRD-M) | 22.0 (6.8 dB a tone) | 0.8 | +0.1 | +0.9 | +1.2 | +1.4 | **+1.4** (1.3 to 1.6) | 2.3 |
+| 30 ms, +-33 +-100 Hz (LRD-M) | 24.0 (8.8 dB a tone) | 1.2 | +0.1 | +0.9 | +1.4 | +1.6 | **+1.7** (1.5 to 1.8) | 2.9 |
+| 60 ms, +-33 +-100 Hz (LRD-M) | 21.2 (9.0 dB a tone) | 0.9 | +0.2 | +1.7 | +2.5 | +2.8 | **+2.9** (2.7 to 3.3) | 3.8 |
+| 60 ms, +-33 +-100 Hz (LRD-M) | 22.0 (9.8 dB a tone) | 1.1 | +0.1 | +1.7 | +2.5 | +2.9 | **+3.0** (2.8 to 3.2) | 4.1 |
+| 60 ms, +-33 +-100 Hz (LRD-M) | 24.0 (11.8 dB a tone) | 1.0 | +0.2 | +2.7 | +3.7 | +4.0 | **+4.2** (3.8 to 4.9) | 5.2 |
+| 30 ms, +-100 +-300 Hz | 24.2 (9.0 dB a tone) | 1.1 | +0.1 | +0.9 | +1.3 | +1.4 | **+1.5** (1.3 to 1.6) | 2.5 |
+| 30 ms, +-100 +-300 Hz | 22.0 (6.8 dB a tone) | 0.9 | +0.1 | +0.6 | +0.9 | +1.1 | **+1.1** (1.0 to 1.2) | 2.0 |
+| 30 ms, +-100 +-300 Hz | 24.0 (8.8 dB a tone) | 1.1 | +0.0 | +0.8 | +1.2 | +1.4 | **+1.4** (1.3 to 1.6) | 2.6 |
+| 60 ms, +-100 +-300 Hz | 21.2 (9.0 dB a tone) | 1.2 | +0.1 | +1.7 | +2.4 | +2.6 | **+2.6** (2.4 to 2.9) | 3.8 |
+| 60 ms, +-100 +-300 Hz | 22.0 (9.8 dB a tone) | 1.0 | +0.1 | +1.7 | +2.5 | +2.7 | **+2.8** (2.6 to 3.1) | 3.8 |
+| 60 ms, +-100 +-300 Hz | 24.0 (11.8 dB a tone) | 0.9 | -0.1 | +2.1 | +3.1 | +3.3 | **+3.5** (3.0 to 4.1) | 4.4 |
+
 <!-- end -->
 
 <!-- table saturation_messages -->
+
+| Whole bursts, 90 % decoded | receiver | detector | dB-Hz (90 % interval) | cost of the stop |
+|---|---:|---:|---:|---:|
+| 50/s | C | no stop | 21.5 (21.4–21.7) | – |
+| 50/s | C | stop, exact | 22.2 (22.1–22.4) | +0.8 dB |
+| 50/s | C | stop, 768 kHz | 21.5 (21.3–21.7) | -0.0 dB |
+| 50/s | C | stop, 3 MHz | 22.2 (22.1–22.4) | +0.7 dB |
+| 50/s | Python | no stop | 21.5 (21.4–21.7) | – |
+| 50/s | Python | stop, exact | 22.4 (22.2–22.6) | +0.8 dB |
+| LRD-M 30 ms | Python | no stop | 20.9 (20.7–21.0) | – |
+| LRD-M 30 ms | Python | stop, exact | 22.1 (22.0–22.3) | +1.2 dB |
+| LRD-M 30 ms | Python | stop, 768 kHz | 21.0 (20.8–21.2) | +0.1 dB |
+| LRD-M 30 ms | Python | stop, 3 MHz | 22.0 (21.9–22.2) | +1.1 dB |
+| LRD-M 60 ms | Python | no stop | 20.5 (20.4–20.7) | – |
+| LRD-M 60 ms | Python | stop, exact | 23.3 (23.1–23.4) | +2.8 dB |
+
 <!-- end -->
 
 ## 2. Memory for HD DATA and LRD side by side
@@ -46,6 +100,19 @@ Every step, with its range:
 What HD DATA holds, and why it cannot give a part of it away for a while:
 
 <!-- table hd_memory -->
+
+| HD DATA | what | in use while | bytes |
+|---|---:|---:|---:|
+| `rx` | receiver of one object at a time | HD DATA is on | 564 |
+| `s` | scratch of its decoder | a frame is decoded | 48 |
+| `work` | its Viterbi decoder | a frame is decoded | 2,736 |
+| `ring` | frames on their way to a computer | a program on the computer listens | 1,560 |
+| `burst` | a burst that a computer prepares | a program on the computer sends | 2,953 |
+| `rest` | flags, counters, alignment | HD DATA is on | 47 |
+| `whole` | m17hd_data_t in m17l_pool | from the opening of an M17 session with HD DATA wanted until it is not wanted any more | 7,908 |
+| `pool` | m17l_pool | always there, one owner | 7,912 |
+| `session` | m17hd_session_t in the vocoder's block | an M17 channel is open with HD on | 3,308 |
+
 <!-- end -->
 
 * The block is claimed when an M17 session opens with HD DATA wanted and given back when it is not wanted any more. That is minutes or hours, not the length of a burst. The two large parts for a computer (4,513 B) are idle without one, but they belong to the same structure and the same owner. Lending them would mean changing HD DATA; that is not proposed.
@@ -54,6 +121,17 @@ What HD DATA holds, and why it cannot give a part of it away for a while:
 So in parallel means: LRD's memory stands beside the 7,912 B, in static RAM of its own.
 
 <!-- table lifetimes -->
+
+| LRD | alive | K = 9, 64 rows | K = 9, four-bit (proposed) | K = 7 |
+|---|---:|---:|---:|---:|
+| always: filters, ring, position, tag, decoded bits | from switching LRD on to switching it off | 456 | 456 | 456 |
+| finder | searching: until the closing word is recognised, then copied out (12 bytes) and overwritten at once | 2,732 | 2,732 | 2,732 |
+| soft values + tracker | receiving: 9.4 s (96 bits), 14.4 s (176) or 21.4 s (448, 1040 tones) | 1,792 | 1,792 | 1,792 |
+| soft values + decoder | decoding: 4 to 9 blocks, 0.13 to 0.29 s | 3,908 | 2,724 | 1,988 |
+| answer search | after an own burst: 3.5 s | 2,368 | 2,368 | 2,368 |
+| sender or the tones of an answer | while either goes out; stands beside the receiver | 144 | 144 | 144 |
+| **most at one time** |  | **4,508** | **3,332** | **3,332** |
+
 <!-- end -->
 
 * Every hand-over happens within one block of samples, in the `dmr` task, with nothing to wait for. The parts share their bytes, so the peak is the largest line, not the sum.
@@ -72,9 +150,28 @@ How: the search needs 2,732 B whatever follows. Receiving needs less. Only decod
 * One radio has one transmitter and one frequency. While it sends, it hears neither.
 
 <!-- table detector -->
+
+| Receiver | looks for carriers | search alone | receiver, whole | whole burst, 90 % | against K = 9 (95 %) | code alone | noise opens it |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| K = 9, 64 rows | ±1100 Hz | 2,732 B | 4,364 B | 21.4 | – | +0.00 dB | – |
+| K = 9, 48 rows | ±1100 Hz | 2,732 B | 3,852 B | 21.5 | +0.06 (+0.03 to +0.10) | +0.06 dB | – |
+| **K = 9, 48 rows, four-bit (proposed)** | ±1100 Hz | 2,732 B | 3,188 B | 21.5 | +0.06 (+0.02 to +0.11) | +0.09 dB | 29 times in 10 h |
+| K = 7 | ±1100 Hz | 2,732 B | 3,188 B | 21.7 | +0.25 (+0.15 to +0.37) | +0.27 dB | – |
+| the same, ±700 Hz | ±700 Hz | 1,952 B | 3,180 B | 21.5 | +0.10 (-0.02 to +0.23) | as above | 26 times in 10 h |
+| the same, ±450 Hz | ±450 Hz | 1,472 B | 3,180 B | 21.5 | +0.08 (-0.05 to +0.23) | as above | 13 times in 10 h |
+
 <!-- end -->
 
 <!-- table detector_cost -->
+
+| Block of 32 ms, compiled for the radio | same results as on the computer | instructions, worst | load, worst (ESTIMATE) | stack |
+|---|---:|---:|---:|---:|
+| k9-tight, search | 40 of 40 | 421,972 | 9.1–15.2 % | 224 B |
+| k9-tight, data | 40 of 40 | 209,942 | 4.3–7.4 % | 220 B |
+| k9-tight, decoding | 40 of 40 | 496,613 | 10.6–16.5 % | 156 B |
+| k9-tight, answer | 40 of 40 | 367,610 | 8.3–13.6 % | 184 B |
+| HD DATA, one frame through its decoder (FP3.1's source) | – | 477,048 | 9.8–15.9 % | 128 B |
+
 <!-- end -->
 
 ### Is the small receiver as good as the one that all other pages measured?
@@ -82,16 +179,59 @@ How: the search needs 2,732 B whatever follows. Receiving needs less. Only decod
 Transactions, fading, faults and false alarms were measured with 64 rows and unpacked soft values. The proposed layout went through the cases that could tell them apart, on the same samples:
 
 <!-- table tight_bursts -->
+
+| Whole bursts, the same samples for both | level, dB-Hz | K = 9, 64 rows | **proposed** | only the first read it | only the proposed one read it | bursts |
+|---|---:|---:|---:|---:|---:|---:|
+| steady | 20.7 | 35.0 % | 28.5 % | 16 | 3 | 200 |
+| steady | 21.3 | 86.5 % | 81.5 % | 11 | 1 | 200 |
+| steady | 21.9 | 97.0 % | 96.5 % | 1 | 0 | 200 |
+| fading 1 Hz | 24.0 | 65.5 % | 65.5 % | 0 | 0 | 200 |
+| fading 1 Hz | 27.0 | 91.0 % | 91.0 % | 0 | 0 | 200 |
+| fading 10 Hz | 22.5 | 69.0 % | 61.0 % | 17 | 1 | 200 |
+| fading 10 Hz | 23.5 | 89.0 % | 88.5 % | 1 | 0 | 200 |
+| fading 36 Hz | 23.5 | 11.0 % | 4.5 % | 13 | 0 | 200 |
+| fading 36 Hz | 25.0 | 86.5 % | 85.0 % | 4 | 1 | 200 |
+| strong | 40.0 | 100.0 % | 100.0 % | 0 | 0 | 200 |
+| strong | 60.0 | 100.0 % | 100.0 % | 0 | 0 | 200 |
+| strong | 80.0 | 100.0 % | 100.0 % | 0 | 0 | 200 |
+| strong, fading 36 Hz | 60.0 | 100.0 % | 100.0 % | 0 | 0 | 200 |
+| position format | 20.7 | 88.5 % | 88.5 % | 0 | 0 | 200 |
+| position format | 21.3 | 94.5 % | 94.5 % | 0 | 0 | 200 |
+| ten blocks lost | 21.3 | 82.0 % | 75.5 % | 16 | 3 | 200 |
+| ten blocks lost | 40.0 | 100.0 % | 100.0 % | 0 | 0 | 200 |
+| detector clips at 5.6 kHz | 21.6 | 92.5 % | 91.5 % | 2 | 0 | 200 |
+| detector clips at 5.6 kHz | 60.0 | 100.0 % | 100.0 % | 0 | 0 | 200 |
+
 <!-- end -->
 
 <!-- table tight_exchanges -->
+
+| Whole transactions, the proposed receiver at both ends |  | confirmed, 90 % (90 % interval) | 20 dB above | latest confirmation | exchanges | wrong text | shown twice | false confirmation |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| text 30 s, ordinary first | steady | 22.1 (22.0–22.2) | 100 % | 29.5 s | 750 | 0 | 0 | 0 |
+| text 30 s, ordinary first | 36 Hz | 26.0 (25.8–26.7) | 100 % | 28.9 s | 750 | 0 | 0 | 0 |
+| position 15 s | steady | 21.4 (21.2–21.5) | 100 % | 14.8 s | 750 | 0 | 0 | 0 |
+| position 15 s | 36 Hz | 24.8 (24.7–25.5) | 100 % | 14.8 s | 750 | 0 | 0 | 0 |
+| telemetry 20 s | steady | 21.5 (21.4–21.7) | 100 % | 19.8 s | 750 | 0 | 0 | 0 |
+| telemetry 20 s | 36 Hz | 24.9 (24.7–26.0) | 100 % | 19.8 s | 750 | 0 | 0 | 0 |
+
 <!-- end -->
+
+**Nearly: it is about 0.1 dB behind at the threshold, and equal everywhere above it.** At the edge it loses a few bursts in a hundred that the larger one still reads, hardly ever the other way round. Whole transactions differ by up to 0.2 dB from those on the other pages, which is also their error. No wrong text, no false confirmation.
 
 Compiled for the radio's processor it gives the same results as on the computer, 40 stretches of 40.
 
 ### Both at once: the processor
 
 <!-- table cpu_together -->
+
+| In one 32 ms block, worst case | LRD | ordinary modem (S1, on noise) | HD DATA's decoder, one frame | together | of 32 ms |
+|---|---:|---:|---:|---:|---:|
+| search | 9–15 % | 8.5 % | – | **18–24 %** | up to 7.6 ms |
+| decoding a burst | 11–17 % | 8.5 % | – | **19–25 %** | up to 8.0 ms |
+| search while HD DATA comes in | 9–15 % | 8.5 % | 10–16 % | **27–40 %** | up to 12.7 ms |
+| decoding while HD DATA comes in | 11–17 % | 8.5 % | 10–16 % | **29–41 %** | up to 13.1 ms |
+
 <!-- end -->
 
 * LRD and HD DATA: **instructions counted** on the compiled code, cycles **estimated** between two bounds. The ordinary modem's 8.5 % is S1's estimate, on noise. While M17 or HD traffic comes in, the modem and the framer behind it do more than that. How much is not in this sum.
@@ -105,6 +245,24 @@ Compiled for the radio's processor it gives the same results as on the computer,
 S1's figure is the modem's task as FP3.1 has it: 2,048 B of stack, 1,156 B deepest chain, 68 B that the operating system saves, 128 B margin of the tool. 696 B are left, the project's floor is 676, so 20 B may be used.
 
 <!-- table stack_paths -->
+
+| Image | task | chain | bytes | free after port and margin | over the floor of 676 |
+|---|---:|---:|---:|---:|---:|
+| without LRD | `radio` | deepest of the task | 2,092 | 816 | – |
+| without LRD | `dmr` | deepest of the task | 1,156 | 696 | 20 |
+| with LRD, lent memory | `radio` | deepest of the task | 2,092 | 816 | – |
+| with LRD, lent memory | `radio` | deepest through LRD | 2,088 | 820 | – |
+| with LRD, lent memory | `dmr` | deepest of the task | 1,156 | 696 | 20 |
+| with LRD, lent memory | `dmr` | deepest through LRD | 392 | 1,460 | 784 |
+| **preferred:** own memory, four-bit | `radio` | deepest of the task | 2,092 | 816 | – |
+| **preferred:** own memory, four-bit | `radio` | deepest through LRD | 2,088 | 820 | – |
+| **preferred:** own memory, four-bit | `dmr` | deepest of the task | 1,156 | 696 | 20 |
+| **preferred:** own memory, four-bit | `dmr` | deepest through LRD | 392 | 1,460 | 784 |
+| lent, hook compiled into its caller | `radio` | deepest of the task | 2,092 | 816 | – |
+| lent, hook compiled into its caller | `radio` | deepest through LRD | 2,088 | 820 | – |
+| lent, hook compiled into its caller | `dmr` | deepest of the task | 1,156 | 696 | 20 |
+| lent, hook compiled into its caller | `dmr` | deepest through LRD | 388 | 1,464 | 788 |
+
 <!-- end -->
 
 Frame by frame, from the call graph of the linked image (`integration/stack_paths.py`; all of it in [`results/stack/`](../results/stack)):
@@ -152,6 +310,17 @@ Why these:
 Moving, 90 % confirmed, dB-Hz (– : not simulated):
 
 <!-- table transactions_fading -->
+
+| Confirmed, 90 %, dB-Hz | 1 Hz | 10 Hz | 36 Hz |
+|---|---:|---:|---:|
+| text 30 s | 27.3 | 23.9 | 25.5 |
+| text 30 s, ordinary first | 27.5 | 24.2 | 26.2 |
+| position 15 s | 26.9 | 22.9 | 24.6 |
+| text 27 s | 27.7 | – | 26.0 |
+| position 20 s | 26.0 | – | 24.9 |
+| telemetry 15 s | 27.6 | – | 25.8 |
+| telemetry 20 s | 26.2 | – | 24.9 |
+
 <!-- end -->
 
 These times assume that the transmitter may send without a pause for 11 to 24 s. **Heat, duty cycle and the key's reading during a burst are not known.** Pauses of 100 ms every 2.5 s cost 0.1 dB in the simulation.
@@ -161,6 +330,29 @@ These times assume that the transmitter may send without a pause for 11 to 24 s.
 **No false message and no false confirmation was seen in any experiment.** What that proves is only the upper end of an interval. Where nothing was seen, the table gives the one-sided 95 % bound; else the exact two-sided 95 % interval (Clopper-Pearson, Poisson for hours).
 
 <!-- table statistics -->
+
+| Kind | case | events | in | 95 % interval |
+|---|---:|---:|---:|---:|
+| taken for a burst | noise | 56 | 20 h | 2.1 to 3.6 an hour |
+| taken for a burst | M17-like, 60 dB-Hz | 15 | 5 h | 1.7 to 4.9 an hour |
+| taken for a burst | HD-like, 60 dB-Hz | 10 | 5 h | 0.96 to 3.7 an hour |
+| taken for a burst | M17-like, 40 dB-Hz | 7 | 5 h | 0.56 to 2.9 an hour |
+| taken for a burst | voice-like FM, 60 dB-Hz | 1 | 5 h | 0.0051 to 1.1 an hour |
+| taken for a burst | drifting carrier, 40 dB-Hz | 14 | 5 h | 1.5 to 4.7 an hour |
+| taken for a burst | tone FM, 50 dB-Hz | 8 | 5 h | 0.69 to 3.2 an hour |
+| taken for a burst | other people's LRD, 30 dB-Hz | 851 | 5 h | 1.6e+02 to 1.8e+02 an hour |
+| false message | all of these, 16 pairs known (767 words came to the checksum) | 0 | 55 h | under 0.054 an hour |
+| false message | noise alone, 16 pairs known | 0 | 20 h | under 0.15 an hour |
+| false message | a wrong text in a whole exchange | 0 | 25,450 exchanges | under 1.2 × 10^-4 an exchange |
+| false message | a message shown twice (only those that try the ordinary way first) | 0 | 4,350 exchanges | under 6.9 × 10^-4 an exchange |
+| false answer | a confirmation although the message had not arrived (only those in which no answer was on the air) | 0 | 6,983 exchanges | under 4.3 × 10^-4 an exchange |
+| false answer | noise | 0 | 40,032 windows | under 7.5 × 10^-5 a window |
+| false answer | answers to other pairs | 0 | 40,128 windows | under 7.5 × 10^-5 a window |
+| false answer | answers to my other messages | 0 | 40,128 windows | under 7.5 × 10^-5 a window |
+| false answer | bursts of random tones | 0 | 40,128 windows | under 7.5 × 10^-5 a window |
+| false answer | all of the four | 0 | 160,416 windows | under 1.9 × 10^-5 a window |
+| false answer | traffic of false.csv | 0 | 59,400 windows | under 5.0 × 10^-5 a window |
+
 <!-- end -->
 
 How to read it:
@@ -174,6 +366,14 @@ How to read it:
 Zero in some hours says little about a chance of one in millions. So the checksum was given two hundred million wrong words directly, and each was tried against 65,536 pairs at once:
 
 <!-- table statistics_words -->
+
+| Words given to the checksum | bits | words | accepted by one of 65,536 pairs | expected at 2^-24 a pair | one word, 8 pairs known (95 %) |
+|---|---:|---:|---:|---:|---:|
+| random words | 96 | 100,000,000 | 390,071 | 390,620 | 4.8 × 10^-7 (up to 4.8 × 10^-7) |
+| random words | 448 | 100,000,000 | 391,505 | 390,620 | 4.8 × 10^-7 (up to 4.8 × 10^-7) |
+| the decoder's words from noise | 96 | 200,000 | 791 | 781 | 4.8 × 10^-7 (up to 5.2 × 10^-7) |
+| the decoder's words from noise | 448 | 200,000 | 777 | 781 | 4.7 × 10^-7 (up to 5.1 × 10^-7) |
+
 <!-- end -->
 
 * **A wrong word passes for one known pair with 6.0 × 10^-8, as a 24-bit checksum should.** With 8 known pairs: once in 2.1 million wrong words. The wrong words that the decoder really makes from noise behave the same.
@@ -186,6 +386,15 @@ Zero in some hours says little about a chance of one in millions. So the checksu
 An answer is believed when its evidence reaches 23.75 nats. No window ever came near. To see more than "zero in 160,000", the highest evidence of every window was kept and compared with what the design expects (24 places times 71 frequencies tried in each):
 
 <!-- table statistics_answers -->
+
+| Share of windows whose evidence ever reached | 4 nats | 6 nats | 8 nats | 10 nats | 12 nats | 14 nats | 16 nats | **23.75 (believed)** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| noise, 40,032 windows | 1 | 0.98 | 0.44 | 0.085 | 0.013 | 0.0018 | 2.0 × 10^-4 | 0 (under 7.5 × 10^-5) |
+| answers to other pairs, 40,128 windows | 1 | 0.92 | 0.37 | 0.073 | 0.011 | 0.0016 | 2.5 × 10^-4 | 0 (under 7.5 × 10^-5) |
+| answers to my other messages, 40,128 windows | 1 | 0.92 | 0.37 | 0.07 | 0.01 | 0.0012 | 2.2 × 10^-4 | 0 (under 7.5 × 10^-5) |
+| bursts of random tones, 40,128 windows | 1 | 0.92 | 0.37 | 0.07 | 0.012 | 0.0016 | 2.5 × 10^-4 | 0 (under 7.5 × 10^-5) |
+| expected: 1704 tries, each e^-x | 1 | 1 | 0.57 | 0.077 | 0.01 | 0.0014 | 1.9 × 10^-4 | 8.3 × 10^-8 |
+
 <!-- end -->
 
 * **Measured:** none in 160,416 windows. That proves under 1.9 × 10^-5 a window, no more.
@@ -217,6 +426,12 @@ A sensible order: `lrd_code`, `lrd_msg`, `lrd_link` first, they can be merged be
 At 1 Hz (walking) the first measurement put the C receiver 1.1 dB behind. The target is 0.5.
 
 <!-- table slow -->
+
+| Both runs at 1 Hz, 300 bursts a level | 22 | 24 | 26 | 28 | 30 | 90 %, dB-Hz | difference (95 %) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| C, as built | 35 % | 73 % | 85 % | 93 % | 96 % | 27.0 | **+0.7 dB** (+0.0 to +1.4) |
+| Python | 37 % | 79 % | 90 % | 95 % | 96 % | 26.3 | – |
+
 <!-- end -->
 
 * **The 1.1 dB were partly chance.** In slow fading the curve is flat near 90 %: two bursts in a hundred move the threshold by half a dB. Two independent runs together give the figure above.
@@ -225,12 +440,36 @@ At 1 Hz (walking) the first measurement put the C receiver 1.1 dB behind. The ta
 The same bursts through both receivers, 200 a level, and what became of each:
 
 <!-- table fades -->
+
+|  | receiver | 90 %, dB-Hz | against Python (95 %) | decoded at the levels, % | given up in a fade, % | taken up at a wrong place, % | not found, % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 Hz: 22, 24, 26, 28, 30 dB-Hz | C, as built | 26.9 | +0.47 (-0.13 to +1.06) | 32 / 76 / 86 / 92 / 97 | 19 / 3 / 2 / 0 / 0 | 24 / 10 / 11 / 6 / 2 | 12 / 4 / 0 / 0 / 0 |
+| 1 Hz: 22, 24, 26, 28, 30 dB-Hz | C, evidence of absence x 2 | 26.7 | +0.31 (-0.29 to +0.89) | 40 / 79 / 87 / 92 / 97 | 0 / 0 / 0 / 0 / 0 | 24 / 10 / 11 / 6 / 2 | 12 / 4 / 0 / 0 / 0 |
+| 1 Hz: 22, 24, 26, 28, 30 dB-Hz | C, closing word surer, 12 nats | 26.6 | +0.14 (-0.45 to +0.69) | 32 / 79 / 88 / 93 / 97 | 20 / 3 / 2 / 0 / 0 | 22 / 8 / 9 / 5 / 2 | 12 / 4 / 0 / 0 / 0 |
+| 1 Hz: 22, 24, 26, 28, 30 dB-Hz | C, both | 26.4 | -0.04 (-0.62 to +0.55) | 40 / 82 / 89 / 94 / 97 | 0 / 0 / 0 / 0 / 0 | 22 / 8 / 9 / 5 / 2 | 12 / 4 / 0 / 0 / 0 |
+| 1 Hz: 22, 24, 26, 28, 30 dB-Hz | Python | 26.4 | – | 35 / 79 / 90 / 94 / 96 | 0 / 0 / 0 / 0 / 0 | 26 / 13 / 9 / 6 / 4 | 12 / 2 / 0 / 0 / 0 |
+| steady: 20.7, 21.3, 21.9 dB-Hz | C, as built | 21.4 | -0.23 (-0.41 to -0.06) | 35 / 86 / 98 | 0 / 0 / 0 | 2 / 1 / 0 | 4 / 0 / 0 |
+| steady: 20.7, 21.3, 21.9 dB-Hz | C, evidence of absence x 2 | 21.4 | -0.23 (-0.41 to -0.06) | 35 / 86 / 98 | 0 / 0 / 0 | 2 / 1 / 0 | 4 / 0 / 0 |
+| steady: 20.7, 21.3, 21.9 dB-Hz | C, closing word surer, 12 nats | 21.4 | -0.23 (-0.41 to -0.05) | 34 / 86 / 98 | 0 / 0 / 0 | 2 / 1 / 0 | 4 / 0 / 0 |
+| steady: 20.7, 21.3, 21.9 dB-Hz | C, both | 21.4 | -0.23 (-0.41 to -0.05) | 34 / 86 / 98 | 0 / 0 / 0 | 2 / 1 / 0 | 4 / 0 / 0 |
+| steady: 20.7, 21.3, 21.9 dB-Hz | Python | 21.6 | – | 39 / 81 / 94 | 0 / 0 / 0 | 5 / 4 / 2 | 1 / 0 / 0 |
+
 <!-- end -->
 
 * **Two limits in the finder explain most of it,** as far as 200 bursts a level can show. The C receiver decides while the burst is still coming in. In a deep fade it gives a burst up (19 % at 22 dB-Hz, 3 % at 24) that Python, with the whole recording before it, never gives up. And in a fade over the front it takes the closing word for seen a little too easily and starts at a wrong place.
 * Doubling the evidence for giving up and asking 12 nats of the closing word closes the gap as far as this test can see (its interval is half a dB either way), and changes nothing standing still. **The price:** after a burst that breaks off, the receiver is deaf for about 2 s longer.
 
 <!-- table fades_cut -->
+
+| A burst breaks off: receiver | level, dB-Hz | searches again after, median | longest of 40 |
+|---|---:|---:|---:|
+| as built | 22 | 1.9 s | 2.7 s |
+| as built | 30 | 1.6 s | 3.3 s |
+| as built | 50 | 3.8 s | 4.8 s |
+| with both limits changed | 22 | 4.0 s | 5.1 s |
+| with both limits changed | 30 | 4.1 s | 5.3 s |
+| with both limits changed | 50 | 6.0 s | 7.8 s |
+
 <!-- end -->
 
 **Not changed.** The receiver stays as it was measured everywhere else. The two numbers (`DROP`, `CLOSE` in `lrd_rx.c`) are a decision for the review; with them, false alarms and parity must be measured again.
