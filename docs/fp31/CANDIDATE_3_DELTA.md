@@ -92,6 +92,17 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-60](s8/CORRECTIONS_REVIEW_2.md#s8-60) | P2 | On the first update of a working radio no way back may be offered | S1, S7 | – | **closed** by S7's run and by [Session 8](s8/CORRECTIONS_REVIEW_2.md#fourth-look-9b044443): S1 `9b044443`, [before/after](evidence/s8-findings/S1-batch/README.md#s8-60). The page was not opened in a browser |
 | [S8-61](s8/CORRECTIONS_REVIEW_2.md#s8-61) | P3 | The saved program keeps its first name and warning after it was seen to work | S1 | – | **closed** by S7's run of Session 8's `updater_n6_saved`: S1 `a0da2b9c`, the offer ends once a version was seen to work. Session 8 has not looked yet |
 | [S8-62](evidence/s8-findings/S8-62/README.md) | P2 | With the daily radio, a short key after a broken voice call does not end the gateway's permission; waiting texts go out | S4 | the first computer transmission on hardware | **open**, seen again by S7. Found in candidate 3, there in candidate 2 too |
+| [S8-63](s8/CANDIDATE_3_REVIEW.md#s8-63) | P2 | A station that says no is still shown from the store on four routes | S4 | real people's positions | open, sent to S4 |
+| [S8-64](s8/CANDIDATE_3_REVIEW.md#s8-64) | P2 | Live locations go on leaving for a while after sharing is switched off | S4 | live use of the feature | open, sent to S4 |
+| [S8-65](s8/CANDIDATE_3_REVIEW.md#s8-65) | P2 | With the display off, two answers to a change carry the coordinates | S7, S4 | – | Home Station corrected `07225815`; gateway open, sent to S4 |
+| [S8-66](s8/CANDIDATE_3_REVIEW.md#s8-66) | P2 | A backup with locations contains stations that said no | S4 | giving such a file away | open, sent to S4 |
+| [S8-67](s8/CANDIDATE_3_REVIEW.md#s8-67) | P3 | Distance in the outbox, bytes until the checkpoint, old route without confirmation, `policy_since` with a clock that is behind | S4 | – | open, sent to S4 |
+| [S8-68](s8/CANDIDATE_3_REVIEW.md#s8-68) | P3 | The research store refuses its own area after two cuts | S7 | use of the store | corrected `8c498231`: another sector carries the header before the only one is erased |
+| [S8-69](s8/CANDIDATE_3_REVIEW.md#s8-69) | P3 | The repair for S7-7 erases foreign data | S7 | use of the store | corrected `8c498231`: every byte of a torn header has to be explained. What cannot be told apart is a part of exactly this header, in a blank area |
+| [S8-70](s8/CANDIDATE_3_REVIEW.md#s8-70) | P3 | RF lab: order of two logs; repeated messages set the clock wrong | S6, by S7 | field conclusions | corrected `0a3c733e` |
+| [S8-71](s8/CANDIDATE_3_REVIEW.md#s8-71) | P3 | Station Map: a passing read error is kept; an endless view | S6, by S7 | – | corrected `bd19be27` |
+| [S8-72](s8/CANDIDATE_3_REVIEW.md#s8-72) | P3 | Corrections that no test holds | S2, S4, S7 | – | S2 `7b6ce3e5`, lab and map `0a3c733e`, `bd19be27`, `d360716b`; the gateway's part open, sent to S4 |
+| [S8-73](s8/CANDIDATE_3_REVIEW.md#s8-73) | P3 | The report said that nothing failed at `7bc02edc` | S7 | – | corrected: `ef147bf6` and the report |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.

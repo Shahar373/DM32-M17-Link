@@ -52,7 +52,7 @@ def test_tries_in_the_same_second_still_say_something():
 
 def test_a_minority_that_agrees_sets_no_clock():
     extra = [r for n, d in enumerate((1.0, 2.0, 9.0, 10.0, 11.0, 40.0, 60.0))
-             for r in (att(f"m{n}", 500 + 200 * n, "message", f"k{n}"), msg(n, 500 + 200 * n + d, f"k{n}"))]
+             for r in (att(f"m{n}", 500 + 40 * n, "message", f"k{n}"), msg(n, 500 + 40 * n + d, f"k{n}"))]
     assert R.estimate_clocks([r for r in CALLS + extra if r.type == "attempt"],
                              [r for r in HEARD + extra if r.type != "attempt"])["B|b-log"]["basis"] == "insufficient"
 
