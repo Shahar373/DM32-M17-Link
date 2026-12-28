@@ -1,0 +1,81 @@
+{
+ "label": "SYNTHETIC, S2 phase 2 code at db4fbde",
+ "bytes": {
+  "30": 6456,
+  "60": 7528
+ },
+ "rows": [
+  {
+   "tone_ms": 60,
+   "cn0_dbhz": 20.0,
+   "runs": 80,
+   "phase1_decoded": 0.725,
+   "c_opened": 0.975,
+   "c_decoded": 0.3875,
+   "c_wilson95": [
+    0.288,
+    0.497
+   ]
+  },
+  {
+   "tone_ms": 60,
+   "cn0_dbhz": 20.5,
+   "runs": 80,
+   "phase1_decoded": 0.975,
+   "c_opened": 1.0,
+   "c_decoded": 0.6875,
+   "c_wilson95": [
+    0.579,
+    0.778
+   ]
+  },
+  {
+   "tone_ms": 60,
+   "cn0_dbhz": 21.5,
+   "runs": 80,
+   "phase1_decoded": 1.0,
+   "c_opened": 1.0,
+   "c_decoded": 0.975,
+   "c_wilson95": [
+    0.913,
+    0.993
+   ]
+  },
+  {
+   "tone_ms": 30,
+   "cn0_dbhz": 20.5,
+   "runs": 80,
+   "phase1_decoded": 0.7625,
+   "c_opened": 0.925,
+   "c_decoded": 0.575,
+   "c_wilson95": [
+    0.466,
+    0.677
+   ]
+  },
+  {
+   "tone_ms": 30,
+   "cn0_dbhz": 21.0,
+   "runs": 80,
+   "phase1_decoded": 0.9125,
+   "c_opened": 0.95,
+   "c_decoded": 0.8,
+   "c_wilson95": [
+    0.7,
+    0.873
+   ]
+  },
+  {
+   "tone_ms": 30,
+   "cn0_dbhz": 22.0,
+   "runs": 80,
+   "phase1_decoded": 0.9875,
+   "c_opened": 0.9875,
+   "c_decoded": 0.9625,
+   "c_wilson95": [
+    0.895,
+    0.987
+   ]
+  }
+ ]
+}

@@ -31,7 +31,7 @@ S2 told S1 that the detector must not saturate; S1's plan does not yet test it b
 * S1: S2's saturation finding, plus folding detectors and the IF notch (F-02, F-04).
 * S2: S1's deviation step of 25 to 27 Hz (F-03), the register facts, and RAM as a list of real buffers.
 
-# Annex: S1 phase 2, `06f0e5a`
+# Annex A: S1 phase 2, `06f0e5a` and `3accdc3`
 
 Reviewed apart from the pinned evidence: a capture file format, a receive-only laboratory image and its host tool. Tests here: 76 passed, 6 skipped (toolchain absent). **The image was not built in this review; its audit script's claims about the
 ELF are S1's.**
@@ -47,7 +47,36 @@ ELF are S1's.**
 
 | | | Severity |
 |---|---|---|
-| P2-1 | No analysis tool and no pass criterion. `scripts/linetest.py` here is one; 12 s are enough, which is what the tool's `window` mode gives at 115,200 baud without a gap | MEDIUM |
+| P2-1 | No analysis tool and no pass criterion on S1's side (S2's phase 2 has the tool, see annex B). `scripts/linetest.py` here is one; 12 s are enough, which is what the tool's `window` mode gives at 115,200 baud without a gap | MEDIUM |
 | P2-2 | The only register it can change is AFC-off. The IF notch (0x7E) and the channel filter (0x43) can only be watched. The notch can be tested by tuning 0 and 500 Hz off; the filter cannot | LOW |
 | P2-3 | `capture.json` takes `afc_state` from the registers **before** the capture and does not compare with those after, though both are stored. A silent change goes unnoticed unless the reader looks | LOW |
 | P2-4 | The gain is written as nominal. One radio showed 5.7 to 6.0 counts/Hz; 60 ms tones need 2 %. The calibration step must come first | LOW |
+
+`3accdc3` adds contract 1.1 and a measurement plan by equipment. Both are good: it states that **S1 and S2 are models of the same assumptions**, that noise alone cannot show a saturating detector, and it blocks any cable from a
+transmitting radio until a rated load exists. It shows (SYNTHETIC) that twenty noise records of 5 s reveal a high-pass down to 0.1 Hz, better than this review had assumed; an AFC that waits for a signal stays hidden. Looking for a steady carrier the
+radio makes itself, or one on the air, needs no transmitter at all.
+
+`ee305865` (read, not reviewed in depth) records a second reader's audit of the image, arranged by S1 and separate from this review: no path to transmit found, a register writer removed, a retune during a capture now flagged.
+
+# Annex B: S2 phase 2, `db4fbde`
+
+Work in progress: readers for captures, a carrier test, a fixed-point receiver; several experiments without results yet. Its own test suite was not found in this commit.
+
+* The **carrier test** gives the same answer as `linetest.py`, by another method: intact, the line is within 0.4 dB of the model from 20 to 60 dB-Hz; a stop at ±100 kHz costs 3 to 6.4 dB between 24 and 44. **At 50 dB-Hz and above the fault is invisible**, so the carrier must
+  not be too strong. That fits our 35 to 40.
+* It confirms that noise alone orders a sound and a saturating detector right about half the time: chance.
+* The **fixed-point receiver** largely answers F-04. See [EMBEDDED_REVIEW.md](EMBEDDED_REVIEW.md).
+
+# What phase 2 leaves open, at these commits
+
+| Finding | S1 | S2 |
+|---|---|---|
+| F-02 folding detectors (sine, XOR, product) | not mentioned | not in the fault list (`phase2/lrdlab/path.py` has stop, bend, lag) |
+| F-03 transmitted deviation | not mentioned | not mentioned |
+| F-04 memory | - | largely answered |
+| F-05 text that does not fit | - | not mentioned |
+| F-06 clock from "send" | - | a deadline study is prepared, no result |
+| F-07 IF notch | register 0x7E is recorded, meaning not discussed | not mentioned |
+| F-10 decisive test | noise limits stated, carrier test planned | carrier test written |
+
+Both branches keep moving; later commits were not reviewed.

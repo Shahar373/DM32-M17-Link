@@ -3,7 +3,7 @@
 Source reading and arithmetic at the pinned commits. **No C-SKY build was made and no cycle was measured.** Stack, heap and real load are open.
 
 **Answer: LRD-M can very probably be built into the `dedicated` profile, but the 8.7 of 9.0 KB is not a budget for the receiver that was simulated.** That receiver, taken literally, needs about 20 KB. A version
-redesigned to run causally needs about 11 to 13 KB and has not been simulated.
+redesigned to run causally was estimated here at about 11 to 13 KB. **S2's phase 2 has since written one that keeps 6.5 to 7.5 KB; it works, 0.5 to 0.75 dB worse** (last section). The rest of this document is about the pinned commits.
 
 ## RAM
 
@@ -65,3 +65,22 @@ receiver needs its own task or must run in another one.
 
 Between key-up and the first tone lie about 0.12 s, and M17 packets wait for a free channel: about 0.2 s on average, up to 5 s when busy. S2's 29.8 to 29.9 s start at the first tone. **From pressing "send" the plan as published ends at 30.1 to 30.5 s.**
 See [RECEIVER_FAIRNESS.md](RECEIVER_FAIRNESS.md) for the price of fixing it.
+
+## Since then: S2 phase 2, `db4fbde`
+
+`phase2/native/lrdm.c` is a fixed-point receiver that stores no past samples and no table of tone energies. Compiled here for the PC (no pointers inside the shared part, so sizes nearly equal those on the radio):
+
+| | All state | Finder | Tracker | Decoder | Soft bits | Samples kept |
+|---|---|---|---|---|---|---|
+| 30 ms, up to 576 bits | **6,456 B** | 3,436 | 456 | 4,096 | 1,728 | 512 |
+| 60 ms, up to 448 bits | **7,512 B** | 6,492 | 896 | 4,096 | 1,344 | 912 |
+
+S2 had published no error rates for it. Measured here, one 100-character burst (448 bits), same samples into both receivers, 80 runs, fresh seeds (`scripts/probe_s2_phase2.py`):
+
+| | 60 ms: 20.0 | 20.5 | 21.5 | 30 ms: 20.5 | 21.0 | 22.0 |
+|---|---|---|---|---|---|---|
+| Published receiver | 73 % | 98 % | 100 % | 76 % | 91 % | 99 % |
+| **Fixed point, forward** | 39 % | 69 % [58, 78] | 98 % | 58 % | 80 % [70, 87] | 96 % [90, 99] |
+
+The 90 % point moves by about 0.75 dB (60 ms) and 0.5 dB (30 ms). So "fits in 9.0 KB" is now credible for the receiver itself, with 1.5 to 2.5 KB left for text, exchange and tag, and the honest thresholds are about **21.1** and **21.4 dB-Hz**. Stack and
+cycles are still unmeasured.

@@ -25,6 +25,7 @@ python scripts/probe_s2.py repro 100
 | `exp_stats.py` | intervals and tails | refits S2's counts | 7,600,000 | 90 % sound, 99 % extrapolated |
 | `exp_payload.py` | do real messages fit? | own messages, S2's coder | 4, 1 | 9 of 20 |
 | `exp_false.py` | false openings | S2's receiver | 7,500,000 | 9 in 2 h, nothing accepted |
+| `probe_s2_phase2.py` | does the receiver that fits work? | S2 phase 2's receiver (`LRD_S2P2`: tree of `db4fbde`) | 7,900,000 | yes, 0.5 to 0.75 dB worse |
 | `probe_s2.py` | S2's exchange under new seeds and new conditions | S2's exchange | 7,300,000 and up | below |
 
 Parts of `probe_s2.py`: `repro`, `causal` (first opening wins), `detector`, `linear` (LRD-L), `notch`, `deviation`, `shorter`, `collision`, `strong`. S2's files are never changed; functions are replaced in memory. S2 used seeds 0 to 299 and 100,000 to 100,199.

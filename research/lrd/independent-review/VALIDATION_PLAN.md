@@ -21,7 +21,7 @@ S2 asks for a line at 25 dB-Hz (-143 dBm), which needs calibrated attenuators th
 | Sine, 384 kHz | 7.3 / 5.4 | 5.1 / 5.5 | 4.4 / 5.3 |
 | XOR, 96 kHz | 5.7 / 5.3 | no line | no line |
 
-35 to 40 dB-Hz is -133 to -128 dBm. An unknown high-pass of 0.05 Hz or a scale 5 % off also widens the line (`exp_linewidth.py`), so one capture tests P-1, P-2 and P-8 together; if it fails, further steps tell which.
+35 to 40 dB-Hz is -133 to -128 dBm. S2's phase 2 finds the same with another method, and that from 50 dB-Hz up a bad detector looks sound: **not stronger than 44**. An unknown high-pass of 0.05 Hz or a scale 5 % off also widens the line (`exp_linewidth.py`), so one capture tests P-1, P-2 and P-8 together; if it fails, further steps tell which.
 
 **Pass:** width under 1 Hz *and* a line at 10 ms of at least 0.4 at 40 dB-Hz (0.18 at 35), on both radios. **Fail:** 2 Hz or more, or no line. Between: repeat with calibrated scale and 500 Hz off tune.
 The source must itself be steady: the RSP1B, listening to the same carrier, shows its width.
@@ -40,8 +40,8 @@ the line at 10 ms is 0.58 is 40 dB-Hz *if* the detector is sound, and the quieti
 
 Needs the laboratory image flashed: **owner's decision**, and a full backup first.
 
-1. Terminated input: 60 s of noise, on both set-ups if both exist. Registers. Rules out: clipping (share of samples at the rail under 0.1 %), a high-pass above about 5 Hz, a coarse detector (click area not near one turn). Gives the scale of P-6. **Passing proves little.**
-2. A steady carrier from a **signal source other than the DM32**, if one can be borrowed: the test above. A crystal oscillator harmonic at the right frequency would do; level and stability are checked by the RSP1B.
+1. Terminated input: 60 s of noise, on both set-ups if both exist. Registers. Rules out: clipping (share of samples at the rail under 0.1 %), a high-pass (S1's phase 2: down to 0.1 Hz with twenty records of 5 s), a coarse detector (click area not near one turn). Gives the scale of P-6. **Passing proves little.**
+2. A steady carrier from a **signal source other than the DM32**, if one can be borrowed: the test above. A crystal oscillator harmonic, or a steady carrier on the air or from the radio's own reference (S1 phase 2, step A7), would do; level and stability are checked by the RSP1B.
 3. The same 0 and 500 Hz off tune (IF notch, P-3), then with AFC off (P-5).
 
 ## C. Two DM32 and the RSP1B (TX)

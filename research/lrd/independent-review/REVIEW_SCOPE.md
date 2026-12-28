@@ -12,10 +12,11 @@ Session LRD-S3, independent review of the long range data research. **HOST and S
 | S2, signal lab | `research/lrd-signal-lab` | `493fc9fbe1342775b853105449c04e4c92858271` |
 | Reference, adaptive link | `research/fp31-adaptive-link` | `da3c59d9d2179edde82d4de3aa16fb86934d3a16` |
 | Upstream firmware, pinned by the project | RadioFoundry | `56417e3ea1660122d5911e94bd4f761efbc46b74` |
-| **Separate annex**: S1 phase 2, pushed while this review ran | `research/lrd-hardware-phy` | `06f0e5a26d5e1c324238290da89670a16bc6daa5` |
+| **Separate annexes**, pushed while this review ran: S1 phase 2 | `research/lrd-hardware-phy` | `06f0e5a26d5e1c324238290da89670a16bc6daa5`, documents of `3accdc3b9ddf9dd413f2d864cfa3db5a7ec9dc2d` |
+| S2 phase 2 | `research/lrd-signal-lab` | `db4fbde4563f876fdbf921d035b0d9717839ea3a` |
 
 The pinned commits were exported with `git archive` and read there; no research branch was changed. The base branch also moved (to `b02e0c5`) during the review; that is FP3.1 work and was not reviewed.
-S2 had no phase 2 commit when this was written.
+The findings are about the pinned commits; what phase 2 changes is in the annexes of [S1_S2_RECONCILIATION.md](S1_S2_RECONCILIATION.md).
 
 ## How
 

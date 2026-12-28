@@ -33,6 +33,8 @@ Paths: `SL` = S2 `research/lrd/signal-lab` at `493fc9f`; `HW` = S1 `research/lrd
 * Evidence: 33 carrier states budgeted, 89 used; up to 7.7 KB of past samples and 1.4 to 3.1 KB of tone energies missing; the tail-biting sliding decoder of the budget was never run. [EMBEDDED_REVIEW.md](EMBEDDED_REVIEW.md).
 * Impact: 11 to 13 KB likely, about 20 KB literally. "Fits in 9.0 KB" is unproven. Not fatal: 7.9 KB blocks can be lent.
 * Resolution: S2 reruns a strictly forward receiver with the buffers it claims; S1 names the block to lend. Confidence high on what is missing, medium on totals. No hardware needed.
+* **Status after S2's phase 2 (`db4fbde`): largely answered.** Its fixed-point forward receiver keeps 6.5 KB (30 ms) or 7.5 KB (60 ms) and works; on fresh seeds it is 0.5 to 0.75 dB worse than the published receiver (`probe_s2_phase2.py`). Still open: text
+  output, exchange state, a build inside the image. The published thresholds belong to the larger receiver; for the one that fits add 0.75 dB.
 
 ### F-05 "Up to 100 characters" is met for ordinary text only
 * Where: `SL/RESULTS.md` "Text and position" ("all of these did"); `SL/src/lrd/packet.py`, `pack_text`.

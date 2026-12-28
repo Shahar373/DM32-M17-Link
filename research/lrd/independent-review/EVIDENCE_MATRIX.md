@@ -19,7 +19,7 @@ Classes: CONFIRMED (independently, own code), ASSUMPTIONS (supported under state
 | 13 | Raw-error levels 28.8 and 25.3 dB-Hz | S1 | **CONFIRMED** within 1 dB | own simulator, ideal timing |
 | 14 | A whole confirmed exchange in 30 s | S2 | **CONTRADICTED** from "send" by 0.1 to 0.5 s; repairable at no cost | F-06 |
 | 15 | ±100 Hz tones are what the radio sends | S2 | **CONTRADICTED** by upstream's measurement | F-03 |
-| 16 | RAM 8.7 of 9.0 KB | S2 | **UNSUPPORTED** for the simulated receiver | F-04 |
+| 16 | RAM 8.7 of 9.0 KB | S2 | **UNSUPPORTED** for the simulated receiver; phase 2's receiver fits and costs 0.5 to 0.75 dB | F-04 |
 | 17 | Flash 47 of 77 KB | S2 | supported by reading | not built |
 | 18 | Processor load small | both | supported by reading | not measured |
 | 19 | 100 characters fit | S2 | **PARTIAL** | F-05 |
