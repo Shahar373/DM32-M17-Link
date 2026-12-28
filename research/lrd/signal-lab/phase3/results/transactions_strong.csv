@@ -1,5 +1,5 @@
 plan,doppler_hz,confirmed90_dbhz,lo,hi,delivered90_dbhz,best,latest_s,median_s,delivered_not_confirmed,wrong,false_confirmed,shown_twice,exchanges,runs,shares
-"text 30 s, ordinary first",0,nan,nan,nan,nan,1,27.297,0.6,0,0,0,0,300,60,28:1.00 36:1.00 46:1.00 56:1.00 72:1.00
-"text 30 s, ordinary first",36,nan,nan,nan,nan,1,27.809,27.169,0,0,0,0,300,60,28:0.97 36:0.98 46:0.98 56:1.00 72:1.00
-position 15 s,0,nan,nan,nan,nan,1,12.461,12.301,0,0,0,0,300,60,27:1.00 35:1.00 45:1.00 55:0.93 71:0.95
-position 15 s,36,nan,nan,nan,nan,1,13.101,12.301,0,0,0,0,300,60,27:1.00 35:0.98 45:0.97 55:0.98 71:0.97
+"text 30 s, ordinary first",0,nan,nan,nan,nan,1,27.302,0.6,0,0,0,0,300,60,28:1.00 36:1.00 46:1.00 56:1.00 72:1.00
+"text 30 s, ordinary first",36,nan,nan,nan,nan,1,27.864,27.176,0,0,0,0,300,60,28:0.97 36:1.00 46:1.00 56:1.00 72:1.00
+position 15 s,0,nan,nan,nan,nan,1,12.499,12.291,0,0,0,0,300,60,27:1.00 35:1.00 45:1.00 55:1.00 71:1.00
+position 15 s,36,nan,nan,nan,nan,1,13.122,12.302,0,0,0,0,300,60,27:1.00 35:1.00 45:1.00 55:1.00 71:1.00
