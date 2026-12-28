@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: MIT
+"""S8-71 and the map part of S8-72, written by S7 in S6's place (SYNTHETIC)."""
+import multiprocessing
+import sqlite3
+
+from m17link_station_map import mbtiles as T
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+
+ENDLESS = "WITH RECURSIVE t(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM t) SELECT "
+
+
+def make(tmp_path):
+    p = tmp_path / "m.mbtiles"
+    c = sqlite3.connect(p)
+    c.executescript("CREATE TABLE metadata(name,value);CREATE TABLE tiles(zoom_level,tile_column,tile_row,tile_data);")
+    c.execute("INSERT INTO tiles VALUES(0,0,0,?)", (PNG,))
+    c.commit()
+    c.close()
+    return p
+
+
+def with_views(tmp_path, tiles, metadata=None):
+    p = tmp_path / "v.mbtiles"
+    c = sqlite3.connect(p)
+    c.executescript("CREATE TABLE map(zoom_level,tile_column,tile_row,tile_data);"
+                    + (f"CREATE VIEW metadata AS {metadata};" if metadata else "CREATE TABLE metadata(name,value);") + f"CREATE VIEW tiles AS {tiles};")
+    c.execute("INSERT INTO map VALUES(0,0,0,?)", (PNG,))
+    c.commit()
+    c.close()
+    return p
+
+
+def _start(folder, q):
+    q.put([(s["available"], s["reason"]) for s in T.MapRegistry([folder]).list()])
+
+
+def start(folder):
+    """In a process of its own, because a wrong answer here is no answer."""
+    q = multiprocessing.get_context("spawn").Queue()
+    p = multiprocessing.get_context("spawn").Process(target=_start, args=(folder, q))
+    p.start()
+    try:
+        return q.get(timeout=20)
+    finally:
+        p.kill()
+        p.join()
+
+
+def test_an_ordinary_view_is_a_map(tmp_path):
+    with_views(tmp_path, "SELECT * FROM map")
+    assert start(tmp_path)[0][0] is True
+
+
+def test_an_endless_view_does_not_hold_the_start(tmp_path):
+    with_views(tmp_path, ENDLESS + "0 AS zoom_level, n AS tile_column, 0 AS tile_row, x'89504E47' AS tile_data FROM t")
+    available, reason = start(tmp_path)[0]
+    assert not available and "recursive" in reason
+
+
+def test_nor_does_an_endless_table_of_names(tmp_path):
+    with_views(tmp_path, "SELECT * FROM map", ENDLESS + "'k' || n AS name, 'v' AS value FROM t")
+    available, reason = start(tmp_path)[0]
+    assert not available and "recursive" in reason
+
+
+def test_a_file_that_could_not_be_read_once_is_asked_again(tmp_path, monkeypatch):
+    p = make(tmp_path)
+    real = sqlite3.connect
+
+    def refuse(*a, **k):
+        raise sqlite3.OperationalError("unable to open database file")
+    monkeypatch.setattr(T.sqlite3, "connect", refuse)
+    assert T.verify(p)["available"] is False
+    monkeypatch.setattr(T.sqlite3, "connect", real)
+    assert T.verify(p)["available"] is True
+
+
+def test_a_file_that_is_no_map_is_asked_once(tmp_path, monkeypatch):
+    p = tmp_path / "junk.mbtiles"
+    p.write_bytes(b"no database at all" * 100)
+    n = []
+    real = T._scan
+    monkeypatch.setattr(T, "_scan", lambda x: n.append(1) or real(x))
+    assert T.verify(p)["available"] is False and T.verify(p)["available"] is False
+    assert len(n) == 1
+
+
+def test_a_tile_over_the_limit_is_not_served(tmp_path, monkeypatch):
+    p = make(tmp_path)
+    monkeypatch.setattr(T, "MAX_TILE_BYTES", len(PNG))
+    assert T.open_source(p).tile(0, 0, 0) == PNG
+    monkeypatch.setattr(T, "MAX_TILE_BYTES", len(PNG) - 1)
+    assert T.open_source(p).tile(0, 0, 0) is None

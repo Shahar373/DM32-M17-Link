@@ -145,6 +145,8 @@ def open_source(path: Path, source_id: str | None = None, bundled: bool = False)
         names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
         if "tiles" not in names:
             raise MBTilesError("no tiles table")
+        for name in sorted({"tiles", "metadata"} & names):
+            _refuse_recursion(conn, name)
         meta = {}
         if "metadata" in names:
             meta = {str(k): (str(v) if v is not None else "") for k, v in
@@ -205,6 +207,12 @@ def open_source(path: Path, source_id: str | None = None, bundled: bool = False)
         except Exception:
             pass
     return src
+
+
+def _refuse_recursion(conn: sqlite3.Connection, name: str) -> None:
+    """A map package never needs a recursive view, and one without an end would hold the start of the program (S8-71)."""
+    if any("RECURSIVE" in str(r[3]).upper() for r in conn.execute(f"EXPLAIN QUERY PLAN SELECT * FROM {name}")):
+        raise MBTilesError(f"{name} is a recursive view, which is not supported")
 
 
 def _bounds_from_tiles(conn: sqlite3.Connection, z: int, scheme: str) -> list[float] | None:
@@ -328,6 +336,7 @@ MAX_EXPECTED = 2_000_000       # tiles: beyond this a coverage count is not wort
 
 _verify_lock = threading.Lock()
 _verified: dict = {}
+_PASSING = tuple(f"cannot {w}: {e}" for w in ("read", "check") for e in ("OperationalError", "PermissionError", "OSError", "MemoryError"))
 
 
 def verify(path: Path) -> dict:
@@ -349,7 +358,8 @@ def verify(path: Path) -> dict:
                 out = {"file": path.name, "size_bytes": _size(path), "available": False, "tiles": 0, "full_zoom": None,
                        "expected": None, "missing": None, "bad_tiles": 0,
                        "problems": [f"cannot check: {e.__class__.__name__}"]}
-            if key:
+            # not kept: a file that could not be read this time (rights, a lock, too many open files) may be readable the next (S8-71)
+            if key and not any(p.startswith(_PASSING) for p in out["problems"]):
                 if len(_verified) >= 64:
                     _verified.clear()
                 _verified[key] = out
