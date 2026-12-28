@@ -48,6 +48,7 @@ jobs:
         env:
           SI_BASE: ${{ startsWith(github.ref, 'refs/heads/integration/') && github.sha || '' }}
         run: |
+          set -o pipefail
           tools/system_integration/build_composite.sh "$RUNNER_TEMP/composite" | tee composite.txt
           cp "$RUNNER_TEMP/composite/COMPOSITE_SHAS.json" composite_shas.json
       - name: system integration suite (own pytest process)

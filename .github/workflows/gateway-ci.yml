@@ -89,6 +89,7 @@ jobs:
         run: python -m pytest -q -rs gateway/tests -m "not endurance" -o faulthandler_timeout=120
       - name: The real datavoice engine is exercised once datavoice/ is in the tree (PR #39)
         run: |
+          set -o pipefail
           if [ -d datavoice/m17link_dv ]; then
             python -m pytest -q gateway/tests/unit/test_voice_engine_dv.py gateway/tests/unit/test_voice.py -rs 2>&1 | tee dv.log
             if grep -q "SKIPPED.*test_voice_engine_dv" dv.log; then echo "::error::the dv engine tests were skipped although datavoice/ exists"; exit 1; fi

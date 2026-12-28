@@ -30,6 +30,7 @@ jobs:
           fetch-depth: 0
       - name: The request, and a candidate that is a commit of an FP3.1 branch
         run: |
+          set -o pipefail
           sha=$(python3 -c 'import json; print(json.load(open(".fp31-validation.json"))["candidate"])')
           python3 tools/fp31/validate.py plan .fp31-validation.json
           git branch -r --contains "$sha" | grep -E '^ *origin/(integration/field-preview-3\.1|feature/fp31-|research/fp31-)' \
@@ -37,7 +38,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/candidate" "$sha"
           python3 tools/fp31/validate.py verify --candidate "$RUNNER_TEMP/candidate" --sha "$sha" | tee -a "$GITHUB_STEP_SUMMARY"
       - id: plan
-        run: python3 tools/fp31/validate.py plan .fp31-validation.json --candidate "$RUNNER_TEMP/candidate" | tee -a "$GITHUB_OUTPUT"
+        run: set -o pipefail; python3 tools/fp31/validate.py plan .fp31-validation.json --candidate "$RUNNER_TEMP/candidate" | tee -a "$GITHUB_OUTPUT"
 
   suite:
     needs: plan
