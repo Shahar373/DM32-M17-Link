@@ -34,7 +34,7 @@ Candidate 2 with corrections, and the coordinator's decision about locations. No
 
 | | Severity | Why | In the way of |
 |---|---|---|---|
-| **S8-62**, the rest of S8-01 | P2 | with `full` and `base` the permission can outlive the operator's key | the first computer transmission on hardware |
+| **S8-62**, the rest of S8-01 | P2 | with `full` and `base` the permission can outlive the operator's key | the first computer transmission on hardware; corrected after this source, `8559bd0d` |
 | S8-02, S8-04 | P2, P3 | belong to D-1 | a later candidate |
 | S8-05 | P2 | the daily image cannot be checked with the project's memory test; order written into [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md) | ST-02 on hardware |
 | S8-10, the digest | P2 | needs `radio_config` 2 (S2, S3) | writing the codeplug, which stays disabled |

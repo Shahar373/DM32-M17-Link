@@ -161,7 +161,9 @@ def test_receiver_switched_in_sdrconnect_mid_run():
                          switch_device_after_s=(1.5, B))
     api = telegram.MockBotApi()
     try:
-        run = ReceiverRun(_cfg(), _src(srv), api, log_root=pathlib.Path(tempfile.mkdtemp()))
+        # gap_s: a computer that pauses for half a second is "samples lost" to the receiver, which then rightly drops the
+        # frame under way. That is not what is tested here (test_a_pause_... below), and a busy ci machine does it
+        run = ReceiverRun(_cfg(), _src(srv, gap_s=30.0), api, log_root=pathlib.Path(tempfile.mkdtemp()))
         run.open()
         _run_until(run, 2)
         st = run.status()
@@ -172,8 +174,30 @@ def test_receiver_switched_in_sdrconnect_mid_run():
     ch = [e for e in ev if e["event"] == "DEVICE_CHANGED"]
     assert ch and ch[0]["device"] == B, [e["event"] for e in ev]
     assert st["device"] == B and st["caps"]["lna_state_max"] == 8
-    assert [m.text for m in run.messages] == ["on the RSP1A", "on the RSP1B"]
+    assert [m.text for m in run.messages] == ["on the RSP1A", "on the RSP1B"], [e["event"] for e in ev]
     assert f"Receiver: {A} via" in api.sent[0]["text"] and f"Receiver: {B} via" in api.sent[1]["text"]
+
+
+def test_a_pause_in_the_middle_of_a_message_loses_it_and_says_so():
+    """The computer stands still for longer than gap_s while a message arrives: never stitched, always in the log."""
+    items = [{"kind": "silence", "seconds": 0.5}, {"kind": "sms", "text": "cut by the pause", "src": "4Z5ABC"},
+             {"kind": "silence", "seconds": 2.0}, {"kind": "sms", "text": "after the pause", "src": "4Z5ABC"}]
+    srv = FakeSdrConnect(items, channel_hz=CH, realtime=True, devices=A, caps={A: TWO[A]})
+    try:
+        src = _src(srv)
+        run = ReceiverRun(_cfg(), src, telegram.MockBotApi(), log_root=pathlib.Path(tempfile.mkdtemp()))
+        run.open()
+        t0 = time.time()
+        while not run.decoder.stages.c["lsf_valid"] and time.time() - t0 < 20:
+            run.step(0.5)
+        src._last_iq -= 2 * src.gap_s                    # as if the last block had come that much earlier
+        _run_until(run, 1)
+        summary = run.close()
+    finally:
+        srv.close()
+    ev = [e["event"] for e in _events(summary)]
+    assert [m.text for m in run.messages] == ["after the pause"], ev
+    assert "DISCONTINUITY" in ev and src.stats["late_deliveries"] >= 1, ev
 
 
 def test_lost_connection_is_retried_and_reception_resumes():

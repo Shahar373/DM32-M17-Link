@@ -220,7 +220,7 @@ On `66282144`, Python 3.11, one suite after another. HOST and SIMULATION.
 | `tests/fp3`, whole `dedicated` radio | 244 passed, 3 skipped |
 | `tests/station_map` · `home_station` · `system` · `gateway` | 196 · 175 · 50 · 105 passed |
 | `tests/tools` | 175 passed |
-| `tests/sdk` · `gateway/tests` without endurance | still running when this was first published |
+| `tests/sdk` · `hddata` · `sdr` | 557 and 1 skipped · 315 and 2 skipped · 182 and 1 skipped passed |
+| `gateway/tests` without endurance | 1,454 passed, 1 skipped, 1 failed: `test_install_switch_and_roll_back`. **My environment, not the product:** the test starts a program that needs the SDK installed, as CI has it. With the SDK installed all 4 tests of that file pass |
 
-**Not checked:** hardware of any kind; real Telegram; browser pages and what a browser keeps; the updater's page and window; S8-37; the endurance runs were read and not repeated; `tests/sdr`, `tests/hddata`, `tests/integration`, `tests/system_integration` were not run as a whole here, CI is green on them.
-`test_oldsdr_tool.py::test_install_switch_and_roll_back` failed once for an area reviewer, in candidate 2 as well; see the table for my own run.
+**Not checked:** hardware of any kind; real Telegram; browser pages and what a browser keeps; the updater's page and window; S8-37; the endurance runs were read and not repeated; `tests/integration` and `tests/system_integration` were not run here, CI is green on them.
