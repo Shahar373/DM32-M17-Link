@@ -150,12 +150,27 @@ async def test_a_call_without_a_result_on_a_radio_without_the_role(make_cfg, res
 
 
 @pytest.mark.skipif(not Codec().available, reason="Codec 2 library not available")
-async def test_a_call_without_a_result_on_a_radio_with_the_role(make_cfg):
-    """It takes the permission back itself, so its "armed" is believed, as before."""
+@pytest.mark.parametrize("result", [K.TX_RESULTS[K.RESULT_ABORTED], K.TX_RESULTS[K.RESULT_RADIO_ENDED]])
+async def test_a_result_from_a_radio_with_the_role_is_believed(make_cfg, result):
+    """It takes the permission back itself, so with a result from it its "armed" is believed, as before."""
     async with Rig(make_cfg, "role", voice_tx=True, tx_enabled=True, add_caps=K.CAP_VOICE_3200 | K.CAP_ROLE_AUTO) as r:
-        m = await waiting_behind_a_call(r, "no stream result from the radio (TimeoutError)")
+        m = await waiting_behind_a_call(r, result)
         await wait_for(lambda: r.gw.messages.get(m["id"])["state"] not in ("QUEUED", "TRANSMITTING"), timeout=20, what="sent")
         assert r.gw.gate.armed
+
+
+@pytest.mark.skipif(not Codec().available, reason="Codec 2 library not available")
+@pytest.mark.parametrize("result", ["no stream result from the radio (TimeoutError)", K.TX_RESULTS[K.RESULT_NONE],
+                                    "the radio did not answer before the stream (TimeoutError)"])
+async def test_no_result_at_all_ends_the_permission_with_the_role_too(make_cfg, result):
+    """S8-75: a short key at the end of a call or between two parts; such a radio remembers only a key that broke a
+    call on the air. (For the last word one part must have gone: here the stream reports frames written.)"""
+    async with Rig(make_cfg, "role-none", voice_tx=True, tx_enabled=True, add_caps=K.CAP_VOICE_3200 | K.CAP_ROLE_AUTO) as r:
+        m = await waiting_behind_a_call(r, result)
+        asked = asked_spy(r.be.adapter)
+        await disarmed_and_held(r, m)
+        r.be.device_tx_ready()
+        assert asked == []
 
 
 @pytest.mark.skipif(not Codec().available, reason="Codec 2 library not available")

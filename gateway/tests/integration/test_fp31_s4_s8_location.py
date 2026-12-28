@@ -272,3 +272,31 @@ def test_a_policy_file_nested_too_deep_does_not_stop_the_start(make_cfg):
     p = gw.location_policy
     assert not (p.local_display or p.store_history or p.external_sharing or p.export_coordinates)
     gw.db.close()
+
+
+def test_s8_76_a_point_from_a_clock_far_ahead_does_not_stop_the_removal_of_later_ones(make_cfg):
+    def point(gw, key, at):
+        gw.db.insert("positions", {"station_id": FIELD, "lat": LAT, "lon": LON, "rx_time": at, "source": "v1",
+                                   "out_of_order": 0, "dedup_key": key, "simulated": 1})
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    gw.db.execute("DELETE FROM kv WHERE key LIKE 'location.%'")              # as before the switches
+    point(gw, "old", time.time() + 3650 * 86400)
+    gw.db.close()
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    for i in range(5):
+        point(gw, f"n{i}", time.time() + 5 + i)
+    assert gw.retention(now=time.time() + 400 * 86400)["positions"] == 5     # what is older than the switches stays
+    assert [r["dedup_key"] for r in gw.db.all("SELECT dedup_key FROM positions")] == ["old"]
+    gw.db.close()
+
+
+def test_s8_76_the_marks_of_answers_that_are_gone_are_removed(make_cfg):
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    gw.db.execute("INSERT INTO tg_outbox(id,chat_id,kind,body,state,created_at,updated_at) VALUES('new',1,'text','','SENT',?,?)",
+                  (time.time(), time.time()))
+    gw.db.execute("INSERT INTO tg_outbox(id,chat_id,kind,body,state,created_at,updated_at) VALUES('old',1,'text','','SENT',0,0)")
+    for i in ("new", "old", "never"):
+        gw.db.kv_set(f"tgpos:{i}", True)
+    gw.retention()
+    assert [r["key"] for r in gw.db.all("SELECT key FROM kv WHERE key LIKE 'tgpos:%'")] == ["tgpos:new"]
+    gw.db.close()

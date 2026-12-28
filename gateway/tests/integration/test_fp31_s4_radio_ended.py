@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 from test_hd_live_dm32 import codec, ready, rig  # noqa: F401
 from vgw_fakes import wait_until
 
+from m17link_hd.liveif import UNIT
+
 
 def asked_spy(adapter):
     asked, real = [], adapter.request_arm
@@ -85,6 +87,27 @@ def test_hd_live_ended_by_the_operator_and_the_radio_still_armed(rig, role):  # 
         v._tx(v.host.call, "aborted", "local_ptt", 3, 0)
         time.sleep(1.5)
         assert gw.gate.armed == role
+
+
+@pytest.mark.parametrize("role", [False, True], ids=["without-the-role", "with-the-role"])
+def test_hd_live_when_the_radio_falls_silent(rig, role):  # noqa: F811
+    """S8-76.5, S8-75: speech goes out and no word comes back: the permission ends, with either radio."""
+    from m17link import kiss as K
+    gw, app = rig()
+    with TestClient(app) as c:
+        ready(gw, c)
+        v = gw.backend.hdvoice
+        wait_until(lambda: v.ask() and not v.state_problem() and not time.sleep(.2), what="V_INFO armed", timeout=15)
+        if role:
+            gw.backend.adapter.info.capabilities |= K.CAP_ROLE_AUTO
+        asyncio.run_coroutine_threadsafe(gw.backend._hd_open("4X1ABC"), gw.backend._loop).result(10)
+        v.received = lambda data: None                         # nothing the radio says arrives any more
+        deadline = time.monotonic() + 15
+        while v.sending and time.monotonic() < deadline:       # the operator goes on speaking
+            v.unit(bytes(UNIT))
+            time.sleep(.1)
+        assert v.result()["reason"] == "radio_silent" and v.result()["given"] > 0, v.result()
+        wait_until(lambda: not gw.gate.armed, what="disarmed", timeout=10)
 
 
 def test_hd_live_given_up_by_the_gateway_itself_keeps_the_permission(rig):  # noqa: F811

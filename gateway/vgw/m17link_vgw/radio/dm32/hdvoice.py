@@ -34,7 +34,7 @@ class CallRefused(RadioError):
 
 class HdVoice:
     on_late = None                    # () the radio gave up a call of ours: its audio stopped coming (S8-01)
-    on_unclean = None                 # (why, unexplained) a call of ours ended without "done"; unexplained: not by our own abort
+    on_unclean = None                 # (why, unexplained, said) a call ended without "done"; unexplained: not our abort; said: the radio told
 
     def __init__(self, deliver, live, *, simulated: bool, transmit=False, real=False, max_s=30.0, wall=time.time, clock=time.monotonic):
         self.deliver, self.live, self.simulated = deliver, live, simulated
@@ -203,7 +203,7 @@ class HdVoice:
         if not (reason == "audio_too_late" and self.on_late) and state not in ("done", "refused") and self.on_unclean:
             silent = reason in ("radio_silent", "link_lost") and self.tx["given"] > 0      # speech went and no word came back
             unexplained = state == "aborted" and (silent or not self.tx.get("ours"))
-            self.on_unclean(f"an HD LIVE call ended as {reason or state}", unexplained)
+            self.on_unclean(f"an HD LIVE call ended as {reason or state}", unexplained, not silent)
 
     def alive_at(self) -> float:
         """When the radio last showed, by answering, that it goes on with our call: it does that only while it is armed."""
