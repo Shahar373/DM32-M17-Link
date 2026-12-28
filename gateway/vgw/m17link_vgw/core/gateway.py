@@ -431,7 +431,7 @@ class Gateway:
             try:
                 with open(path, encoding="utf-8") as f:
                     readable = isinstance(json.load(f), dict)
-            except (OSError, ValueError):
+            except (OSError, ValueError, RecursionError):     # nesting too deep to read is damage too
                 readable = False
             if not readable:                                             # damaged: all four are off
                 loc.sharing_enabled = False

@@ -189,6 +189,7 @@ class Database:
         self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10.0)
         self.conn.row_factory = sqlite3.Row
         with self.lock:
+            self.conn.execute("PRAGMA secure_delete = ON")     # what is emptied is overwritten, however SQLite was built
             self.conn.execute("PRAGMA foreign_keys = ON")
             if path != ":memory:":
                 self.conn.execute("PRAGMA journal_mode = WAL")
