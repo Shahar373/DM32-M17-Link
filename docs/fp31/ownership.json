@@ -9,7 +9,10 @@
   "S4": "feature/fp31-gateway-operations",
   "S5": "research/fp31-adaptive-link",
   "S6": "feature/fp31-mapping-analytics",
-  "S7": "integration/field-preview-3.1"
+  "S7": "integration/field-preview-3.1",
+  "LRD-S1": "research/lrd-hardware-phy",
+  "LRD-S2": "research/lrd-signal-lab",
+  "LRD-S3": "(no branch published yet)"
  },
  "rules": [
   {
@@ -340,6 +343,18 @@
   {
    "owner": "S4",
    "glob": "host/**"
+  },
+  {
+   "owner": "LRD-S1",
+   "glob": "research/lrd/hardware/**"
+  },
+  {
+   "owner": "LRD-S2",
+   "glob": "research/lrd/signal-lab/**"
+  },
+  {
+   "owner": "LRD-S3",
+   "glob": "research/lrd/review/**"
   },
   {
    "owner": "S7",
