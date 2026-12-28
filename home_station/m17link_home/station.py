@@ -486,20 +486,23 @@ class HomeStation:
         sql.append("ORDER BY favorite DESC, last_seen DESC NULLS LAST, callsign LIMIT 1000")
         rows = self.db.query(" ".join(sql), args)
         now = time.time()
-        for r in rows:
-            r["favorite"] = bool(r["favorite"])
-            r["simulated"] = bool(r["labels"]) and "LIVE" not in r["labels"].split(",")
-            held = self._held.get(r["callsign"])
-            if held and (not r.get("loc_at") or r["loc_at"] <= held["loc_at"]):
-                r.update(held)
-            loc = self._location_of(r, now)
-            for k in ("loc_lat", "loc_lon", "loc_fix_valid", "loc_source", "loc_fix_time", "loc_at"):
-                r.pop(k, None)
-            if include_location == "withheld":
-                r["location"] = withhold(loc)
-            elif include_location:
-                r["location"] = loc
-        return rows
+        return [self._shown(r, now, include_location) for r in rows]
+
+    def _shown(self, r: dict, now: float, include_location) -> dict:
+        """One station row as it leaves this class: never with the columns of the position."""
+        r["favorite"] = bool(r["favorite"])
+        r["simulated"] = bool(r["labels"]) and "LIVE" not in r["labels"].split(",")
+        held = self._held.get(r["callsign"])
+        if held and (not r.get("loc_at") or r["loc_at"] <= held["loc_at"]):
+            r.update(held)
+        loc = self._location_of(r, now)
+        for k in ("loc_lat", "loc_lon", "loc_fix_valid", "loc_source", "loc_fix_time", "loc_at"):
+            r.pop(k, None)
+        if include_location == "withheld":
+            r["location"] = withhold(loc)
+        elif include_location:
+            r["location"] = loc
+        return r
 
     def _location_of(self, r: dict, now: float) -> dict | None:
         """The station's last received position (Phase 16 IR-8). Freshness never comes from a missing fix or a typed-in
@@ -552,7 +555,9 @@ class HomeStation:
                           (*sets.values(), cs))
         self.db.audit(actor, "station.update", cs, sets)
         self.bus.publish("stations.updated", {"callsigns": [cs]})
-        return self.db.one("SELECT * FROM stations WHERE callsign = ?", (cs,))
+        row = self.db.one("SELECT * FROM stations WHERE callsign = ?", (cs,))
+        # an answer to a change is a view like any other: the same form as the list, with the display switch (rule 6, S8-65)
+        return self._shown(row, time.time(), True if self.location_policy.local_display else "withheld")
 
     def import_stations(self, doc: dict, actor: str) -> dict:
         """Aliases, notes and favourites only: counters and times come from what was heard, never from a file."""

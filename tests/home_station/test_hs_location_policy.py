@@ -238,6 +238,9 @@ def test_every_answer_in_every_combination(cfg, combo):
     loc = st["items"][0]["location"]
     assert st["location"]["enabled"] is p.local_display and "latitude" in loc
     assert loc.get("position_withheld", False) is (not p.local_display)     # never "no position"
+    answer = c.patch("/api/v1/stations/SIMOLD", json={"notes": "n"})           # the answer to a change is a view too (S8-65)
+    assert answer.status_code == 200 and answer.json()["notes"] == "n" and answer.json()["location"] == loc | {"age_s": answer.json()["location"]["age_s"]}
+    assert any(x in answer.text for x in SEEN) is p.local_display and "loc_lat" not in answer.text
     plain = c.get("/api/v1/stations-export").json()
     assert plain["positions_withheld"] == 1 and "location" not in plain["stations"][0]
     x = c.get("/api/v1/stations-export?include_locations=true")
