@@ -9,11 +9,31 @@ The reference in Python is phase 2's "50 symbols/s, long": 1190 tones, 448 bits,
 
 <!-- table sense -->
 
+| Receiver | whole burst decoded, 90 % | 95 % interval | found, 90 % | code alone, against the chosen one |
+|---|---:|---:|---:|---:|
+| Python reference, K = 9, 1/3 | 21.6 | 21.5–21.8 | 20.0 | – |
+| K = 9, 1/3, 64 rows (**chosen**) | 21.6 | 21.4–21.7 | 20.7 | +0.00 dB |
+| K = 9, 1/3, 96 rows | 21.5 | 21.4–21.7 | 20.7 | -0.02 dB |
+| K = 9, 1/3, 48 rows | 21.5 | 21.5–21.7 | 20.7 | +0.06 dB |
+| K = 9, 1/2, 64 rows | 21.6 | 21.6–21.8 | 20.7 | +0.24 dB |
+| K = 9, 1/2, 48 rows | 21.8 | 21.7–22.0 | 20.7 | +0.36 dB |
+| K = 7, 1/3, tail-biting, 64 rows | 21.7 | 21.7–21.9 | 20.7 | +0.27 dB |
+| K = 7, 1/3, tail-biting, 48 rows | 21.7 | 21.7–21.9 | 20.7 | +0.28 dB |
+| K = 7, 1/2, tail-biting (FP3.1's polynomials) | 21.9 | 21.8–22.1 | 20.8 | +0.50 dB |
+| FP3.1's own decoder, unchanged, two blocks | – | – | – | +0.83 dB |
+
 <!-- end -->
 
 The reference finds bursts from recordings held in memory with the whole front at once; the C receiver decides as it goes, in 8-bit samples and with sums of one byte.
 
 <!-- table fading -->
+
+| Fading at 433.5 MHz | Python | C, K = 9 1/3 | C, 48 rows | C, K = 7 1/3 | C, K = 7 1/2 |
+|---|---:|---:|---:|---:|---:|
+| 1 Hz, walking | 27.6 | 28.9 | 28.9 | 28.8 | 28.9 |
+| 10 Hz, 25 km/h | 22.7 | 23.3 | 23.3 | 23.6 | 24.6 |
+| 36 Hz, 90 km/h | 25.5 | – | – | 51.0 | – |
+| 72 Hz, 180 km/h | 26.6 | – | – | – | – |
 
 <!-- end -->
 
@@ -22,6 +42,18 @@ The reference finds bursts from recordings held in memory with the whole front a
 60 bursts a line. "Place" and "carrier" are the error of the burst's found start and frequency.
 
 <!-- table parity -->
+
+| Level, dB-Hz | fading | place, C / Python, ms | carrier, C / Python, Hz | wrong coded bits, C / Python | same hard bits | soft values, correlation | information a bit, C / Python | decoded, C / Python |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 19.5 | steady | 1.3 / 1.3 | 7.8 / 9.0 | 25.8 % / 25.8 % | 84.3 % | 0.861 | 0.23 / 0.25 | 0 % / 0 % |
+| 21.0 | steady | 1.1 / 1.3 | 6.1 / 8.4 | 18.4 % / 18.2 % | 89.2 % | 0.921 | 0.42 / 0.43 | 47 % / 60 % |
+| 22.5 | steady | 0.9 / 0.9 | 4.4 / 7.7 | 11.3 % / 10.8 % | 93.2 % | 0.956 | 0.62 / 0.64 | 98 % / 97 % |
+| 25.0 | steady | 0.9 / 0.6 | 4.1 / 8.5 | 3.1 % / 2.8 % | 97.9 % | 0.979 | 0.88 / 0.90 | 100 % / 100 % |
+| 30.0 | steady | 0.6 / 0.4 | 2.2 / 8.3 | 0.0 % / 0.0 % | 100.0 % | 0.991 | 1.00 / 1.00 | 100 % / 100 % |
+| 60.0 | steady | 0.4 / 2.2 | 1.9 / 9.1 | 0.0 % / 1.4 % | 98.6 % | 0.848 | 1.00 / 0.92 | 100 % / 100 % |
+| 26.0 | 1 Hz | 0.6 / 0.8 | 4.2 / 8.4 | 7.7 % / 7.7 % | 96.0 % | 0.975 | 0.74 / 0.68 | 90 % / 93 % |
+| 26.0 | 36 Hz | 1.0 / 1.5 | 15.4 / 17.5 | 13.4 % / 13.9 % | 90.3 % | 0.930 | 0.56 / 0.48 | 100 % / 97 % |
+| 40.0 | 36 Hz | 0.8 / 0.7 | 13.2 / 14.8 | 0.1 % / 0.1 % | 99.8 % | 0.994 | 0.99 / 0.98 | 100 % / 100 % |
 
 <!-- end -->
 
@@ -41,6 +73,24 @@ Two stations run the service that the firmware would run. The time is counted fr
 
 <!-- table transactions -->
 
+| Plan (all of it, answer included) | confirmed, 90 % | delivered, 90 % | latest confirmation | delivered, sender told “unknown” | exchanges | wrong text | shown twice | false confirmation |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| text 20 s | 22.9 | 22.9 | 18.6 s | 0 | 750 | 0 | 0 | 0 |
+| text 25 s | 22.3 | 22.3 | 24.3 s | 2 | 750 | 0 | 0 | 0 |
+| text 27 s | 22.0 | 22.0 | 26.5 s | 2 | 750 | 0 | 0 | 0 |
+| text 30 s | 21.7 | 21.7 | 29.9 s | 3 | 750 | 0 | 0 | 0 |
+| text 30 s, ordinary first | 22.0 | 22.0 | 29.6 s | 1 | 750 | 0 | 0 | 0 |
+| position 10 s | 22.1 | 22.1 | 9.7 s | 1 | 750 | 0 | 0 | 0 |
+| position 15 s | 21.3 | 21.2 | 14.8 s | 37 | 750 | 0 | 0 | 0 |
+| position 20 s | 21.2 | 21.1 | 19.8 s | 41 | 750 | 0 | 0 | 0 |
+| position 27 s | 21.3 | 21.2 | 26.9 s | 44 | 750 | 0 | 0 | 0 |
+| telemetry 15 s | 21.8 | 21.8 | 14.8 s | 2 | 750 | 0 | 0 | 0 |
+| telemetry 20 s | 21.4 | 21.4 | 19.9 s | 24 | 750 | 0 | 0 | 0 |
+| text 27 s, 100 ms every 5 s | 22.0 | 22.0 | 26.0 s | 1 | 750 | 0 | 0 | 0 |
+| text 27 s, 100 ms every 2.5 s | 22.1 | 22.1 | 26.0 s | 1 | 750 | 0 | 0 | 0 |
+| text 27 s, 100 ms every 1.5 s | 22.2 | 22.2 | 26.0 s | 0 | 750 | 0 | 0 | 0 |
+| text 27 s, 60 ms every 2.5 s | 22.0 | 22.0 | 26.2 s | 1 | 750 | 0 | 0 | 0 |
+
 <!-- end -->
 
 * **"Unknown" is what the sender reads when the answer is lost.** The message may be there. It is never called failed, and never confirmed without the answer to this very message.
@@ -50,6 +100,12 @@ Two stations run the service that the firmware would run. The time is counted fr
 
 <!-- table transactions_fading -->
 
+| Confirmed, 90 %, dB-Hz | 1 Hz | 10 Hz | 36 Hz |
+|---|---:|---:|---:|
+| text 30 s | 27.3 | 23.9 | 25.7 |
+| text 30 s, ordinary first | 27.6 | 24.2 | 26.4 |
+| position 15 s | 27.0 | 23.1 | 24.6 |
+
 <!-- end -->
 
 Around 1 Hz (walking) a fade lasts longer than the code reaches; around 10 Hz it is the kindest. 36 Hz is 90 km/h at 433.5 MHz.
@@ -58,11 +114,30 @@ Around 1 Hz (walking) a fade lasts longer than the code reaches; around 10 Hz it
 
 <!-- table answer -->
 
+| Answer heard, 90 %, dB-Hz | steady | 1 Hz | 36 Hz |
+|---|---:|---:|---:|
+| C | 20.6 | 22.9 | 23.4 |
+| Python | 20.1 | 22.6 | 23.2 |
+
+False answers: **0 in 33,600** windows (noise, other pair, other message, random tones).
+
 <!-- end -->
 
 ## Strong signals
 
 <!-- table strong -->
+
+| Confirmed at | 28 dB-Hz | 36 dB-Hz | 46 dB-Hz | 56 dB-Hz | 72 dB-Hz |
+|---|---:|---:|---:|---:|---:|
+| text 30 s, ordinary first, steady | 100 % | 100 % | 100 % | 100 % | 100 % |
+| text 30 s, ordinary first, 36 Hz fading | 97 % | 100 % | 100 % | 100 % | 100 % |
+| position 15 s, steady | 100 % | 100 % | 100 % | 100 % | 100 % |
+| position 15 s, 36 Hz fading | 100 % | 100 % | 100 % | 100 % | 100 % |
+
+| One burst, steady, at | 24 | 30 | 40 | 50 | 60 | 70 | 80 | 100 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| found | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
+| decoded | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
 
 <!-- end -->
 
@@ -72,13 +147,38 @@ An early version lost one message in thirty at 60 dB-Hz: full sums at neighbouri
 
 <!-- table gaps -->
 
+| Samples lost inside a 1190-tone burst | decoded, 90 % | cost | decoded at 40 dB-Hz |
+|---|---:|---:|---:|
+| none | 21.5 | +0.0 dB | 100 % |
+| 1 of 32 ms | 21.6 | +0.1 dB | 100 % |
+| 10 of 32 ms | 21.6 | +0.0 dB | 100 % |
+| 40 of 32 ms | 21.8 | +0.2 dB | 100 % |
+| 3 of 0.5 s | 21.6 | +0.1 dB | 100 % |
+| 1 of 1.9 s | 21.7 | +0.2 dB | 100 % |
+| 1 of 32 ms in the front | 21.7 | +0.2 dB | 100 % |
+| 1 of 0.5 s in the front | 21.9 | +0.4 dB | 100 % |
+| 1 of 2.5 s | – | **never 90 %** | 0 % |
+| 1 of 32 ms, length unknown | – | **never 90 %** | 0 % |
+| 1 of 32 ms, not told at all | – | **never 90 %** | 56 % |
+
 <!-- end -->
 
-**A block that disappears without a word ends the message at any level.** The receiver does not follow the clock within a burst; it relies on the count of samples. So the firmware must report every gap with its length. It can: every half of the ring has its time stamp.
+**A block that disappears without a word costs about every second message even at 40 dB-Hz, and most weak ones.** Reported gaps of up to 2 s cost 0.4 dB at most. The receiver does not follow the clock within a burst; it relies on the count of samples. So the firmware must report every gap with its length. It can: every half of the ring has its time stamp.
 
 ## What it takes for a signal
 
 <!-- table false -->
+
+| On the channel | level, dB-Hz | hours | taken for a burst, an hour | receiver busy with it | taken for a message (16 pairs) | false answers |
+|---|---:|---:|---:|---:|---:|---:|
+| noise | – | 2.0 | 0.5 | 0.03 % | 0 | 0 of 2160 |
+| M17-like | 60 | 0.5 | 0.0 | 0.00 % | 0 | 0 of 540 |
+| HD-like | 60 | 0.5 | 2.0 | 0.12 % | 0 | 0 of 540 |
+| M17-like | 40 | 0.5 | 0.0 | 0.00 % | 0 | 0 of 540 |
+| voice-like FM | 60 | 0.5 | 0.0 | 0.00 % | 0 | 0 of 540 |
+| drifting carrier | 40 | 0.5 | 6.0 | 2.69 % | 0 | 0 of 540 |
+| tone FM | 50 | 0.5 | 2.0 | 0.52 % | 0 | 0 of 540 |
+| other people's LRD | 30 | 0.5 | 162.0 | 75.26 % | 0 | 0 of 540 |
 
 <!-- end -->
 
@@ -90,6 +190,16 @@ An early version lost one message in thirty at 60 dB-Hz: full sums at neighbouri
 FP3.1's own modem, framer and receiver, compiled for this computer, listen to the same samples.
 
 <!-- table ordinary -->
+
+| Between the M17 packets | level, dB-Hz | packets sent | lost | wrong | messages that nobody sent | false sync words, all rejected |
+|---|---:|---:|---:|---:|---:|---:|
+| noise | – | 6 | 0 | 0 | 0 | 553 |
+| 50-symbol/s bursts | 22 | 6 | 0 | 0 | 0 | 724 |
+| 50-symbol/s bursts | 30 | 6 | 0 | 0 | 0 | 561 |
+| 50-symbol/s bursts | 40 | 6 | 0 | 0 | 0 | 345 |
+| 50-symbol/s bursts | 50 | 6 | 0 | 0 | 0 | 656 |
+| 50-symbol/s bursts | 60 | 6 | 0 | 0 | 0 | 805 |
+| 50-symbol/s bursts | 80 | 6 | 0 | 0 | 0 | 598 |
 
 <!-- end -->
 

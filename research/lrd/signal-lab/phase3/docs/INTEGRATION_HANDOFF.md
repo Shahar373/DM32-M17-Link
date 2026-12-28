@@ -8,12 +8,12 @@ A reference prototype, not a patch to merge. Written against `integration/field-
 | File | Lines | What |
 |---|---:|---|
 | `native/lrd50.h` | 206 | all types and doors |
-| `native/lrd_rx.c` | 732 | receiver: samples in, one event a block out |
+| `native/lrd_rx.c` | 751 | receiver: samples in, one event a block out |
 | `native/lrd_code.c` | 242 | known sequences, CRC, sender |
 | `native/lrd_msg.c` | 264 | text, positions, telemetry |
-| `native/lrd_link.c` | 107 | the transaction |
+| `native/lrd_link.c` | 112 | the transaction |
 | `native/lrd_tables.h`, `lrd_text_tables.h` | generated | `python native/build.py` |
-| `integration/lrd_svc.c`, `.h` | 310 | the service for the two tasks |
+| `integration/lrd_svc.c`, `.h` | 343 | the service for the two tasks |
 | `integration/trial.py` | | the three places the trial patched, as exact text |
 
 No heap, no floating point, no 64-bit arithmetic in the sample path, no static state outside the service.
@@ -33,7 +33,7 @@ No heap, no floating point, no 64-bit arithmetic in the sample path, no static s
 
 ## What the firmware must guarantee
 
-1. **Every lost block is reported.** One block missing without a word ends the reception of a message about every second time, at any level. Up to 2 s missing and reported cost next to nothing.
+1. **Every lost block is reported.** One block missing without a word loses the message about every second time with a strong signal, and most times with a weak one. Up to 2 s missing and reported cost next to nothing.
 2. **The gap's length is right to a sample.** The service takes it from the time stamps. Unknown length: the burst is given up, on purpose.
 3. **The answer starts 550 ms after the burst, −70 to +90 ms.** Outside that window it is not heard. Keying time counts. The sender's receiver may come back late: give `lrd_svc_poll()` and `lrd_svc_samples()` the same clock and the window is put right.
 4. **Message number:** its lowest 5 bits are the `number` field of the message, the other 3 only in the tag. Count modulo 256 per pair of radios. After a restart it may begin anywhere: repeats are told by content, too.

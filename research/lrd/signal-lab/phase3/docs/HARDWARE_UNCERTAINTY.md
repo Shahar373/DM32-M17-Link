@@ -9,6 +9,39 @@ Threshold: 90 % of 1190-tone bursts found and decoded, standing still.
 
 <!-- table hardware -->
 
+| The radio | 50 symbols/s decoded, 90 % | cost | lead over LRD-L (30.3) |
+|---|---:|---:|---:|
+| phase 1's radio (nothing stops, steep filter) | 21.7 | -0.1 dB | +8.6 dB |
+| wide digital discriminator, no fault | 21.8 | +0.0 dB | +8.5 dB |
+| stops at 300 kHz | 22.3 | +0.4 dB | +8.0 dB |
+| stops at 100 kHz | 23.5 | +1.7 dB | +6.8 dB |
+| stops at 50 kHz | 25.3 | +3.4 dB | +5.0 dB |
+| stops at 20 kHz | 29.7 | +7.9 dB | +0.6 dB |
+| bends at 100 kHz | 23.6 | +1.7 dB | +6.7 dB |
+| high-pass 0.03 Hz | 21.9 | +0.0 dB | +8.4 dB |
+| high-pass 0.1 Hz | 29.0 | +7.1 dB | +1.3 dB |
+| high-pass 0.3 Hz | 30.4 | +8.6 dB | -0.1 dB |
+| high-pass 1 Hz | 34.1 | +12.2 dB | -3.8 dB |
+| high-pass 0.3 Hz, known | 21.8 | -0.1 dB | +8.5 dB |
+| high-pass 1 Hz, known | 21.8 | -0.1 dB | +8.5 dB |
+| high-pass 1 Hz, known 10 % wrong | 21.3 | -0.5 dB | +9.0 dB |
+| high-pass 5 Hz, known | 21.5 | -0.3 dB | +8.8 dB |
+| AFC 0.1 Hz | 29.2 | +7.3 dB | +1.1 dB |
+| AFC 1 Hz | 32.3 | +10.5 dB | -2.0 dB |
+| gain 2 % high | 21.8 | -0.1 dB | +8.5 dB |
+| gain 5 % high | 21.9 | +0.1 dB | +8.4 dB |
+| gain 5 % low | 23.6 | +1.8 dB | +6.7 dB |
+| gain 10 % high | 25.3 | +3.4 dB | +5.0 dB |
+| drift 5 Hz/s | 21.7 | -0.2 dB | +8.6 dB |
+| drift 15 Hz/s | **not reached** (best 0 % at 21) | – | none |
+| phase noise 1 rad2/s | 21.5 | -0.4 dB | +8.8 dB |
+| phase noise 5 rad2/s | 22.2 | +0.3 dB | +8.1 dB |
+| constant 500 Hz | **not reached** (best 88 % at 26) | – | none |
+| filter 3.0 kHz | 21.3 | -0.6 dB | +9.0 dB |
+| filter 1.7 kHz | 20.9 | -0.9 dB | +9.4 dB |
+| clips at 2.8 kHz | 29.7 | +7.8 dB | +0.6 dB |
+| clips at 5.6 kHz | 21.8 | +0.0 dB | +8.5 dB |
+
 <!-- end -->
 
 How to read it:

@@ -1,0 +1,257 @@
+{
+ "what": "LRD, 50 symbols/s, K = 9: what it adds to m17link-dedicated. BUILD (sizes, stacks), COUNTED instructions, ESTIMATED cycles. Nothing here was measured on a radio.",
+ "variants": {
+  "k9-shared": {
+   "flash_delta": 21348,
+   "static_ram_delta": 544,
+   "flash_margin": 55768,
+   "ram_margin": 8457,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
+  "k9-static": {
+   "flash_delta": 21344,
+   "static_ram_delta": 5048,
+   "flash_margin": 55772,
+   "ram_margin": 3953,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
+  "k7-shared": {
+   "flash_delta": 21208,
+   "static_ram_delta": 544,
+   "flash_margin": 55908,
+   "ram_margin": 8457,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
+  "k7-static": {
+   "flash_delta": 21204,
+   "static_ram_delta": 3872,
+   "flash_margin": 55912,
+   "ram_margin": 5129,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
+  "k9-48-static": {
+   "flash_delta": 21316,
+   "static_ram_delta": 4536,
+   "flash_margin": 55800,
+   "ram_margin": 4465,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
+  "k9-half-static": {
+   "flash_delta": 21280,
+   "static_ram_delta": 4600,
+   "flash_margin": 55836,
+   "ram_margin": 4401,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
+  "k9-text2-shared": {
+   "flash_delta": 47312,
+   "static_ram_delta": 544,
+   "flash_margin": 29804,
+   "ram_margin": 8457,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  },
+  "k9-O2-shared": {
+   "flash_delta": 22928,
+   "static_ram_delta": 544,
+   "flash_margin": 54188,
+   "ram_margin": 8457,
+   "stack_free": {
+    "start": 680,
+    "host": 1256,
+    "input": 396,
+    "radio": 816,
+    "ui": 1148,
+    "audio": 1620,
+    "dmr": 696,
+    "dmrrf": 436,
+    "gps": 1004,
+    "prvTimerTask": 532,
+    "prvIdleTask": 120,
+    "start-up": 1544,
+    "irq": 1496
+   },
+   "stack_floors_kept": true
+  }
+ },
+ "against": {
+  "FLASH": 688836,
+  "RAM": 170736,
+  "line": {
+   "FLASH": 765952,
+   "RAM": 179737
+  }
+ },
+ "peak_working_ram": {
+  "receiver": 4364,
+  "with_sender": 4504,
+  "of": "m17l_pool (7,912 B), LRD or HD DATA, never both"
+ },
+ "cpu": {
+  "clock_mhz": 168,
+  "block_ms": 32,
+  "states": {
+   "search": {
+    "instructions_worst": 422490,
+    "load_mean_percent": [
+     7.8,
+     12.8
+    ],
+    "load_worst_block_percent": [
+     9.1,
+     15.2
+    ],
+    "worst_block_ms": 4.87,
+    "deadline_margin_ms": 27.1,
+    "stack_bytes": 224
+   },
+   "data": {
+    "instructions_worst": 210450,
+    "load_mean_percent": [
+     3.7,
+     6.3
+    ],
+    "load_worst_block_percent": [
+     4.4,
+     7.5
+    ],
+    "worst_block_ms": 2.39,
+    "deadline_margin_ms": 29.6,
+    "stack_bytes": 220
+   },
+   "decoding": {
+    "instructions_worst": 453840,
+    "load_mean_percent": [
+     8.9,
+     13.8
+    ],
+    "load_worst_block_percent": [
+     9.4,
+     14.6
+    ],
+    "worst_block_ms": 4.68,
+    "deadline_margin_ms": 27.3,
+    "stack_bytes": 156
+   },
+   "answer": {
+    "instructions_worst": 367680,
+    "load_mean_percent": [
+     7.7,
+     12.6
+    ],
+    "load_worst_block_percent": [
+     8.3,
+     13.6
+    ],
+    "worst_block_ms": 4.36,
+    "deadline_margin_ms": 27.6,
+    "stack_bytes": 184
+   }
+  },
+  "ordinary_modem_percent": 8.5
+ }
+}

@@ -11,19 +11,39 @@ For FP3.1-S7. The same numbers for programs: [`results/resources.json`](../resul
 
 <!-- table build -->
 
+| Added to `m17link-dedicated` | flash | static RAM | flash left to the 85 % line | RAM left to the 85 % line | every task's stack floor |
+|---|---:|---:|---:|---:|---:|
+| **K = 9, memory lent by the HD DATA pool** | +21,348 B | +544 B | 55,768 B | 8,457 B | kept, no task changed |
+| K = 9, memory of its own | +21,344 B | +5,048 B | 55,772 B | 3,953 B | kept, no task changed |
+| K = 7, lent | +21,208 B | +544 B | 55,908 B | 8,457 B | kept, no task changed |
+| K = 7, own | +21,204 B | +3,872 B | 55,912 B | 5,129 B | kept, no task changed |
+| K = 9 with 48 rows, own | +21,316 B | +4,536 B | 55,800 B | 4,465 B | kept, no task changed |
+| K = 9 rate 1/2, own | +21,280 B | +4,600 B | 55,836 B | 4,401 B | kept, no task changed |
+| K = 9, lent, larger text model | +47,312 B | +544 B | 29,804 B | 8,457 B | kept, no task changed |
+| K = 9, lent, receiver at -O2 | +22,928 B | +544 B | 54,188 B | 8,457 B | kept, no task changed |
+
 <!-- end -->
 
 * Everything is in it: receiver, sender, both codecs, text model, positions, transaction, the service, its two hooks. About 200 B of the RAM belong to the trial's own caller and go away. Not in it: the user interface, the switching of the transmitter, a place for received messages beyond the last one.
 * The reference is the same tree without LRD, built the same way: 688,836 B flash and 170,736 B RAM. S7's official 689,036 B includes the version text, which a copy of the tree does not have.
-* K = 7 saves nothing in flash and nothing in RAM when the memory is lent. It saves about 1.2 KB when the memory is LRD's own.
+* K = 7 saves 140 B of flash, and no RAM when the memory is lent. It saves about 1.2 KB when the memory is LRD's own.
 
-**The 8,993 B up to the 85 % line are not LRD's to spend.** They are all the project has left for everything. With lent memory LRD takes under 5 % of them, with its own about half.
+**The 8,993 B up to the 85 % line are not LRD's to spend.** They are all the project has left for everything. With lent memory LRD takes about 6 % of them, with its own more than half.
 
 ## Working memory, state by state (BUILD)
 
 One structure, no heap, no static state. One state is live at a time; the parts of the others share its bytes.
 
 <!-- table memory -->
+
+| Bytes, real compiler | K = 9, 1/3 | 48 rows | K = 9, 1/2 | K = 7, 1/3 | K = 7, 1/2 |
+|---|---:|---:|---:|---:|---:|
+| always: filters, ring, position, tag, result | 456 | 456 | 456 | 456 | 456 |
+| + searching: finder | 2,732 | 2,732 | 2,732 | 2,732 | 2,732 |
+| + receiving: soft bits and tracker | 1,792 | 1,792 | 1,344 | 1,792 | 1,344 |
+| + decoding: soft bits and decoder | 3,908 | 3,396 | 3,460 | 1,988 | 1,412 |
+| + waiting for the answer | 2,368 | 2,368 | 2,368 | 2,368 | 2,368 |
+| **receiver, peak** | **4,364** | **3,852** | **3,916** | **3,188** | **3,188** |
 
 <!-- end -->
 
@@ -48,6 +68,18 @@ Blocks of 256 samples, one every 32 ms, 5.38 million cycles. "Load" is LRD's par
 
 <!-- table cost -->
 
+| State | build | instructions a block, mean | worst | load, mean | load, worst block | worst block, ms of 32 | stack |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| search | -Os | 353,750 | 422,490 | 7.8–12.8 % | 9.1–15.2 % | 4.9 | 224 B |
+| data | -Os | 177,040 | 210,450 | 3.7–6.3 % | 4.4–7.5 % | 2.4 | 220 B |
+| decoding | -Os | 426,710 | 453,840 | 8.9–13.8 % | 9.4–14.6 % | 4.7 | 156 B |
+| answer | -Os | 342,300 | 367,680 | 7.7–12.6 % | 8.3–13.6 % | 4.4 | 184 B |
+| search | -O2 | 313,550 | 375,140 | 6.6–10.5 % | 7.8–12.7 % | 4.1 | 236 B |
+| data | -O2 | 158,910 | 188,470 | 3.3–5.4 % | 3.9–6.4 % | 2.1 | 228 B |
+| decoding | -O2 | 385,840 | 410,520 | 8.2–12.5 % | 8.7–13.2 % | 4.2 | 156 B |
+| answer | -O2 | 304,830 | 327,790 | 6.5–10.4 % | 7.0–11.2 % | 3.6 | 188 B |
+| decoding (K = 7) | -Os | 120,950 | 130,610 | 2.6–4.1 % | 2.8–4.4 % | 1.4 | 156 B |
+
 <!-- end -->
 
 * **Deadline:** the worst block takes under 5 ms of its 32 by the upper estimate, ordinary modem and LRD together under 8 ms. Decoding is cut into pieces of 80 trellis steps so that it stays that way.
@@ -55,6 +87,17 @@ Blocks of 256 samples, one every 32 ms, 5.38 million cycles. "Load" is LRD's par
 * An answer is sent 550 ms after the burst; decoding needs 288 ms of that.
 
 <!-- table calls -->
+
+| Radio task, once a message | what | instructions | ms, upper estimate | stack |
+|---|---:|---:|---:|---:|
+| `lrd_seal` | CRC over 424 bits | 7,367 | 0.08 | 32 B |
+| `lrd_unseal` | CRC check, one peer | 7,319 | 0.08 | 28 B |
+| `lrd_sequence` | the 144 tones of an answer | 104,309 | 1.18 | 388 B |
+| `lrd_tag_find` | message number from the tag | 357,744 | 4.08 | 456 B |
+| `lrd_tx_open` | a burst begins | 45,392 | 0.52 | 424 B |
+| `lrd_tx_tone` | one tone (20 ms), the worst | 788 | 0.01 | 48 B |
+| `lrd_text_put` | 57 Hebrew characters into 262 bits | 92,949 | 1.28 | 196 B |
+| `lrd_text_next` | and back, all of them | 82,247 | 1.14 | 124 B |
 
 <!-- end -->
 

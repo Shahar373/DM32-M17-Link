@@ -21,7 +21,7 @@ One waveform carries three burst lengths. The receiver tells them apart by the c
 | Longer telemetry, very short text | 176 | 690 | 16.4 s | 20 s |
 | Text, about 75 to 100 Hebrew characters | 448 | 1040 | 23.4 s | 27 s |
 
-**Why 27 s and not 30:** a 30 s burst leaves no room for the ordinary attempt that comes first. The shorter one costs 0.2 dB and leaves 3 s.
+**Why 27 s and not 30:** a 30 s burst leaves no room for the ordinary attempt that comes first. The shorter one costs 0.3 dB and leaves 3 s.
 
 ## The exchange
 
