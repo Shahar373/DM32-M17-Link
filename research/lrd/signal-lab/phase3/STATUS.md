@@ -24,5 +24,6 @@ Not verified: everything that needs a radio. [HARDWARE_UNCERTAINTY](docs/HARDWAR
 - Branch `research/lrd-signal-lab`, no pull request (none was asked for). Everything new is in `research/lrd/signal-lab/phase3/`; phases 1 and 2 are as published.
 - For FP3.1-S7: [docs/INTEGRATION_HANDOFF.md](docs/INTEGRATION_HANDOFF.md), numbers for programs in `results/resources.json`.
 - For S1: the first question is still whether the phase survives the detector (step A7).
+- Tests: `./run.sh test` here; phase 1 170 and phase 2 113 still pass, phase 2's tables are unchanged. (Phase 2's `./run.sh test` runs 81 of its 113: `tests/test_review.py` is missing from its list. It was run by itself; phase 2's files stay as published.)
 - Contracts changed: none. Hot files touched: none.
 - Next step, not this session's: the owner decides on S1's receive-only laboratory image for one named radio.

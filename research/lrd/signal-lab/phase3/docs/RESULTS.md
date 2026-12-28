@@ -32,7 +32,7 @@ The result stands 0.28 s after the last tone, decoding included.
 The last column of the first table compares the codes alone, on equal soft values, thousands of messages a level. What they cost in the radio: [RESOURCES](RESOURCES.md).
 
 * **Chosen: K = 9, rate 1/3, tail-biting, 64 rows of memory.** More rows gain nothing that can be measured.
-* K = 7 costs a few tenths of a dB and saves 1,284 bytes of working memory and three quarters of the decoding time. It is the choice if LRD must own its memory.
+* K = 7 costs a few tenths of a dB and saves 1,176 bytes of working memory and three quarters of the decoding time. It is the choice if LRD must own its memory.
 * FP3.1's present decoder as it is, in two blocks, costs the most, because it must begin and end twice.
 
 ## Whole transactions

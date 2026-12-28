@@ -45,9 +45,9 @@ No heap, no floating point, no 64-bit arithmetic in the sample path, no static s
 | Question | Answer | Basis |
 |---|---|---|
 | Cost of pauses in which the key is looked at | see the table: 100 ms every 5 s next to nothing, every 1.5 s about 0.3 dB. The receiver needs not know about them | SIMULATION. **That the radio can switch to its receiver or read the key in such a pause is not shown.** S1 or S7 must |
-| K = 7 with the code that is there | possible, see the comparison: FP3.1's own function in two blocks loses 0.8 dB. A K = 7 decoder inside LRD loses 0.2 dB and saves 1.3 KB only when LRD owns its memory | SIMULATION, BUILD |
+| K = 7 with the code that is there | possible, see the comparison: FP3.1's own function in two blocks loses 0.8 dB. A K = 7 decoder inside LRD loses 0.2 dB and saves 1.2 KB only when LRD owns its memory | SIMULATION, BUILD |
 | RAM with everything | [RESOURCES](RESOURCES.md) | BUILD |
-| Finder and modem under 30 % | 16 to 24 % | ESTIMATE |
+| Finder and modem under 30 % | 18 to 24 % | ESTIMATE |
 | Does an LRD burst disturb ordinary M17? | no packet lost, nothing heard that was not sent | SIMULATION with FP3.1's own modem code; M17 packets, not HD |
 | Deafness while another LRD burst is followed | up to 24 s; the ordinary modem goes on hearing | |
 | After a burst cut by its sender | free again after 1.4 to 4.2 s | SIMULATION |
