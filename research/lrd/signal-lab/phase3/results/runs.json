@@ -115,7 +115,7 @@
   "command": "python experiments/x5_transactions.py short 150",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 6,
-  "seconds": 182,
+  "seconds": 153,
   "seeds": "0..149"
  },
  "transactions_strong": {
