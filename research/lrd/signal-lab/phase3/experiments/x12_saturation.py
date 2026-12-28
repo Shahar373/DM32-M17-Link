@@ -2,11 +2,12 @@
 """Why did a discriminator that stops at +-300 kHz cost 3.1 to 3.9 dB in phase 2 and about 0.5 dB in phase 3? One thing changed at a time, on the same noise. SIMULATION.
 x12_saturation.py tones      -> saturation_tones.csv: single tones, phase 2's criterion (level at which an ideal receiver makes as many tone errors), by tone length, spacing, level and
                                 the detector's model (the stop simulated at 768 kHz to 6 MHz, or exactly)
-x12_saturation.py messages   -> saturation_messages.csv: whole bursts, phase 3's criterion (90 % decoded), by waveform, receiver and model"""
+x12_saturation.py messages   -> saturation_messages.csv: whole bursts, phase 3's criterion (90 % decoded), by waveform, receiver and model
+x12_saturation.py paired [300] -> saturation_paired.csv: the C receiver alone, every burst with and without the stop"""
 import sys
 import time
 
-from sim import B, FORMATS, MAIN, H, PL, R, X, curve, mode, np, receive, run, save, show, spread, wave  # noqa: F401
+from sim import B, FORMATS, MAIN, H, PL, R, X, curve, point, mode, np, receive, run, save, show, spread, wave  # noqa: F401
 from scipy import signal
 from scipy.optimize import brentq
 from lrd import detect as D, units as U
@@ -111,6 +112,37 @@ def messages(n, t0):
     show(rows)
 
 
+STOPS = {"no stop": H.Hw(up=0), "300 kHz": H.Hw(up=0, limit_hz=300e3), "100 kHz": H.Hw(up=0, limit_hz=100e3)}
+
+
+def paired_job(a):
+    cn0, seed = a
+    r = np.random.default_rng([seed, int(round(10 * cn0)), 121])
+    pair, msg = int(r.integers(1, 1 << 24)), int(r.integers(256))
+    info = r.integers(0, 2, 424).astype(np.uint8)
+    y = R.Channel(cn0, **spread(r)).apply(wave(B.tones(FORMATS, 3, info, pair, msg)), r, 1., .4)
+    out = {}
+    for k, hw in STOPS.items():
+        rx = B.Rx(FORMATS)
+        got = [rx.info(e, pair) for e in rx.feed(np.r_[receive(y, hw, np.random.default_rng(seed)), np.zeros(3000, np.int16)]) if e.what == 2]
+        out[k] = any(g is not None and (g == info).all() for g in got)
+    return out
+
+
+def paired(n, t0):
+    lv = (20.7, 21.3, 21.9, 22.5, 23.1, 23.9, 24.7)
+    o = np.array([[q[k] for k in STOPS] for q in run(paired_job, [(c, s) for c in lv for s in range(n)], 4)], float).reshape(len(lv), n, len(STOPS))
+    r, rows = np.random.default_rng(4), []
+    draws = [r.integers(0, n, (len(lv), n)) for _ in range(1000)]
+    at = lambda i, d=None: point(lv, [(o[j, :, i] if d is None else o[j, d[j], i]).mean() for j in range(len(lv))], n)                    # noqa: E731
+    boot = np.array([[at(i, d) for i in range(len(STOPS))] for d in draws])
+    for i, k in enumerate(STOPS):
+        z = boot[:, i] - boot[:, 0]
+        rows.append(dict(stop=k, decoded90_dbhz=at(i), lo=np.nanpercentile(boot[:, i], 2.5), hi=np.nanpercentile(boot[:, i], 97.5), cost_db=at(i) - at(0), cost_lo=np.nanpercentile(z, 2.5), cost_hi=np.nanpercentile(z, 97.5), runs=n, shares=" ".join(f"{c:g}:{o[j, :, i].mean():.3f}" for j, c in enumerate(lv))))
+    save("saturation_paired", rows, t0, seeds=f"0..{n - 1}, the same noise with and without the stop; ranges 95 %")
+    show(rows)
+
+
 if __name__ == "__main__":
     what, n = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
-    (tones if what == "tones" else messages)(n or (10 if what == "tones" else 60), time.time())
+    {"tones": tones, "messages": messages, "paired": paired}[what](n or {"tones": 10, "messages": 60, "paired": 300}[what], time.time())

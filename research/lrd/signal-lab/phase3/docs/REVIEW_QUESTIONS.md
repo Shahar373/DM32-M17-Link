@@ -54,7 +54,15 @@ So in parallel means: LRD's memory stands beside the 7,912 B, in static RAM of i
 
 ## 3. An acquisition detector that does not hold HD DATA's memory
 
-TODO
+**Yes, and it does not have to be a detector alone. The whole receiver fits into the memory that the search needs anyway: 3,188 B, all its own.** HD DATA's block is never touched, so nobody has to give way and nothing has to be claimed when a burst comes in.
+
+How: the search needs 2,732 B whatever follows. Receiving needs less. Only decoding needed more, 1,176 B, because it held one byte a soft value beside its trellis. Packed to four bits before the first trellis step, and with 48 rows instead of 64, decoding fits, too.
+
+* The price is the "against K = 9" column: well under a tenth of a dB, and it is there whether HD DATA is on or off.
+* **A smaller detector does not pay.** For trimmed radios the search can look at ±450 Hz only and shrinks by 1,260 B, but the receiver behind it does not: soft values and decoder need 2,724 B. That memory would have to come from somewhere in the middle of a burst. The only place is HD DATA's block, held as long as HD DATA is on. The burst would be found and then lost.
+* A narrow search hears no better. It only costs less time.
+* **What is parallel and what is not:** memory and stack, yes, by compiler and linker. Hearing both: the LRD receiver runs behind the ordinary modem on the same samples and keeps nothing from it. Processor time: the estimate below, side by side with HD DATA's own decoder. **The load of both together has not been measured on a radio.** S7's gate for it stands.
+* One radio has one transmitter and one frequency. While it sends, it hears neither.
 
 <!-- table detector -->
 <!-- end -->
