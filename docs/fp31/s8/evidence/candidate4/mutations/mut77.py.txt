@@ -1,0 +1,20 @@
+# S8. Wrong changes in the correction of S8-77, one at a time. mut77.py CHECKOUT (a throw-away checkout of 3f6d8c5f); PYTHONPATH and M17LINK_LIB as for gateway/tests
+import subprocess, sys
+from pathlib import Path
+R = Path(sys.argv[1]); D = "gateway/vgw/m17link_vgw/radio/dm32/__init__.py"; H = "gateway/m17link_gateway/hostmsg.py"
+C = [("control", D, "", ""),
+ ("stream: an unmoved number is believed", D, "        if moved != 1:  ", "        if moved > 1:  "),
+ ("stream: a number that moved by more is believed", D, "        if moved != 1:  ", "        if moved < 1:  "),
+ ("stream: any number is believed", D, "        if moved != 1:  ", "        if False:  "),
+ ("stream: a status without the number is believed", D, 'if "stream_result" not in st or "stream_id" not in base or "stream_id" not in st:', 'if "stream_result" not in st:'),
+ ("stream: the number does not wrap", D, 'K.seq_advanced(base["stream_id"], st["stream_id"])', '(st["stream_id"] - base["stream_id"])'),
+ ("packet: any other number is ours", H, 'K.seq_advanced(base["packet_id"], pid) == 1', 'pid != base["packet_id"]'),
+ ("packet: a burst counts though the number stands", H, "        if pid is not None and not own:\n", "        if False:\n"),
+ ("after a stop: a burst counts though the number stands", D, '(st.get("packet_id") is not None or st.get("tx_bursts", 0) <= base.get("tx_bursts", 0))', 'st.get("tx_bursts", 0) <= base.get("tx_bursts", 0)')]
+for name, f, a, b in C:
+    p = R / f; s = p.read_text()
+    if a: assert s.count(a) == 1, (name, s.count(a)); p.write_text(s.replace(a, b))
+    try:
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "gateway/tests/unit/test_fp31_s4_s8_77.py", *sys.argv[2:]], cwd=R, capture_output=True, text=True)
+        print("caught  " if r.returncode == 1 else "GREEN   " if r.returncode == 0 else "ERROR   ", name, "|", r.stdout.strip().splitlines()[-1], flush=True)
+    finally: p.write_text(s)

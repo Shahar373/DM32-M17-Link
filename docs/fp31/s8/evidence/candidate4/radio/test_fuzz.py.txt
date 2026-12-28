@@ -1,0 +1,73 @@
+"""S8: random streams, random cuts at random moments (30 ms grid of the program, 60 ms of the radio), also back to back. Rule: a result that says "sent" belongs to a stream
+the other radio heard whole; and it is asked for by its own stream_id."""
+import os, random, sys
+sys.path.insert(0, os.environ["REPO"] + "/tests/fp3")
+import pytest, two
+from m17link import kiss, pacing
+from test_stream_end import Talk, GOOD
+from test_two_radios import pair  # noqa
+
+SEEDS = range(int(os.environ.get("S0", 0)), int(os.environ.get("S1", 40)))
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_fuzz(pair, seed):
+    r = random.Random(seed)
+    t = Talk(pair)
+    tag = 0
+    log = []
+    for k in range(12):
+        s = t.p.status()
+        if not s["armed"]:
+            t.x.inhibit(0); t.x.ptt(0); t.y.ptt(0); t.a.run(.6)
+            t.p.arm()
+        t.x.tot(r.choice([0, 0, 0, 1, 2]))
+        n = r.choice([1, 2, 3, 4, 6, 9, 15, 25, 40])
+        what = r.choice(["none", "none", "abort", "disarm", "inhibit", "key", "channel", "busy", "less", "cutlsf", "slow", "burst"])
+        at = r.uniform(-.1, n * .04 + .9)
+        t.p.control(kiss.OP_GET_STATUS)
+        before = t.p.status()
+        t.p.control(kiss.OP_GET_STATUS)
+        tag += 1
+        t.q.control(kiss.OP_GET_STATUS); t.a.run(.1); t.heard[:] = []   # the listener computer lives on: else its radio stops talking to it
+        lsf = t.frames(1)[0]
+        out = [lsf, *kiss.stream_frames(lsf, [bytes([i, tag, *range(14)]) for i in range(n)])]
+        if what == "less": out = out[:-r.randint(1, min(n, 3))]
+        if what == "cutlsf": out = out[1:]
+        if what == "busy": t.y.ptt(1); t.a.run(.5)
+        t0, i, fired = t.a.t, 0, what in ("none", "less", "cutlsf", "slow", "burst", "busy")
+        def fire():
+            if what == "abort": t.p.control(kiss.OP_ABORT)
+            elif what == "disarm": t.p.control(kiss.OP_TX_DISARM)
+            elif what == "inhibit": t.x.inhibit(1)
+            elif what == "key": t.x.ptt(1)
+            elif what == "channel": t.x.channel(r.randint(0, 1))
+        while i < len(out) or not fired:
+            el = t.a.t - t0
+            if not fired and el >= at: fire(); fired = True
+            lead = 99 if what == "burst" else 1 + pacing.DEFAULT_LEAD
+            rate = .06 if what == "slow" else .04
+            while i < len(out) and i < lead + el / rate:
+                t.say(out[i]); i += 1
+            t.a.run(two.STEP)
+        if r.random() < .3:                     # the next program does not wait: a second LSF while the first drains
+            t.say(lsf)
+        for _ in range(25):
+            s = t.p.status()
+            if not s["on_air"] and s["stream_result_code"]: break
+        t.a.run(.5)
+        if what == "busy": t.y.ptt(0)
+        if what == "key": t.x.ptt(0)
+        if what == "inhibit": t.x.inhibit(0)
+        t.a.run(1.2)
+        got = [kiss.StreamFrame.parse(f) for f in t.heard if len(f) == kiss.STREAM_FRAME_LEN]
+        mine = [f.payload[0] for f in got if f.payload[1] == tag and list(f.payload[2:]) == list(range(14))]
+        whole = mine == list(range(n)) and what != "cutlsf"
+        moved = (s["stream_id"] - before["stream_id"]) & 255
+        log.append((what, n, round(at, 2), kiss.TX_RESULTS[s["stream_result_code"]][:22], whole, moved))
+        if s["stream_result_code"] in GOOD and moved == 1:
+            assert whole, (seed, k, log[-4:], "heard", mine, [(f.payload[0], f.payload[1], f.eos) for f in got][:6], "zf", s["zero_fill"]-before["zero_fill"], "drops", s.get("stream_drops"), "calls", t.x.get("tx_calls"))
+        if what == "none" and not whole: log[-1] += ("QUIET LOSS",)
+        STAT[(s["stream_result_code"] in GOOD, whole, moved)] = STAT.get((s["stream_result_code"] in GOOD, whole, moved), 0) + 1
+STAT = {}
+def test_zz():
+    print("STAT (says sent, whole, stream_id moved by):", STAT)

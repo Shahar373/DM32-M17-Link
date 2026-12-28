@@ -1,0 +1,6 @@
+# S8, SIMULATION. test_fuzz.py, seeds 0 to 1499, 12 streams each
+full: STAT (says sent, whole, stream_id moved by): {(True, True, 1): 5192, (False, False, 1): 8068, (True, False, 0): 298, (False, False, 2): 2656, (False, False, 0): 737, (False, True, 2): 788, (False, True, 1): 261} 1501 passed in 140.41s (0:02:20)
+ded: STAT (says sent, whole, stream_id moved by): {(True, True, 1): 5545, (False, False, 1): 7802, (True, False, 0): 320, (False, False, 2): 2489, (False, False, 0): 715, (False, True, 2): 850, (False, True, 1): 279} 1501 passed in 140.49s (0:02:20)
+# test_modem_dry.py, fp3-full, with a throw-away switch in tests/fp3/radio_core.c that lets the simulated modem run dry for so many 30 ms slots
+0 slots: sent, 40 of 40 heard. 1, 2, 4 slots: sent, 39 of 40. 10 slots: sent, 37 of 40. zero_fill 0 in all
+# test_lost_frame.py, both images: one stream frame dropped, or one byte of it damaged, on the cable: sent, 39 of 40 heard, zero_fill 0; protocol_violations 0 and 1

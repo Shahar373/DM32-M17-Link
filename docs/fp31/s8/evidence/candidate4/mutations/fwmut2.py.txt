@@ -1,0 +1,25 @@
+import os, shutil, subprocess, sys, tempfile
+from pathlib import Path
+W=Path("S8_BASE"); ROOT=W/"c5"; TREE=ROOT/"firmware/_work/pr"
+M17,SM,TNC="core/radio/radio_m17.c","core/radio/radio_sm.c","core/m17link/m17_tnc.c"
+G="	hs_good = clean && hs_on_air && hs_eos && !hs_cancel && hs_count() == 0;"
+R="sm->m17_msg.reason == 0);\n#endif\n		o->tx_clear"; RN="true);\n#endif\n		o->tx_clear"
+D=lambda *k: __import__("functools").reduce(lambda g,x:g.replace(" && "+x,""),k,G)
+C=[("control",[]),("no eos",[(M17,G,D("hs_eos"))]),("no cancel",[(M17,G,D("!hs_cancel"))]),("no count",[(M17,G,D("hs_count() == 0"))]),("no reason",[(SM,R,RN)]),
+ ("only `clean`",[(M17,G,"	hs_good = clean;")]),
+ ("no cancel, no reason",[(M17,G,D("!hs_cancel")),(SM,R,RN)]),
+ ("no eos, no cancel, no count",[(M17,G,D("hs_eos","!hs_cancel","hs_count() == 0"))]),
+ ("no eos, no cancel, no count, no reason",[(M17,G,D("hs_eos","!hs_cancel","hs_count() == 0")),(SM,R,RN)])]
+prof=sys.argv[1]
+env=dict(os.environ,RADIO_PROFILE=prof)
+if prof=="m17link-dedicated": env["RADIO_EXTRA"]="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192"
+with tempfile.TemporaryDirectory(dir=W/"s8c4/tmp") as d:
+    tree=Path(d)/"pr"; shutil.copytree(TREE,tree,symlinks=True,ignore=shutil.ignore_patterns(".git","build")); env["M17LINK_FW_TREE"]=str(tree)
+    for n,L in C:
+        keep={f:(tree/f).read_text() for f in (M17,SM)}
+        for f,a,b in L:
+            t=(tree/f).read_text(); assert t.count(a)==1,(n,t.count(a)); (tree/f).write_text(t.replace(a,b))
+        r=subprocess.run(["sh",str(ROOT/"tests/fp3/build_radio.sh"),d],cwd=ROOT,env=env,capture_output=True,text=True); assert "built" in r.stdout,r.stdout+r.stderr
+        r=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","tests/fp3/test_stream_end.py","tests/fp3/test_s8_fuzz.py","--tb=line"],cwd=ROOT,env=dict(env,REPO=str(ROOT),S1="300",M17LINK_RADIO_LIB=d+"/libradio.so"),capture_output=True,text=True)
+        print(prof,"own tests failed:",sum("FAILED" in x and "stream_end" in x for x in r.stdout.splitlines()),"random:",sum("FAILED" in x and "fuzz" in x for x in r.stdout.splitlines()),n,"|",r.stdout.strip().splitlines()[-1],flush=True)
+        [(tree/f).write_text(t) for f,t in keep.items()]

@@ -1,0 +1,128 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Review of candidate 4
+
+Session 8, 2026-12-28. **Reviewed: `116966c2502db0ef5e29912b642e62514fdc4609`**, all changes since candidate 3, `bc210b37b2465fcbeb29774a0993a89e472ce5f1`, which [part 2](CANDIDATE_3_REVIEW_2.md) covers.
+Labels: HOST, SIMULATION, SYNTHETIC, BUILD, SOURCE. **HARDWARE: none.** No radio, port, Pi, Telegram or transmission was used, and no product code was changed. Evidence: `evidence/candidate4/`.
+
+Also reviewed, after my first message to Session 7: **`3f6d8c5f629c254423667e9c4e14ab1621e66d0c`**, the correction of S8-77. It is not a freeze yet.
+
+## Result
+
+**The freeze `116966c2` is not the final candidate: it had one new P2, [S8-77](#s8-77). The correction in `3f6d8c5f` closes it, and I know nothing more that stops the second freeze.**
+
+In `116966c2` the gateway could take the "sent" of one voice stream for the next one, which never went on the air. Session 7 confirmed it and rejected the freeze; Session 4 corrected it, for voice and for text packets. **The firmware source did not change after `116966c2`.**
+
+- **S8-74 is closed in the radio.** In 36,000 random streams with random cuts, 18,000 with each image, the radio never said "sent" for a stream of its own number that the other radio did not hear whole.
+- **S8-75 is closed. Of S8-76, points 1, 3, 4 and 5 are closed, point 2 in part.**
+- Still open and new: [S8-78](#s8-78) and [S8-79](#s8-79), both P3. Neither stops the candidate.
+- No P0, no P1. The nine verdicts do not change.
+- **Not yet seen by me for the second freeze:** its commit, its CI and its two-hour run.
+
+## The candidate and its proofs
+
+| Statement | Checked by me | |
+|---|---|---|
+| Ten workflows on exactly this source | every job and failed step, through GitHub's API | **green**; `sdr-modem-extended` is skipped, as before |
+| The 30-minute run 52359847344 | its commit `af338af6` has the candidate as parent and adds `.fp31-validation.json` only; 11 of 13 artifacts read | **passed**, no failed check. The two-hour run is not part of this review |
+| Image hashes | four profiles built here, six of CI's eight builds read | **equal** |
+| Sizes | the same builds | **as stated**; `fp3-full` keeps 1,712 bytes |
+| Only the end of the stream changed in the firmware | overlay 3500 read line by line, with the code around it | **true** |
+| No LRD code, no D-1, no codeplug writer | names and added lines of the difference | **true**: LRD is documents, and five lines in the ownership list and its test |
+
+## Session 7's questions
+
+1. **Can a stream that did not go out whole be "sent", or one answer be given for the next?**
+   - *In the radio:* no wrong owner found. "Sent" means "to its last frame", not "every frame": [S8-78](#s8-78).
+   - *In the gateway:* **yes, S8-77**, until `3f6d8c5f`.
+   - *The withdrawn doubt about the two tasks:* I read it again and agree. The radio task (priority 4) writes the answer, frees the stream and cancels it without a wait in between; the host link task (3) cannot run there. **Not shown by a test with two real tasks, by me neither.**
+2. **Does it take anything from S8-62?** At the last frame, no: a key of 0.3 s or longer that goes down before the call has left the air ended the permission in all 14 runs. A key of 0.12 s that falls between two questions of the gateway is not noticed (1 of 2 with each image); the call is whole then. **After** a whole call a short key is not noticed either: up to 0.3 s with `fp3-full`, 0.8 s with `dedicated`, and the waiting texts go out. With `fp3-full` that is new only because every call used to end the permission; nothing is on the air when the key goes down. S8-77 takes a little, see there.
+3. **After the radio's own limit or its operator's inhibit, `dedicated` keeps the permission. Right?** Yes, no finding. Nothing goes out while the inhibit is on, and only the operator lifts it. But it has to be said to the operator in the manual: **lifting the inhibit lets waiting texts go out**; who wants them stopped has to disarm or take the role away.
+4. **Is a check weaker?** No. S4-23 only waits for its own transmissions. The test that a radio with the role is believed was changed because the rule changed, and its opposite was added. In CI the daily radio's run in the background keeps its exit code. The joint cases are much stronger than before. What they did not have was a stream that fails **after** a good one: that hid S8-77. `3f6d8c5f` adds it.
+
+## New findings
+
+### S8-77
+
+**P2. The gateway books the result of the previous voice stream for one that the radio never took.** `gateway/vgw/m17link_vgw/radio/dm32/__init__.py`, `_send_segment`; S4. The missing test: S7.
+
+- **Sequence:** a voice message goes out whole. For the next one, or for the next part of a long one, the frame that opens the stream (the LSF) is lost on the cable. One damaged byte is enough.
+- **Expected:** no "sent"; delivery unknown, and the permission ends (S8-75).
+- **Observed:** the radio has no open stream, ignores all its frames, and its status still shows the result of the stream before: "sent". The gateway believes it.
+  - Second message: never on the air, `TRANSMITTED`. **18 of 18.**
+  - Second or third part of a long message: a hole of a whole part, `TRANSMITTED`. **18 of 18**, as far as the wire was back before the part ended.
+  - The permission stays and the waiting text goes out. The same with both images.
+- **Why:** the status carries `stream_id`, which does not move when a stream is not taken. `docs/protocol/KISS_INTERFACE.md` tells a program to compare it, and the SDK's own `bearer.py` does. The gateway's voice path never did. Until candidate 3 this could do no harm, because the radio never said "sent"; **the correction of S8-74 opens it.**
+- **How likely:** rare. One damaged frame of some 35 bytes at the start of a stream does it. The operator's key does it only if it goes down in the few milliseconds between the radio's answer and the end of that frame (0.4 to 7 ms measured from the answer to its writing, plus its time on the wire); at the other moments that I tried the key was noticed. In my first message to Session 7 this sounded more likely than it is.
+- **Impact:** a person is told that a message was sent which nobody could hear. It errs to the wrong side, unlike S8-74.
+- **Correction, `3f6d8c5f`:** a result counts only if `stream_id` moved by exactly one since the status asked just before the stream. The same for text packets with `packet_id`, and after a stop.
+- **State: closed.** 40 of 40 cases with a lost start are now `DELIVERY_UNKNOWN`, the permission ends and the text is held; two whole messages stay `TRANSMITTED` with the permission; both images. The new joint tests lose the start of the second message and of the second part, and pass here with both images, 17 of 17 each. For a packet the comparison starts from a status that is asked under the transmit lease, so "exactly one" is safe there too.
+- **Left, P3:** two wrong changes stay green in the new tests: a packet's number that moved by more than one, and a burst that counts after a stop although the number stands. The SDK's own Messenger, which Studio uses directly, still judges a packet by the count of bursts alone; older than FP3.1, and it takes a lost packet and a burst of the radio's own at the same moment.
+- **Blocks:** `116966c2` as the final candidate, not `3f6d8c5f`. **Checked:** S8. `stream_result/`.
+
+### S8-78
+
+**P3. "Sent" is also said for a stream in which a frame is missing.** Overlay 3500 and the gateway; S3, S4.
+
+- **Lost on the cable:** one stream frame in the middle is dropped or damaged. The radio says "sent", 39 of 40 frames are heard. For a damaged one it counts a protocol violation, which `bearer.py` looks at and the gateway does not.
+- **Modem ran dry:** the modem gets its next symbols too late once. The radio counts an underrun, says "sent", and 39 of 40 frames are heard. For a **packet** the same underrun counts as failed (`radio_m17_packet_tx_status`).
+- `KISS_INTERFACE.md` promises more: "SENT means the radio aired every frame".
+- **Impact:** small for speech, 40 ms. Data in a stream is checked by its own checksum at the other end. Whether the modem ever runs dry on hardware is not known.
+- **Correction:** at least the sentence; better, let a modem underrun during the stream count as "sent with gaps" (2). That would change the images, so **not now**. **Blocks:** no. **Checked:** S8, SIMULATION; the dry modem with a throw-away switch in the test radio.
+
+### S8-79
+
+**P3. Small remainders.**
+
+1. **S7 for S6, remainder of S8-76.2.** The limit counts steps of the database engine, and one step may be very expensive. A map file of 24 kB whose view builds 100 MB of random bytes for each row stops the registry again: no answer in 40 s. Only a file that a person puts there. **Correction:** refuse views that call functions a map does not need, or a limit of time beside the steps.
+2. **S4, beside S8-76.1.** If the computer's **own** clock is far ahead at the first start with the switches, points stored later are again never removed by age: 0 of 5 after 400 days. The row number that is now kept makes the comparison with the time unnecessary. **Correction:** drop `rx_time >= since` where the number is known.
+3. **S4, tests.** No test notices when old **reports** (`rc23_reports`) are removed by age after all, or when trimming a full database takes or counts the **positions** from before the switches, or when a silent radio in an HD LIVE call counts as explained (S8-76.5). The product is right in all.
+
+**Blocks:** no. **Checked:** S8.
+
+## State of the earlier findings
+
+| ID | Session 8 says | What was run |
+|---|---|---|
+| **S8-74** | **closed**; what the gateway made of it was S8-77 | random streams above; the project's cases with both images; 2, 6 and 20 s through the gateway: `TRANSMITTED`, permission stays, texts follow |
+| **S8-75** | **closed** | key of 0.6 s at five moments around the pause between two parts, both images: permission ended, texts held, 10 of 10. HD LIVE with a silent radio: tested now |
+| **S8-76** | 1, 3, 4, 5 **closed**; 2 **in part** | the limit does not hurt real packages: three shapes with 524,288 tiny rows and no index use 7 to 17 % of it |
+| **S8-62** | stays **closed** | its cases again, with both images |
+
+## Nine verdicts
+
+| # | Subject | Verdict | Since candidate 3 |
+|---|---|---|---|
+| 1 | Further development on a computer | **GO** | same |
+| 2 | Demonstration on Windows | **CONDITIONAL GO** | same |
+| 3 | Read-only inspection of the radios | **CONDITIONAL GO** | same rules |
+| 4 | ST-02 | **CONDITIONAL GO for radio B, NO-GO for radio A** | same |
+| 5 | First controlled install | **NO-GO** | S8-74 no longer stands in the way. Left: ST-02, HW-G2, fresh backups, a rehearsed way back |
+| 6 | Gateway on the Raspberry Pi | **NO-GO** | S8-37, HW-G2 |
+| 7 | Production CPS writing | **NO-GO** | same: S8-10 (digest), 12, 13 |
+| 8 | RF experiments in the field | **NO-GO** | same |
+| 9 | D-1 | **CONDITIONAL GO as a design, NO-GO for a build** | not part of this candidate |
+
+**The way back** has changed and is stated rightly in the documents: `m17link-fp3-full` built from this source is a new program. Only the file of source `5ea1b0d` is the way back; keep it with its hash before anything is written.
+
+## What was run
+
+On `116966c2`, Python 3.11, HOST and SIMULATION.
+
+| Suite | Result |
+|---|---|
+| `tests/fp3` | `fp3-full` 199, `dedicated` 269 passed |
+| `tests/fp31_timing` | 33 passed with each image |
+| `gateway/tests` without endurance | 1509 passed, 1 failed: `test_install_switch_and_roll_back` needs the installed SDK, which is missing here; the same as on candidate 3, green in CI |
+| `tests/fp31`, `fp31_firmware`, `fp31_integration` | 105, 231, 107 passed |
+| `tests/preview`, `station_map`, `home_station`, `gateway`, `system`, `storage`, `sdk`, `sdr`, `hddata` | 192, 206, 175, 108, 50, 40, 558, 183, 315 passed |
+| `tests/tools`, `fp31_studio`, `fp31_updater` | 175, 206, 329 passed, with libEGL added; without it one test of each fails on this computer |
+
+On `3f6d8c5f`: `test_break_in_gateway.py` with both images, `test_fp31_s4_s8_77.py`, and my own cases. Session 7 states 1515 for `gateway/tests`; not repeated by me.
+
+**Wrong changes, one at a time, with a green control:**
+
+- **Gateway and map:** 14 of 22 are caught. Not caught: three about old rows and trimming, the unknown result code, S8-76.5, and three about the map's limit that make little difference.
+- **The radio:** "always good", "an old good end stays", a stalled modem, the old question and a result kept too late are caught. Taking away one of the conditions for "sent" is not noticed, because the others cover it: with four of them away together the 300 random streams still found no false "sent". That is a reserve, not a hole.
+- **The correction of S8-77:** 5 of 8 are caught; two are named above, and the third changes only the words of the message.
+
+**Not checked:** hardware of any kind; two real tasks; real Telegram; browser pages; the two-hour run; `tests/integration` and `tests/system_integration` were not run here, CI is green on them.

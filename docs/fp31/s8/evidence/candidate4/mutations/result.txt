@@ -1,0 +1,80 @@
+# S8, HOST and SIMULATION, 116966c2 unless named
+## mut3.py, gateway and map
+CONTROL loc 0 171 passed, 1 warning in 59.97s
+CONTROL map 0 43 passed in 1.80s
+caught   S8-76.1 old points are removed by age
+SURVIVED S8-76.1 old reports are removed by age | 171 passed, 1 warning in 63.98s (0:01:03
+caught   S8-76.1 the border follows the newest point again
+SURVIVED S8-76.1 trimming takes old points | 171 passed, 1 warning in 60.82s (0:01:00)
+SURVIVED S8-76.1 trimming counts old points | 171 passed, 1 warning in 56.09s
+caught   S8-76.3 marks are kept
+caught   S8-76.3 marks of living answers go too
+caught   S8-76.2 no limit
+caught   S8-76.2 a large map gets no more
+SURVIVED S8-76.2 one count for all tiles | 43 passed in 1.53s
+caught   S8-76.2 a costly tile raises
+SURVIVED S8-76.2 other errors are hidden | 43 passed in 1.83s
+SURVIVED S8-76.2 the check has no fresh count | 43 passed in 1.62s
+CONTROL radio 0 116 passed, 1 warning in 318.75s (0:05:18)
+caught   S8-75 a radio with the role is always believed
+caught   S8-75 no radio is believed
+caught   S8-75 'none' counts as a word of the radio
+SURVIVED S8-75 an unknown code is no word | 116 passed, 1 warning in 321.52s (0:05:21)
+caught   S8-75 HD: silence counts as a word
+caught   S8-75 HD: the word is not handed on
+caught   S8-62 the gateway does not end it
+caught   S8-62 our own stop counts as a break-in
+SURVIVED S8-76.5 HD: silent radio is explained | 116 passed, 1 warning in 320.26s (0:05:20
+## fwmut.py, fwmut2.py, fwmut3.py, the radio
+m17link-dedicated control control | 25 passed in 2.29s
+m17link-dedicated SURVIVED the last frame need not have come | 25 passed in 2.16s
+m17link-dedicated SURVIVED a cancelled stream is good | 25 passed in 2.35s
+m17link-dedicated SURVIVED frames may be left | 25 passed in 2.42s
+m17link-dedicated SURVIVED not on the air is good | 25 passed in 2.44s
+m17link-dedicated SURVIVED not keyed is good | 25 passed in 2.42s
+m17link-dedicated caught a stalled modem is good | 1 failed, 24 passed in 2.59s
+m17link-dedicated SURVIVED a reason to stop is no matter | 25 passed in 2.40s
+m17link-dedicated caught an old good end stays | 1 failed, 24 passed in 2.55s
+m17link-dedicated caught the old question again | 20 failed, 5 passed in 2.69s
+m17link-dedicated caught kept only after the stream is free | 20 failed, 5 passed in 2.93s
+m17link-fp3-full control control | 25 passed in 2.34s
+m17link-fp3-full SURVIVED the last frame need not have come | 25 passed in 2.37s
+m17link-fp3-full SURVIVED a cancelled stream is good | 25 passed in 2.34s
+m17link-fp3-full SURVIVED frames may be left | 25 passed in 2.31s
+m17link-fp3-full SURVIVED not on the air is good | 25 passed in 2.31s
+m17link-fp3-full SURVIVED not keyed is good | 25 passed in 2.14s
+m17link-fp3-full caught a stalled modem is good | 1 failed, 24 passed in 2.21s
+m17link-fp3-full SURVIVED a reason to stop is no matter | 25 passed in 2.23s
+m17link-fp3-full caught an old good end stays | 1 failed, 24 passed in 2.38s
+m17link-fp3-full caught the old question again | 20 failed, 5 passed in 2.41s
+m17link-fp3-full caught kept only after the stream is free | 20 failed, 5 passed in 2.43s
+m17link-dedicated own tests failed: 0 random: 0 control | 326 passed in 31.31s
+m17link-dedicated own tests failed: 0 random: 0 no eos | 326 passed in 27.91s
+m17link-dedicated own tests failed: 0 random: 0 no cancel | 326 passed in 28.13s
+m17link-dedicated own tests failed: 0 random: 0 no count | 326 passed in 31.38s
+m17link-dedicated own tests failed: 0 random: 0 no reason | 326 passed in 28.70s
+m17link-dedicated own tests failed: 0 random: 0 only `clean` | 326 passed in 27.93s
+m17link-dedicated own tests failed: 0 random: 0 no cancel, no reason | 326 passed in 27.81s
+m17link-dedicated own tests failed: 0 random: 0 no eos, no cancel, no count | 326 passed in 27.27s
+m17link-dedicated own tests failed: 0 random: 0 no eos, no cancel, no count, no reason | 326 passed in 31.37s
+m17link-fp3-full own tests failed: 0 random: 0 control | 326 passed in 30.44s
+m17link-fp3-full own tests failed: 0 random: 0 no eos | 326 passed in 29.79s
+m17link-fp3-full own tests failed: 0 random: 0 no cancel | 326 passed in 30.25s
+m17link-fp3-full own tests failed: 0 random: 0 no count | 326 passed in 32.76s
+m17link-fp3-full own tests failed: 0 random: 0 no reason | 326 passed in 27.14s
+m17link-fp3-full own tests failed: 0 random: 0 only `clean` | 326 passed in 26.48s
+m17link-fp3-full own tests failed: 0 random: 0 no cancel, no reason | 326 passed in 27.67s
+m17link-fp3-full own tests failed: 0 random: 0 no eos, no cancel, no count | 326 passed in 27.55s
+m17link-fp3-full own tests failed: 0 random: 0 no eos, no cancel, no count, no reason | 326 passed in 28.92s
+m17link-fp3-full own tests failed: 4 random: 74 always good | 78 failed, 248 passed in 22.63s
+m17link-fp3-full own tests failed: 1 random: 41 an old good end stays | 42 failed, 284 passed in 25.55s
+## mut77.py, 3f6d8c5f
+GREEN    control | 10 passed in 48.88s
+caught   stream: an unmoved number is believed | 3 failed, 7 passed in 49.19s
+caught   stream: a number that moved by more is believed | 2 failed, 8 passed in 53.98s
+caught   stream: any number is believed | 5 failed, 5 passed in 48.78s
+GREEN    stream: a status without the number is believed | 10 passed in 48.47s
+caught   stream: the number does not wrap | 1 failed, 9 passed in 57.57s
+GREEN    packet: any other number is ours | 10 passed in 48.25s
+caught   packet: a burst counts though the number stands | 1 failed, 9 passed in 43.11s
+GREEN    after a stop: a burst counts though the number stands | 10 passed in 48.10s

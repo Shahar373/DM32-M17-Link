@@ -9,6 +9,8 @@ Radio A: handheld, data flash `852018`. Radio B: vehicle base, `ef4018`, on the 
 
 **For the corrected source, `bc210b37`:** the same order and verdicts, see [part 2](CANDIDATE_3_REVIEW_2.md#nine-verdicts). S8-62 is closed. New: correct [S8-74](CANDIDATE_3_REVIEW_2.md#s8-74) before step 7, or the radio is written twice; no voice message through the gateway before that.
 
+**For candidate 4, `116966c2`, and its correction `3f6d8c5f`:** the same order and verdicts, see [CANDIDATE_4_REVIEW](CANDIDATE_4_REVIEW.md#nine-verdicts). S8-74 is closed and no longer stands before step 7. `116966c2` itself is rejected for S8-77; use the freeze that holds the correction, after its CI and two-hour run. Keep the image of source `5ea1b0d` with its hash: it is the way back, and an `fp3-full` built from the new source is not.
+
 ## Order
 
 | Step | What | Verdict | Before it |
