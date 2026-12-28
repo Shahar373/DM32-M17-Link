@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hardware contract for LRD-S2
 
-**Revision 1.2, 2026-12-28.** 1.2 corrects one figure: the modem task has 696 bytes of stack left, not 512, and FP3.1 keeps a floor of 676, so a detector there must use static memory. 1.1: No value of 1.0 (`dd8d7de`) changed; the section "New in 1.1" adds to them. From source, upstream bench figures, images built here and a path model. **No radio was touched.** Machine-readable: [hardware_contract.json](hardware_contract.json).
+**Revision 1.3, 2026-12-28.** 1.3 takes LRD-S2's phase 2 figures for a detector that stops, and says what noise alone can show; no hardware value changed. 1.2 corrected one figure: the modem task has 696 bytes of stack left, not 512, and FP3.1 keeps a floor of 676, so a detector there must use static memory. 1.1: No value of 1.0 (`dd8d7de`) changed; the section "New in 1.1" adds to them. From source, upstream bench figures, images built here and a path model. **No radio was touched.** Machine-readable: [hardware_contract.json](hardware_contract.json).
 
 ## New in 1.1
 
@@ -9,9 +9,9 @@ Written after S2's final results (`493fc9f`). S2's signal model agrees with this
 
 | | Value | Class |
 |---|---|---|
-| Does the discriminator saturate on clicks | **unknown**, and it decides LRD-M: a stop at ±300 kHz costs 1.1 dB, ±100 kHz 5.8, ±20 kHz 14 | loss: S2, synthetic |
-| Can that be seen without a signal | no: neither in the histogram nor in the noise spectrum | synthetic |
-| High-pass or AFC below 6 Hz | still **unknown**; can now be looked for in plain noise with one receiving radio | synthetic |
+| Does the discriminator saturate on clicks | **unknown**, and it decides LRD-M: total loss against IQ for 60 / 30 ms symbols: no stop 1.1 / 1.5 dB, ±300 kHz 3.9 / 3.1, ±100 kHz 6.9 / 5.1, ±50 kHz 9.7 / 7.5, ±20 kHz 15.0 / 11.6 | loss: S2 phase 2, synthetic |
+| Can that be seen without a signal | no: a stop at ±50 kHz or wider is told from none in 51 to 59 % of tries. It takes a weak carrier, 5 s or more without a gap, three times ([review of S2](S2_PHASE2_REVIEW.md)) | S2, synthetic |
+| High-pass or AFC below 6 Hz | still **unknown**; can now be looked for in plain noise with one receiving radio, down to 0.3 Hz with twenty captures of 5 s; 0.1 Hz needs minutes without a gap | synthetic |
 | ... and what symbols stand | 0.1 Hz: 30 ms and shorter. 0.3 Hz: 15 ms. 1 Hz: none. Known within 10 % and undone: up to 5 Hz (60 ms symbols: 1 Hz). AFC loop of 0.3 Hz or faster: none. LRD-L: up to 5 Hz | S2, synthetic |
 | Scale error allowed | 5 % for 15 and 30 ms symbols, 2 % for 60 ms | S2, synthetic |
 | Receive gain | leave it: twice the gain breaks 30 and 60 ms symbols | S2, synthetic |

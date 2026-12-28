@@ -10,6 +10,7 @@ the host still sends can latch its pin until the power is cut. So: one request, 
 anything unexpected the line must first be quiet for QUIET_S.
 
     lrdhost.py plan                                   what each rate can carry (no port)
+    lrdhost.py info --port COM5                       which image answers, and is its transmitter silent (reads only)
     lrdhost.py capture DIR --port COM5 --hz 433475000 --mode quiet|window|continuous [--seconds N] [--baud R] [--afc-off]
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 import argparse
 import array
 import datetime
+import math
 import struct
 import sys
 import time
@@ -361,6 +363,15 @@ def tx_faults(regs: dict, info: dict) -> list[str]:
     return bad
 
 
+# signal meters and status: they move by themselves. Every other register on the list is a setting
+METERS = {"fd6818:0x0C", "fd6818:0x63", "fd6818:0x65", "fd6818:0x67", "fd6818:0x6A", "fd6818:0x6D", "hrc7000:0x508"}
+
+
+def changed(before: dict, after: dict) -> list[str]:
+    """The settings that were not the same before and after."""
+    return sorted(k for k in before.keys() & after.keys() if k not in METERS and before[k] != after[k])
+
+
 @dataclass
 class Result:
     raw: bytes
@@ -383,7 +394,7 @@ def capture(lab: Lab, *, mode: str, seconds: float | None = None, baud: int = 11
         info = lab.info()
     lab.set_baud(baud)
     p = plan(baud, info["ring_blocks"], turnaround_s)
-    want = None if seconds is None else max(2, round(seconds / HALF_S))
+    want = None if seconds is None else max(2, math.ceil(seconds / HALF_S - 1e-9))      # never less than was asked for
     if mode == "quiet":
         limit = min(want or info["ring_blocks"], info["ring_blocks"])
     elif mode == "window":
@@ -395,7 +406,7 @@ def capture(lab: Lab, *, mode: str, seconds: float | None = None, baud: int = 11
         if want is None or want > 0xFFFF:
             raise ValueError("continuous needs seconds, 2097 at most")
         limit = want
-    afc = lab.afc(False) if afc_off else None
+    afc_regs = lab.afc(False) if afc_off else None
     regs = lab.regs()
     bad = tx_faults(regs, info)
     if bad:
@@ -446,21 +457,38 @@ def capture(lab: Lab, *, mode: str, seconds: float | None = None, baud: int = 11
     # with a retune the file is of two frequencies: its gap says where, and no single one is given
     one_frequency = not asm.flags & F_RETUNE and after.get("center_hz", info["center_hz"]) == info["center_hz"]
     r73, r43 = regs.get("fd6818:0x73"), regs.get("fd6818:0x43")
+    moved = changed(regs, regs_after)
+    afc = "unknown" if r73 is None or "fd6818:0x73" in moved else "off" if r73 & 0x10 else "on"
     meta = lrdcap.make_meta(
         raw, capture_id=capture_id, device_type="dm32uv", measurement_source=source, device_revision=f"RF set-up {info['rf_setup']}",
         firmware_commit=(version.get("git", "").split("-")[0] or None), center_frequency_hz=(info["center_hz"] or None) if one_frequency else None,
         capture_start_utc=utc.strftime("%Y-%m-%dT%H:%M:%SZ"), discontinuities=asm.gaps, overrun_count=after.get("overruns"),
-        afc_state=None if r73 is None else {"state": "off" if r73 & 0x10 else "on", "register": f"FD6818 0x73 = 0x{r73:04X}", "pull_range_hz": None},
+        afc_state=None if r73 is None else {"state": afc, "register": f"FD6818 0x73 = 0x{r73:04X}", "pull_range_hz": None},
         channel_filter=None if r43 is None else {"state": "unknown", "register": f"FD6818 0x43 = 0x{r43:04X}", "half_bandwidth_hz": None,
                                                  "weak_signal_half_bandwidth_hz": None},
         gain_calibration=dict(lrdcap.NOMINAL_DM32_GAIN),
         extensions={"lrd_lab": {
             "mode": mode, "limit_halves": limit, "baud": baud, "firmware": version, "observed": asm.observed(), "host_seconds": round(lab.port.now() - t0, 3),
-            "afc_register_before_after": None if afc is None else [f"0x{v:04X}" for v in afc],
+            "afc_register_before_after": None if afc_regs is None else [f"0x{v:04X}" for v in afc_regs],
             "info_before": info, "info_after": after, "registers_before": {k: f"0x{v:X}" for k, v in regs.items()},
-            "registers_after": {k: f"0x{v:X}" for k, v in regs_after.items()}, "tx_faults_after": tx_faults(regs_after, after) if regs_after else None,
+            "settings_changed_during_capture": moved if regs_after else None, "registers_after": {k: f"0x{v:X}" for k, v in regs_after.items()}, "tx_faults_after": tx_faults(regs_after, after) if regs_after else None,
             "link": dict(lab.link.stats)}})
     return Result(raw, meta, dict(lab.link.stats))
+
+
+def first_look(lab: Lab, out=print) -> int:
+    """Is this the laboratory image, and is its transmitter silent? 0 = yes. Reads only."""
+    v = lab.version()
+    if v.get("lab") != "lrd-rx-only":
+        out(f"NOT the laboratory image: {v}")
+        return 1
+    info, regs = lab.info(), lab.regs()
+    bad = tx_faults(regs, info)
+    for d in (v, info, {k: f"0x{x:04X}" for k, x in regs.items()}):
+        for k, x in d.items():
+            out(f"  {k} = {x}")
+    out("FIRST BOOT PASS: laboratory image, transmitter off" if not bad else "FIRST BOOT FAIL, switch the radio off: " + "; ".join(bad))
+    return 1 if bad else 0
 
 
 # ------------------------------------------------------------------ a real cable
@@ -515,16 +543,17 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("plan")
-    c = sub.add_parser("capture")
+    c, i = sub.add_parser("capture"), sub.add_parser("info")
     c.add_argument("folder")
-    c.add_argument("--port", required=True)
+    for q in (c, i):
+        q.add_argument("--port", required=True)
+        q.add_argument("--sdk", default=str(HERE.parents[min(3, len(HERE.parents) - 1)] / "host" / "sdk" / "python"))
+        q.add_argument("--owner-approved-hardware", action="store_true")
     c.add_argument("--hz", type=int)
     c.add_argument("--mode", choices=("quiet", "window", "continuous"), default="quiet")
     c.add_argument("--seconds", type=float)
     c.add_argument("--baud", type=int, choices=BAUDS, default=115200)
     c.add_argument("--afc-off", action="store_true")
-    c.add_argument("--sdk", default=str(HERE.parents[3] / "host" / "sdk" / "python"))
-    c.add_argument("--owner-approved-hardware", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "plan":
         for b in BAUDS:
@@ -536,6 +565,8 @@ def main(argv=None) -> int:
         print(f"not opened: {e}", file=sys.stderr)
         return 2
     try:
+        if a.cmd == "info":
+            return first_look(Lab(port))
         r = capture(Lab(port), mode=a.mode, seconds=a.seconds, baud=a.baud, hz=a.hz, afc_off=a.afc_off, source="hardware",
                     capture_id=Path(a.folder).name)
         print(lrdcap.write(a.folder, r.raw, r.meta))

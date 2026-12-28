@@ -7,11 +7,11 @@ Hardware and PHY study, 2026-12-27, from `63b7784`. **No radio was flashed, keye
 
 1. **The radio can send slow FSK today**: four exact frequencies, direct and DC-coupled, by repeating symbols.
 2. **It gives the firmware frequency samples, never IQ.** Slowing down the present kind of receiver therefore gains almost nothing.
-3. **Adding those samples up gives the phase back, and with it nearly all of the lost gain**: within 1 dB of real IQ in two independent simulators. About 16 dB below M17 at 80 symbols/s, 19 dB at 50.
+3. **Adding those samples up gives the phase back, and with it nearly all of the lost gain**: within 1 dB of real IQ in two independent simulators. The levels for 5 % raw bit errors lie about 16 dB (80 symbols/s) and 19 dB (50) under M17's for half its frames. **That is not a gain for messages** (LRD-S3, F-09); for whole confirmed messages see LRD-S2's phase 2.
 4. **One unmeasured property decides it**: whether a tone held 20 ms or longer survives the RF chip's frequency correction and the wire between the chips.
 5. A second detector beside M17 and HD fits the dedicated profile, not `fp3-full`. Slow signals opened no M17 or HD call in simulation.
 
-Phase 2 built the tool to measure point 4: a receive-only laboratory image and its capture tool, not yet on any radio. **Start at [PHASE2_STATUS](PHASE2_STATUS.md)**; next step: part A of [the measurement plan](MEASUREMENT_PLAN.md).
+Phase 2 built the tool to measure point 4: a receive-only laboratory image and its capture tool, not yet on any radio. **Start at [PHASE2_STATUS](PHASE2_STATUS.md)**; the installation and recovery package is in [lab-package](lab-package/README.md); next step: part A of [the measurement plan](MEASUREMENT_PLAN.md).
 
 ## Pages
 

@@ -48,7 +48,7 @@ def halves(source, numbers):
 # ---------------------------------------------------------------- what goes in comes out
 @pytest.mark.parametrize("mode,baud,seconds,n", [
     ("quiet", 115200, None, 159), ("window", 115200, None, None), ("continuous", 230400, 12, 375), ("continuous", 250000, 12, 375),
-    ("continuous", 375000, 12, 375), ("continuous", 750000, 12, 375), ("quiet", 750000, 1, 31), ("quiet", 250000, None, 159)])
+    ("continuous", 375000, 12, 375), ("continuous", 750000, 12, 375), ("quiet", 750000, 1, 32), ("quiet", 250000, None, 159)])
 def test_every_sample_once_in_order(lib, mode, baud, seconds, n):
     r, radio = grab(lib, mode=mode, baud=baud, seconds=seconds)
     n = n or lrdhost.plan(baud)["window_halves"]
@@ -96,7 +96,7 @@ def test_damage_is_asked_for_again(lib, name, damage):
 def test_partial_reads_short_writes_and_slow_adapters(lib, kw):
     seconds = 1 if kw.get("read_chunk") == 1 else None
     r, _ = grab(lib, mode="window", seconds=seconds, **kw)
-    n = round(1 / 0.032) if seconds else lrdhost.plan(115200)["window_halves"]
+    n = 32 if seconds else lrdhost.plan(115200)["window_halves"]
     assert r.raw == halves(counter, range(n)) and r.meta["discontinuities"] == []
     assert ("write_chunk" not in kw) or r.link["short_writes"] > 0
 
@@ -171,7 +171,7 @@ def test_a_capture_that_gets_stuck_holds_nothing(lib):
 def test_late_interrupts_are_no_loss(lib):
     late = {3: 9000, 4: 0, 10: 31000, 11: 200, 12: 15000}
     r, _ = grab(lib, seconds=2, jitter_us=lambda k: late.get(k, k * 37 % 500))
-    assert r.meta["discontinuities"] == [] and r.raw == halves(counter, range(62))
+    assert r.meta["discontinuities"] == [] and r.raw == halves(counter, range(63))
 
 
 def test_a_half_that_comes_twice_is_not_explained(lib):
@@ -311,6 +311,25 @@ def test_the_radio_stops_by_itself_when_the_computer_is_gone(lib):
     assert Lab(radio).info()["tap"] is False
 
 
+def test_the_registers_that_the_review_asked_for_are_read(lib):
+    regs = Lab(simradio.SimRadio(counter, lib=lib)).regs()
+    assert {f"fd6818:0x{a:02X}" for a in (0x43, 0x48, 0x4B, 0x73, 0x7E)} <= regs.keys()
+
+
+def test_a_setting_that_moves_during_the_capture_is_named(lib):
+    radio = simradio.SimRadio(counter, lib=lib)
+    r = lrdhost.capture(Lab(radio), mode="quiet", seconds=1, source="host_test", capture_id="t")
+    assert r.meta["extensions"]["lrd_lab"]["settings_changed_during_capture"] == [] and r.meta["afc_state"]["state"] == "on"
+
+    def moves(k):
+        radio.fd(0x73, 0x6691)              # not by us: the AFC bit
+        radio.fd(0x67, 0x0123 + k)          # a meter moves all the time
+        return counter(k)
+    radio.source = moves
+    r = lrdhost.capture(Lab(radio), mode="quiet", seconds=1, source="host_test", capture_id="t")
+    assert r.meta["extensions"]["lrd_lab"]["settings_changed_during_capture"] == ["fd6818:0x73"] and r.meta["afc_state"]["state"] == "unknown"
+
+
 def test_a_cable_that_damages_everything_ends_the_capture(lib):
     radio = simradio.SimRadio(counter, lib=lib, damage=lambda n, f: f[:40] if len(f) > 500 else f)
     with pytest.raises(LabError, match="damages"):
@@ -323,7 +342,7 @@ def test_a_second_capture_and_a_stop_start_from_nothing(lib):
     lab = Lab(radio)
     for _ in range(3):
         r = lrdhost.capture(lab, mode="quiet", seconds=1, source="host_test", capture_id="t")
-        assert r.raw == halves(counter, range(31))
+        assert r.raw == halves(counter, range(32))
 
 
 def test_not_on_a_dmr_channel_and_busy(lib):
@@ -483,3 +502,21 @@ def test_the_profile_has_no_way_to_transmit_or_store():
     assert all(v["CONFIG_" + k] == "y" for k in ("M17LINK_LRD_LAB", "M17LINK_RX_ONLY", "M17LINK_NO_TX_PATH", "M17LINK_HOST_TX_IDLE"))
     assert all(v["CONFIG_" + k] == "n" for k in ("STUB_ENTRY", "CPS_OPENFW", "HOTSPOT", "APRS", "GPS", "DMR_EMERGENCY", "DMR_SMS", "DMR_ARS", "DMR_LRRP", "DMR_GPS",
                                                  "SCAN", "BATTERY_SAVE", "NET_PPP", "M17_VOICE", "M17_PACKET"))
+
+
+def test_first_look(lib):
+    radio, lines = simradio.SimRadio(counter, lib=lib), []
+    lab = Lab(radio)
+    lab.version = lambda: {"lab": "lrd-rx-only", "ver": "t"}            # the VERSION text itself is the firmware's (tests/proto_check.c)
+    assert lrdhost.first_look(lab, lines.append) == 0 and "PASS" in lines[-1]
+    radio.reg(0x14100000)[0] = 1 << 23
+    assert lrdhost.first_look(lab, lines.append) == 1 and "VHF PA select is high" in lines[-1]
+    lab.version = lambda: {"ver": "t"}
+    assert lrdhost.first_look(lab, lines.append) == 1 and "NOT the laboratory image" in lines[-1]
+
+
+@pytest.mark.parametrize("ask, blocks", [(5, 157), (5.024, 157), (1, 32), (0.032 * 40, 40), (None, 159)])
+def test_never_shorter_than_asked(lib, ask, blocks):
+    """LRD-S2 needs 5 s without a gap: 156 blocks are 4.992."""
+    r, _ = grab(lib, seconds=ask)
+    assert r.meta["sample_count"] == blocks * 256 and r.meta["discontinuities"] == []

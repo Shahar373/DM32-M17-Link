@@ -34,7 +34,7 @@ Channel filter 1.7 kHz, D = 1.5 x rate but at least 300 Hz, best-calibrated gain
 | 80/s, 3.75 kHz filter | 29.4 | 33.2 | 31.2 |
 | 50/s, 3.75 kHz filter | 26.4 | 28.3 | 29.5 |
 
-Each point is 50 messages, so about ±1 dB. Against M17's 45 dB-Hz that is **about 16 dB at 80/s and 19 dB at 50/s**, before coding gain, in steady noise, with no fading, no receiver interference and an unproven low end.
+Each point is 50 messages, so about ±1 dB. Against M17's 45 dB-Hz that is **about 16 dB at 80/s and 19 dB at 50/s**, before coding gain, and it compares raw bit errors with whole frames, so it is no gain for messages (LRD-S3, F-09; LRD-S2's phase 2 has those), in steady noise, with no fading, no receiver interference and an unproven low end.
 None of it has been measured on a DM-32UV.
 
 ### What breaks it

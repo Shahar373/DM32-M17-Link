@@ -1,0 +1,47 @@
+{
+ "s2_commit": "8fd1bf7fcc7aeb1eb90b01acd77ba989d07135df",
+ "class": "SIMULATION",
+ "captures": {
+  "quiet": {
+   "baud": 115200,
+   "longest_gapless_s": 5.024,
+   "gaps": 0,
+   "warnings": [],
+   "carrier_test": {
+    "found": true,
+    "deficit_db": 0.173,
+    "cn0_dbhz": 29.096,
+    "offset_hz": 299.939,
+    "drift_hz_s": 0.012
+   }
+  },
+  "window": {
+   "baud": 115200,
+   "longest_gapless_s": 12.0,
+   "gaps": 0,
+   "warnings": [],
+   "carrier_test": {
+    "found": true,
+    "deficit_db": -0.168,
+    "cn0_dbhz": 28.94,
+    "offset_hz": 299.922,
+    "drift_hz_s": -0.003
+   }
+  },
+  "continuous": {
+   "baud": 250000,
+   "longest_gapless_s": 20.0,
+   "gaps": 0,
+   "warnings": [],
+   "carrier_test": {
+    "found": true,
+    "deficit_db": -0.143,
+    "cn0_dbhz": 29.031,
+    "offset_hz": 299.897,
+    "drift_hz_s": 0.003
+   }
+  }
+ },
+ "examples_equal": 6,
+ "broken_captures_same_codes": 22
+}

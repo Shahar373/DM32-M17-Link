@@ -3,7 +3,7 @@
 
 ## Decision
 
-**Go to a bench session, not to firmware.** On paper a slow data mode about 16 dB (80/s) to 19 dB (50/s) more sensitive than M17 fits the existing radio: no new hardware, no more power. In open country, where loss grows 40 dB a decade, 16 dB is about 2.5 times the distance; behind a hill it is whatever the terrain leaves.
+**Go to a bench session, not to firmware.** On paper a slow data mode that still works far below M17's threshold fits the existing radio: no new hardware, no more power. The 16 dB (80/s) and 19 dB (50/s) that stood here compared raw bit errors with whole M17 frames and are withdrawn as a gain (LRD-S3, F-09); as raw-error levels, 28.8 and 25.3 dB-Hz, they stand. For whole confirmed messages LRD-S2's phase 2 has the figures, and for one waveform its first choice, 50/s in a frame of about 27 s, is now mine too ([review](S2_PHASE2_REVIEW.md)).
 All of it rests on one property nobody has measured: that a tone held for 20 ms and longer comes out of the receiver unspoiled. [Step 1 of the bench plan](BENCH_VALIDATION_PLAN.md) answers that in an hour.
 
 ## Candidates
