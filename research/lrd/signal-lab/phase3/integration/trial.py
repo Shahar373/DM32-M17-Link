@@ -49,7 +49,8 @@ def patch(tree):
         ('#include "hrc7000_air.h"\n', '#include "hrc7000_air.h"\n#if CONFIG_M17LINK_LRD\n#include "../../../core/lrd/lrd_svc.h"\n#endif\n'),
         # a function of its own: the caller's frame, on top of which the modem's deepest calls stand, stays as it is
         ("static void rx_samples(hrc7000_air_t *a)\n", "#if CONFIG_M17LINK_LRD\nstatic __attribute__((noinline)) void lrd_samples(hrc7000_air_t *a)\n{\n	const uint32_t t = a->tail;\n\n	lrd_svc_samples(&a->buf->ring[t % HRC7000_AIR_RING], HALF, a->gap_half[(t / HALF) % 2u], sample_time(a, t));\n}\n#endif\n\nstatic void rx_samples(hrc7000_air_t *a)\n"),
-        ("		a->st.modem_us += now(a) - t0;\n", "#if CONFIG_M17LINK_LRD\n		lrd_samples(a);\n#endif\n		a->st.modem_us += now(a) - t0;\n")])
+        ("		a->st.modem_us += now(a) - t0;\n", "#if CONFIG_M17LINK_LRD\n		lrd_samples(a);\n#endif\n		a->st.modem_us += now(a) - t0;\n"),
+        ("		a->ev_tail = a->ev_head;\n	}\n	unlock(a);\n}\n\nvoid hrc7000_air_rx_restart", "		a->ev_tail = a->ev_head;\n#if CONFIG_M17LINK_LRD\n		lrd_svc_closed();\n#endif\n	}\n	unlock(a);\n}\n\nvoid hrc7000_air_rx_restart")])
     edit(tree / "core/radio/radio_m17.c", [("bool radio_m17_poll(radio_m17_view_t *v)\n{\n	radio_m17_view_t n;\n", "#if CONFIG_M17LINK_LRD\nvoid lrd_trial_poll(uint32_t now);\n#endif\nbool radio_m17_poll(radio_m17_view_t *v)\n{\n	radio_m17_view_t n;\n\n#if CONFIG_M17LINK_LRD\n	lrd_trial_poll(hal_millis());\n#endif\n")])
 
 

@@ -556,8 +556,12 @@ static __attribute__((noinline)) int decode(lrd_t *d)   // some steps of it. -> 
 {
 	lrd_decoder_t *v = &d->u.r.u.d;
 	const unsigned T = d->par->format[d->fmt].k, N = T + 2 * WRAP;
-	if (v->at == 0)
+	if (v->at == 0) {
 		memset(d->bits, 0, sizeof d->bits);
+		if (DEPTH * RATE * 127 > 32767)         // the first time the metrics are brought down comes later than 16 bits last: begin low
+			for (unsigned i = 0; i < STATES; i++)
+				v->m[i] = -16384;
+	}
 	for (unsigned c = 0; c < STEPS && v->at < N; c++) {
 		const unsigned k = v->at++, r = k % (CONS - 1);
 		trellis(v, d->u.r.soft + RATE * ((k + T - WRAP % T) % T), r, v->path[k % DEPTH]);
@@ -726,6 +730,7 @@ int lrd_gap(lrd_t *d, int32_t lost)
 	}
 	uint32_t n = d->odd + (uint32_t)lost;
 	d->odd = n & 1;
+	int open = LRD_NOTHING;
 	for (n >>= 1; n; ) {                    // the counts go on; what was due meanwhile is entered as "nothing learned"
 		uint32_t s = n < 13 ? n : 13;
 		d->n += s;
@@ -734,11 +739,13 @@ int lrd_gap(lrd_t *d, int32_t lost)
 			const uint32_t h = d->hop;
 			const uint16_t y = d->sym;
 			const int ev = due(d);
-			if (ev || d->state == LRD_DECODE)
+			if (ev == LRD_OPEN)
+				open = ev;              // found by what came before the gap: the rest of it belongs to the burst
+			else if (ev || d->state == LRD_DECODE)
 				return ev;
 			if (d->hop == h && d->sym == y)
 				break;
 		}
 	}
-	return LRD_NOTHING;
+	return open;
 }

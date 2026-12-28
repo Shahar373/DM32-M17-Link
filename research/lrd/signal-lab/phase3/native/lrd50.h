@@ -190,9 +190,9 @@ enum { LRD_DELIVERED = 1, LRD_CONFIRMED, LRD_UNKNOWN, LRD_NOT_SENT };
 enum { LRD_ACT_NONE, LRD_ACT_NORMAL, LRD_ACT_BURST, LRD_ACT_ANSWER, LRD_ACT_RESTORE };
 #define LRD_SEEN 8
 typedef struct {
-	uint32_t seen[LRD_SEEN];        // pair ^ message number << 24, newest last: repeats are answered again and shown once
+	struct { uint32_t key, crc; } seen[LRD_SEEN];   // pair and number; checksum of the content, top bit: the number is sure. Newest last. Repeats are answered again and shown once
 	uint32_t pair, deadline, until; // ms
-	uint8_t state, msg, result, fmt, tried_normal;
+	uint8_t state, msg, result, fmt, on_air;        // on_air: something of this message may have been sent
 } lrd_link_t;
 enum { LL_IDLE, LL_NORMAL, LL_KEYED, LL_WAIT, LL_ANSWERING };
 void lrd_link_init(lrd_link_t *l);
@@ -202,5 +202,5 @@ int lrd_link_burst_over(lrd_link_t *l, uint32_t now, bool whole);
 int lrd_link_event(lrd_link_t *l, uint32_t now, int event);
 int lrd_link_cancel(lrd_link_t *l, uint32_t now);
 int lrd_link_tick(lrd_link_t *l, uint32_t now);
-bool lrd_link_received(lrd_link_t *l, uint32_t pair, uint8_t msg, bool sure);   // true: new, show it. Not sure of the number: only its lowest 5 bits are compared
+bool lrd_link_received(lrd_link_t *l, uint32_t pair, uint8_t msg, uint32_t crc, bool sure);     // true: new, show it. crc: lrd_crc of its bits, the seal left out
 #endif

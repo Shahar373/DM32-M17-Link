@@ -40,9 +40,9 @@ def job(a):
         t = conf if conf == conf else 2.9
         A.ms = 1000 * t
         if got == got:
-            C.l.lrd_svc_heard_normally(PAIR, msg)
+            C.heard(PAIR, msg, info)
             out.update(delivered=got, shown=1)
-        A.l.lrd_svc_normal_over(int(A.ms), conf == conf, True)
+        A.normal_over(msg, conf == conf)
         if conf == conf:
             A.poll()
             out.update(confirmed=conf, normal=1)
@@ -68,9 +68,9 @@ def job(a):
     y = R.chip_tx(C.symbols(), 300.) if C.busy == 2 else np.zeros(int(2.88 * R.FS), complex)
     back = begin - burst if y.any() else .55
     x = R.dm32(E._way(y, t + burst, g, fs, back, .9, cn0, -cfo, -drift, -ppm, w, r), phase=float(r.uniform()))
-    x = x[int(8000 * r.uniform(.03, .06)):]                                             # and going back to reception, too
-    n0 = len(A.notes)
-    start = A.ms
+    n0, start, back = len(A.notes), A.ms, float(r.uniform(.03, .06))
+    x = x[int(8000 * back):]                                                            # and going back to reception, too: it knows the time
+    A.ms += 1000 * back
     for i in range(0, x.size - 255, 256):
         A.hear(x[i:i + 256])
         if len(A.notes) > n0:
@@ -78,7 +78,7 @@ def job(a):
     A.ms = max(A.ms, 1000 * 30.1)
     A.poll()
     if A.notes[-1][3] == ST.CONFIRMED:
-        out["confirmed"] = t + burst + (A.notes[-1][0] - start) / 1000 + .045
+        out["confirmed"] = t + burst + (A.notes[-1][0] - start) / 1000
         out["false"] = int(not y.any())
     return out
 

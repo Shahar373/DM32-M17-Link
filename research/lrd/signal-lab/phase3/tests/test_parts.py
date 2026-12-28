@@ -122,17 +122,19 @@ def test_text_garbage():
 
 
 def test_duplicates():
-    """The last eight messages are remembered; a number known only by its lowest 5 bits never shows a message twice"""
-    import ctypes as C
+    """The last eight messages are remembered by pair, number and content. A number known only by its lowest 5 bits never shows a message twice nor hides a new one"""
     l, m = B.lib("k9"), C.create_string_buffer(256)
     l.lrd_link_init(m)
+    l.lrd_link_received.restype = C.c_bool
 
-    def new(pair, msg, sure=True):
-        l.lrd_link_received.restype = C.c_bool
-        return l.lrd_link_received(m, C.c_uint32(pair), C.c_uint8(msg), C.c_bool(sure))
+    def new(pair, msg, sure=True, crc=None):
+        return l.lrd_link_received(m, C.c_uint32(pair), C.c_uint8(msg), C.c_uint32(1000 * pair + msg % 32 if crc is None else crc), C.c_bool(sure))
     assert new(1, 5) and not new(1, 5) and new(2, 5) and new(1, 37)
-    assert not new(1, 69, False) and not new(2, 37, False)      # looks like 5: not shown, not answered
-    assert new(1, 6, False) and not new(1, 6)
+    assert not new(1, 69, False) and new(1, 69, False, 77) and not new(1, 5, True, 77)     # the same content; another; that again, now sure of the number
+    assert new(1, 37, True, 77)
+    assert new(1, 38, False) and not new(1, 6) and not new(1, 6)                             # the first guess of the number was wrong
+    assert new(1, 6, True, 0) and not new(1, 6, True, 0)
     for i in range(8):
         assert new(3, 100 + i)
     assert new(1, 5) and not new(3, 107) and new(3, 100)
+

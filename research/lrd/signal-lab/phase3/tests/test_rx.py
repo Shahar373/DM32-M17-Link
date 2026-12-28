@@ -110,6 +110,26 @@ def test_gaps():
         assert (len(i) == 1) == fine and (g == 3) == (not fine)
 
 
+@pytest.mark.parametrize("blocks", [1, 5, 10, 31])
+def test_gap_over_the_opening(blocks):
+    """The front is recognised from what came before the gap, while the gap is being counted: the rest of the gap counts, too"""
+    x, info, _ = burst(3, 40.)
+    n = x.size // 256
+    x = x[:n * 256].reshape(n, 256)
+    rx = B.Rx(FORMATS)
+    opened = next(i for i in range(n) if any(q.what == 1 for q in rx.feed(x[i])))
+    good = 0
+    for back in range(5):
+        rx, e = B.Rx(FORMATS), []
+        for i in range(n):
+            if i == opened - back:
+                rx.gap(256 * blocks)
+            if not opened - back <= i < opened - back + blocks:
+                e += rx.feed(x[i])
+        good += any((i == info).all() for i in result(rx, e))
+    assert good >= 4                                                                 # a gap in the closing word itself may cost the burst
+
+
 def test_cancel_and_restart():
     x, info, _ = burst(6, 30., 0)
     rx = B.Rx(FORMATS)

@@ -66,6 +66,7 @@ def _translate(dis):
         elif op in ("and", "andi"): s = two(lambda x, y: f"{v(x)} & {v(y)}")
         elif op in ("andn", "andni"): s = two(lambda x, y: f"{v(x)} & ~{v(y)}")
         elif op in ("or", "ori"): s = two(lambda x, y: f"{v(x)} | {v(y)}")
+        elif op in ("bseti", "bclri"): s = f"{R(p[0])} = {v(p[-2])} {'|' if op == 'bseti' else '& ~'}{1 << int(p[-1])}u;"
         elif op in ("xor", "xori"): s = two(lambda x, y: f"{v(x)} ^ {v(y)}")
         elif op == "nor": s = two(lambda x, y: f"~({v(x)} | {v(y)})")
         elif op in ("lsl", "lsli"): s = two(lambda x, y: f"shl({v(x)}, {v(y)})")

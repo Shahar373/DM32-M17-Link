@@ -39,9 +39,10 @@ send ─► NORMAL ── receipt ───────────────�
 | CONFIRMED | "Received." The other radio answered exactly this message |
 | DELIVERED | only at the receiver: a message is there |
 | UNKNOWN | "Sent. Not confirmed." Something was on the air; it may have arrived |
-| NOT_SENT | "Not sent." Nothing went out |
+| NOT_SENT | "Not sent." The transmitter never took a tone. If the ordinary try was interrupted it says UNKNOWN: only the ordinary code knows |
 
-* The receiver answers a repeat again but shows it once: the last 8 messages are remembered, whichever way they came.
+* The receiver answers a repeat again but shows it once. The last 8 messages are remembered by pair, number **and checksum of the content**, whichever way they came. A radio that was switched off and counts from the start again therefore loses nothing.
+* One message at a time. A second one is refused until the first has its result, and never takes its place.
 * If the number of a message cannot be read for sure, the message is shown and **not** answered. A missing confirmation is honest; a wrong one is not.
 * Every way out ends in one place that switches the carrier off and restores the ordinary settings.
 * The deadline is checked in every state and survives the wrap of the clock.

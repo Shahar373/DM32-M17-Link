@@ -28,7 +28,7 @@ def talk(r, a, b, msg, info, normal=False, lose_answer=False, stop=1e9):
     if normal:
         assert a.busy == 1
         a.ms += 2000
-        a.l.lrd_svc_normal_over(int(a.ms), False, True)
+        a.normal_over(msg, False)
     assert a.busy == 2
     s = a.symbols(stop)
     if s.size:
@@ -90,7 +90,7 @@ def test_came_normally_first():
     a, b = pair_of()
     info = r.integers(0, 2, 72).astype(np.uint8)
     msg = int("".join(map(str, info[3:8])), 2)
-    assert b.l.lrd_svc_heard_normally(PAIR, msg) and not b.l.lrd_svc_heard_normally(PAIR, msg)
+    assert b.heard(PAIR, msg, info) and not b.heard(PAIR, msg, info)
     talk(r, a, b, msg, info, normal=True)
     assert [q[3] for q in a.notes] == [CONFIRMED] and b.notes == []
 
@@ -99,7 +99,7 @@ def test_normal_confirms():
     a, _ = pair_of()
     assert a.send(PAIR, 3, np.zeros(424, np.uint8)) and a.busy == 1
     a.ms += 900
-    a.l.lrd_svc_normal_over(int(a.ms), True, True)
+    a.normal_over(3, True)
     a.poll()
     assert a.busy == 0 and [q[3] for q in a.notes] == [CONFIRMED]
 
@@ -110,7 +110,7 @@ def test_normal_took_too_long():
         a, _ = pair_of()
         a.send(PAIR, 3, np.zeros(424, np.uint8))
         a.ms += 3300
-        a.l.lrd_svc_normal_over(int(a.ms), False, on_air)
+        a.normal_over(3, False, on_air)
         a.poll()
         assert a.busy == 0 and [q[3] for q in a.notes] == [result]
 
@@ -134,21 +134,23 @@ def test_deadline_and_silence():
     a.send(PAIR, 3, np.zeros(72, np.uint8), normal=False)
     a.ms += 30001
     a.poll()
-    assert a.busy == 0 and [q[3] for q in a.notes] == [UNKNOWN]
+    assert a.busy == 0 and [q[3] for q in a.notes] == [NOT_SENT]                     # the transmitter never took a tone
 
 
 def test_random_orders():
     """Any order of calls: at most one result a message, RESTORE at every end, never stuck"""
     r = np.random.default_rng(4)
     a = Station([PAIR, 5])
-    sent = 0
+    sent = []
     for _ in range(20000):
         w = int(r.integers(8))
         a.ms += float(r.choice([1, 10, 500, 9000]))
         if w == 0:
-            sent += a.send(PAIR if r.integers(2) else 5, int(r.integers(256)), r.integers(0, 2, int(r.integers(1, 425))).astype(np.uint8), normal=bool(r.integers(2)))
+            m = int(r.integers(256))
+            if a.send(PAIR if r.integers(2) else 5, m, r.integers(0, 2, int(r.integers(1, 425))).astype(np.uint8), normal=bool(r.integers(2))):
+                sent.append(m)
         elif w == 1:
-            a.l.lrd_svc_normal_over(int(a.ms), bool(r.integers(2)), bool(r.integers(2)))
+            a.normal_over(sent[-1] if sent and r.integers(4) else int(r.integers(256)), r.integers(2), r.integers(2))
         elif w == 2 and not r.integers(4):
             a.l.lrd_svc_cancel(int(a.ms))
         elif w == 3 and a.busy == 2:
@@ -160,7 +162,7 @@ def test_random_orders():
     a.ms += 40000
     a.poll()
     a.poll()
-    assert a.busy == 0 and len(a.notes) == sent > 100
+    assert a.busy == 0 and [q[2] for q in a.notes] == sent and len(sent) > 100
 
 
 def test_other_formats():
@@ -170,3 +172,154 @@ def test_other_formats():
     info = r.integers(0, 2, 72).astype(np.uint8)
     s = talk(r, a, b, int("".join(map(str, info[3:8])), 2), info)
     assert s.size == 96 * (190 + 96 + 32) and a.notes[-1][3] == CONFIRMED
+
+
+# --- what the review of the code found ---
+
+def message(r, number=None):
+    info = r.integers(0, 2, 72).astype(np.uint8)
+    if number is not None:
+        info[3:8] = [number >> k & 1 for k in (4, 3, 2, 1, 0)]
+    return info, int("".join(map(str, info[3:8])), 2)
+
+
+def burst(info, msg, r, pair=PAIR):
+    return air(np.repeat(B.tones([(440, 96), (690, 176), (0, 0), (1040, 448)], 0, info, pair, msg) * 2. - 3, 96), r)
+
+
+def results(st):
+    return [q[2:4] for q in st.notes if q[1] == 1]
+
+
+def test_second_message_waits():
+    """While one is under way another is refused, and the first is what goes out and what is confirmed"""
+    r = np.random.default_rng(10)
+    a, _ = pair_of()
+    (one, m1), (two, m2) = message(r, 1), message(r, 2)
+    assert a.send(PAIR, m1, one) and not a.send(PAIR, m2, two)
+    a.normal_over(m2, True)                                                          # late news of another message
+    assert a.busy == 1 and not a.notes
+    a.normal_over(m1, False)
+    s = a.symbols()
+    assert (s == np.repeat(B.tones([(440, 96)], 0, one, PAIR, m1) * 2. - 3, 96)).all()
+    assert a.busy == 3 and not a.send(PAIR, m2, two, normal=False)
+    t = np.zeros(144, np.uint8)
+    B.lib("k9").lrd_sequence(b"answer ", PAIR, m1, 1, t.ctypes.data, 144)
+    feed(a, air(np.repeat(t * 2. - 3, 96), r, lead=.55, tail=1.))
+    assert results(a) == [(m1, CONFIRMED)]
+
+
+def test_no_note_lost():
+    """A message comes in the poll in which mine ends: both are told. Two messages before the first is taken: the second waits and is not answered, its moment has gone"""
+    r = np.random.default_rng(11)
+    a, _ = pair_of()
+    (one, m1), (two, m2), (mine, m3) = message(r, 1), message(r, 2), message(r, 3)
+    assert a.send(PAIR, m3, mine)
+    take, a.poll = a.poll, lambda: a.l.lrd_svc_poll(int(a.ms))                       # nobody takes
+    x, y = burst(one, m1, r), burst(two, m2, r)
+    feed(a, x)
+    a.ms += 30000
+    a.poll()
+    feed(a, y)
+    assert a.busy == 0
+    take()
+    assert [q[1:4] for q in a.notes] == [(1, m3, UNKNOWN), (0, m1, DELIVERED)]
+    take()
+    assert [q[1:4] for q in a.notes[2:]] == [(0, m2, DELIVERED)] and a.busy == 0
+    a.ms += 1000
+    take()
+    assert a.busy == 0
+
+
+def test_cancel_an_answer():
+    """The operator's key while an answer to somebody else goes out: no news about any message of mine"""
+    r = np.random.default_rng(12)
+    a, _ = pair_of()
+    info, msg = message(r)
+    feed(a, burst(info, msg, r))
+    a.ms += 600
+    a.poll()
+    assert a.busy == 2
+    a.symbols(until=1.)
+    a.poll()
+    assert a.busy == 0 and [q[1] for q in a.notes] == [0]
+
+
+def test_cancel_the_ordinary_try():
+    """Only the ordinary code knows whether it was on the air: not "not sent" """
+    for end in ("key", "deadline"):
+        a, _ = pair_of()
+        a.send(PAIR, 3, np.zeros(72, np.uint8))
+        if end == "key":
+            a.l.lrd_svc_cancel(int(a.ms))
+        a.ms += 30001
+        a.poll()
+        assert results(a) == [(3, UNKNOWN)] and a.busy == 0
+
+
+def test_cancel_before_the_first_tone():
+    a, _ = pair_of()
+    a.send(PAIR, 3, np.zeros(72, np.uint8), normal=False)
+    a.l.lrd_svc_cancel(int(a.ms))
+    a.poll()
+    assert results(a) == [(3, NOT_SENT)]
+
+
+def test_same_number_other_content():
+    """The sender was switched off and counts from the start: a new message under an old number is shown, then answered"""
+    r = np.random.default_rng(13)
+    _, b = pair_of()
+    (one, m1), (two, _) = message(r, 9), message(r, 9)
+    for info in (one, two, one):
+        feed(b, burst(info, m1, r))
+        b.ms += 600
+        b.poll()
+        assert b.busy == 2
+        b.symbols()
+        b.poll()
+    assert [q[4][:9] for q in b.notes] == [np.packbits(i).tobytes() for i in (one, two)]
+    assert b.heard(PAIR, m1, r.integers(0, 2, 72).astype(np.uint8)) and not b.heard(PAIR, m1, two)
+
+
+def test_off_and_on():
+    r = np.random.default_rng(14)
+    a, _ = pair_of()
+    info, msg = message(r)
+    quiet = np.zeros(256, np.int16)
+    a.hear(quiet)
+    assert not a.on(False) and a.on(True)                                            # changed their mind before the modem's task let go
+    feed(a, burst(info, msg, r))
+    assert len(a.notes) == 1
+    a.ms += 600
+    a.poll()
+    assert a.busy == 2 and not a.on(False) and a.busy == 0                           # in the middle of an answer
+    assert not a.send(PAIR, 1, info)
+    a.hear(quiet)
+    assert a.on(False) and a.on(False) and a.on(True)
+    a.send(PAIR, 1, info, normal=False)
+    a.symbols(until=1.)
+    a.hear(quiet)
+    a.notes.clear()
+    a.send(PAIR, 2, info)
+    assert not a.on(False)
+    a.poll()
+    assert results(a) == [(2, UNKNOWN)]                                              # its end is told
+    a.l.lrd_svc_closed()                                                             # no samples any more: nobody to wait for
+    assert a.on(False)
+
+
+def test_reception_comes_back_late():
+    """After my burst the receiver needs up to 0.3 s longer than usual: the time of its samples puts the window right"""
+    r = np.random.default_rng(15)
+    for late in (0, .1, .3):
+        a, _ = pair_of(ms=4294000)                                                   # and the microseconds wrap meanwhile
+        info, msg = message(r)
+        a.send(PAIR, msg, info, normal=False)
+        a.symbols()
+        assert a.busy == 3
+        t = np.zeros(144, np.uint8)
+        B.lib("k9").lrd_sequence(b"answer ", PAIR, msg, 1, t.ctypes.data, 144)
+        x = air(np.repeat(t * 2. - 3, 96), r, lead=.55, tail=1.)
+        a.ms += 1000 * late
+        feed(a, x[int(8000 * late):])
+        assert results(a) == [(msg, CONFIRMED)]

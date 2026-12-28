@@ -24,7 +24,10 @@ No heap, no floating point, no 64-bit arithmetic in the sample path, no static s
 |---|---|---|
 | `drivers/modem/hrc7000/hrc7000_air.c`, `rx_samples()` right after the ordinary modem | `lrd_svc_samples(samples, 256, gap_half, sample_time)` | in a `noinline` function of its own, or the `dmr` stack loses 12 of its 20 usable bytes |
 | the transmitter's supply of dibits | `lrd_svc_tx(buffer, 132)` while `lrd_svc_busy() == 2` | fewer than asked for means: the burst ends here |
-| `radio` task's poll | `lrd_svc_poll(now_ms)` | at least every 60 ms, or the answer comes late |
+| the receiver's close | `lrd_svc_closed()` | or LRD can never give its memory back when no samples come |
+| `radio` task's poll | `lrd_svc_poll(now_ms)` | at least every 60 ms, or the answer comes late. After each: `lrd_svc_take()` until it says no |
+| the ordinary receiver | `lrd_svc_heard_normally(pair, number, bits, nbits)` | the message packed exactly as its sender would pack it for LRD, or its repeat is shown twice |
+| the ordinary sender | `lrd_svc_normal_over(now, number, confirmed, on_air)` | |
 | `m17link_apps/m17l_pool.h` | one more owner, `M17L_POOL_LRD` | then HD DATA is refused while LRD listens |
 | build | `CONFIG_M17LINK_LRD`, off everywhere | |
 
@@ -32,8 +35,8 @@ No heap, no floating point, no 64-bit arithmetic in the sample path, no static s
 
 1. **Every lost block is reported.** One block missing without a word ends the reception of a message about every second time, at any level. Up to 2 s missing and reported cost next to nothing.
 2. **The gap's length is right to a sample.** The service takes it from the time stamps. Unknown length: the burst is given up, on purpose.
-3. **The answer starts 550 ms after the burst, −70 to +90 ms.** Outside that window it is not heard. Keying time counts.
-4. **Message number:** its lowest 5 bits are the `number` field of the message, the other 3 only in the tag. Count modulo 256 per pair of radios.
+3. **The answer starts 550 ms after the burst, −70 to +90 ms.** Outside that window it is not heard. Keying time counts. The sender's receiver may come back late: give `lrd_svc_poll()` and `lrd_svc_samples()` the same clock and the window is put right.
+4. **Message number:** its lowest 5 bits are the `number` field of the message, the other 3 only in the tag. Count modulo 256 per pair of radios. After a restart it may begin anywhere: repeats are told by content, too.
 5. **Register changes** (deviation, AFC, filter) are S1's and S7's. The prototype assumes ±300 Hz deviation at the outer tones and AFC off while a burst is received. The reason: [HARDWARE_UNCERTAINTY](HARDWARE_UNCERTAINTY.md).
 6. **Deviation:** the four tones stand at ±100 and ±300 Hz, sent as 96 equal dibits each through the ordinary 4800/s path.
 
