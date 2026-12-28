@@ -3,7 +3,7 @@
   "command": "python experiments/x2_answer.py",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 16,
-  "seconds": 26,
+  "seconds": 83,
   "seeds": "0..199"
  },
  "answer_false": {
@@ -14,16 +14,22 @@
   "seeds": "0..39"
  },
  "codes": {
-  "command": "python experiments/x10_codes.py 200",
+  "command": "python experiments/x10_codes.py 4000",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 9,
-  "seconds": 13
+  "seconds": 188
  },
  "cost": {
-  "command": "python experiments/x8_cost.py 3",
+  "command": "python experiments/x8_cost.py 12",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 24,
-  "seconds": 47
+  "seconds": 42
+ },
+ "cost_calls": {
+  "command": "python experiments/x8_cost.py 12",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 16,
+  "seconds": 42
  },
  "false": {
   "command": "python experiments/x6_false.py 30",
@@ -39,17 +45,23 @@
   "seeds": "0..99"
  },
  "identical": {
-  "command": "python experiments/x8_cost.py 3",
+  "command": "python experiments/x8_cost.py 12",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 6,
-  "seconds": 47
+  "seconds": 42
+ },
+ "ordinary": {
+  "command": "python experiments/x11_ordinary.py 6",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 7,
+  "seconds": 17
  },
  "parity": {
-  "command": "python experiments/x9_parity.py 8",
+  "command": "python experiments/x9_parity.py 60",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 9,
-  "seconds": 26,
-  "seeds": "0..7"
+  "seconds": 188,
+  "seeds": "0..59"
  },
  "sense": {
   "command": "python experiments/x1_sense.py steady 60",
@@ -65,12 +77,25 @@
   "seconds": 116,
   "seeds": "0..15, the same samples for every receiver of one code"
  },
+ "sizes": {
+  "command": "python experiments/x8_cost.py 12",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 42
+ },
  "strong": {
   "command": "python experiments/x3_channel.py strong 40",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 8,
   "seconds": 16,
   "seeds": "0..39"
+ },
+ "transactions_fading": {
+  "command": "python experiments/x5_transactions.py fading 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 9,
+  "seconds": 386,
+  "seeds": "0..99"
  },
  "transactions_pauses": {
   "command": "python experiments/x5_transactions.py pauses 150",
@@ -85,6 +110,13 @@
   "rows": 6,
   "seconds": 182,
   "seeds": "0..149"
+ },
+ "transactions_strong": {
+  "command": "python experiments/x5_transactions.py strong 60",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 94,
+  "seeds": "0..59"
  },
  "transactions_text": {
   "command": "python experiments/x5_transactions.py text 150",

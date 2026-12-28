@@ -35,6 +35,20 @@ def test_same_decisions(cn0, floor):
     assert all(abs(x["c_sync_ms"]) < 4 and abs(x["c_hz"]) < 25 for x in v)
 
 
+def test_strong_bursts_are_placed():
+    """A strong signal fills the evidence of the places beside its own too. The place must then follow the power: some bursts were half a tone off, and one message in thirty was lost"""
+    n = 40
+    for s in range(n):
+        r = np.random.default_rng([s, 600, 12])
+        info, sp = r.integers(0, 2, 72).astype(np.uint8), spread(r)
+        x = receive(R.Channel(60., **sp).apply(wave(B.tones(FORMATS, 0, info, PAIR, MSG)), r, 1.02, .4), None, r)
+        rx = B.Rx(FORMATS)
+        e = rx.feed(x)
+        at = [q for q in e if q.what == 1]
+        assert len(at) == 1 and abs(at[0].start / 8000 - 1.02 - 1.92) < .002 and abs(at[0].hz - sp["cfo"]) < 10
+        assert len(result(rx, e)) == 1
+
+
 def test_viterbi():
     """Decoder alone: the same soft values, the same bits as Python's tail-biting decoder, but for a message or two at a level where one in five fails"""
     m, r = mode(1190, 448), np.random.default_rng(1)

@@ -36,6 +36,9 @@
 #define DROP (32 * 16)                  // evidence against any signal at which a reception is given up, 1/16 nat
 #endif
 #define GAP_MAX 16000                   // samples (2 s) that may be missing before everything starts again
+#ifndef PLAIN
+#define PLAIN 100                       // strongest tone over the noise, 1/16 octave, from which the power places a burst and not the evidence
+#endif
 #define FLOOR 48                        // LISTEN: sums start here, quarter nats. Below 12 nats under zero nothing is kept
 #define WRAP (8 * CONS)
 
@@ -144,20 +147,27 @@ static __attribute__((noinline)) uint16_t *spectrum(lrd_t *d, c16_t *x)
 static const int8_t STEP[4] = { -9, -3, 4, 10 };
 
 // evidence of four tones by their log powers, 1/16 nat, against "one of the four"
-static void evidence(const uint16_t p[4], int q, int16_t out[4])
+static unsigned evidence(const uint16_t p[4], int q, int16_t out[4])                     // -> the strongest
 {
+	const unsigned x = p[0] > p[1] ? p[0] : p[1], y = p[2] > p[3] ? p[2] : p[3], top = x > y ? x : y;
 	int l[4], s;
+	// Beyond the table's end all would look alike, a tone that fills its window and one that fills a third of it. So the strongest is put at the end, the others as far below it
+	// as they are
+	s = 16 + 48 + (DES + (int)top - q) / 2 - (int)(sizeof LNI0 / 2 - 1);
+	if (s > 0)
+		q += 2 * s;
 	for (int i = 0; i < 4; i++)
 		l[i] = lni0(16 + (DES + p[i] - q) / 2);
 	s = lse(lse(l[0], l[1]), lse(l[2], l[3])) - LN4;
 	for (int i = 0; i < 4; i++)
 		out[i] = (int16_t)(l[i] - s);
+	return top;
 }
 
-static void at_bin(const uint16_t *pw, int b, int q, int16_t out[4])
+static unsigned at_bin(const uint16_t *pw, int b, int q, int16_t out[4])                // -> the strongest
 {
 	const uint16_t p[4] = { pw[b + EDGE + STEP[0]], pw[b + EDGE + STEP[1]], pw[b + EDGE + STEP[2]], pw[b + EDGE + STEP[3]] };
-	evidence(p, q, out);
+	return evidence(p, q, out);
 }
 
 // Log powers of the four tones in the 20 ms that began `back` samples ago, around carrier f0, in the finder's scale
@@ -181,17 +191,33 @@ static __attribute__((noinline)) void exact(const lrd_t *d, unsigned back, uint3
 	}
 }
 
-static void take(const uint16_t *pw, int b, int w, uint16_t to[4][5])
-{
-	for (int i = 0; i < 4; i++)
-		to[i][w] = pw ? pw[b + EDGE + STEP[i]] : 0;
-}
-
 static int peak(int a, int b, int c)    // vertex of a parabola, 1/64
 {
 	int d = a - 2 * b + c;
 	int v = d < 0 ? 32 * (a - c) / d : 0;
 	return v > 32 ? 32 : v < -32 ? -32 : v;
+}
+
+// Where between the hops and the bins the best end lies. Hops and bins are coarse, 6.7 ms and 31 Hz. The evidence says it well near the threshold; higher up it is full at
+// every place that is about right, and there the power says it: a window that lies wrong holds less of its tone
+static __attribute__((noinline)) void place(lrd_finder_t *f, int q, int before, int there, int after, int below, int above)
+{
+	f->dt = (int16_t)peak(before, there, after);
+	f->df = (int16_t)peak(below, there, above);
+	unsigned h = f->best_hop % 3;
+	int b = f->best_bin, dh = 0, db = 0;
+	if (b < 2 || b > BINS - 3 || f->pow[h][b] < 16 * (q + PLAIN))
+		return;
+	for (int i = -1; i < 2; i++)
+		for (int j = -1; j < 2; j++)
+			if (f->pow[(h + 3 + (unsigned)i) % 3][b + j] > f->pow[(h + 3 + (unsigned)dh) % 3][b + db]) { dh = i; db = j; }
+	f->best_hop += (uint32_t)dh;
+	b += db;
+	f->best_bin = (uint16_t)b;
+	h = f->best_hop % 3;
+	const uint16_t *p = f->pow[h] + b;
+	f->dt = (int16_t)peak(f->pow[(h + 2) % 3][b], *p, f->pow[(h + 1) % 3][b]);
+	f->df = (int16_t)peak(p[-1], *p, p[1]);
 }
 
 static uint32_t carrier(const lrd_finder_t *f) { return (uint32_t)((f->best_bin - BINS / 2) * 64 + 32 + f->df) * (0x4000000u / FFT_N); }     // 2^32 / 64 / FFT_N a unit
@@ -223,14 +249,6 @@ static __attribute__((noinline)) int decide(lrd_t *d, uint32_t hop)
 		f->end = (int16_t)(f->rep + top);
 		f->who = (uint8_t)who;
 		f->end_hop = hop;
-		if (top > 8 * 18) {             // a strong signal: every sum is full, so place it by energy
-			int v[5] = { 0 };
-			for (unsigned j = 0; j < 8; j++)
-				for (unsigned i = 0; i < 5; i++)
-					v[i] += f->near[j][LRD_LAST[who][j]][i];
-			f->dt = (int16_t)(v[1] > v[0] && v[1] > v[2] ? -64 : v[2] > v[0] && v[2] > v[1] ? 64 : peak(v[1], v[0], v[2]));
-			f->df = (int16_t)(v[3] > v[0] && v[3] > v[4] ? -64 : v[4] > v[0] && v[4] > v[3] ? 64 : peak(v[3], v[0], v[4]));
-		}
 	}
 	f->rep = (int16_t)(f->rep + rep);
 	if (f->end - f->rep < CLOSE) {
@@ -285,7 +303,8 @@ static __attribute__((noinline)) int search(lrd_t *d, const uint16_t *pw)
 		for (unsigned j = 0; j < 8; j++)
 			row[j] = f->sum[h3 + 3 * ((w - j) & 7)];
 		for (int b = 0; b < BINS; b++) {
-			at_bin(pw, b, q, e);
+			const unsigned m = at_bin(pw, b, q, e);
+			f->pow[h3][b] = (uint16_t)(f->pow[h3][b] + m - (f->pow[h3][b] >> 4));
 			for (int i = 0; i < 4; i++)
 				e[i] = (int16_t)((e[i] + 2) >> 2);
 			for (unsigned j = 0; j < 8; j++)
@@ -300,32 +319,25 @@ static __attribute__((noinline)) int search(lrd_t *d, const uint16_t *pw)
 		const uint8_t *c = r[1];
 		for (int b = 1; b < BINS; b++)
 			if (c[b] > c[x]) x = b;
-		if (c[x] >= OPEN_AT && c[x] >= f->best) {
+		// A strong signal fills the sums of places beside its own as well. Within the word the place with more power stays
+		const bool keep = f->best && hop - 1 - f->best_hop < 24 && f->pow[f->best_hop % 3][f->best_bin] > 16 * (q + PLAIN) &&
+		                  f->pow[f->best_hop % 3][f->best_bin] > f->pow[(hop - 1) % 3][x];
+		if (c[x] >= OPEN_AT && c[x] >= f->best && !keep) {
 			f->best = c[x];
 			f->best_bin = (uint16_t)x;
 			f->best_hop = hop - 1;
 			f->words = 0;
 			f->rep = 0;
 			f->end = -16384;
-			f->df = (int16_t)peak(c[x ? x - 1 : 0], c[x], c[x < BINS - 1 ? x + 1 : x]);
-			f->dt = (int16_t)peak(r[2][x], c[x], r[0][x]);
+			place(f, q, r[2][x], c[x], r[0][x], c[x ? x - 1 : 0], c[x < BINS - 1 ? x + 1 : x]);
 		}
 		x = c[x];
 	}
 	int ev = LRD_NOTHING;
 	if (f->best && hop > f->best_hop) {
 		uint32_t since = hop - f->best_hop;     // 3 i + 3: the i-th tone behind the word; one hop less or more: beside it
-		int b = f->best_bin;
-		if (since % 3 == 2) take(pw, b, 1, f->near[(since / 3) & 7]);
-		if (since % 3 == 0) {
-			unsigned i = (since / 3 - 1) & 7;
-			take(pw, b, 0, f->near[i]);
-			take(pw, b > 0 ? b - 1 : b, 3, f->near[i]);
-			take(pw, b < BINS - 1 ? b + 1 : b, 4, f->near[i]);
-		}
 		if (since % 3 == 1 && since > 3) {
 			unsigned i = (since / 3 - 1) & 7;
-			take(pw, b, 2, f->near[i]);
 			memset(f->after[i], 0, sizeof f->after[i]);
 			// the tone that ended about a hop ago, where the sums say that it began: a third of a tone and a bin are coarse steps
 			const unsigned back = d->n - (unsigned)((int32_t)((hop - 1) * TONE_N / 3) + f->dt * TONE_N / (64 * 3));

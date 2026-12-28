@@ -88,13 +88,20 @@ int lrd_link_tick(lrd_link_t *l, uint32_t now)
 	return end(l, l->state == LL_NORMAL && !l->tried_normal ? LRD_NOT_SENT : LRD_UNKNOWN);
 }
 
-bool lrd_link_received(lrd_link_t *l, uint32_t pair, uint8_t msg)
+bool lrd_link_received(lrd_link_t *l, uint32_t pair, uint8_t msg, bool sure)
 {
 	const uint32_t key = (pair & 0xffffff) | (uint32_t)msg << 24;
+	// The message holds 5 bits of its number, the tag the other 3. Without those, a number that looks like one already here is taken for it: it is neither shown
+	// again nor answered, so its sender hears "unknown", not "confirmed"
+	const uint32_t mask = sure ? 0xffffffff : 0x1fffffff;
 	unsigned i = 0;
-	while (i < LRD_SEEN - 1 && l->seen[i] != key)
+	while (i < LRD_SEEN && (!l->seen[i] || ((l->seen[i] ^ key) & mask)))
 		i++;
-	const bool known = l->seen[i] == key;
+	const bool known = i < LRD_SEEN;
+	if (known && !sure)
+		return false;
+	if (!known)
+		i = 0;                          // the oldest makes room
 	memmove(l->seen + i, l->seen + i + 1, (LRD_SEEN - 1 - i) * sizeof *l->seen);
 	l->seen[LRD_SEEN - 1] = key;
 	return !known;

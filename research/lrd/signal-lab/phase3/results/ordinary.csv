@@ -1,0 +1,8 @@
+between_packets,level_dbhz,packets,lost,wrong,false_messages,hours,modem_locks,frames_rejected,modem_astray
+noise,0,6,0,0,0,0.056333,553,553,37
+LRD,22,6,0,0,0,0.056333,724,724,37
+LRD,30,6,0,0,0,0.056333,561,561,44
+LRD,40,6,0,0,0,0.056333,345,345,23
+LRD,50,6,0,0,0,0.056333,656,656,22
+LRD,60,6,0,0,0,0.056333,805,805,25
+LRD,80,6,0,0,0,0.056333,598,598,28

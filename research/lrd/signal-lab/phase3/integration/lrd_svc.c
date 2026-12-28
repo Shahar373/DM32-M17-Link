@@ -189,7 +189,7 @@ bool lrd_svc_send(uint32_t now, uint32_t pair, uint8_t msg, const uint8_t *bits,
 }
 
 // A message that came the ordinary way: remembered, so that its repeat by LRD is answered and not shown again. -> false: it was already here
-bool lrd_svc_heard_normally(uint32_t pair, uint8_t msg) { return lrd_link_received(&s.link, pair, msg); }
+bool lrd_svc_heard_normally(uint32_t pair, uint8_t msg) { return lrd_link_received(&s.link, pair, msg, true); }
 
 void lrd_svc_normal_over(uint32_t now, bool confirmed, bool on_air)
 {
@@ -211,7 +211,7 @@ static void message(lrd_mem_t *m, uint32_t now)
 		if (!lrd_unseal(m->rx.bits, k, pair))
 			continue;
 		const bool sure = lrd_tag_find(&m->rx, pair, lrd_get(m->rx.bits, 3, 5), &msg) >= TAG_SURE;
-		if (lrd_link_received(&s.link, pair, msg)) {
+		if (lrd_link_received(&s.link, pair, msg, sure)) {
 			s.note.pair = pair;
 			s.note.msg = msg;
 			s.note.kind = 0;

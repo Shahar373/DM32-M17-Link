@@ -1,0 +1,17 @@
+variant,opt,call,what,instructions,cycles_low,cycles_high,ms_high,stack
+k9,-Os,lrd_seal,CRC over 424 bits,7367,9671,14118,0.084033,32
+k9,-Os,lrd_unseal,"CRC check, one peer",7319,9519,13860,0.0825,28
+k9,-Os,lrd_sequence,the 144 tones of an answer,104309,120367,1.9808e+05,1.1791,388
+k9,-Os,lrd_tag_find,message number from the tag,357744,434696,6.853e+05,4.0792,456
+k9,-Os,lrd_tx_open,a burst begins,45392,55111,86981,0.51775,424
+k9,-Os,lrd_tx_tone,"one tone (20 ms), the worst",788,1140,2451.2,0.014591,48
+k9,-Os,lrd_text_put,57 Hebrew characters into 262 bits,92949,126831,2.1532e+05,1.2817,196
+k9,-Os,lrd_text_next,"and back, all of them",82247,111174,1.9145e+05,1.1396,124
+k9,-O2,lrd_seal,CRC over 424 bits,7562,8462,12239,0.07285,16
+k9,-O2,lrd_unseal,"CRC check, one peer",7514,8408,12166,0.072418,12
+k9,-O2,lrd_sequence,the 144 tones of an answer,93108,106125,1.719e+05,1.0232,384
+k9,-O2,lrd_tag_find,message number from the tag,345008,416571,6.5163e+05,3.8788,460
+k9,-O2,lrd_tx_open,a burst begins,43711,52719,82541,0.49132,428
+k9,-O2,lrd_tx_tone,"one tone (20 ms), the worst",448,706,1715,0.010208,32
+k9,-O2,lrd_text_put,57 Hebrew characters into 262 bits,88830,114166,1.9361e+05,1.1524,192
+k9,-O2,lrd_text_next,"and back, all of them",79734,101471,1.7483e+05,1.0407,136

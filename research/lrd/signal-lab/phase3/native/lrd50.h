@@ -74,7 +74,7 @@ typedef struct {                        // SEARCH
 	uint8_t sum[PHASES][BINS];
 	c16_t x[FFT_N];                 // the transform, then the log powers in the same place
 	int16_t after[8][4];            // evidence of the eight tones behind the best end
-	uint16_t near[8][4][5];         // and their log powers: there, a hop before and after, a bin below and above
+	uint16_t pow[3][BINS];          // strongest of the four tones, log power, sum over about 16 tones: it goes on growing where the evidence is full
 	uint16_t best, best_bin;
 	int16_t dt, df;                 // fractions of a hop and of a bin, 1/64
 	uint32_t best_hop, end_hop;     // where that end is; where the closing word ends, if it was one
@@ -202,5 +202,5 @@ int lrd_link_burst_over(lrd_link_t *l, uint32_t now, bool whole);
 int lrd_link_event(lrd_link_t *l, uint32_t now, int event);
 int lrd_link_cancel(lrd_link_t *l, uint32_t now);
 int lrd_link_tick(lrd_link_t *l, uint32_t now);
-bool lrd_link_received(lrd_link_t *l, uint32_t pair, uint8_t msg);      // true: new, show it. Both are answered
+bool lrd_link_received(lrd_link_t *l, uint32_t pair, uint8_t msg, bool sure);   // true: new, show it. Not sure of the number: only its lowest 5 bits are compared
 #endif

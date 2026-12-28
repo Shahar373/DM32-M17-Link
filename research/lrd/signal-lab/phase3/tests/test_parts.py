@@ -119,3 +119,20 @@ def test_text_garbage():
         b = r.integers(0, 256, 56).astype(np.uint8)
         b[0] |= 0xC0
         assert l.h_text(b.ctypes.data_as(C.c_void_p), 424, o.ctypes.data_as(C.c_void_p), 4000) < 11000
+
+
+def test_duplicates():
+    """The last eight messages are remembered; a number known only by its lowest 5 bits never shows a message twice"""
+    import ctypes as C
+    l, m = B.lib("k9"), C.create_string_buffer(256)
+    l.lrd_link_init(m)
+
+    def new(pair, msg, sure=True):
+        l.lrd_link_received.restype = C.c_bool
+        return l.lrd_link_received(m, C.c_uint32(pair), C.c_uint8(msg), C.c_bool(sure))
+    assert new(1, 5) and not new(1, 5) and new(2, 5) and new(1, 37)
+    assert not new(1, 69, False) and not new(2, 37, False)      # looks like 5: not shown, not answered
+    assert new(1, 6, False) and not new(1, 6)
+    for i in range(8):
+        assert new(3, 100 + i)
+    assert new(1, 5) and not new(3, 107) and new(3, 100)

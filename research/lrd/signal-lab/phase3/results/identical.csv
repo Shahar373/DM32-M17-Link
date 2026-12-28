@@ -1,7 +1,7 @@
 variant,opt,stretches,events,identical
-k9,-Os,3,7,3
-k9,-O2,3,7,3
-k9-48,-Os,3,7,3
-k9-half,-Os,3,7,3
-k7,-Os,3,7,3
-k7-half,-Os,3,7,3
+k9,-Os,12,32,12
+k9,-O2,12,32,12
+k9-48,-Os,12,32,12
+k9-half,-Os,12,32,12
+k7,-Os,12,32,12
+k7-half,-Os,12,32,12

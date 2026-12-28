@@ -1,0 +1,70 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Handoff to FP3.1-S7
+
+A reference prototype, not a patch to merge. Written against `integration/field-preview-3.1` at `65a1c43` and S1's contract 1.2 at `4bd7113`. **It has never run on a radio. No threshold in these pages is a measurement.**
+
+## What to take
+
+| File | Lines | What |
+|---|---:|---|
+| `native/lrd50.h` | 206 | all types and doors |
+| `native/lrd_rx.c` | 732 | receiver: samples in, one event a block out |
+| `native/lrd_code.c` | 242 | known sequences, CRC, sender |
+| `native/lrd_msg.c` | 264 | text, positions, telemetry |
+| `native/lrd_link.c` | 107 | the transaction |
+| `native/lrd_tables.h`, `lrd_text_tables.h` | generated | `python native/build.py` |
+| `integration/lrd_svc.c`, `.h` | 310 | the service for the two tasks |
+| `integration/trial.py` | | the three places the trial patched, as exact text |
+
+No heap, no floating point, no 64-bit arithmetic in the sample path, no static state outside the service.
+
+## Where it hooks in
+
+| Place | What | Watch out |
+|---|---|---|
+| `drivers/modem/hrc7000/hrc7000_air.c`, `rx_samples()` right after the ordinary modem | `lrd_svc_samples(samples, 256, gap_half, sample_time)` | in a `noinline` function of its own, or the `dmr` stack loses 12 of its 20 usable bytes |
+| the transmitter's supply of dibits | `lrd_svc_tx(buffer, 132)` while `lrd_svc_busy() == 2` | fewer than asked for means: the burst ends here |
+| `radio` task's poll | `lrd_svc_poll(now_ms)` | at least every 60 ms, or the answer comes late |
+| `m17link_apps/m17l_pool.h` | one more owner, `M17L_POOL_LRD` | then HD DATA is refused while LRD listens |
+| build | `CONFIG_M17LINK_LRD`, off everywhere | |
+
+## What the firmware must guarantee
+
+1. **Every lost block is reported.** One block missing without a word ends the reception of a message about every second time, at any level. Up to 2 s missing and reported cost next to nothing.
+2. **The gap's length is right to a sample.** The service takes it from the time stamps. Unknown length: the burst is given up, on purpose.
+3. **The answer starts 550 ms after the burst, −70 to +90 ms.** Outside that window it is not heard. Keying time counts.
+4. **Message number:** its lowest 5 bits are the `number` field of the message, the other 3 only in the tag. Count modulo 256 per pair of radios.
+5. **Register changes** (deviation, AFC, filter) are S1's and S7's. The prototype assumes ±300 Hz deviation at the outer tones and AFC off while a burst is received. The reason: [HARDWARE_UNCERTAINTY](HARDWARE_UNCERTAINTY.md).
+6. **Deviation:** the four tones stand at ±100 and ±300 Hz, sent as 96 equal dibits each through the ordinary 4800/s path.
+
+## Answers to S7's questions
+
+| Question | Answer | Basis |
+|---|---|---|
+| Cost of pauses in which the key is looked at | see the table: 100 ms every 5 s next to nothing, every 1.5 s about 0.3 dB. The receiver needs not know about them | SIMULATION. **That the radio can switch to its receiver or read the key in such a pause is not shown.** S1 or S7 must |
+| K = 7 with the code that is there | possible, see the comparison: FP3.1's own function in two blocks loses 0.8 dB. A K = 7 decoder inside LRD loses 0.2 dB and saves 1.3 KB only when LRD owns its memory | SIMULATION, BUILD |
+| RAM with everything | [RESOURCES](RESOURCES.md) | BUILD |
+| Finder and modem under 30 % | 16 to 24 % | ESTIMATE |
+| Does an LRD burst disturb ordinary M17? | no packet lost, nothing heard that was not sent | SIMULATION with FP3.1's own modem code; M17 packets, not HD |
+| Deafness while another LRD burst is followed | up to 24 s; the ordinary modem goes on hearing | |
+| After a burst cut by its sender | free again after 1.4 to 4.2 s | SIMULATION |
+
+## State names
+
+| S7's plan (C12) | Here |
+|---|---|
+| ACKNOWLEDGED | `LRD_CONFIRMED` |
+| DELIVERY_UNKNOWN | `LRD_UNKNOWN` |
+| TRANSMITTED | not reported apart: it becomes UNKNOWN when the window for the answer closes |
+| never sent | `LRD_NOT_SENT` |
+
+## Not done here
+
+* No receive-side register sequence, no keying, no transmit lock: the service asks for the transmitter and expects to be cancelled.
+* Radio-to-radio pairs need a 24-bit number each side knows (`lrd_svc_peers`, 8 of them). How it is agreed is open. It is **not a secret and no authentication**.
+* Two stations that begin a burst at the same moment lose both. The ordinary channel check comes first; LRD itself is far below what it can hear.
+* Broadcast without confirmation is possible with the same waveform and has no plan.
+
+## Before an image for a radio (S7's gates)
+
+G2: a recording that says whether the phase survives ([what to record](HARDWARE_UNCERTAINTY.md)). G3: flash, RAM and stacks as in RESOURCES, cycles measured. G4: 50 messages at 5 known levels. **None of these is met.**
