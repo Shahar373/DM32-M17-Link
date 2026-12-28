@@ -52,7 +52,9 @@ def test_request_id_idempotent_and_validation(client):
 
 def test_search_and_conversations(client):
     m1 = send(client, "4X1ABC", "נפגשים בצומת הגדול")
-    send(client, "4X5DEF", "see you at the junction")
+    m2 = send(client, "4X5DEF", "see you at the junction")
+    for m in (m1, m2):                   # half duplex: a reception while we transmit is lost, so wait until both have left (S4-23)
+        wait_sent(client, m["id"])
     client.post("/api/v1/sim", json={"action": "text", "station": "4Z4XYZ", "text": "בצומת יש פקק"})
     r = client.get("/api/v1/messages", params={"q": "בצומת"}).json()
     assert {m["text"] for m in r} == {"נפגשים בצומת הגדול", "בצומת יש פקק"}
