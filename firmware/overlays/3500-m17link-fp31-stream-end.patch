@@ -1,0 +1,93 @@
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -1066,6 +1066,15 @@
+     $(error CONFIG_M17LINK_ROLE_AUTO=y needs ROLE and NAV4 on)
+   endif
+ endif
++# STREAM_END (overlay 3500, docs/fp31/s3/STREAM_END.md): a computer's M17 stream that went out to its last frame is reported as sent. Off: the
++# radio reports every such stream as ended before its last frame (S8-74), as all images up to FP3 do
++CONFIG_M17LINK_STREAM_END ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_STREAM_END)),-DCONFIG_M17LINK_STREAM_END=1)
++ifeq ($(CONFIG_M17LINK_STREAM_END),y)
++  ifneq ($(CONFIG_M17LINK_KISS)$(CONFIG_M17_PACKET),yy)
++    $(error CONFIG_M17LINK_STREAM_END=y needs M17LINK_KISS and M17_PACKET on)
++  endif
++endif
+ # CPS_GATE (overlay 3400, docs/fp31/s3/WRITE_GATE.md): a program on the cable changes the codeplug only while the operator lets it, for five
+ # minutes at most, from the radio's own keys. PROTOTYPE: no production profile sets it
+ CONFIG_M17LINK_CPS_GATE ?= n
+--- a/core/config.h
++++ b/core/config.h
+@@ -603,6 +603,9 @@
+ #if CONFIG_M17LINK_ROLE_AUTO && !(CONFIG_M17LINK_ROLE && CONFIG_M17LINK_NAV4)
+ #error "CONFIG_M17LINK_ROLE_AUTO needs CONFIG_M17LINK_ROLE and CONFIG_M17LINK_NAV4"
+ #endif
++#ifndef CONFIG_M17LINK_STREAM_END
++#define CONFIG_M17LINK_STREAM_END	0	// DM32-M17-Link FP3.1 (overlay 3500): a complete host stream is reported as sent (S8-74)
++#endif
+ #ifndef CONFIG_M17LINK_CPS_GATE
+ #define CONFIG_M17LINK_CPS_GATE	0	// DM32-M17-Link FP3.1 (overlay 3400): writing the codeplug from the cable needs the operator
+ #endif
+--- a/core/radio/radio_m17.c
++++ b/core/radio/radio_m17.c
+@@ -634,8 +634,22 @@
+ 		m17_engine_tx_stop(&blk->tx);
+ }
+ 
++#if CONFIG_M17LINK_STREAM_END
++// Kept, because the radio core cancels every stream once it is over (m17_msg_finish), the good ones too. Written before the stream
++// stops being busy: the host link task asks "busy?" first and this only when it is not
++static volatile bool hs_good;
++
++void radio_m17_host_stream_finish(bool clean)
++{
++	hs_good = clean && hs_on_air && hs_eos && !hs_cancel && hs_count() == 0;
++}
++#endif
++
+ void radio_m17_host_stream_open(void)
+ {
++#if CONFIG_M17LINK_STREAM_END
++	hs_good = false;
++#endif
+ 	hs_tail = hs_head;
+ 	hs_eos = hs_cancel = false;
+ 	hs_open = true;
+@@ -671,7 +685,11 @@
+ 
+ bool radio_m17_host_stream_ended_well(void)
+ {
++#if CONFIG_M17LINK_STREAM_END
++	return hs_good;
++#else
+ 	return hs_eos && !hs_cancel && hs_count() == 0;
++#endif
+ }
+ 
+ uint32_t radio_m17_host_stream_underruns(void)
+--- a/core/radio/radio_m17.h
++++ b/core/radio/radio_m17.h
+@@ -203,6 +203,10 @@
+ // Two frames queued, or the whole short stream: the radio core may key
+ bool radio_m17_host_stream_ready(void);
+ bool radio_m17_host_stream_ended_well(void);
++#if CONFIG_M17LINK_STREAM_END
++// Radio task, at the end of a transmission and before tx_clear: keeps the answer above. `clean`: keyed, not failed, no reason to stop it
++void radio_m17_host_stream_finish(bool clean);
++#endif
+ bool radio_m17_host_stream_active(void);
+ uint32_t radio_m17_host_stream_underruns(void);
+ bool radio_m17_host_stream_busy(void);		// queued or on air: the host's transmission is not over
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -7900,6 +7900,10 @@
+ 			sm->air_keyed = false;
+ 			board.radio->tx_off();
+ 		}
++#if CONFIG_M17LINK_STREAM_END
++		if (packet && sm->m17_msg.request != NULL && sm->m17_msg.request->stream_data != 0)
++			radio_m17_host_stream_finish(keyed && !failed && sm->m17_msg.reason == 0);
++#endif
+ 		o->tx_clear();
+ 		sm->air_tx = false;
+ #if CONFIG_M17_PACKET
