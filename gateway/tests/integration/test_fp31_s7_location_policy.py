@@ -220,3 +220,22 @@ def test_a_position_over_hd_data_leaves_no_trace_without_storing(sim_app, keep):
     raw = objects.position(got["latitude"], got["longitude"], fix_time=got["fix_time"]).body
     assert bool(traces(gw.cfg.gateway.data_dir, raw[:8])) is keep
     assert bool(on_disk_values(gw.cfg.gateway.data_dir, got["latitude"])) is keep
+
+
+def test_the_running_gateways_lab_knows_the_storing_switch(client):
+    """S8-72: the store was tested with a question of the test's own; here with the one that the program gives it."""
+    from m17link.telemetry import measure as M
+    c, now = client, time.time()
+    c.gw.stations.ensure(ST, simulated=True)
+    exp = c.post("/api/v1/lab/experiments", json={"name": "x"}).json()["id"]
+
+    def record(i):
+        r = M.Record(event_id=f"r{i}", experiment_id=exp, type="position", utc=now - 5 + i, observer="A", callsign=ST, source="t",
+                     position=M.position(LIVE[0], LIVE[1], at=now - 5 + i, fix_time=now - 5 + i, accuracy_m=5.0, source="gps"))
+        return c.post(f"/api/v1/lab/experiments/{exp}/records", json={"records": [r.to_dict()]})
+    switch(c, LocationPolicy(store_history=False))
+    r = record(1)
+    assert r.status_code == 200 and r.json()["positions_withheld"] == 1, r.text
+    assert not on_disk(c.gw.cfg.gateway.data_dir)
+    switch(c, LocationPolicy(store_history=True))
+    assert record(2).json()["positions_withheld"] == 0
