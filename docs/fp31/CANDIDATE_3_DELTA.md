@@ -103,6 +103,7 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-71](s8/CANDIDATE_3_REVIEW.md#s8-71) | P3 | Station Map: a passing read error is kept; an endless view | S6, by S7 | – | corrected `bd19be27` |
 | [S8-72](s8/CANDIDATE_3_REVIEW.md#s8-72) | P3 | Corrections that no test holds | S2, S4, S7 | – | S2 `7b6ce3e5`, lab and map `0a3c733e`, `bd19be27`, `d360716b`; the gateway's part `4be47f81`. S7 ran Session 8's surviving changes again, each against the new tests with a green control: all are caught now, except "one slowed chat delays the others to the next pass" (S8-53), which Session 8 itself calls only a delay |
 | [S8-73](s8/CANDIDATE_3_REVIEW.md#s8-73) | P3 | The report said that nothing failed at `7bc02edc` | S7 | – | corrected: `ef147bf6` and the report |
+| [S8-74](evidence/s8-findings/S8-74/README.md) | P2 | The radio reports every complete voice message of a computer as broken off; with the daily image the gateway then loses its permission after each one | S3; S7 for the missing test | use of voice messages through the gateway | **open**, seen by S7. The wrong answer is in candidate 2 too; that the permission ends is new. Safe side. A correction for the daily image changes that image |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.
 2. The owner fixes it on its own branch with its own test, which fails before the fix.

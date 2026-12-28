@@ -12,6 +12,8 @@ CI, the 30 minutes and the two hours passed on exactly this source, sixth freeze
 
 An earlier source of candidate 3, `66282144`, passed its runs too, and Session 8 then found S8-62 to S8-73 in it ([CANDIDATE_3_REVIEW](s8/CANDIDATE_3_REVIEW.md)): no P0, no P1, five P2, seven P3. All twelve are corrected here. Its runs stay what they are and are not counted for this source ([its report](https://github.com/Shahar373/DM32-M17-Link/blob/5f45b0c074f10207e3423eac32c9168d48238257/docs/fp31/CANDIDATE_3.md)).
 
+**During that look Session 8 has found S8-74 (P2), confirmed by S7:** a complete voice message is reported as "delivery unknown", and with the daily image `m17link-fp3-full` the gateway loses its permission to send after each one; what waits is held. It errs to the safe side ([evidence](evidence/s8-findings/S8-74/README.md)). Open; the review goes on.
+
 ## What it is
 
 Candidate 2 with corrections, and the coordinator's decision about locations. No new feature. **D-1 is not in it**, nor writing the codeplug, a staging area, the write gate or S5's research. [What was allowed in](CANDIDATE_3_DELTA.md#allowed-in).
