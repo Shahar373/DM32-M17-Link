@@ -78,11 +78,11 @@
   "seeds": "0..199, the same samples for every receiver of one code"
  },
  "sense_fading": {
-  "command": "python experiments/x1_sense.py fading 16",
+  "command": "python experiments/x1_sense.py fading 100",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 95,
-  "seconds": 116,
-  "seeds": "0..15, the same samples for every receiver of one code"
+  "seconds": 611,
+  "seeds": "0..99, the same samples for every receiver of one code"
  },
  "sizes": {
   "command": "python experiments/x8_cost.py",
@@ -101,7 +101,7 @@
   "command": "python experiments/x5_transactions.py fading 100",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 9,
-  "seconds": 386,
+  "seconds": 244,
   "seeds": "0..99"
  },
  "transactions_pauses": {
