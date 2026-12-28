@@ -1,4 +1,4 @@
-candidate 4, first freeze
+candidate 4, second freeze
 
 A change of this file starts every workflow of the repository on that commit, whatever else the commit changed.
 Change it only to freeze a candidate. What the candidate is: CANDIDATE_4.md.

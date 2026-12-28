@@ -20,6 +20,8 @@ Corrections only. No new feature, no new contract revision (6), no new setting.
 | [S8-75](s8/CANDIDATE_3_REVIEW_2.md#s8-75) | P3 | gateway: with no result at all from the radio the permission ends with every radio, `dedicated` too | S4 |
 | [S8-76](s8/CANDIDATE_3_REVIEW_2.md#s8-76) | P3 | five small remainders | S4, S7 |
 | **S8-77** | P2 | gateway: the radio's answer counts only for the stream, or text packet, for which its number moved by exactly one. Before, a stream whose start the radio had missed took the "sent" of the one before | S4 |
+| **S8-80** | P2 | Studio and the gateway: a text is "sent" only when the radio's packet number moved by exactly one **and** the radio says that this packet went out. Before, the SDK's messenger took any counted burst for its own | S4, for the owner |
+| S8-78 | P3 | the manual says what "sent" means: transmitted through the last frame; single frames may be missing; no delivery receipt. No image changed | S3 |
 | S4-23 | test | `test_search_and_conversations` sent while the simulated call before it was still on the air; seen on arm64 | S4 |
 
 **`m17link-fp3-full` is no longer the same program as in candidates 1 to 3.** The way back is the image that is installed on the radios now (`5ea1b0d`), not what this profile builds today. `m17link-fp3-base` and every other profile outside the four build the same bytes as before.
@@ -58,6 +60,26 @@ S3's four mutations of the new rule are noticed in both images, and the 24 other
 **S7's check of S3's change before the merge** (`27d6167d`, `db68b74a`): read line by line; only one switch moves, to the line of `fp3-full`; S7's own build has the bytes S3 states; `fp3-base`, `preview-reliable` and `hd-ref` are byte for byte as before (the other frozen images: in CI); no limit, floor or test was lowered.
 S3's old doubt, a new stream cancelled by the end of the old one, is closed by reading the source: the radio task outranks the host task and does not wait in between. **Not shown by a test with two real tasks.**
 
+## Proof of S8-80: what Studio says about a text
+
+**"Sent" is this radio's own transmission of this text. "Delivered" is the other station's receipt, and nothing else.** What cannot be known is "unknown whether it went out"; nothing is sent again by itself.
+Two suites: S4's `tests/sdk/test_messenger_packet_result.py` with a made-up radio, and S7's `tests/fp31_timing/test_studio_messenger.py`, 10 cases, where Studio's real messenger talks to the whole radio's own code, once with each image. HOST and SIMULATION.
+
+| The owner asked for | Shown by |
+|---|---|
+| unrelated transmissions | S7: the operator's own call; an earlier packet that waited in the radio for a free channel. S4: bursts of somebody else, one and five |
+| counter progression | S4: number moved by one, by two, by forty, not at all. S7: three texts submitted at once go out one after the other |
+| wraparound | S4: packet number 255 to 0, 32-bit counters |
+| missed start | S7: the text never reaches the radio, with nothing, a call or another packet on the air meanwhile |
+| concurrent activity | S4: another program on the same connection. S7: as above |
+| disconnects | S7: cable pulled while it is sent; not repeated after it is back. S4: link lost and found, restart of the radio |
+| stale responses | S4: a status read long ago; the result of the packet before |
+| sent is not delivered | S7: without the receipt it stays "sent"; with it "delivered" |
+| cut on the air | S7: at its start and in the middle not sent; after its end sent |
+
+Without the correction 4 of S7's 10 cases fail with each image.
+**Rest:** a radio whose firmware does not number its packets is never told "sent". Older firmware that numbers them but does not report their end (not the installed one, and none of FP3.1) is believed when it has taken the packet and counted a burst.
+
 ## Firmware
 
 | Profile | Flash, of 901,120 | RAM, of 211,456 | Since candidate 3 |
@@ -73,6 +95,6 @@ Free stack is the same as in candidate 3 for every task. SHA-256 of the frozen s
 
 Unchanged, each needs the owner, none was started: **ST-02** on the owner's radio, **HW-G2** (DTR and RTS on the real cable), **fresh backups** of both radios and a rehearsed way back, **S8-37** (one real installation on the Pi). First installation: **NO-GO**.
 
-Open, small, not in the gateway: the SDK's own messenger, which Studio uses directly, takes a text as sent when the radio has counted any burst since, without looking at the packet's number (S4, found with S8-77; older than FP3.1).
+Open, P3, none stops the candidate (S8): [S8-79](s8/CANDIDATE_4_REVIEW.md#s8-79) (one very expensive step in a map file; the computer's own clock far ahead at the first start; three missing tests), and counting a frame that was lost inside a stream as "sent with gaps" (S8-78), which would change the images.
 
 Open on purpose: S8-02 and 04 (D-1), S8-05 (order in [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md)), S8-10's digest, S8-12 and 13 (writing the codeplug, which stays disabled). Known limits: [candidate 3's](CANDIDATE_3.md#known-limits).

@@ -192,6 +192,7 @@ def test_shared_mode_conversations_and_data_only_on_one_radio(app, view, monkeyp
     from m17link_studio import messenger_view as MV, shared_link
     medium, ra, rb = S.pair("N0AAA", "N0BBB")
     ra.armed = True
+    ra.cfg.ext_status = True        # as the firmware: its status numbers each packet; without a number "sent" is never said (S8-80)
     opened = []
 
     def fake_serial(port, *a, **k):

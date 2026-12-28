@@ -21,6 +21,8 @@ What S7 asks for:
 5. The difference between the images after the radio's own time limit or its operator's inhibit ([CANDIDATE_4](CANDIDATE_4.md#proof-of-s8-74)): is it right that `dedicated` goes on with waiting texts?
 6. Is any LRD code, D-1 or a CPS writer in it?
 
+**Answered on 2026-12-28** for the first freeze and for `3f6d8c5f` ([review](s8/CANDIDATE_4_REVIEW.md)). New for the second freeze: **S8-80** (`8c9f3b19`, S4) with S7's joint test, S8-78's wording (`8fefcd4a`, S3), and documents.
+
 ## 0. The delta: candidate 3 against candidate 2
 
 Sections 1 to 8 are the package of candidate 2, which was reviewed. For candidate 3:
