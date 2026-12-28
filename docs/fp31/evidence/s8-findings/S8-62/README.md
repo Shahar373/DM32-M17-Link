@@ -13,3 +13,8 @@ The gateway sends a voice message, two texts wait. The operator presses PTT duri
 **Why.** The radio's half of S8-01 is only in `dedicated` and `engineering`. The gateway's half (`_judge_unclean`) asks the radio for its next status, and a `full` radio still says "armed".
 **Why S7 missed it.** S7's test of both halves is skipped unless the radio is a `dedicated` one, and S7 wrote "closed" without that limit.
 Not a new fault: candidate 2 has it too. `full` is the image that the owner reports on both radios. Owner of the correction: S4. The test goes into the suite together with the correction.
+
+## After the correction (S4, `8559bd0d`; SIMULATION)
+
+`reproduce.py`, unchanged, run by S7 on the merged source: 5 of 5 pass with the `m17link-fp3-full` radio, 5 of 5 with the `m17link-dedicated` radio. In all ten the
+gateway is disarmed, both texts are held, and nothing is sent after the voice call. `tests/fp31_timing/test_break_in_gateway.py` now runs with both radios, in ci too.
