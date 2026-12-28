@@ -56,7 +56,7 @@ A signal generator with FM and a step attenuator replaces C.1 and gives absolute
 
 ## Smallest decisive experiment
 
-**One DM32 with the receive-only laboratory image, one steady carrier at about 35 to 40 dB-Hz, the RSP1B beside it, 12 s recorded, `linetest.py`.** Perhaps two hours with preparation. It decides between LRD-M and LRD-L.
+**One DM32 with the receive-only laboratory image, one steady carrier at about 35 to 40 dB-Hz, the RSP1B beside it, 12 s recorded, `linetest.py`.** It decides between LRD-M and LRD-L.
 
 ## Is a separate laboratory profile justified?
 

@@ -40,7 +40,7 @@ Driven through **S2's own complete receiver** (`scripts/probe_s2.py detector` an
 | LRD-M 30 ms, 34 dB-Hz | | | 90 % | | |
 | **LRD-L**, 31 dB-Hz | 100 % | 100 % | **100 %** | **100 %** | |
 
-So LRD-M behind a sine detector needs 34 dB-Hz, worse than LRD-L. **LRD-L does not care which detector it is.** That makes LRD-L the only candidate whose gain does not rest on the unknown.
+So LRD-M behind a sine detector needs 34 dB-Hz, worse than LRD-L. **LRD-L did not care which of these it was** (XOR and unlimited product detectors were not run with it). That makes LRD-L the only candidate whose gain does not rest on the unknown.
 
 ## Conditions, one by one
 

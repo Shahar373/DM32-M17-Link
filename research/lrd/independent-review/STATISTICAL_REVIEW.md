@@ -36,7 +36,7 @@ P95 and P99 of confirmed messages are constants of the burst plan (one try, fixe
 * S2's table says "0 of 180" and "0 of 72". `false.csv` has 60 and 24 **per receiver**; the sum adds three different receivers. For the DM32 path it is 60 and 24.
 * What protects is the design, not the runs, and that holds: 24 check bits give at most 6·10⁻⁸ per decoding and known pair. With 16 peers, two candidates and 200 openings an hour in a busy net that is about 4·10⁻⁴ wrong
   texts an hour, one in 2,600 hours; in noise one in 130,000. The answer test has a proven bound (likelihood ratio, Markov) of 10⁻⁷ per answer **if the noise is as assumed**: it fails to hold for a steady carrier or a strong neighbour.
-* @@NOISE@@
+* Two further hours of receiver noise here, new seeds: 9 openings (4.5 an hour, 95 % 2.1 to 8.5, S2 had 4), nothing accepted, so below 1.5 an hour.
 
 ## "Survives" with 40 bursts
 
@@ -56,4 +56,4 @@ see [RECEIVER_FAIRNESS.md](RECEIVER_FAIRNESS.md).
 
 ## Error floors and strong signals
 
-No floor was seen in the steady channel up to 34 dB-Hz. At 36 Hz Doppler LRD-M has one: at best 77 % at any level (S2). 15 ms bursts are lost on strong, fast fading signals for a reason S2 has not found. That is open.
+S2 ran no steady LRD-M signal above 25 dB-Hz. Here 35, 50, 70 and 95 dB-Hz: 384 of 384 confirmed over four formats, so a floor, if any, lies below 0.8 % (95 %). At 36 Hz Doppler LRD-M has one: at best 77 % at any level (S2). 15 ms bursts are lost on strong, fast fading signals for a reason S2 has not found. That is open.

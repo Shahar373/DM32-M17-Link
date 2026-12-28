@@ -39,6 +39,7 @@ S2 had no phase 2 commit when this was written.
 | [S1_S2_RECONCILIATION.md](S1_S2_RECONCILIATION.md) | where the two agree, and how independent that is; annex on S1 phase 2 |
 | [VALIDATION_PLAN.md](VALIDATION_PLAN.md) | the smallest measurements that decide |
 | [INDEPENDENT_EXPERIMENTS.md](INDEPENDENT_EXPERIMENTS.md) | every script, its seeds, its result, how to run it |
+| [HANDOFF.md](HANDOFF.md) | session hand-off |
 
 ## Not done
 

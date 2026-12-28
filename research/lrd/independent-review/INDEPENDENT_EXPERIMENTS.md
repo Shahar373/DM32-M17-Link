@@ -1,0 +1,38 @@
+# Independent experiments
+
+Everything is SYNTHETIC. Python 3 with numpy, scipy, numba, pytest. Results in `results/`, one file per script.
+
+```bash
+export OPENBLAS_NUM_THREADS=1
+python -m pytest -q tests                      # 3 s
+python scripts/bounds.py                       # own work only: no S1 or S2 code
+git archive 493fc9f research/lrd/signal-lab | tar x -C DIR
+export LRD_S2=DIR/research/lrd/signal-lab      # for the scripts marked S2
+python scripts/probe_s2.py repro 100
+```
+
+| Script | Question | Own code only | Seeds | Main result |
+|---|---|---|---|---|
+| `bounds.py` | what may any receiver reach? | yes | in file | 500 bits in 20 s: 12.9 dB-Hz coherent, 16 to 18 non-coherent |
+| `pathsim.py` | library: channel, filter, 7 kinds of detector, audio, 8 kHz, rebuild | yes | | |
+| `exp_detectors.py` | which detectors keep the gain? | yes | in file | phase step and loop yes; saturating, sine, XOR, product no |
+| `exp_noise_test.py` | can noise records tell? | yes | in file | no |
+| `exp_linewidth.py`, `linetest.py` | can a carrier tell, at a level one can set? | yes | in file; 7,700,000 | yes, 35 to 40 dB-Hz, 12 s |
+| `exp_information.py` | what do S2's bursts allow at best? | yes | in file | 19.7, 19.4, 15.0, 15.5 dB-Hz |
+| `exp_fp31.py` | is the reference right? | yes | 7,400,000 | 45.4; 43.8 |
+| `exp_s1_spacing.py` | do S1's tones hurt each other? | yes | 7,800,000 | no |
+| `exp_deviation.py` | what does the transmitter really send? | yes, driver's formula | none | 87 to 114 Hz for 100 |
+| `exp_stats.py` | intervals and tails | refits S2's counts | 7,600,000 | 90 % sound, 99 % extrapolated |
+| `exp_payload.py` | do real messages fit? | own messages, S2's coder | 4, 1 | 9 of 20 |
+| `exp_false.py` | false openings | S2's receiver | 7,500,000 | 9 in 2 h, nothing accepted |
+| `probe_s2.py` | S2's exchange under new seeds and new conditions | S2's exchange | 7,300,000 and up | below |
+
+Parts of `probe_s2.py`: `repro`, `causal` (first opening wins), `detector`, `linear` (LRD-L), `notch`, `deviation`, `shorter`, `collision`, `strong`. S2's files are never changed; functions are replaced in memory. S2 used seeds 0 to 299 and 100,000 to 100,199.
+
+Each part takes one to two and a half minutes on four cores.
+
+## Limits
+
+* `probe_s2.py`, `exp_false.py` and `exp_payload.py` run S2's code. They show how it behaves, not that it is right. That part rests on the bounds, the detector study and the FP3.1 link.
+* 20 to 100 runs a cell: differences under about 10 points mean nothing.
+* All paths here use one upstream table for the audio response, as S1 and S2 do.

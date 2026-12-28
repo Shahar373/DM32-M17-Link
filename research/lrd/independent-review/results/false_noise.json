@@ -1,0 +1,13 @@
+{
+ "label": "SYNTHETIC, S2's code",
+ "hours": 2.0,
+ "openings_60ms": 5,
+ "openings_30ms": 4,
+ "per_hour": 4.5,
+ "per_hour_95": [
+  2.06,
+  8.54
+ ],
+ "accepted": 0,
+ "accepted_per_hour_upper95_one_sided": 1.5
+}

@@ -19,12 +19,12 @@ SYNTHETIC throughout.
 
 | | Checked by | Result |
 |---|---|---|
-| Receiver noise | S2 1 h; here @@HOURS@@ | @@NOISE_ROW@@ |
+| Receiver noise | S2 1 h; here 2 h | 4 openings an hour; here 4.5 [2.1, 8.5]. Nothing accepted |
 | M17 and HD traffic, FM voice, slow carrier | S2, 0.4 h each | nothing accepted; bounds are weak (below 7.5 an hour) |
 | FP3.1 on the same channel | S2 | up to 10 dB stronger survives, 15 dB does not |
 | Next channel | S2 | only the filter is in the model; blocking and oscillator noise are not |
-| **Another LRD burst at the same time** | **not by S2**; here 40 runs a cell at 26 dB-Hz, 30 ms, starts within 3 s | @@COLL@@ |
-| **Steady strong signal** | **not by S2 above 25 dB-Hz**; here 24 runs a cell | @@STRONG@@ |
+| **Another LRD burst at the same time** | **not by S2**; here 40 runs a cell at 26 dB-Hz, 30 ms, starts within 3 s | equal level, same carrier: **47 % [33, 63]**. 6 dB stronger than the other, or 400 Hz away from an equal or a 10 dB stronger one: 40 of 40 |
+| **Steady strong signal** | **not by S2 above 25 dB-Hz**; here 24 runs a cell | text 60 and 30 ms, position 30 ms, LRD-L at 35, 50, 70 and 95 dB-Hz: 384 of 384 confirmed |
 | Receiver switched on during a burst | not simulated by anyone | by design lost: the front is at the start only |
 | Transmitter's own cut-off, partial bursts | not simulated | message lost, check bits refuse it |
 | While one burst is followed the radio is deaf to others | by design | up to 26 s. In a busy net this matters more than noise |
