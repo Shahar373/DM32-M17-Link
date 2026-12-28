@@ -20,6 +20,14 @@ WORK = HERE.parents[1] / "_work" / "native"
 VARIANTS = {"30": [], "60": ["TONE_N=160"], "30-lean": ["DEPTH=64", "BLOCK=16"], "60-lean": ["TONE_N=160", "DEPTH=64", "BLOCK=16"], "60-narrow": ["TONE_N=160", "DEPTH=64", "BLOCK=16", "SPAN_HZ=550"], "30-K7": ["CONS=7", "DEPTH=64", "BLOCK=16"]}
 
 
+def equaliser(n=7, top=3000.):
+    """Undoes the audio response with n taps, 1024 = one, exactly one at zero frequency: an error there would be an error of the phase"""
+    w, k = 2 * np.pi * np.linspace(0, top, 200) / 8000, (n - 1) // 2
+    g = 10 ** (-(np.interp(w * 4000 / np.pi, R.AUDIO_HZ, R.AUDIO_DB) - R.AUDIO_DB[0]) / 20)
+    c = np.round(1024 * np.linalg.lstsq(2 * (np.cos(np.outer(w, np.arange(1, k + 1))) - 1) / g[:, None], 1 - 1 / g, rcond=None)[0])
+    return np.r_[c[::-1], 1024 - 2 * c.sum(), c]
+
+
 def tables():
     c = lambda t, n, v: f"static const {t} {n}[{len(v)}] = {{ {', '.join(str(int(round(x))) for x in v)} }};\n"        # noqa: E731
     x = np.arange(134)
@@ -29,6 +37,7 @@ def tables():
     s += c("int16_t", "SIN", 16384 * np.sin(2 * np.pi * np.arange(320) / 256)) + c("int16_t", "FIR", h / h.sum() * 32768)
     s += c("uint8_t", "LG16", [0] + [16 * np.log2(v) for v in range(1, 32)]) + c("uint16_t", "LNI0", 16 * (np.log(i0e(l)) + l)) + c("uint8_t", "LSE", 16 * np.log1p(np.exp(-np.arange(64) / 16)))
     s += c("uint16_t", "EXPN", 32767 * np.exp(-np.arange(160) / 16)) + c("uint16_t", "PRIOR", np.maximum(1, 32767 * np.exp(-.5 * (np.arange(5) / 6 / .15) ** 2) / 2.26))
+    s += c("int16_t", "EQUAL", equaliser())
     p = HERE / "lrdm_tables.h"
     if not p.exists() or p.read_text() != s:
         p.write_text(s)

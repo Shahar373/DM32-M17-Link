@@ -4,6 +4,7 @@
 Rules that no result can override:
   * a rejected file gives INVALID_CAPTURE and no other judgement rests on it
   * SUPPORTED_BY_MEASUREMENT needs measurement_source "hardware". Synthetic and host-test recordings reach PROMISING at most: they test this software
+  * and for whatever a source or the moment can imitate (clicks, phase, AFC, gain, drift) two recordings that agree
   * noise alone can show a fault (notch, clipping), never that the phase is intact
   * LRD-M and LRD-L reach PROMISING at most here: SUPPORTED would need known transmissions decoded at known levels, which no recording of this phase is"""
 from __future__ import annotations
@@ -14,6 +15,7 @@ SUP, PRO, INC, DEG, NOT, BAD = "SUPPORTED_BY_MEASUREMENT", "PROMISING_REQUIRES_M
 LEAD = {30: 9.5, 60: 10.0, "position": 11.2}                 # dB by which LRD-M beats LRD-L in phase 1's model
 WINDOW = (20., 42.)                                          # C/N0 where clicks are frequent enough to be judged and the tone can be followed
 NOTCH, HINT = 12., 6.                                        # twice the log likelihood ratio. 24 clean carriers gave 6.0 at most, noise 2
+TWICE = ("clicks", "phase", "afc", "gain", "drift")            # a statement about the radio, not about one file, needs two recordings that agree
 UNDO = {30: 5., 60: 1.}                                      # corner in Hz up to which phase 1 could undo a KNOWN, steady high-pass
 LOSS_HP = {30: ((.03, 2.0), (.1, 4.1), (.3, 6.5), (1., 10.6)), 60: ((.03, 4.4), (.1, 7.3), (.3, 9.5), (1., 13.4))}    # results/phase_impair.csv, less the intact receiver's own loss
 NAMES = dict(integrity=("Capture integrity", "שלמות ההקלטה"), response=("Frequency response", "תגובת תדר"), clicks=("Click preservation", "שימור הקליקים"), range=("Dynamic range", "טווח דינמי"), gain=("Gain accuracy", "דיוק ההגבר"),
@@ -170,6 +172,8 @@ def judge(rs, pooled=()):
         if k.startswith("lrd"):
             continue
         v = _worst_first(f[k]) if f[k] else (INC, *miss[k], "")
+        if v[0] == SUP and k in TWICE and len({q[3] for q in f[k] if q[0] == SUP}) < 2:
+            v = (PRO, v[1] + ". One recording only: a second one that agrees is needed", v[2] + ". הקלטה אחת בלבד: צריך עוד אחת שמסכימה איתה", v[3])
         out[k] = dict(cls=v[0], en=v[1], he=v[2], of=v[3], all=[dict(cls=a, en=b, he=c, of=d) for a, b, c, d in f[k]])
     if not good:
         for k in NAMES:

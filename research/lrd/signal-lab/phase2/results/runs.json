@@ -103,5 +103,19 @@
   "rows": 4,
   "seconds": 24,
   "seeds": "0..13"
+ },
+ "strong_changing": {
+  "command": "python experiments/x8_strong.py changing",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 56,
+  "runs": 30,
+  "seconds": 189
+ },
+ "strong_strong": {
+  "command": "python experiments/x8_strong.py strong",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 46,
+  "runs": 30,
+  "seconds": 164
  }
 }

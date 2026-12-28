@@ -1,0 +1,57 @@
+plan,profile,base_cn0_dbhz,runs,confirmed,delivered,found,wrong,false_confirms
+"LRD-M 30 ms, 27 s","+40 dB for 2 s, twice",22.9,30,1,1,1,0,0
+"LRD-M 30 ms, 27 s","+40 dB, back and forth every second",22.9,30,1,1,1,0,0
+"LRD-M 30 ms, 27 s","+60 dB to -0 dB, falling evenly",22.9,30,1,1,1,0,0
+"LRD-M 30 ms, 27 s",answer 40 dB stronger,22.9,30,1,1,1,0,0
+"LRD-M 30 ms, 27 s","gone for 1 s, twice",22.9,30,1,1,1,0,0
+"LRD-M 30 ms, 27 s","strong first, weak from 3 s",22.9,30,1,1,1,0,0
+"LRD-M 30 ms, 27 s","weak first, strong from 10 s",22.9,30,1,1,1,0,0
+"LRD-M 60 ms, 27 s","+40 dB for 2 s, twice",23.1,30,1,1,1,0,0
+"LRD-M 60 ms, 27 s","+40 dB, back and forth every second",23.1,30,1,1,1,0,0
+"LRD-M 60 ms, 27 s","+60 dB to -0 dB, falling evenly",23.1,30,1,1,1,0,0
+"LRD-M 60 ms, 27 s",answer 40 dB stronger,23.1,30,1,1,1,0,0
+"LRD-M 60 ms, 27 s","gone for 1 s, twice",23.1,30,0.83333,0.83333,1,0,0
+"LRD-M 60 ms, 27 s","strong first, weak from 3 s",23.1,30,0.96667,0.96667,1,0,0
+"LRD-M 60 ms, 27 s","weak first, strong from 10 s",23.1,30,1,1,1,0,0
+"LRD-M 30 ms, 30 s","+40 dB for 2 s, twice",22.3,30,1,1,1,0,0
+"LRD-M 30 ms, 30 s","+40 dB, back and forth every second",22.3,30,1,1,1,0,0
+"LRD-M 30 ms, 30 s","+60 dB to -0 dB, falling evenly",22.3,30,1,1,1,0,0
+"LRD-M 30 ms, 30 s",answer 40 dB stronger,22.3,30,1,1,1,0,0
+"LRD-M 30 ms, 30 s","gone for 1 s, twice",22.3,30,1,1,1,0,0
+"LRD-M 30 ms, 30 s","strong first, weak from 3 s",22.3,30,1,1,1,0,0
+"LRD-M 30 ms, 30 s","weak first, strong from 10 s",22.3,30,1,1,1,0,0
+"LRD-M 60 ms, 30 s","+40 dB for 2 s, twice",21.8,30,1,1,1,0,0
+"LRD-M 60 ms, 30 s","+40 dB, back and forth every second",21.8,30,1,1,1,0,0
+"LRD-M 60 ms, 30 s","+60 dB to -0 dB, falling evenly",21.8,30,1,1,1,0,0
+"LRD-M 60 ms, 30 s",answer 40 dB stronger,21.8,30,1,1,1,0,0
+"LRD-M 60 ms, 30 s","gone for 1 s, twice",21.8,30,0.86667,0.86667,1,0,0
+"LRD-M 60 ms, 30 s","strong first, weak from 3 s",21.8,30,1,1,1,0,0
+"LRD-M 60 ms, 30 s","weak first, strong from 10 s",21.8,30,1,1,1,0,0
+"LRD-M 60 ms position, 30 s","+40 dB for 2 s, twice",18.4,30,1,1,1,0,0
+"LRD-M 60 ms position, 30 s","+40 dB, back and forth every second",18.4,30,1,1,1,0,0
+"LRD-M 60 ms position, 30 s","+60 dB to -0 dB, falling evenly",18.4,30,1,1,1,0,0
+"LRD-M 60 ms position, 30 s",answer 40 dB stronger,18.4,30,1,1,1,0,0
+"LRD-M 60 ms position, 30 s","gone for 1 s, twice",18.4,30,1,1,1,0,0
+"LRD-M 60 ms position, 30 s","strong first, weak from 3 s",18.4,30,1,1,1,0,0
+"LRD-M 60 ms position, 30 s","weak first, strong from 10 s",18.4,30,1,1,1,0,0
+"LRD-M 20 ms, 20 s","+40 dB for 2 s, twice",24.5,30,1,1,1,0,0
+"LRD-M 20 ms, 20 s","+40 dB, back and forth every second",24.5,30,1,1,1,0,0
+"LRD-M 20 ms, 20 s","+60 dB to -0 dB, falling evenly",24.5,30,1,1,1,0,0
+"LRD-M 20 ms, 20 s",answer 40 dB stronger,24.5,30,1,1,1,0,0
+"LRD-M 20 ms, 20 s","gone for 1 s, twice",24.5,30,0.96667,0.96667,1,0,0
+"LRD-M 20 ms, 20 s","strong first, weak from 3 s",24.5,30,1,1,1,0,0
+"LRD-M 20 ms, 20 s","weak first, strong from 10 s",24.5,30,1,1,1,0,0
+"LRD-L, 30 s","+40 dB for 2 s, twice",31.8,30,1,1,1,0,0
+"LRD-L, 30 s","+40 dB, back and forth every second",31.8,30,1,1,1,0,0
+"LRD-L, 30 s","+60 dB to -0 dB, falling evenly",31.8,30,1,1,1,0,0
+"LRD-L, 30 s",answer 40 dB stronger,31.8,30,1,1,1,0,0
+"LRD-L, 30 s","gone for 1 s, twice",31.8,30,1,1,1,0,0
+"LRD-L, 30 s","strong first, weak from 3 s",31.8,30,1,1,1,0,0
+"LRD-L, 30 s","weak first, strong from 10 s",31.8,30,1,1,1,0,0
+"LRD-L, 27 s","+40 dB for 2 s, twice",32.3,30,1,1,1,0,0
+"LRD-L, 27 s","+40 dB, back and forth every second",32.3,30,1,1,1,0,0
+"LRD-L, 27 s","+60 dB to -0 dB, falling evenly",32.3,30,1,1,1,0,0
+"LRD-L, 27 s",answer 40 dB stronger,32.3,30,1,1,1,0,0
+"LRD-L, 27 s","gone for 1 s, twice",32.3,30,1,1,1,0,0
+"LRD-L, 27 s","strong first, weak from 3 s",32.3,30,1,1,1,0,0
+"LRD-L, 27 s","weak first, strong from 10 s",32.3,30,1,1,1,0,0

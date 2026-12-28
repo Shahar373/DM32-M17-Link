@@ -121,7 +121,10 @@ def make(root, reports, port):
 
 
 def serve(root, reports, port=8732, browser=True):
-    s = make(root, reports, port)
+    try:
+        s = make(root, reports, port)
+    except OSError as e:
+        raise SystemExit(f"Port {port} is already in use ({e.strerror}). Is the laboratory open already? Look at http://127.0.0.1:{port}/ or choose another: --port {port + 1}")
     url = f"http://127.0.0.1:{s.server_address[1]}/"
     print(f"LRD signal lab: {url}\nRecordings: {Path(root).resolve()}\nStop with Ctrl+C or by closing this window.", flush=True)
     if browser:

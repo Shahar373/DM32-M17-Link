@@ -77,6 +77,18 @@ def test_nothing_synthetic_is_ever_supported_and_groups_stay_apart(res):
     assert set(g) == {"HARDWARE", "SYNTHETIC"} and len(g["HARDWARE"]) == 1
 
 
+def test_support_needs_two_hardware_recordings(res):
+    rs = []
+    for i in range(2):
+        rs.append(copy.deepcopy(res["03-carrier-clean"]))
+        rs[-1].update(label="HARDWARE", id=f"h{i}")
+    one, two = D.judge(rs[:1]), D.judge(rs)
+    assert one["phase"]["cls"] == D.PRO and "second" in one["phase"]["en"] and one["integrity"]["cls"] == D.SUP
+    assert two["phase"]["cls"] == two["clicks"]["cls"] == D.SUP and two["lrdm30"]["cls"] == D.PRO          # never a GO for the mode itself
+    rs[1]["carrier"].update(deficit_db=5., deficit_halves=[5., 5.])
+    assert D.judge(rs)["phase"]["cls"] == D.DEG
+
+
 def test_hardware_noise_alone_supports_no_receiver(res):
     rs = []
     for i in range(6):

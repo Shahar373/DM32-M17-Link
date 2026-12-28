@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // LRD-M receiver in fixed point, RESEARCH CODE, NOT FIRMWARE: written to learn what the method really needs in memory on the DM-32UV's processor (C-SKY CK803S, no
-// FPU). 8 kHz discriminator samples in, decoded bits out, nothing stored that a radio could not store. No 64-bit products, no heap, no float.
+// FPU). 8 kHz discriminator samples in, decoded bits out, nothing stored that a radio could not store. One 64-bit product a sample, no heap, no float.
 //
 //   front     samples -> phase -> unit vector -> 2.67 kHz                        always
 //   finder    8-bit running sums of the repeated word for 24 start phases        state SEARCH
@@ -25,6 +25,8 @@
 #ifndef REACH_HZ
 #define REACH_HZ 120
 #endif
+#define LATE 24                         // the finder places a burst that much too early, 1/16 samples: found by trying (information a bit)
+#define EQ 7                            // taps that undo the droop of the audio path up to 3 kHz; without them 0.4 dB are lost
 #define FINE 6
 #define HALF ((REACH_HZ * FINE * TONE_N * 3 + 7999) / 8000)
 #define OFFS (2 * HALF + 1)
@@ -82,6 +84,7 @@ typedef struct {
 	const lrd_par_t *par;
 	uint32_t phase, n;              // phase; decimated samples so far
 	c16_t fir[TAPS];
+	int16_t in[EQ + 1];
 	c16_t ring[RING];
 	uint8_t at, third, state, fmt;
 	uint32_t hop, start;            // hops done; first sample of the data, in 1/16 samples
@@ -315,7 +318,7 @@ static __attribute__((noinline)) int decide(lrd_t *d, uint32_t hop)
 	}
 	int32_t bin = (f->best_bin - BINS / 2) * 64 + df;
 	int32_t f0 = bin * (int32_t)(0x4000000u / FFT_N);   // 2^32 / 64 / FFT_N a unit
-	int32_t t = (int32_t)((hop * 16 * TONE_N) / 3) + dt * TONE_N / 12;
+	int32_t t = (int32_t)((hop * 16 * TONE_N) / 3) + dt * TONE_N / 12 + LATE;
 	d->fmt = (uint8_t)who;
 	d->f0 = f0;
 	d->start = (uint32_t)t;
@@ -487,7 +490,11 @@ int lrd_push(lrd_t *d, const int16_t *x, int n, int *ev)
 {
 	*ev = EV_NONE;
 	for (int i = 0; i < n; i++) {
-		d->phase += (uint32_t)(int32_t)x[i] * d->par->turn;
+		memmove(d->in, d->in + 1, (EQ - 1) * sizeof d->in[0]);
+		d->in[EQ - 1] = x[i];
+		int32_t f = 0;
+		for (int k = 0; k < EQ; k++) f += d->in[k] * EQUAL[k];
+		d->phase += (uint32_t)(((int64_t)f * d->par->turn) >> 10);
 		memmove(d->fir, d->fir + 1, sizeof d->fir - sizeof d->fir[0]);
 		d->fir[TAPS - 1].re = SIN[(d->phase >> 24) + 64];
 		d->fir[TAPS - 1].im = SIN[d->phase >> 24];
@@ -523,3 +530,4 @@ int lrd_push(lrd_t *d, const int16_t *x, int n, int *ev)
 void lrd_restart(lrd_t *d) { restart(d); }
 int lrd_info(const lrd_t *d, int w) { return w == 0 ? d->fmt : w == 1 ? (int)d->opened : w == 2 ? (int)(d->start >> 4) : d->f0; }
 void lrd_bits(const lrd_t *d, uint8_t *o) { memcpy(o, d->bits, sizeof d->bits); }
+const int8_t *lrd_soft(const lrd_t *d) { return d->u.r.soft; }

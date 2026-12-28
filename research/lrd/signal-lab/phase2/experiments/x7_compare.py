@@ -47,8 +47,7 @@ def look(part):
         def runner(todo):
             out = {}
             for i, c, v in run(parts, [(i, c, s) for s in range(400_000, 400_000 + RUNS) for (i, w), c in todo if w == 0], 4):
-                for w in range(3):
-                    out.setdefault(((i, w), c), []).append(v)
+                out.setdefault(((i, 0), c), []).append(v)
             return out
         have = {i: {} for i in names}
         for w in range(3):                                        # found, decoded when given, both: each has its own 90 % point
