@@ -48,6 +48,13 @@
   "seconds": 669,
   "seeds": "300000..300079"
  },
+ "noise_corner": {
+  "command": "python experiments/x5_noise_corner.py",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 24,
+  "seconds": 186,
+  "seeds": "0..23"
+ },
  "noise_only": {
   "command": "python experiments/x3_noise_only.py",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
@@ -66,21 +73,21 @@
   "command": "python experiments/x4_pair.py faults",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 9,
-  "seconds": 324,
+  "seconds": 152,
   "seeds": "0..5"
  },
  "pair_level": {
   "command": "python experiments/x4_pair.py level",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 10,
-  "seconds": 200,
+  "seconds": 98,
   "seeds": "0..5"
  },
  "pair_refuse": {
   "command": "python experiments/x4_pair.py refuse",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 6,
-  "seconds": 121,
+  "seconds": 57,
   "seeds": "0..5"
  },
  "phase_converge": {
@@ -103,6 +110,13 @@
   "rows": 4,
   "seconds": 24,
   "seeds": "0..13"
+ },
+ "strong_before": {
+  "command": "python experiments/x8_strong.py before",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 48,
+  "runs": 30,
+  "seconds": 149
  },
  "strong_changing": {
   "command": "python experiments/x8_strong.py changing",

@@ -5,7 +5,8 @@
 
 ## The questions, by weight
 
-@UNKNOWNS@
+<!-- table unknowns -->
+<!-- end -->
 
 "Lead" is what LRD-M has over LRD-L in the model: 9.5 dB with 30 ms tones, 10 dB with 60 ms, 11 dB for positions. When the loss reaches it, LRD-L is as good and simpler.
 
@@ -15,8 +16,8 @@ Phase 1's files stay as they were. These figures replace what they say:
 
 | Phase 1 | Now | Why |
 |---|---|---|
-| a detector that stops at ±300 kHz costs 1.1 dB (60 ms tones) | **@C300_60@ dB**, @C300_30@ dB with 30 ms | simulated at 768 kHz the fastest clicks do not exist. The figure settles from 3 MHz up |
-| ±100 kHz: 5.8 dB | **@C100_60@ dB**, @C100_30@ dB with 30 ms | the same |
+| a detector that stops at ±300 kHz costs 1.1 dB (60 ms tones) | **3.9 dB**, 3.1 dB with 30 ms (1.1 and 1.5 dB of it are there without any stop) | simulated at 768 kHz the fastest clicks do not exist. The figure settles from 3 MHz up |
+| ±100 kHz: 5.8 dB | **6.9 dB**, 5.1 dB with 30 ms | the same |
 | at 23.5 dB-Hz 30 ms text gets through a ±50 kHz detector 95 % of the time (`stress_fallback.csv`) | too kind for the same reason. Whole messages, simulated finely: [RESULTS](RESULTS.md) | |
 
 S1's contract quotes phase 1's 1.1 dB. S1 should take the new figure.

@@ -154,6 +154,8 @@ def judge(rs, pooled=()):
                 say("loss", PRO, "one antenna: coherence and level can be compared; the loss itself still needs a decoded signal at several levels", "אנטנה אחת: אפשר להשוות קוהרנטיות ורמה; ההפסד עצמו עדיין דורש אות מפוענח בכמה רמות", r)
             else:
                 say("loss", INC, "two antennas saw two different levels: the loss in dB cannot be read from this pair. The phase can be judged, see there", "שתי אנטנות ראו שתי רמות שונות: אי אפשר לקרוא מהזוג הזה הפסד ב-dB. את הפאזה כן אפשר לשפוט", r)
+        elif p.get("match", {}).get("ok") and not p["same"]:
+            say("loss", INC, "the recordings fit in time, but nothing shows that both hold the same transmission", "ההקלטות מתאימות בזמן, אבל אין הוכחה ששתיהן מכילות את אותו שידור", r)
         elif p and not p.get("match", {}).get("ok"):
             say("loss", INC, "the recordings could not be matched: " + p["match"]["why"], "לא הצלחנו להתאים בין ההקלטות: " + p["match"]["why"], r)
 

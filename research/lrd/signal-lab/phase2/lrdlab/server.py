@@ -45,7 +45,7 @@ def make(root, reports, port):
         def out(self, code, body, kind="text/html; charset=utf-8", **h):
             b = body.encode("utf-8") if isinstance(body, str) else body
             self.send_response(code)
-            for k, v in {"Content-Type": kind, "Content-Length": str(len(b)), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", **h}.items():
+            for k, v in {"Content-Type": kind, "Content-Length": str(len(b)), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin", **h}.items():
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(b)

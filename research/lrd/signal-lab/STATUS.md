@@ -1,6 +1,6 @@
 # Status
 
-**Finished, as a simulation study.** 2026-12-28. Nothing was flashed, transmitted or measured on a radio.
+**Phase 1 finished, as a simulation study** (published at `493fc9f`). Phase 2: [phase2/STATUS.md](phase2/STATUS.md). 2026-12-28. Nothing was flashed, transmitted or measured on a radio.
 
 | Milestone | State | Evidence |
 |---|---|---|

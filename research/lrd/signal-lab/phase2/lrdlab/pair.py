@@ -215,6 +215,10 @@ def compare(x, z24, counts=5.85, one_antenna=False, near=None):
         out["allowed"].append("gain and frequency response of the DM32 against the SDR where their coherence is high")
     else:
         out["refused"].append("frequency response sample by sample: the signal is not strong enough on both sides")
+    # two messages of one mode share their sync tones and fit in time: only a phase or a modulation that both carry shows one transmission
+    out["same"] = bool(out.get("phase", {}).get("found") or "gain" in out)
+    if not out["same"]:
+        out["refused"].insert(0, "whether this is one transmission: the recordings fit in time, but no modulation or phase common to both was found")
     if one_antenna:
         out["allowed"].append("level against level: both saw the same signal")
     return out

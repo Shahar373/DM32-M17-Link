@@ -140,3 +140,14 @@ def test_numpy_decoder_is_the_same_decoder():
         u = r.integers(0, 2, k).astype(np.uint8)
         L = (1 - 2. * fec.conv(u, g, tb)) + r.normal(0, 1.1, k * len(g))
         assert (nocc.viterbi(L, g, tb) == fec.viterbi(L, g, tb)).all() and (nocc.crc(u, 16) == fec.crc(u, 16)).all()
+
+
+def test_two_messages_of_one_mode_are_never_called_one_transmission(monkeypatch):
+    p = dict(cn0=30., burst=True)
+    for n in ("one", "two"):
+        monkeypatch.setitem(S.SCENES, n, ("", 32, p, {}, {}))
+    x, _ = S.dm32("one")
+    o = {n: Q.compare(x, I.channel(I.Iq(S.sdr(n, more=10, ppm=11., late=1.3, hz=-3.7).astype(np.complex64), 48000., None, "", [], {}, {}), 9000.), S.COUNTS) for n in ("one", "two")}
+    assert o["one"]["match"]["ok"] and o["one"]["same"]
+    assert not o["two"]["match"]["ok"] or not o["two"]["same"]                # they share sync tones and may fit in time; nothing more
+    assert "gain" not in o["two"] and "phase" not in o["two"]

@@ -5,6 +5,8 @@ How weak may the signal be for 100 Hebrew characters, or a position, to arrive *
 **Everything here is simulation on a computer.** Nothing was flashed, nothing was transmitted, no radio was connected. What decides whether it is true
 on a radio is a five-minute measurement on a cable: [HANDOFF.md](HANDOFF.md).
 
+**Phase 2, the laboratory that reads real recordings, is in [phase2/](phase2/README.md)** ([Hebrew](phase2/START_HE.md)). It also corrects some of the figures below: [phase2/docs/HARDWARE_UNCERTAINTY.md](phase2/docs/HARDWARE_UNCERTAINTY.md).
+
 | Read | For |
 |---|---|
 | [RESULTS.md](RESULTS.md) | the numbers, with their uncertainty and the ideas that failed |

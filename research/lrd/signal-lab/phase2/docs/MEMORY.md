@@ -78,7 +78,13 @@ The first two lines are BUILD, the others are ESTIMATED by counting.
 | Share FP3.1's idle K = 7 work area (`m17hd_work_t`) | up to 2.7 KB | a dependency on production code; not tried |
 | Longest message 448 bits instead of 576 | 384 B | fewer long texts |
 
-@SENSE@
+## Is it still sensitive?
+
+One burst through the simulated radio, carrier up to ±450 Hz off, drift and clocks of phase 1's hardware model, at the level where Python decodes roughly nine of ten:
+
+<!-- table sense -->
+<!-- end -->
+
 
 ## Verdict
 

@@ -1,0 +1,49 @@
+plan,cn0_dbhz,before,gap_s,runs,decoded,wrong
+"LRD-M 30 ms, 27 s",22.9,4FSK,0.05,30,1,0
+"LRD-M 30 ms, 27 s",22.9,4FSK,0.5,30,1,0
+"LRD-M 30 ms, 27 s",22.9,4FSK,2,30,1,0
+"LRD-M 30 ms, 27 s",22.9,carrier,0.05,30,1,0
+"LRD-M 30 ms, 27 s",22.9,carrier,0.5,30,1,0
+"LRD-M 30 ms, 27 s",22.9,carrier,2,30,1,0
+"LRD-M 60 ms, 27 s",23.1,4FSK,0.05,30,1,0
+"LRD-M 60 ms, 27 s",23.1,4FSK,0.5,30,1,0
+"LRD-M 60 ms, 27 s",23.1,4FSK,2,30,1,0
+"LRD-M 60 ms, 27 s",23.1,carrier,0.05,30,1,0
+"LRD-M 60 ms, 27 s",23.1,carrier,0.5,30,1,0
+"LRD-M 60 ms, 27 s",23.1,carrier,2,30,1,0
+"LRD-M 30 ms, 30 s",22.3,4FSK,0.05,30,1,0
+"LRD-M 30 ms, 30 s",22.3,4FSK,0.5,30,1,0
+"LRD-M 30 ms, 30 s",22.3,4FSK,2,30,1,0
+"LRD-M 30 ms, 30 s",22.3,carrier,0.05,30,1,0
+"LRD-M 30 ms, 30 s",22.3,carrier,0.5,30,1,0
+"LRD-M 30 ms, 30 s",22.3,carrier,2,30,1,0
+"LRD-M 60 ms, 30 s",21.8,4FSK,0.05,30,1,0
+"LRD-M 60 ms, 30 s",21.8,4FSK,0.5,30,1,0
+"LRD-M 60 ms, 30 s",21.8,4FSK,2,30,1,0
+"LRD-M 60 ms, 30 s",21.8,carrier,0.05,30,1,0
+"LRD-M 60 ms, 30 s",21.8,carrier,0.5,30,1,0
+"LRD-M 60 ms, 30 s",21.8,carrier,2,30,1,0
+"LRD-M 60 ms position, 30 s",18.4,4FSK,0.05,30,1,0
+"LRD-M 60 ms position, 30 s",18.4,4FSK,0.5,30,1,0
+"LRD-M 60 ms position, 30 s",18.4,4FSK,2,30,1,0
+"LRD-M 60 ms position, 30 s",18.4,carrier,0.05,30,1,0
+"LRD-M 60 ms position, 30 s",18.4,carrier,0.5,30,1,0
+"LRD-M 60 ms position, 30 s",18.4,carrier,2,30,1,0
+"LRD-M 20 ms, 20 s",24.5,4FSK,0.05,30,1,0
+"LRD-M 20 ms, 20 s",24.5,4FSK,0.5,30,1,0
+"LRD-M 20 ms, 20 s",24.5,4FSK,2,30,1,0
+"LRD-M 20 ms, 20 s",24.5,carrier,0.05,30,1,0
+"LRD-M 20 ms, 20 s",24.5,carrier,0.5,30,1,0
+"LRD-M 20 ms, 20 s",24.5,carrier,2,30,1,0
+"LRD-L, 30 s",31.8,4FSK,0.05,30,1,0
+"LRD-L, 30 s",31.8,4FSK,0.5,30,1,0
+"LRD-L, 30 s",31.8,4FSK,2,30,1,0
+"LRD-L, 30 s",31.8,carrier,0.05,30,1,0
+"LRD-L, 30 s",31.8,carrier,0.5,30,1,0
+"LRD-L, 30 s",31.8,carrier,2,30,1,0
+"LRD-L, 27 s",32.3,4FSK,0.05,30,1,0
+"LRD-L, 27 s",32.3,4FSK,0.5,30,1,0
+"LRD-L, 27 s",32.3,4FSK,2,30,1,0
+"LRD-L, 27 s",32.3,carrier,0.05,30,1,0
+"LRD-L, 27 s",32.3,carrier,0.5,30,1,0
+"LRD-L, 27 s",32.3,carrier,2,30,1,0

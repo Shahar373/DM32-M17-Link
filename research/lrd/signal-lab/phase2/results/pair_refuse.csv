@@ -1,7 +1,7 @@
 kind,dm32_cn0_dbhz,sdr_better_by_db,fault,other,runs,matched,inverted,start_error_rms_ms,clock_error_rms_ppm,carrier_error_rms_hz,phase_judged,deficit_db,deficit_sd,scale,cn0_estimate,height,refusal
-inverted,30,10,none,{},6,6,6,0.070529,5.0746,8.0399,6,-0.032064,0.036437,1.0015,28.704,12109,
-fading,30,10,none,{},6,6,0,0.33152,22.267,1.0941,6,0.065585,0.085516,1.0016,28.675,12076,
+inverted,30,10,none,{},6,6,6,0.070529,5.0746,8.0399,6,-0.036325,0.036579,1.0018,28.704,12109,
+fading,30,10,none,{},6,6,0,0.33152,22.267,1.0941,6,0.06128,0.08677,1.0019,28.675,12076,
 signal,30,10,none,"{'ppm': 60.0, 'hz': 850.0}",6,6,0,0.094274,4.999,0.10303,0,nan,nan,nan,nan,12093,
-signal,30,10,none,"{'ppm': -60.0, 'late': 0.7}",6,6,0,0.28046,13.889,1.3936,6,0.012871,0.026482,1.0017,28.7,11394,
+signal,30,10,none,"{'ppm': -60.0, 'late': 0.7}",6,6,0,0.28046,13.889,1.3936,6,0.0077755,0.025831,1.0019,28.701,11394,
 carrier,30,10,none,{},6,0,0,nan,nan,nan,0,nan,nan,nan,nan,14138,a steady carrier has no time marks: the two recordings cannot be placed against each other. Use the carrier test on each
-other signal,30,10,none,{},6,6,0,1.0218,43.374,5.1053,0,nan,nan,nan,nan,5159.5,
+other signal,30,10,none,{},6,5,0,0.40717,18.004,0.66463,0,nan,nan,nan,nan,5159.5,"alike in places, but only 5 of 15 pieces agree on the time: not the same transmission, or too weak"

@@ -3,12 +3,17 @@ import http.client
 import json
 import re
 import shutil
+import subprocess
+import sys
 import threading
 import urllib.parse
+from pathlib import Path
 
 import pytest
 
 from lrdlab import __main__ as M, server, session as S
+
+P2 = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="module")
@@ -78,7 +83,9 @@ def test_server_is_for_this_computer_only(lab):
     st, page, _ = ask("GET", "/")
     assert st == 200 and "04-carrier-short" in page and s.token in page
     assert ask("GET", "/", Host="evil.example")[0] == 403
+    assert ask("GET", "/")[2]["Referrer-Policy"] == "same-origin"                    # with "no-referrer" browsers send "Origin: null" and the page could not order anything
     good = dict(token=s.token, c="04-carrier-short")
+    assert ask("POST", "/analyse", good, Origin="null")[0] == 403
     assert ask("POST", "/analyse", good, Origin="http://evil.example")[0] == 403
     assert ask("POST", "/analyse", dict(good, token="x"))[0] == 403
     assert ask("POST", "/analyse", dict(good, c="../../etc"))[0] == 400
@@ -96,3 +103,19 @@ def test_server_makes_reports_and_never_writes_over_one(lab):
     assert st == 200 and "SYNTHETIC" in page
     assert ask("POST", "/analyse", dict(token=s.token, c="10-damaged"))[0] == 303
     assert ask("POST", "/analyse", dict(token=s.token))[0] == 400
+
+
+def test_the_pages_show_the_numbers_of_the_result_files():
+    r = subprocess.run([sys.executable, str(P2 / "experiments/tables.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_the_committed_example_is_synthetic_small_and_made_by_this_code():
+    f = P2 / "examples/example-report-SYNTHETIC.html"
+    was = f.read_bytes()
+    assert len(was) < 3_000_000 and set(re.findall(rb'"label": ?"(\w+)"', was)) == {b"SYNTHETIC", b"UNKNOWN"}                      # UNKNOWN: the damaged file, whose words are not believed
+    try:
+        subprocess.run([sys.executable, str(P2 / "examples/make.py")], check=True, capture_output=True)
+        assert f.read_bytes() == was
+    finally:
+        f.write_bytes(was)
