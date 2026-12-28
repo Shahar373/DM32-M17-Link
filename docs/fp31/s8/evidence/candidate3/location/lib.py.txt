@@ -1,0 +1,107 @@
+"""Helpers: a whole gateway on the simulator, no network, a scanner for a place in many representations."""
+import base64, json, math, os, re, struct, sys, tempfile, time, socket, logging
+TREE=os.environ["TREE"]
+sys.path.insert(0, TREE+"/gateway/tests/fixtures"); sys.path.insert(0, TREE+"/gateway/tests/integration")
+import m17link_vgw
+from m17link_vgw.config import load
+from m17link_vgw.services import system
+async def _probe(host, port, timeout=3.0): return True, 1.0, "fake"
+system.tcp_probe=_probe
+_rc=socket.socket.connect
+def _c(self,a):
+    if isinstance(a,tuple) and a[0] not in ("127.0.0.1","::1","localhost"): raise OSError("no network")
+    return _rc(self,a)
+socket.socket.connect=_c
+logging.getLogger("m17link_vgw").setLevel(logging.CRITICAL)
+from m17link_vgw.core.gateway import Gateway
+from m17link_vgw.api import create_app
+from m17link_vgw.radio.base import RxFrame, SignalReport
+from fastapi.testclient import TestClient
+GWP=(32.0800,34.7800)
+def merge(a,b):
+    o=dict(a)
+    for k,v in b.items(): o[k]=merge(o[k],v) if isinstance(v,dict) and isinstance(o.get(k),dict) else v
+    return o
+def mk(folder=None, **sec):
+    folder=folder or tempfile.mkdtemp(prefix="gw")
+    os.environ["M17LINK_RUN_DIR"]=folder+"-locks"
+    base={"gateway":{"data_dir":folder,"callsign":"4X1ABC","latitude":GWP[0],"longitude":GWP[1]},"radio":{"min_tx_gap_s":0.1},
+     "simulation":{"time_scale":100.0},"security":{"auth_required":False,"api_rate_per_min":600000},
+     "telegram":{"enabled":True,"mode":"mock","allowed_users":[1001],"admin_users":[1000],"routes":[{"chat_id":5001,"station":"4X1XYZ","forward_location":True}]}}
+    cfg=load(None, merge(base,sec)); gw=Gateway(cfg)
+    if hasattr(gw.backend,"auto_traffic"): gw.backend.auto_traffic=False
+    return gw, create_app(gw, static_dir="/nonexistent")
+def wait(f,t=10):
+    e=time.time()+t
+    while time.time()<e:
+        v=f()
+        if v: return v
+        time.sleep(.03)
+    raise AssertionError("timeout")
+def hav(a,b):
+    la1,lo1,la2,lo2=map(math.radians,(*a,*b)); d=math.sin((la2-la1)/2)**2+math.cos(la1)*math.cos(la2)*math.sin((lo2-lo1)/2)**2
+    return 2*6371008.8*math.asin(math.sqrt(d))
+def grid(lat,lon):
+    lon+=180;lat+=90;s=chr(65+int(lon//20))+chr(65+int(lat//10))+str(int(lon%20//2))+str(int(lat%10//1))
+    return s+chr(97+int(lon%2*12))+chr(97+int(lat%1*24))
+NUM=re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?(?:e-?\d+)?",re.I)
+def scan_text(t, p, tol=0.0015, dist=True):
+    """which representations of place p are in text t"""
+    out=set()
+    for m in NUM.finditer(t):
+        s=m.group(0)
+        try:x=float(s)
+        except ValueError: continue
+        for n,v in (("lat",p[0]),("lon",p[1])):
+            if "." in s and abs(x-v)<tol: out.add(n+" "+s[:14])
+            for k in (1e4,1e5,1e6,1e7):
+                if "." not in s and abs(x-v*k)<=tol*k and abs(x)>1e5: out.add(n+"_int "+s)
+            if "." in s and len(s)>7 and abs(x-math.radians(v))<1e-5: out.add(n+"_rad "+s)
+        if dist:
+            d=hav(GWP,p)
+            if ("." in s and abs(x-d)<d*0.004) or ("." in s and abs(x-d/1000)<=0.06 and x>1): out.add("distance "+s)
+    g=grid(*p)
+    if g.lower() in t.lower(): out.add("grid "+g)
+    for h in re.findall(r"(?<![0-9a-fA-F])(?:[0-9a-fA-F]{2}){8,}(?![0-9a-fA-F])",t):
+        for r in scan_bytes(bytes.fromhex(h),p,text=False): out.add("hex:"+r)
+    for h in re.findall(r"[A-Za-z0-9+/_-]{12,}={0,2}",t):
+        try: b=base64.b64decode(h.replace("-","+").replace("_","/")+"==")
+        except Exception: continue
+        for r in scan_bytes(b,p,text=False,floats=False): out.add("b64:"+r)
+    return out
+def packs(p):
+    from m17link.telemetry import locv2d
+    out={}
+    for n,v in (("lat",p[0]),("lon",p[1])):
+        for k in (1e6,1e7):
+            for fm in (">i","<i"): out[f"{n}*{k:g}{fm}"]=struct.pack(fm,int(round(v*k)))
+    try:
+        b=locv2d.encode(fix=locv2d.FIX_3D,lat=p[0],lon=p[1],age_s=0,alt_m=30);
+        out["d1"]=b[1:8]
+    except Exception as e: pass
+    return out
+def scan_bytes(b,p,text=True,floats=True,tol=0.0015):
+    out=set()
+    for n,s in packs(p).items():
+        if s in b: out.add(n)
+    if floats:
+        for i in range(len(b)-7):
+            for fm in (">d","<d"):
+                if b[i if fm==">d" else i+7]==0x40:
+                    x=struct.unpack_from(fm,b,i)[0]
+                    for n,v in (("lat",p[0]),("lon",p[1])):
+                        if abs(x-v)<tol: out.add(f"{n} double {x:.6f}")
+                    d=hav(GWP,p)
+                    if abs(x-d)<d*0.002: out.add(f"distance double {x:.1f}")
+    if text: out|={"text:"+x for x in scan_text(b.decode("latin1"),p)}
+    return out
+def scan_folder(folder,p):
+    out={}
+    for d,_,fs in os.walk(folder):
+        for f in fs:
+            r=scan_bytes(open(os.path.join(d,f),"rb").read(),p)
+            if r: out[os.path.relpath(os.path.join(d,f),folder)]=sorted(r)
+    return out
+def pol(gw,**kw):
+    for k in ("local_display","store_history","external_sharing","export_coordinates"):
+        if k in kw: gw.set_location_switch(k,kw[k],"test")

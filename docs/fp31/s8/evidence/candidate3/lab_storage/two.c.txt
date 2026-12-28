@@ -1,0 +1,13 @@
+/* minimal: new area; cut A tears op a of the first put; restart; cut B tears op b of the mount; restart; mount */
+#include "m17s.h"
+#include "m17s_sim.h"
+#include <stdio.h>
+#include <string.h>
+static uint32_t work[2048];
+int main(void){ for(int single=1;single>=0;single--) for(int mA=0;mA<2;mA++) for(int a=0;a<5;a++) for(int b=0;b<3;b++){ long n=0,ref=0,cut2=0; uint32_t ex=0;
+ for(uint64_t seed=1;seed<=2000;seed++){ m17s_sim_t f; m17s_dev_t d; m17s_t s; m17s_cfg_t c; memset(&c,0,sizeof c); c.work=(uint8_t*)work;c.work_size=sizeof work;
+  m17s_sim_init(&f,4096,8,256,4,seed); m17s_sim_dev(&f,&d); m17s_mount(&s,&d,&c);
+  m17s_sim_cut_after(&f,a,(m17s_cut_mode_t)mA); int r=m17s_put(&s,1,1,1,"hello",5); if(f.powered){m17s_sim_free(&f);continue;} (void)r;
+  if(!single){ m17s_sim_power_on(&f); m17s_sim_cut_after(&f,b,(m17s_cut_mode_t)mA); m17s_mount(&s,&d,&c); cut2+=!f.powered; if(f.powered){m17s_sim_free(&f);continue;} }
+  m17s_sim_power_on(&f); r=m17s_mount(&s,&d,&c); n++; if(r==M17S_ERR_FOREIGN){ref++; if(!ex)ex=(uint32_t)seed;} m17s_sim_free(&f);}
+ if(n && (!single||b==0)) printf("%s cutA=op%d(%s) %s%c -> refused %ld of %ld (first seed %u)\n",single?"one cut ":"two cuts",a,mA?"scatter":"prefix",single?"":"cutB=op",single?' ':'0'+b,ref,n,ex);} return 0;}

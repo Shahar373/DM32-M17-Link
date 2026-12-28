@@ -12,6 +12,7 @@ from m17link.domain import csvio
 from m17link.domain import codeplug_native as N
 from m17link.domain import codeplug_sim as S
 from m17link.domain import codeplug_snapshot as P
+from m17link.domain import adapters as A
 from m17link.domain.adapters import unwritable
 from m17link.domain.model import Document
 from m17link.domain.service import CpsService
@@ -230,3 +231,27 @@ def test_a_tag_cut_inside_its_announced_fallback_is_no_tag(length, counts):
     m.keys.append((key, value[:length]))
     c = _read(m.bytes()).config["channels"][0]
     assert (c["mode"], c["rx_only"], c.get("stale_tag", False)) == (("m17", False, False) if counts else ("fm", False, True))
+
+
+# ---- S8-72: two properties that no test held (mutations M5 and M6 of Session 8's candidate 3 review) -----------------
+def test_an_approval_does_not_survive_a_change_outside_the_codeplug():
+    """S8-15: bound to the whole document, so also to what stays on the computer (names, notes)."""
+    doc = Document.from_codeplug_dict({"schema": "m17link-cps", "version": 2, "channels": [dict(FM)]})
+    approvals, who = A.Approvals(), ("op", "radio", "digest")
+    token = approvals.issue(doc, *who)
+    doc.channel_ext[FM["name"]] = {"note": "added after the approval"}
+    assert not approvals.take(token, doc, *who)
+    assert approvals.take(approvals.issue(doc, *who), doc, *who)          # and unchanged it is accepted
+
+
+@pytest.mark.parametrize("header", [b"not a settings area", b"RFKV\x02"])      # damaged, and a newer format
+def test_a_backup_with_a_left_out_settings_area_is_not_whole(header):
+    """S8-14: the area was not kept at all, though no secret was counted in it."""
+    m = S.Memory()
+    m.channel(1, "One", 145_500_000)
+    image = bytearray(m.bytes())
+    image[N.SETTINGS_BLOCK:N.SETTINGS_BLOCK + len(header)] = header
+    snap = _read(bytes(image))
+    assert snap.redacted["dropped"] and not snap.redacted["passwords"]
+    got = I.serialize(snap, I.convert(snap)[0])
+    assert isinstance(got, I.RedactedImage) and not got.complete and got.removed["dropped"]

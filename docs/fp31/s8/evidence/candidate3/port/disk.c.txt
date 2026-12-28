@@ -1,0 +1,19 @@
+/* S8 review evidence: what a power cut keeps. At each fsync or fdatasync the file's content is copied to $S8_DISK. */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+static void keep(int fd) {
+    char l[64], p[512], o[700]; static char b[1 << 16]; const char *d = getenv("S8_DISK"); ssize_t n; off_t at = 0;
+    snprintf(l, sizeof l, "/proc/self/fd/%d", fd); n = readlink(l, p, sizeof p - 1);
+    if (!d || n <= 0) return; p[n] = 0; if (!strstr(p, "sqlite3")) return;
+    snprintf(o, sizeof o, "%s/%s", d, strrchr(p, '/') + 1);
+    int f = open(o, O_CREAT | O_TRUNC | O_WRONLY, 0600);
+    while ((n = pread(fd, b, sizeof b, at)) > 0) { if (write(f, b, n) != n) break; at += n; }
+    close(f);
+}
+int fsync(int fd) { int r = ((int (*)(int))dlsym(RTLD_NEXT, "fsync"))(fd); if (!r) keep(fd); return r; }
+int fdatasync(int fd) { int r = ((int (*)(int))dlsym(RTLD_NEXT, "fdatasync"))(fd); if (!r) keep(fd); return r; }

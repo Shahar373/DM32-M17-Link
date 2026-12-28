@@ -1,0 +1,11 @@
+"""A transient failure stays in verify()'s cache. root needed only to switch the effective user."""
+import os,sys,sqlite3,pathlib,tempfile
+sys.path.insert(0,os.environ["TREE"]+"/station_map")
+from m17link_station_map import mbtiles as T
+d=tempfile.mkdtemp(dir="/dev/shm"); os.chmod(d,0o755); p=pathlib.Path(d)/"m.mbtiles"; c=sqlite3.connect(p)
+c.executescript("CREATE TABLE metadata(name,value);CREATE TABLE tiles(zoom_level,tile_column,tile_row,tile_data);"); c.execute("INSERT INTO tiles VALUES(0,0,0,?)",(b"\x89PNG\r\n\x1a\n"+b"0"*20,)); c.commit(); c.close()
+os.chmod(p,0o600); os.seteuid(65534)
+f=lambda:(lambda v:(v["available"],v["problems"][0]))(T.verify(p))
+print("control: file not readable      ",f()); os.seteuid(0); os.chmod(p,0o644); os.seteuid(65534)
+print("after chmod 644                 ",f(), "| registry says available:",[x["available"] for x in T.MapRegistry([p.parent]).list() if not x.get("bundled")])
+if hasattr(T,"_verified"): T._verified.clear(); print("same, cache cleared (control)   ",f())

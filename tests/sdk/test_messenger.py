@@ -82,11 +82,27 @@ def test_receipt_rides_back_on_the_peers_voice(ms):
     local = m.compose("N0PEER", "Meet at 6", receipt=True)
     m.submit(local)
     assert run(m, WAIT, lambda: m.find(local).state == State.DELIVERED)
-    assert [s for s in (State.SUBMITTED, State.SENDING, State.SENT, State.DELIVERED) if s in states] == \
-        [State.SUBMITTED, State.SENDING, State.SENT, State.DELIVERED]
+    # the receipt may be read before the status that says "sent": then "delivered" stands, and "sent" is never shown (S8-73)
+    assert [s for i, s in enumerate(states) if s != State.QUEUED and s not in states[:i]] in (
+        [State.SUBMITTED, State.SENDING, State.SENT, State.DELIVERED], [State.SUBMITTED, State.SENDING, State.DELIVERED])
+    assert run(m, WAIT, lambda: m.stats.tx_sent == 1) and m.find(local).state == State.DELIVERED
     dst, t, data = sim.heard[0]
     assert dst == "N0PEER" and t == 0x00 and V.decode(data).as_text() == "Meet at 6"
     assert m.stats.rx_acks == 1
+
+
+def test_a_receipt_before_the_status_poll_stays_delivered(ms):
+    """The order that failed once in CI (run 52150792576), made certain: the receipt comes at once, the status polls are slow."""
+    m, sim = ms
+    arm(m, sim)
+    sim.reply_delay, m.status_interval = 0, 1.0
+    states = []
+    m.on("message_state", lambda x: states.append(x.state))
+    local = m.compose("N0PEER", "quick", receipt=True)
+    m.submit(local)
+    assert run(m, WAIT, lambda: m.stats.tx_sent == 1 and m.find(local).state == State.DELIVERED)
+    run(m, 1.2)
+    assert m.find(local).state == State.DELIVERED and State.SENT not in states and len(sim.heard) == 1
 
 
 def test_plain_sms_and_one_transmission_at_a_time(ms):

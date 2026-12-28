@@ -357,15 +357,20 @@ static void sec_hdr_id(const m17s_t *s, uint8_t b[8])
     b[7] = 0xFF;
 }
 
+static void enc_sec_hdr(const m17s_t *s, uint8_t b[32], uint32_t erase, uint32_t seq)
+{
+    memset(b, 0xFF, 32);
+    sec_hdr_id(s, b);
+    put32(b + 8, erase);
+    put32(b + 12, seq);
+    put32(b + 16, 0xFFFFFFFFu);
+    put32(b + 20, m17s_crc32(0, b, 20));
+}
+
 static int write_sec_hdr(m17s_t *s, uint32_t i, uint32_t erase)
 {
     uint8_t b[32];
-    memset(b, 0xFF, sizeof(b));
-    sec_hdr_id(s, b);
-    put32(b + 8, erase);
-    put32(b + 12, s->next_seq);
-    put32(b + 16, 0xFFFFFFFFu);
-    put32(b + 20, m17s_crc32(0, b, 20));
+    enc_sec_hdr(s, b, erase, s->next_seq);
     return pr(s, i * ssz(s), b, up(M17S_SEC_HDR, s->dev->prog_unit));
 }
 
@@ -1568,39 +1573,70 @@ static void setup(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
     }
 }
 
-/* The very first header of a new area was cut off: the area is blank but for that header, and there every bit that is
- * programmed is one that our header programs too (programming only clears bits; a cut erase of it only sets them back).
- * Without this, a power cut in the first write ever looks like someone else's data, and the store refuses its own area
- * (found by the power-cut campaign, seed 19). Nothing can be lost: no record was ever complete. */
+/* The very first header of a new area was cut off, before any header was complete. That header is known to the last byte: erase count
+ * and sequence are 0 and 1 (first use), 1 and 0 (format) or 1 and 1 (a repaired sector). Ours is only an area that is blank except for such headers, where every programmed bit is one
+ * that this header programs too, and where at least one has its magic begun: programming only clears bits, a cut erase only sets them back.
+ * Anything else is someone else's data and is not touched (S8-69). Nothing of ours can be lost: no record was ever complete.
+ * What stays open: foreign data that is nothing but a part of exactly this header, 24 bytes in a blank area, cannot be told from it. */
 static int torn_first_header(m17s_t *s, bool *is)
 {
-    uint8_t want[8], b[M17S_SEC_HDR];
-    uint32_t hdr = up(M17S_SEC_HDR, s->dev->prog_unit), dirty = NOHEAD;
-    sec_hdr_id(s, want);
+    uint8_t want[32], b[M17S_SEC_HDR];
+    bool begun = false;
     *is = false;
     for (uint32_t i = 0; i < nsec(s); i++) {
-        if (s->sec[i].state != S_BLANK) {
-            if (dirty != NOHEAD) {
-                return M17S_OK;
-            }
-            dirty = i;
+        if (s->sec[i].state == S_BLANK) {
+            continue;
         }
-    }
-    if (dirty == NOHEAD) {
-        return M17S_OK;
-    }
-    if (rd(s, dirty * ssz(s), b, M17S_SEC_HDR) != M17S_OK) {
-        return M17S_ERR_IO;
-    }
-    for (uint32_t k = 0; k < sizeof(want); k++) {
-        if ((b[k] & want[k]) != want[k]) {
+        if (rd(s, i * ssz(s), b, M17S_SEC_HDR) != M17S_OK) {
+            return M17S_ERR_IO;
+        }
+        bool fits = false;
+        for (uint32_t v = 1; v < 4u && !fits; v++) {
+            enc_sec_hdr(s, want, v >> 1, v & 1u);
+            fits = true;
+            for (uint32_t k = 0; k < M17S_SEC_HDR; k++) {
+                fits = fits && (b[k] & want[k]) == want[k];
+            }
+        }
+        if (!fits) {
             return M17S_OK;
         }
+        bool rest;
+        if (blank(s, i * ssz(s) + M17S_SEC_HDR, ssz(s) - M17S_SEC_HDR, &rest) != M17S_OK) {
+            return M17S_ERR_IO;
+        }
+        if (!rest) {
+            return M17S_OK;
+        }
+        begun = begun || !all_is(b, 4, 0xFF);
     }
-    if (!all_is(b + 16, 4, 0xFF)) {   /* reserved in our header, never programmed */
+    *is = begun;
+    return M17S_OK;
+}
+
+/* Before sector i is erased: some other sector must say that the area is ours, or a cut in this erase leaves only fragments that
+ * nobody can tell from foreign data (S8-68). A blank sector gets its header now instead of later. */
+static int claim_before_erase(m17s_t *s, uint32_t i)
+{
+    uint32_t b = NOHEAD;
+    for (uint32_t k = 0; k < nsec(s); k++) {
+        uint8_t t = s->sec[k].state;
+        if (k != i && (t == S_FREE || t == S_USED || t == S_HEAD)) {
+            return M17S_OK;
+        }
+        if (t == S_BLANK && b == NOHEAD) {
+            b = k;
+        }
+    }
+    if (b == NOHEAD) {
         return M17S_OK;
     }
-    return blank(s, dirty * ssz(s) + hdr, ssz(s) - hdr, is);
+    int r = write_sec_hdr(s, b, s->sec[b].erase);
+    if (r == M17S_OK) {
+        s->sec[b].state = S_FREE;
+        s->sec[b].woff = (uint16_t)s->data0;
+    }
+    return r;
 }
 
 int m17s_mount(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
@@ -1717,12 +1753,18 @@ int m17s_mount(m17s_t *s, const m17s_dev_t *dev, const m17s_cfg_t *cfg)
     if (r != M17S_OK) {
         return r;
     }
-    for (uint32_t i = 0; i < nsec(s); i++) {
+    /* first the sectors without a header of ours, then those with one: the last header is never the first to go */
+    for (uint32_t n = 0; n < 2u * nsec(s); n++) {
+        uint32_t i = n % nsec(s);
         /* a used sector whose records are all dead is garbage too (not the head: appending continues there) */
-        if (s->sec[i].state == S_USED && s->sec[i].live == 0 && i != s->head) {
+        if (n >= nsec(s) && s->sec[i].state == S_USED && s->sec[i].live == 0 && i != s->head) {
             s->sec[i].state = S_DIRTY;
         }
         if (s->sec[i].state == S_DIRTY && s->sec[i].live == 0) {
+            r = claim_before_erase(s, i);
+            if (r != M17S_OK) {
+                return r;
+            }
             r = erase_sec(s, i);
             if (r != M17S_OK && s->sec[i].state != S_BAD) {
                 return r;

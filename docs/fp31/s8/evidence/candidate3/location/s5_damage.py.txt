@@ -1,0 +1,41 @@
+import json, os, tempfile, itertools, time, stat
+from lib import *
+from m17link import location_policy as LP
+ALLT={"local_display":True,"store_history":True,"external_sharing":True,"export_coordinates":True}
+cases={"missing":None,"empty":"","{}":"{}","[]":"[]","null":"null","true":"true","garbage":"\x00\xff{","truncated":json.dumps(ALLT)[:40],
+ "strings":json.dumps({k:"true" for k in ALLT}),"ones":json.dumps({k:1 for k in ALLT}),"only store":json.dumps({"store_history":True}),"dupkeys":'{"store_history":true,"store_history":false}',
+ "all true":json.dumps(ALLT),"nested":json.dumps({"location":ALLT}),"DIR":"DIR","dangling":"LINK","deep":"["*100000}
+for cfgon in (False,True):
+    print("config says",cfgon)
+    for n,b in cases.items():
+        f=tempfile.mkdtemp(); p=f+"/"+LP.FILE
+        if b=="DIR": os.mkdir(p)
+        elif b=="LINK": os.symlink("/nonexistent/x",p)
+        elif b is not None: open(p,"w",encoding="latin1").write(b)
+        loc=dict(store_history=cfgon,sharing_enabled=cfgon,export_coordinates=cfgon)
+        try:
+            g,_=mk(f,location=loc); print("  %-11s"%n,"".join("ON " if getattr(g.location_policy,k) else "-  " for k in ALLT),end=" ");
+            # one change on top of it
+            try: g.set_location_switch("local_display",True,"t"); print("after display on:","".join("ON " if getattr(g.location_policy,k) else "-  " for k in ALLT),end="")
+            except Exception as e: print("change refused:",type(e).__name__,g.location_policy.local_display,end="")
+            print(); g.db.close()
+        except BaseException as e: print("  %-11s"%n,"DID NOT START",type(e).__name__,str(e)[:80])
+# unwritable
+g,app=mk();
+def bad(*a,**k): raise OSError(28,"No space left on device")
+real=LP.os.replace; LP.os.replace=bad
+with TestClient(app) as c:
+    for k in ("store_history","external_sharing","export_coordinates"):
+        for v in (True,):
+            r=c.post("/api/v1/settings/location",json={"switch":k,"value":v,"confirm":True}); print(k,r.status_code,r.json() if r.status_code>299 else {x:r.json()[x] for x in ALLT})
+    print("left over files",os.listdir(g.cfg.gateway.data_dir))
+    LP.os.replace=real
+    g.set_location_switch("external_sharing",False,"t")
+    # confirmation: the older route
+    r=c.post("/api/v1/settings/location",json={"switch":"external_sharing","value":True}); print("new route, no confirm:",r.status_code)
+    r=c.post("/api/v1/settings",json={"location_sharing":True}); print("OLD route /settings, no confirm:",r.status_code,"sharing now",g.location_policy.external_sharing)
+    # restore with everything on
+    b=c.get("/api/v1/settings/backup").json(); b["location"]=dict(b["location"],**ALLT); g.set_location_switch("external_sharing",False,"t")
+    r=c.post("/api/v1/settings/restore",json=b); print("restore",r.status_code,r.json(),g.location_policy)
+    b["config"]["location"].update(store_history=True,sharing_enabled=True,export_coordinates=True); r=c.post("/api/v1/settings/restore",json=b); print("restore2",r.status_code,g.location_policy)
+# viewer against admin

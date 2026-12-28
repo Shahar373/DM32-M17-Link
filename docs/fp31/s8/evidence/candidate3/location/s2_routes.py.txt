@@ -1,0 +1,70 @@
+"""Old records of one station by every path (storing on), then what each route says. argv: mode = control|display_off|station_no|export_off"""
+import sys, json, time, struct, re, io, zipfile
+from lib import *
+from m17link import vdata
+from m17link.telemetry import locv2d
+from test_rc23_receive import env, d1, frame
+from m17link_hd import objects
+mode=sys.argv[1]
+P=(32.4321,35.1234); F="4X1XYZ"
+gw,app=mk(field={"station":F},hddata={"enabled":True,"speed":0,"partner":F},location={"sharing_enabled":True,"telegram_sources":[F]},
+   telemetry={"alerts_enabled":True,"distance_m":500.0,"cooldown_s":0,"return_tx":{}} )
+hits={}; stat={}
+def look(name,r):
+    t=r.content
+    if t[:2]==b"PK":
+        z=zipfile.ZipFile(io.BytesIO(t)); t=b"\n".join(z.read(n) for n in z.namelist())
+    s=scan_text(t.decode("latin1"),P)|{"bytes "+x for x in scan_bytes(t,P,text=False)}|{"HEADER "+x for x in scan_text(str(r.headers),P)}
+    stat[name]=r.status_code
+    if s: hits[name]=sorted(s)[:7]
+with TestClient(app) as c:
+    pol(gw,store_history=True,external_sharing=True,export_coordinates=mode!="export_off")
+    call=c.portal.call
+    exp=c.post("/api/v1/lab/experiments",json={"name":"x"}).json()["id"]
+    c.post(f"/api/v1/lab/experiments/{exp}/record")
+    D=lambda f: call(gw._dispatch,f)
+    D(RxFrame("location",F,"@ALL",location={"lat":P[0],"lon":P[1],"fix_time":time.time()-1,"protocol":"m17-vd-location-v1","fix_valid":True,"speed_mps":5.0,"course_deg":10.0},rx_time=time.time(),simulated=True,raw_id="x1",signal=SignalReport(rssi_dbm=-90.0)))
+    D(frame(d1(11,*P),src=F)); D(frame(env(vdata.LOCATION,struct.pack(">iihB",round(P[0]*1e7),round(P[1]*1e7),30,1),12),dst="@ALL",src=F))
+    s=gw.hddata.session
+    s.partner_sends(objects.position(*P,fix_time=int(time.time())))
+    s.partner_sends(objects.position_d1(locv2d.encode(fix=locv2d.FIX_3D,lat=P[0],lon=P[1],age_s=2,alt_m=30)))
+    c.post("/api/v1/hddata/position",json={"lat":P[0],"lon":P[1]})
+    wait(lambda: len(c.get("/api/v1/hddata").json()["received"])>=2,20)
+    gw.telegram.api.user_says(1001,"/location "+F); gw.telegram.api.user_says(1001,"/stations"); time.sleep(2)
+    gw.telegram.enqueue(5001,"location",json.dumps({"lat":P[0],"lon":P[1]}),ref=F,about=[("location",F)]) if mode!="station_no" else None
+    ws=c.websocket_connect("/api/v1/ws?since=1"); w=ws.__enter__()
+    n0=len(gw.bus._ring) if hasattr(gw.bus,"_ring") else 0
+    if mode=="display_off": pol(gw,local_display=False)
+    if mode=="station_no": print(c.patch(f"/api/v1/stations/{F}",json={"allow_location":False}).status_code)
+    # what a client that was connected BEFORE the change gets from here on
+    if mode=="display_off": D(RxFrame("location",F,"@ALL",location={"lat":P[0],"lon":P[1]},rx_time=time.time(),simulated=True))
+    gw.bus.publish("log",{"message":"end-marker","level":"info","kind":"x"})
+    seen=[]; first=True
+    while True:
+        m=w.receive_json();
+        s_=scan_text(json.dumps(m),P)
+        if s_: seen.append((m["type"],m.get("seq"),sorted(s_)[:3]))
+        if m["type"]=="log" and m["data"].get("message")=="end-marker": break
+    print("WS",len(seen),seen[:3]);
+    ws.__exit__(None,None,None)
+    ids={"sid":F,"exp":exp,"oid":"1","mid":"0","vid":"0","tid":"1","ref":"0"}
+    for path,ops in app.openapi()["paths"].items():
+        if path.startswith("/tiles"): continue
+        u=re.sub(r"\{(\w+)\}",lambda m:ids.get(m[1],"0"),path)
+        if "get" in ops:
+            if re.search("export$",path):
+                for f in ("csv","gpx","geojson"):
+                    for q in ("","&include_positions=true","&location=keep"): look(f"GET {path} {f}{q}",c.get(u+f"?fmt={f}{q}"))
+            elif "backup" in path:
+                for q in ("","?include_positions=true"): look("GET "+path+q,c.get(u+q))
+            else:
+                q="?metric=rssi&exp="+exp if "lab" in path else ""
+                look("GET "+path,c.get(u+q))
+        # answers of writes: with an empty and with a small body
+        for m in ("post","patch","put"):
+            if m in ops and not re.search("arm|autonomy|restore|update|cps|lease|logout|login|location$",path):
+                for b in ({},{"on":True},{"allow_tx":True},{"mock":{}},{"lat":P[0]+0.5,"lon":"bad"}):
+                    look(f"{m.upper()} {path} {list(b)}",getattr(c,m)(u,json=b))
+    for x in ("/api/v1/hddata/received/1/content","/api/v1/hddata/received/2/content","/api/v1/hddata/1/send-again"): look("X "+x,c.post(x) if "again" in x else c.get(x))
+print(len(stat),"answers; statuses",{k:sum(v==k for v in stat.values()) for k in set(stat.values())})
+for k,v in sorted(hits.items()): print("  ",stat[k],k,v)

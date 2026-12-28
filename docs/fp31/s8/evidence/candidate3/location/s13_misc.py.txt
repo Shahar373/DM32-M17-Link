@@ -1,0 +1,22 @@
+import time,json,tempfile
+from lib import *
+import m17link_vgw.core.gateway as G
+from test_rc23_receive import d1,frame
+P=(32.4321,35.1234); F="4X1XYZ"
+real=time.time
+print("--- policy_since with a clock that is 3 days behind at the first start")
+d=tempfile.mkdtemp(); g,_=mk(d); g.db.execute("delete from kv where key like 'location.%'")
+for i in range(3): g.db.insert("positions",{"station_id":F,"lat":P[0],"lon":P[1],"rx_time":real()-86400*i-60,"source":"v1","out_of_order":0,"dedup_key":f"k{i}","simulated":1})
+g.db.close(); time.time=lambda:real()-86400*3
+g,_=mk(d); time.time=real; print("old points",g.db.scalar("select count(*) from positions"),"since is",round((real()-g.db.kv_get("location.policy_since"))/86400,1),"days ago; storing",g.location_policy.store_history)
+print("retention 40 days later:",g.retention(now=real()+86400*40)["positions"],"removed; left",g.db.scalar("select count(*) from positions")); g.db.close()
+print("--- a socket that comes back with since= after display went off, and a viewer")
+g,app=mk()
+with TestClient(app) as c:
+    c.portal.call(g._dispatch,RxFrame("location",F,"@ALL",location={"lat":P[0],"lon":P[1]},rx_time=time.time(),simulated=True)); pol(g,local_display=False)
+    with c.websocket_connect("/api/v1/ws?since=1") as w:
+        g.bus.publish("log",{"message":"end","level":"info","kind":"x"}); n=0; got=[]
+        while True:
+            m=w.receive_json(); n+=1; got+=scan_text(json.dumps(m),P)
+            if m["type"]=="log" and m["data"].get("message")=="end": break
+        print(n,"events, coordinates",got)

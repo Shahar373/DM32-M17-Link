@@ -8,8 +8,8 @@ Candidate 2, `08b389239e9d8e097c8372f0bfbeaf17540edb17`, stays as it is ([report
 
 ## State: a correction is needed
 
-Session 8's delta review is under way. Its first finding, **S8-62 (P2), is confirmed**: with the daily image `m17link-fp3-full` the gateway may transmit waiting texts right after the operator's key has ended its voice call ([evidence](evidence/s8-findings/S8-62/README.md)). S8-01 is therefore closed for `dedicated` and `engineering` only.
-Session 8 also says that S8-22 is not closed; its reasons are not here yet. This source is **not accepted**, and its green runs stay what they are. The corrections need a new freeze with its own runs.
+Session 8 has reviewed this source ([CANDIDATE_3_REVIEW](s8/CANDIDATE_3_REVIEW.md)): no P0, no P1, five new P2 (S8-62 to 66), seven P3 (S8-67 to 73). **S8-62 (P2) is confirmed by S7**: with the daily image `m17link-fp3-full` the gateway may transmit waiting texts right after the operator's key has ended its voice call ([evidence](evidence/s8-findings/S8-62/README.md)). S8-01 is therefore closed for `dedicated` and `engineering` only.
+S8-22 (S8-63 to 67) and S7-7 (S8-68, 69) are not closed either. This source is **not accepted**, and its green runs stay what they are. The corrections need a new freeze with its own runs.
 
 ## What it is
 
@@ -54,7 +54,7 @@ Now the page explains it and offers no file. The browser tests first check that 
 | Source | Rejected because | Kind |
 |---|---|---|
 | `d2cd2c28` | 30 minutes, `storage` ([52146485162](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52146485162)), the other suites passed | existing defect of the research store, in candidate 2 too (S7-7) |
-| `7bc02edc` | nothing failed; the path filters started only one of ten workflows for it | not a proof of the exact commit; since then a freeze starts all |
+| `7bc02edc` | `ci` ([52150792576](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52150792576)): a receipt was read before the status that says "sent", which the product allows and the test did not. The path filters also started only one of ten workflows. **This line said "nothing failed" until Session 8 corrected it (S8-73)** | test; since then a freeze starts all workflows |
 | `ff78f93d` | `gateway-ci` ([52151757415](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52151757415)): a clock was taken for a coordinate. `ci` ([52151757400](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52151757400)): a call did not start | tests (S7-8, S7-9) |
 | `8ca22736` | `ci` ([52157550640](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52157550640)): the new test for S7-9 depended on the clock | test |
 
