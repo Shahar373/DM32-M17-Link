@@ -5,10 +5,12 @@ import sys
 import time
 from multiprocessing import Pool
 
-from base import W, save, show  # noqa: F401
+from base import CPUS as W, P2, save, show
 import numpy as np
-import build as B
-from lrd import exchange as E, modem as X, radio as R
+
+sys.path.insert(0, str(P2 / "native"))
+import build as B  # noqa: E402
+from lrd import exchange as E, modem as X, radio as R  # noqa: E402
 
 RUNS = 80
 PLANS = {v: E.radio_plans(v) for v in (30, 60)}

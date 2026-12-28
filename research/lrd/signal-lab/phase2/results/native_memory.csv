@@ -1,0 +1,7 @@
+variant,settings,ram_bytes,finder,tracker,decoder,soft_bits,samples_kept,code_and_tables_flash,static_data,stack_worst,stack_by_function
+30,as phase 1,6468,3436,456,4096,1728,512,7578,0,296,fft:60 evidence:40 decide:52 decode:108 track:84 search:180 lrd_push:56
+60,TONE_N=160,7536,6492,896,4096,1728,912,7586,0,408,fft:60 evidence:40 decide:52 decode:108 track:84 search:292 lrd_push:56
+30-lean,DEPTH=64 BLOCK=16,5444,3436,456,3072,1728,512,7560,0,296,fft:60 evidence:40 decide:52 decode:108 track:84 search:180 lrd_push:56
+60-lean,TONE_N=160 DEPTH=64 BLOCK=16,7536,6492,896,3072,1728,912,7568,0,408,fft:60 evidence:40 decide:52 decode:108 track:84 search:292 lrd_push:56
+60-narrow,TONE_N=160 DEPTH=64 BLOCK=16 SPAN_HZ=550,5844,3948,896,3072,1728,912,7540,0,308,fft:60 evidence:40 decide:52 decode:108 track:84 search:192 lrd_push:56
+30-K7,CONS=7 DEPTH=64 BLOCK=16,4080,3436,456,768,1728,512,7554,0,296,fft:60 evidence:40 decide:52 decode:112 track:84 search:180 lrd_push:56

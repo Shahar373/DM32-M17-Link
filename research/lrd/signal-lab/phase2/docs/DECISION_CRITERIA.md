@@ -65,7 +65,7 @@ It cannot see: an AFC that only works on a signal; a corner hidden by slow noise
 
 ## Can click preservation be read from noise alone?
 
-No. A classifier with all noise statistics (level, kurtosis, spectrum ratios, peak rate, share at the rail) was given intact receivers and ones that stop at 300, 100, 50 or 20 kHz. With filter, audio response and gain as unknown as they are today it is right 50 to 55 % of the time down to ±50 kHz, which is guessing, and 87 % at ±20 kHz. If those three were known exactly, level alone would show ±100 kHz and less. LRD-S1 found the same with its own model.
+No. A classifier with all noise statistics (level, kurtosis, spectrum ratios, peak rate, share at the rail) was given intact receivers and ones that stop at 300, 100, 50 or 20 kHz. With filter, audio response and gain as unknown as they are today it is right 50 to 60 % of the time down to ±50 kHz, which is close to guessing, and 88 % at ±20 kHz. If those three were known exactly, level alone would show ±100 kHz and less. LRD-S1 found the same with its own model.
 
 ## Pairs
 

@@ -4,7 +4,7 @@
 Three thresholds are kept apart: the burst is found | the frame decodes when time and carrier are given | the sender knows it arrived.
   as sketched   S1's frame: 16 tones of sync, K = 7, rate 1/2, a 1.3 s answer, repeats inside 30 s
   S2's frame    the same modulation in one long burst with phase 2's coding: what is left is the difference of the modulations
-HARDWARE-CONSTRAINED SIMULATION (steady signal; part fading: Rayleigh). usage: x7_compare.py [steady | parts | fading] -> results/compare_<part>.csv"""
+HARDWARE-CONSTRAINED SIMULATION (steady signal; part fading: Rayleigh). usage: x7_compare.py [steady | parts | fading | fast] -> results/compare_<part>.csv"""
 import sys
 import time
 
@@ -59,6 +59,11 @@ def look(part):
     up = {0.: 0., 1.: 3.6, 10.: 3.2, 36.: 5.}
     plan = {n: p for n, p, _ in P}
     runner = lambda todo: Q.sweep([((k, x), plan[k[0]], E.World(x, doppler=k[1])) for k, x in todo], RUNS)          # noqa: E731
+    if part == "fast":                                            # 90 km/h on UHF: is there a ceiling when the signal is strong?
+        have = {}
+        for (k, c), v in runner([((n, 36.), c) for n in ("s1-80 long", "s1-50 long", "lrdm-30", "lrdm-60", "lrdl") for c in (28., 32., 36., 45., 55., 70.)]).items():
+            have.setdefault(k, {})[c] = v
+        return have
     return Q.bracket({(n, f): c + up[f] for n, _, c in P for f in fd}, runner, RUNS, OFF if part == "steady" else (-2., 0., 2., 5., 10.), share=lambda v: E.summary(v)["confirmed"])
 
 

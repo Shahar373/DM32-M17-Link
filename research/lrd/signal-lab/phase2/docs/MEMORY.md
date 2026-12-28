@@ -17,14 +17,8 @@ From LRD-S1 (`RESOURCE_BUDGET.md` at `4bd7113`) and the FP3.1 integration (`docs
 
 ## What the receiver takes (real compiler, alignment included)
 
-| Variant | Settings | RAM | Finder | Tracker | Decoder | Soft bits | Kept samples | Code and tables | Worst stack |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **30** | 30 ms tones, ±1100 Hz | **6,468** | 3,436 | 456 | 4,096 | 1,728 | 512 | 7,522 | 296 |
-| 30-lean | traceback 64 instead of 96 | **5,444** | 3,436 | 456 | 3,072 | 1,728 | 512 | 7,504 | 296 |
-| 30-K7 | the K = 7 code FP3.1 already has | 4,080 | 3,436 | 456 | 768 | 1,728 | 512 | 7,498 | 296 |
-| **60** | 60 ms tones, ±1100 Hz | **7,536** | 6,492 | 896 | 4,096 | 1,728 | 912 | 7,530 | 408 |
-| 60-lean | traceback 64 | 7,536 | 6,492 | 896 | 3,072 | 1,728 | 912 | 7,512 | 408 |
-| 60-narrow | ±550 Hz, for trimmed radios, traceback 64 | 5,844 | 3,948 | 896 | 3,072 | 1,728 | 912 | 7,484 | 308 |
+<!-- table memory -->
+<!-- end -->
 
 No static data besides: everything lives in one structure.
 

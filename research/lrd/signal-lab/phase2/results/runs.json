@@ -20,6 +20,27 @@
   "seconds": 123,
   "seeds": "0..5"
  },
+ "carrier_short": {
+  "command": "python experiments/x2_carrier.py short",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 15,
+  "seconds": 38,
+  "seeds": "0..11"
+ },
+ "compare_fading": {
+  "command": "python experiments/x7_compare.py fading",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 27,
+  "seconds": 1290,
+  "seeds": "300000.. (steady, fading), 400000.. (parts)"
+ },
+ "compare_parts": {
+  "command": "python experiments/x7_compare.py parts",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 7,
+  "seconds": 1065,
+  "seeds": "300000.. (steady, fading), 400000.. (parts)"
+ },
  "compare_steady": {
   "command": "python experiments/x7_compare.py steady",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
@@ -31,7 +52,7 @@
   "command": "python experiments/x6_deadline.py linear",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 8,
-  "seconds": 218,
+  "seconds": 129,
   "seeds": "300000..300079"
  },
  "deadline_position": {
@@ -48,6 +69,13 @@
   "seconds": 741,
   "seeds": "300000..300079"
  },
+ "native_memory": {
+  "command": "python experiments/x9_native.py memory /tmp/claude-0/s/858980959891/scratchpad/fw/toolchain/opt/csky-elf/bin",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 4,
+  "seeds": "none: compiler output, csky-elf-gcc -O2 -mcpu=ck803s"
+ },
  "noise_corner": {
   "command": "python experiments/x5_noise_corner.py",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
@@ -59,14 +87,14 @@
   "command": "python experiments/x3_noise_only.py",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 10,
-  "seconds": 87,
+  "seconds": 264,
   "seeds": "0..59"
  },
  "noise_only_power": {
   "command": "python experiments/x3_noise_only.py",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 8,
-  "seconds": 87,
+  "seconds": 264,
   "seeds": "0..59"
  },
  "pair_faults": {
@@ -110,6 +138,13 @@
   "rows": 4,
   "seconds": 24,
   "seeds": "0..13"
+ },
+ "stop_messages": {
+  "command": "python experiments/x10_stop.py",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 5,
+  "seconds": 943,
+  "seeds": "0..23"
  },
  "strong_before": {
   "command": "python experiments/x8_strong.py before",

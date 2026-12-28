@@ -1,1 +1,604 @@
-{}
+{
+ "receivers": {
+  "names": [
+   "15 ms",
+   "30 ms",
+   "60 ms",
+   "120 ms"
+  ],
+  "note": [
+   "סימולציה, ליד הסף. ממוצע רגיל של דגימות התדר נכשל כאן לגמרי (75% שגיאות), ולכן אין לו עמודה",
+   "Simulation, near the threshold. Plain averaging of the frequency samples fails here altogether (75 % errors), so it has no bar"
+  ],
+  "series": [
+   {
+    "name": [
+     "פאזה משוחזרת (LRD-M ב-DM32)",
+     "rebuilt phase (LRD-M in the DM32)"
+    ],
+    "y": [
+     1.0,
+     1.1,
+     0.9,
+     1.2
+    ]
+   },
+   {
+    "name": [
+     "מגביל אידאלי",
+     "ideal limiter"
+    ],
+    "y": [
+     0.7,
+     0.7,
+     0.6,
+     0.8
+    ]
+   },
+   {
+    "name": [
+     "IQ (SDR)",
+     "IQ (SDR)"
+    ],
+    "y": [
+     0.0,
+     -0.0,
+     0.1,
+     0.3
+    ]
+   }
+  ]
+ },
+ "converge": {
+  "note": [
+   "צלילים של 60ms. גלאי שנעצר מעל תדר מסוים מאבד חלק מכל קליק; סימולציה גסה מדי מסתירה את זה",
+   "60 ms tones. A detector that stops at some frequency loses part of every click; too coarse a simulation hides it"
+  ],
+  "series": [
+   {
+    "name": [
+     "לא נעצר",
+     "never stops"
+    ],
+    "x": [
+     24.0,
+     96.0,
+     384.0,
+     768.0,
+     1536.0
+    ],
+    "y": [
+     0.995,
+     1.0433,
+     1.1368,
+     1.1368,
+     1.1368
+    ]
+   },
+   {
+    "name": [
+     "נעצר ב-300 קילוהרץ",
+     "stops at 300 kHz"
+    ],
+    "x": [
+     768.0,
+     1536.0,
+     3072.0,
+     6144.0
+    ],
+    "y": [
+     1.3975,
+     3.0707,
+     3.7428,
+     3.9482
+    ]
+   },
+   {
+    "name": [
+     "נעצר ב-100 קילוהרץ",
+     "stops at 100 kHz"
+    ],
+    "x": [
+     384.0,
+     768.0,
+     1536.0,
+     3072.0,
+     6144.0
+    ],
+    "y": [
+     4.1268,
+     6.0443,
+     6.761,
+     6.9245,
+     6.9372
+    ]
+   },
+   {
+    "name": [
+     "נעצר ב-50 קילוהרץ",
+     "stops at 50 kHz"
+    ],
+    "x": [
+     384.0,
+     768.0,
+     1536.0
+    ],
+    "y": [
+     8.6215,
+     9.5005,
+     9.6992
+    ]
+   }
+  ]
+ },
+ "candidates": {
+  "rows": [
+   {
+    "short": "FP3.1",
+    "name": [
+     "FP3.1 היום (4FSK), ניסיון אחד",
+     "FP3.1 today (4FSK), one try"
+    ],
+    "found": 45.4,
+    "frame": 45.7,
+    "full": 45.4,
+    "airtime": 0.88
+   },
+   {
+    "short": "S1 80/s",
+    "name": [
+     "S1‏: 80 סימבולים בשנייה, D=300, כפי ששורטט",
+     "S1: 80 symbols/s, D = 300, as sketched"
+    ],
+    "found": 28.8,
+    "frame": 26.2,
+    "full": 29.1,
+    "airtime": 6.0
+   },
+   {
+    "short": "S1 50/s",
+    "name": [
+     "S1‏: 50 סימבולים בשנייה, כפי ששורטט",
+     "S1: 50 symbols/s, as sketched"
+    ],
+    "found": 25.7,
+    "frame": 24.1,
+    "full": 26.0,
+    "airtime": 9.6
+   },
+   {
+    "short": "80/s, 30 s",
+    "name": [
+     "אפנון S1 80/s במסגרת של S2, הודעה ארוכה",
+     "S1's 80/s in S2's long frame"
+    ],
+    "found": 22.2,
+    "frame": 22.0,
+    "full": 23.0,
+    "airtime": 26.43
+   },
+   {
+    "short": "50/s, 30 s",
+    "name": [
+     "אפנון S1 50/s במסגרת של S2, הודעה ארוכה",
+     "S1's 50/s in S2's long frame"
+    ],
+    "found": 20.2,
+    "frame": 21.1,
+    "full": 21.6,
+    "airtime": 26.36
+   },
+   {
+    "short": "LRD-M 30",
+    "name": [
+     "LRD-M‏, 30ms",
+     "LRD-M, 30 ms"
+    ],
+    "found": 20.1,
+    "frame": 20.5,
+    "full": 20.6,
+    "airtime": 26.34
+   },
+   {
+    "short": "LRD-M 60",
+    "name": [
+     "LRD-M‏, 60ms",
+     "LRD-M, 60 ms"
+    ],
+    "found": 17.7,
+    "frame": 20.2,
+    "full": 20.4,
+    "airtime": 25.32
+   },
+   {
+    "short": "LRD-L",
+    "name": [
+     "LRD-L",
+     "LRD-L"
+    ],
+    "found": 28.1,
+    "frame": 30.4,
+    "full": 30.3,
+    "airtime": 24.53
+   }
+  ]
+ },
+ "deadline": {
+  "series": [
+   {
+    "name": [
+     "LRD-M 60ms",
+     "LRD-M 60 ms"
+    ],
+    "x": [
+     20.0,
+     25.0,
+     27.0,
+     30.0
+    ],
+    "y": [
+     null,
+     21.8,
+     21.2,
+     20.3
+    ]
+   },
+   {
+    "name": [
+     "LRD-M 30ms",
+     "LRD-M 30 ms"
+    ],
+    "x": [
+     20.0,
+     25.0,
+     27.0,
+     30.0
+    ],
+    "y": [
+     22.2,
+     21.3,
+     21.1,
+     20.8
+    ]
+   },
+   {
+    "name": [
+     "LRD-M 20ms",
+     "LRD-M 20 ms"
+    ],
+    "x": [
+     20.0,
+     25.0,
+     27.0,
+     30.0
+    ],
+    "y": [
+     22.8,
+     22.0,
+     21.9,
+     21.5
+    ]
+   },
+   {
+    "name": [
+     "LRD-M 15ms",
+     "LRD-M 15 ms"
+    ],
+    "x": [
+     20.0,
+     25.0,
+     27.0,
+     30.0
+    ],
+    "y": [
+     23.5,
+     23.0,
+     22.6,
+     22.4
+    ]
+   },
+   {
+    "name": [
+     "LRD-L",
+     "LRD-L"
+    ],
+    "x": [
+     20.0,
+     25.0,
+     27.0,
+     30.0
+    ],
+    "y": [
+     31.5,
+     30.8,
+     30.3,
+     30.4
+    ]
+   }
+  ]
+ },
+ "corner": {
+  "series": [
+   {
+    "name": [
+     "30ms",
+     "30 ms"
+    ],
+    "x": [
+     0.03,
+     0.1,
+     0.3,
+     1.0
+    ],
+    "y": [
+     1.6,
+     3.6,
+     6.1,
+     10.1
+    ]
+   },
+   {
+    "name": [
+     "60ms",
+     "60 ms"
+    ],
+    "x": [
+     0.03,
+     0.1,
+     0.3,
+     1.0
+    ],
+    "y": [
+     4.3,
+     7.1,
+     9.3,
+     13.3
+    ]
+   }
+  ]
+ },
+ "stop": {
+  "series": [
+   {
+    "name": [
+     "תקין",
+     "intact"
+    ],
+    "x": [
+     20.0,
+     22.0,
+     24.0,
+     26.0,
+     34.0,
+     44.0,
+     50.0,
+     60.0
+    ],
+    "y": [
+     -0.4,
+     -0.31,
+     -0.22,
+     -0.23,
+     -0.11,
+     -0.01,
+     -0.18,
+     -0.17
+    ]
+   },
+   {
+    "name": [
+     "נעצר ב-100 קילוהרץ",
+     "stops at 100 kHz"
+    ],
+    "x": [
+     24.0,
+     26.0,
+     34.0,
+     44.0,
+     50.0,
+     60.0
+    ],
+    "y": [
+     5.18,
+     5.51,
+     6.44,
+     3.01,
+     -0.18,
+     -0.17
+    ]
+   }
+  ]
+ },
+ "unknowns": [
+  {
+   "name": [
+    "הגלאי נעצר ב-300± קילוהרץ",
+    "the detector stops at ±300 kHz"
+   ],
+   "m30": "+1.6 dB",
+   "m60": "+2.8 dB",
+   "l": "0",
+   "how": [
+    "נושא יציב וחלש, 20 עד 42dB-Hz‏ (A7)",
+    "a weak steady carrier, 20 to 42 dB-Hz (A7)"
+   ]
+  },
+  {
+   "name": [
+    "הגלאי נעצר ב-100± קילוהרץ",
+    "the detector stops at ±100 kHz"
+   ],
+   "m30": "+3.6 dB",
+   "m60": "+5.8 dB",
+   "l": "0",
+   "how": [
+    "נושא יציב וחלש, 20 עד 42dB-Hz‏ (A7)",
+    "a weak steady carrier, 20 to 42 dB-Hz (A7)"
+   ]
+  },
+  {
+   "name": [
+    "קבל או AFC, ברך 0.1 הרץ, לא מתוקן",
+    "capacitor or AFC, corner 0.1 Hz, not undone"
+   ],
+   "m30": "+3.6 dB",
+   "m60": "+7.1 dB",
+   "l": "0",
+   "how": [
+    "20 הקלטות רעש של 5 שניות, או אחת של 60‏ (A4)",
+    "20 noise captures of 5 s, or one of 60 s (A4)"
+   ]
+  },
+  {
+   "name": [
+    "קבל או AFC, ברך 1 הרץ, לא מתוקן",
+    "capacitor or AFC, corner 1 Hz, not undone"
+   ],
+   "m30": "+10.1 dB",
+   "m60": "+13.3 dB",
+   "l": "0",
+   "how": [
+    "20 הקלטות רעש של 5 שניות, או אחת של 60‏ (A4)",
+    "20 noise captures of 5 s, or one of 60 s (A4)"
+   ]
+  },
+  {
+   "name": [
+    "קנה המידה שגוי ב-2%",
+    "gain wrong by 2 %"
+   ],
+   "m30": "+0.3 dB",
+   "m60": "+0.6 dB",
+   "l": "0",
+   "how": [
+    "נושא יציב: הסריקה מוצאת אותו",
+    "a steady carrier: the scan finds it"
+   ]
+  },
+  {
+   "name": [
+    "קנה המידה שגוי ב-5%",
+    "gain wrong by 5 %"
+   ],
+   "m30": "+2.1 dB",
+   "m60": "+4.0 dB",
+   "l": "0",
+   "how": [
+    "נושא יציב: הסריקה מוצאת אותו",
+    "a steady carrier: the scan finds it"
+   ]
+  },
+  {
+   "name": [
+    "הדגימות נחתכות ב-2.8 קילוהרץ",
+    "samples clip at 2.8 kHz"
+   ],
+   "m30": "+10.1 dB",
+   "m60": "+12.7 dB",
+   "l": "0",
+   "how": [
+    "כל הקלטת רעש",
+    "any noise capture"
+   ]
+  },
+  {
+   "name": [
+    "רעש נוסף אחרי הגלאי, 60 הרץ rms",
+    "extra noise after the detector, 60 Hz rms"
+   ],
+   "m30": "+0.3 dB",
+   "m60": "+0.7 dB",
+   "l": "-",
+   "how": [
+    "נושא יציב וחלש, 20 עד 42dB-Hz‏ (A7)",
+    "a weak steady carrier, 20 to 42 dB-Hz (A7)"
+   ]
+  },
+  {
+   "name": [
+    "הפרש שעונים 30ppm",
+    "clocks 30 ppm apart"
+   ],
+   "m30": "-",
+   "m60": "-",
+   "l": "נכשל · fails",
+   "how": [
+    "הקלטה זוגית עם SDR",
+    "a paired recording with an SDR"
+   ]
+  }
+ ],
+ "next": [
+  {
+   "what": [
+    "רעש בלבד: 20 הקלטות שקטות של 5 שניות (A3, A4)",
+    "Noise only: 20 quiet captures of 5 s (A3, A4)"
+   ],
+   "tells": [
+    "חיתוך של הדגימות, מסנן השמע, קבל או AFC מברך של 0.1 עד 0.3 הרץ ומעלה",
+    "Clipping, audio filter, a capacitor or AFC from a corner of 0.1 to 0.3 Hz up"
+   ],
+   "needs": [
+    "מכשיר אחד, הכבל, קושחת המעבדה של S1",
+    "One radio, its cable, S1's laboratory image"
+   ]
+  },
+  {
+   "what": [
+    "אותו דבר עם AFC כבוי (A5)",
+    "The same with AFC off (A5)"
+   ],
+   "tells": [
+    "אם שקע נעלם, המקור הוא ה-AFC",
+    "If a notch goes away it was the AFC"
+   ],
+   "needs": [
+    "אותו ציוד",
+    "The same"
+   ]
+  },
+  {
+   "what": [
+    "נושא יציב וחלש, 5 שניות ומעלה, 20 עד 42dB-Hz‏ (A7)",
+    "A weak steady carrier, 5 s or more, 20 to 42 dB-Hz (A7)"
+   ],
+   "tells": [
+    "האם הפאזה נשמרת: ההכרעה בין LRD-M ל-LRD-L, וגם קנה המידה",
+    "Whether the phase survives: LRD-M or LRD-L, and the gain as well"
+   ],
+   "needs": [
+    "אותו ציוד ונושא שכבר קיים באוויר. ה-RSP1B על אנטנה משלו בודק שהוא יציב",
+    "The same and a carrier that is already on the air; the RSP1B on its own antenna checks that it is steady"
+   ]
+  },
+  {
+   "what": [
+    "הקלטה זוגית של אות חלש קיים",
+    "A paired recording of a weak signal that is there anyway"
+   ],
+   "tells": [
+    "אותה הכרעה גם כשהאות מאופנן, וגם הפרש השעונים",
+    "The same decision for a modulated signal, and the clock difference"
+   ],
+   "needs": [
+    "DM32 ו-RSP1B, שתי אנטנות נפרדות",
+    "DM32 and RSP1B on two antennas"
+   ]
+  },
+  {
+   "what": [
+    "רגישות ב-dBm, השוואת LRD-M מול IQ על אותו אות",
+    "Sensitivity in dBm, LRD-M against IQ on one signal"
+   ],
+   "tells": [
+    "כמה טווח באמת",
+    "How much range in truth"
+   ],
+   "needs": [
+    "מחולל מכויל, מנחתים, עומס דמה, מפצל",
+    "Calibrated generator, attenuators, load, splitter"
+   ]
+  }
+ ],
+ "source": "phase 1 results/fp31_curves.csv, RESULTS.md; phase 2 results/phase_*.csv, carrier_level.csv, compare_*.csv, deadline_*.csv. SIMULATION"
+}

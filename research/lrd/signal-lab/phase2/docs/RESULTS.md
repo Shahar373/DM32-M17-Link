@@ -65,6 +65,8 @@ Pairs that should be refused or are hard:
 <!-- table refuse -->
 <!-- end -->
 
+At 50 dB-Hz an intact radio seems to fall short by 6 dB: the SDR's own errors are then the larger ones. The laboratory draws no conclusion from pairs over 38 dB-Hz.
+
 "Not judged" is an answer too: the laboratory then says inconclusive. Two different messages of one mode share their sync tones, so they can fit in time; the laboratory then says that nothing shows one transmission, and concludes nothing.
 
 ## 3. How long may a message take? (`x6_deadline.py`)
@@ -74,7 +76,7 @@ The clock starts when the user presses send and stops when the sender knows. Tur
 <!-- table deadline -->
 <!-- end -->
 
-* **From 30 to 27 s costs 0.3 to 0.8 dB, to 25 s 0.5 to 1 dB with tones of 30 ms or less.** 20 s costs about 2 dB and rules out 60 ms tones for text.
+* **For text with tones of 30 ms or less, 27 s cost 0.2 to 0.4 dB, 25 s 0.5 to 0.6 dB and 20 s 1.0 to 1.4 dB.** 60 ms tones lose their small lead as soon as the time is shorter than 30 s, and do not fit 20 s at all.
 * **A first try with today's FP3.1 fits.** It ends after about 1 s: with a confirmation when the signal is strong (over 45 dB-Hz), otherwise 29 s are left for LRD-M, which costs 0.1 to 0.3 dB. So a strong link stays as quick as it is.
 * The try tells nothing in between: from 21 to 45 dB-Hz every message then takes the full time, unless the sender learns the level from the answer.
 
@@ -87,11 +89,25 @@ One channel, one radio model, the same 100 Hebrew characters (compressed to 448 
 
 * **Finding, decoding and knowing are three thresholds.** Whole modes are limited by the weakest of the three.
 * **S1's two modes and S2's are one family.** S1's 80/s in a 26 s frame comes within 2.4 dB of LRD-M, at 50/s within 1 dB. What earns the reach is the time on the air; the tone length matters little.
-* S1 80/s as sketched is a middle mode: 8 s on the air at 29 dB-Hz, 16 dB better than FP3.1 as it is.
+* S1 80/s as sketched is a middle mode: the sender knows after 8 s, at 29 dB-Hz, 16 dB better than FP3.1 as it is.
 * S1's modes were rebuilt here from S1's documents. S1 has not checked this rebuild.
 
 <!-- table fading -->
 <!-- end -->
+
+* **In a fast car on UHF LRD-M's tones of 30 and 60 ms fail at any level;** the Doppler spreads each tone over its neighbours (phase 1 had found that). S1's 50/s, tones of 20 ms, in the long frame hold, for 1 dB standing still. That is the best single waveform seen so far:
+
+<!-- table fast -->
+<!-- end -->
+
+### Two wishes of the firmware side (`x11_options.py`)
+
+The FP3.1 integration points out that the DM32 reads no new press of PTT while it transmits, so a burst of 26 s blocks the operator. A carrier that pauses for 90 ms now and then would let the radio look at the key. And the firmware already has a K = 7 decoder. What both cost, text, 30 s, 48 runs a level (±0.4 dB):
+
+<!-- table options -->
+<!-- end -->
+
+The receiver is not told of the pauses; it just hears nothing there. That a pause of 90 ms is long enough for the key, and what the carrier does when it comes back, are open questions about the radio.
 
 ## 5. Strong signals (`x8_strong.py`)
 

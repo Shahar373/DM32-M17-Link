@@ -18,7 +18,7 @@ def read(p):
             v = float(v)
             return None if math.isnan(v) else v
         except ValueError:
-            return v
+            return v or None
     return [{k: num(v) for k, v in r.items()} for r in csv.DictReader(open(p, encoding="utf-8"))]
 
 

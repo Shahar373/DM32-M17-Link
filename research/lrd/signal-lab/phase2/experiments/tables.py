@@ -37,6 +37,8 @@ def th(r, k="confirmed_90_dbhz"):
 
 NAMES = {("inverted", "{}"): "samples upside down", ("fading", "{}"): "the SDR fades on its own, 0.7 Hz", ("signal", "{'ppm': 60.0, 'hz': 850.0}"): "clocks 60 ppm apart, carrier 850 Hz off", ("signal", "{'ppm': -60.0, 'late': 0.7}"): "clocks 60 ppm apart, started 0.7 s later",
          ("carrier", "{}"): "a bare carrier", ("other signal", "{}"): "**two different messages**, same mode, same moment"}
+LONG = {"s1-80 long": "S1's 80/s in S2's long frame", "s1-50 long": "S1's 50/s in S2's long frame", "s1-80": "S1 80/s, as sketched", "s1-80x3": "the same, 3 tries", "s1-50": "S1 50/s, as sketched", "s1-50x2": "the same, 2 tries", "lrdm-30": "LRD-M 30 ms", "lrdm-60": "LRD-M 60 ms", "lrdl": "LRD-L"}
+BUILT = {"30": "30 ms tones, ±1100 Hz", "60": "60 ms tones, ±1100 Hz", "30-lean": "traceback 64 instead of 96", "60-lean": "traceback 64", "60-narrow": "±550 Hz, for trimmed radios, traceback 64", "30-K7": "the K = 7 code FP3.1 already has"}
 T, tones = {}, (15., 30., 60., 120.)
 
 
@@ -137,7 +139,7 @@ def compare():
 def fading():
     r = read("compare_fading")
     v = {(q["plan"], q["rayleigh_doppler_hz"]): q for q in r}
-    return md(["Rayleigh fading, C/N0 for 90 % confirmed", "1 Hz", "10 Hz", "36 Hz (90 km/h, UHF)"], [[p, *(th(v[p, x]) if (p, x) in v else "-" for x in (1., 10., 36.))] for p in dict.fromkeys(a for a, _ in v)])
+    return md(["Rayleigh fading, C/N0 for 90 % confirmed", "1 Hz", "10 Hz", "36 Hz (90 km/h, UHF)"], [[LONG.get(p, p), *(th(v[p, x]) if (p, x) in v else "-" for x in (1., 10., 36.))] for p in dict.fromkeys(a for a, _ in v)])
 
 
 @table
@@ -159,7 +161,32 @@ def stop():
 
 @table
 def sense():
-    return md(["Variant", "Bits", "C/N0, dB-Hz", "C receiver", "Python receiver of phases 1 and 2"], [[r["variant"], f"{r['bits']:.0f}", f(r["cn0_dbhz"]), f"{r['c_receiver']:.0%}", "-" if r["python_receiver"] != r["python_receiver"] else f"{r['python_receiver']:.0%}"] for r in read("native_sense")])
+    return md(["Variant", "Bits", "C/N0, dB-Hz", "C receiver", "Python receiver of phases 1 and 2"], [[r["variant"] if isinstance(r["variant"], str) else f"{r['variant']:.0f}", f"{r['bits']:.0f}", f(r["cn0_dbhz"]), f"{r['c_receiver']:.0%}", "-" if r["python_receiver"] != r["python_receiver"] else f"{r['python_receiver']:.0%}"] for r in read("native_sense")])
+
+
+@table
+def fast():
+    r = read("compare_fast")
+    v = {(q["plan"], a): b for q in r for a, b in (x.split(":") for x in q["shares"].split())}
+    k = list(dict.fromkeys(a for _, a in v))
+    return md(["Confirmed at 36 Hz Doppler; C/N0 in dB-Hz:", *k], [[LONG.get(p, p), *(f"{float(v[p, a]):.0%}" for a in k)] for p in dict.fromkeys(a for a, _ in v)])
+
+
+@table
+def options():
+    r = read("options")
+    own = {q["tone_ms"]: q["confirmed_90_dbhz"] for q in r if q["code"].startswith("K = 9") and not q["pause_every_s"]}
+    how = lambda q: "none" if not q["pause_every_s"] else f"{q['pause_ms']:.0f} ms every {q['pause_every_s']:g} s" + (", carrier back up to 5 Hz elsewhere" if q["carrier_step_hz"] else "")          # noqa: E731
+    v = {(q["code"], how(q), q["tone_ms"]): q for q in r}
+    cell = lambda q: th(q) + (f" ({q['confirmed_90_dbhz'] - own[q['tone_ms']]:+.1f})" if q["confirmed_90_dbhz"] == q["confirmed_90_dbhz"] else "")          # noqa: E731
+    return md(["Code", "Pauses", "30 ms", "60 ms"], [[c, h, *(cell(v[c, h, t]) for t in (30., 60.))] for c, h in dict.fromkeys((a, b) for a, b, _ in v)])
+
+
+@table
+def memory():
+    n = lambda x: f"{x:,.0f}"          # noqa: E731
+    return md(["Variant", "Settings", "RAM", "Finder", "Tracker", "Decoder", "Soft bits", "Kept samples", "Code and tables", "Worst stack"], [
+        [(v := f"{r['variant']:.0f}" if isinstance(r["variant"], float) else r["variant"]), BUILT[v], f"**{n(r['ram_bytes'])}**", *(n(r[k]) for k in ("finder", "tracker", "decoder", "soft_bits", "samples_kept", "code_and_tables_flash", "stack_worst"))] for r in read("native_memory")])
 
 
 @table

@@ -15,7 +15,7 @@ case "${1:-help}" in
   example) py -m lrdlab demo --out _work/example --report _work/demo.html; py examples/make.py ;;           # the committed example report, byte for byte
   quick) x x1_phase; x x2_carrier; x x4_pair refuse ;;                                                       # some minutes
   full) # about 3 hours on 4 cores
-    x x1_phase; x x2_carrier faults level length; x x2_carrier short; x x3_noise_only; x x4_pair level faults refuse; x x5_noise_corner; x x6_deadline text position linear; x x7_compare steady parts fading; x x8_strong strong changing before; x x9_native sense; x x10_stop; x x11_options; py experiments/model.py; py experiments/tables.py ;;
+    x x1_phase; x x2_carrier faults level length; x x2_carrier short; x x3_noise_only; x x4_pair level faults refuse; x x5_noise_corner; x x6_deadline text position linear; x x7_compare steady parts fading fast; x x8_strong strong changing before; x x9_native sense; x x10_stop; x x11_options; py experiments/model.py; py experiments/tables.py ;;
   model) py experiments/model.py; py experiments/tables.py ;;                                                                          # results/*.csv -> lrdlab/model.json, what the report shows as SIMULATION
   *) sed -n 3,4p "$0" ;;
 esac
