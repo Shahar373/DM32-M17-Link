@@ -59,13 +59,18 @@ class RealRadio:
         self.gateway_radio, self.t0 = self, time.monotonic() - self.air.t
         self.grounded, self.asked, self.armed, self.lock = False, 0, None, threading.RLock()
         self.to_radio, self.from_radio = kiss.Decoder(), kiss.Decoder()
+        self.starts, self.lose_start, self.back_at = 0, None, 0.0      # streams begun on the wire; the one whose first frame is lost, and until when
 
     def write(self, b):
         for f in self.to_radio.feed(b):
             c = kiss.Control.parse(f.payload) if f.cmd == kiss.CMD_SETHARDWARE else None
             self.asked += bool(c and c.opcode == kiss.OP_TX_ARM_REQUEST)
+            if f.port == kiss.PORT_STREAM and f.cmd == kiss.CMD_DATA and len(f.payload) == 30:       # an LSF
+                self.starts += 1
+                if self.starts == self.lose_start:
+                    self.back_at = time.monotonic() + .5
         with self.lock:
-            if not self.grounded:
+            if not self.grounded and time.monotonic() >= self.back_at:
                 self.x.write(b)
 
     def read(self):
@@ -248,6 +253,29 @@ def test_nobody_at_the_key(setup, seconds, parts):
     rig.wait(lambda: gw.get(f"/messages/{text['id']}")["state"] in ("TRANSMITTED", "ACKNOWLEDGED"), "the waiting text goes out", 30)
     assert radio.get("tx_calls") == parts + 1
     assert radio.armed and gw.get("/status")["radio"]["tx"]["armed"] and radio.asked == asked
+
+
+@pytest.mark.parametrize("part", [False, True], ids=["second message", "second part"])
+def test_the_answer_for_one_stream_is_not_taken_for_the_next(setup, part):
+    """S8-77: a short key at the start of a call, and the radio never hears of the stream. Its status still says "sent", for the one before."""
+    gw, radio = setup
+    armed(gw, radio)
+    asked, radio.lose_start = radio.asked, 2
+    v = voice_message(gw, 20 if part else 2)
+    on_the_air(gw, radio, v)
+    if not part:
+        rig.wait(lambda: voice(gw, v)["state"] == "TRANSMITTED", "the first message has gone out", 20)
+        v = voice_message(gw, 2)
+        rig.wait(lambda: radio.starts == 2, "the second has begun on the wire", 20)
+    text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+    rig.wait(lambda: voice(gw, v)["state"] not in ("QUEUED", "TRANSMITTING"), "the call is over", 40)
+    time.sleep(6)
+    item, waits = voice(gw, v), gw.get(f"/messages/{text['id']}")
+    assert radio.starts == 2, "the rest of the message was sent after a hole"
+    assert item["state"] == "DELIVERY_UNKNOWN", item
+    assert radio.get("tx_calls") == 1 and radio.asked == asked
+    assert not gw.get("/status")["radio"]["tx"]["armed"]
+    assert waits["state"] == "QUEUED" and waits["held"], waits
 
 
 def pause(gw, radio):
