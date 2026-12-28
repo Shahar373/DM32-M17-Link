@@ -69,7 +69,7 @@ async def test_cable_loss_and_recovery_send_nothing_again(make_cfg):
         first = field_send(field, gw, "before the cable")
         await wait_for(lambda: field.st.state_of(first) == "delivered", timeout=20, what="the Gateway's receipt")
         out = send(gw, "in flight")
-        await wait_for(lambda: state(gw, out) == "TRANSMITTING" or len(be.sent) == 1, timeout=10, what="handed over")
+        await wait_for(lambda: len(be.sent) == 1, timeout=10, what="handed over")        # not only TRANSMITTING: the radio has it
         be.sim_action("unplug", True)
         await wait_for(lambda: be.state != "connected", timeout=15, what="the loss")
         handed, answered = len(be.sent), len(be.acks_sent)

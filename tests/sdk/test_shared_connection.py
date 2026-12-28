@@ -123,6 +123,8 @@ def test_transmissions_are_serialised_no_packet_inside_a_stream(rig):
 def test_messenger_and_data_only_session_share_one_radio(rig):
     medium, ra, rb, hub, opened, peer = rig
     ra.cfg.ext_status = True        # as the integrated firmware: its status numbers each packet; without it "sent" is never said
+    says = ra._packet_result        # and it says when a packet has gone out, not only that it took it over
+    ra._packet_result = lambda code, refusal=0: says(1 if code == 8 else code, refusal)
     reg = PortRegistry()
     m = Messenger("N0AAA")
     reg.claim("sim-radio", "Conversations", shared=True)

@@ -502,9 +502,11 @@ class Messenger:
                 return self._fail(m, "refused by the radio (host TX not armed on the radio, TX inhibit, busy or not an M17 channel)")
             if verdict:
                 return self._fail(m, verdict)
-            waits = self.WAITS_S if st.get("packet_result_code") == 8 and self._packet_own(st, base) else 0.0
-            if now - self._inflight_t0 > self._inflight_air + waits + 5.0:
-                return self._fail(m, "the radio did not report the transmission: unknown whether it went out")
+            # a firmware that does not report the end has said all it will once it counted the hand-over: waiting longer only holds the queue
+            done = (st.get("packet_result_code") == 8 and not int(st.get("valid") or 0) & 0x40 and self._packet_own(st, base)
+                    and st.get("tx_bursts", 0) != base.get("tx_bursts", 0))
+            if now - self._inflight_t0 > self._inflight_air + (0.0 if done else self.WAITS_S + 3.0):
+                return self._fail(m, "not confirmed by the radio: unknown whether it went out")
             return
         nxt = next((x for x in self.messages if x.state == State.SUBMITTED), None)
         if nxt is None:
@@ -533,12 +535,9 @@ class Messenger:
             return "sent"
         if code == K.RESULT_REFUSED:
             return "refused"
-        if code == K.RESULT_PACKET_QUEUED:
-            # a firmware that reports the end (valid 0x40) has only taken it over; an older one says no more than this once it counted the burst
-            if int(st.get("valid") or 0) & 0x40 or not (st.get("tx_bursts", 0) - base.get("tx_bursts", 0)) & 0xFFFFFFFF:
-                return ""
-            return "sent"
-        if code == K.RESULT_NONE:
+        if code in (K.RESULT_PACKET_QUEUED, K.RESULT_NONE):
+            # taken over is not sent. A firmware that never says more (no valid 0x40) leaves the packet unknown: its burst counter counts at
+            # the hand-over, so it cannot tell this packet's burst from the operator's call or the radio's receipt
             return ""
         return f"the radio ended it: {st.get('packet_result')}; a part of it may have been on air"
 

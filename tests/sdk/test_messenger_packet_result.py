@@ -171,7 +171,7 @@ def test_a_receipt_before_the_status_stays_delivered(link, end):
 
 @pytest.mark.parametrize("valid,result,expect", [
     (0x5F, K.RESULT_PACKET_QUEUED, State.FAILED),      # taken over is not sent where the firmware reports the end
-    (0x1F, K.RESULT_PACKET_QUEUED, State.SENT),        # an older one says no more than this, with the burst counted
+    (0x1F, K.RESULT_PACKET_QUEUED, State.FAILED),      # an older one says no more than this: not confirmed
     (0x5F, K.RESULT_ABORTED, State.FAILED), (0x5F, K.RESULT_RADIO_ENDED, State.FAILED), (0x5F, K.RESULT_SENT, State.SENT)],
     ids=["queued-only", "older-firmware", "taken-back", "cut", "sent"])
 def test_what_the_radio_says_under_this_packets_number(link, valid, result, expect):
@@ -195,3 +195,44 @@ def test_a_status_without_a_packet_number_is_unknown(link):
     m = link.send("x")
     link.run(30)
     assert m.state == State.FAILED and "unknown" in m.error and link.sim.heard       # it went, and the radio cannot say so
+
+
+def old_image(link):
+    real = link.m._client.get_status
+    link.m._client.get_status = lambda *a, **k: dict(real(*a, **k), valid=0x1F)
+
+
+@pytest.mark.parametrize("bursts", [1, 2], ids=["its-own-hand-over", "and-the-operators-call"])
+def test_an_older_firmware_never_says_sent(link, bursts):
+    old_image(link)
+    link.radio_does(number(1, K.RESULT_PACKET_QUEUED, bursts))
+    m = link.send("x")
+    link.run(30)
+    assert m.state == State.FAILED and "not confirmed by the radio" in m.error and link.m.stats.tx_sent == 0 and m.sent_count == 1
+
+
+def test_a_text_cut_on_the_air_is_not_sent_and_the_next_waits_for_its_end(link):
+    real = link.m._client.get_status
+    link.m._client.get_status = lambda *a, **k: dict(real(*a, **k), valid=0x5F)
+    link.radio_does(number(1, K.RESULT_PACKET_QUEUED))
+    a, b = link.m.compose("N0PEER", "one", receipt=False), link.m.compose("N0PEER", "two", receipt=False)
+    link.m.submit(a), link.m.submit(b)
+    link.run(3)
+    assert [link.m.find(i).state for i in (a, b)] == [State.SENDING, State.SUBMITTED]      # the second is not written over the first
+    link.sim._packet_result = K.RESULT_RADIO_ENDED
+    link.run(.3)
+    assert link.m.find(a).state == State.FAILED and "a part of it may have been on air" in link.m.find(a).error
+
+
+def test_a_stale_status_answer_completes_nothing(link):
+    before(link)
+    stale = link.m._client.get_status()
+    link.m._client.get_status = lambda *a, **k: dict(stale)
+    link.radio_does(burst(1))
+    unknown(link, link.send("lost"))
+
+
+def test_sent_does_not_become_delivered_without_the_other_stations_receipt(link):
+    m = link.send("hello", receipt=True)
+    link.run(60)
+    assert m.state == State.SENT

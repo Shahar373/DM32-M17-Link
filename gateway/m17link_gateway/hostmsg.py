@@ -184,6 +184,14 @@ class HostMessenger(Messenger):
     NOT_AIRED = "the radio took it back; nothing of it was transmitted"
     HELD_BY_A_BUSY_CHANNEL = "the radio took it over while the channel was busy; this firmware does not report whether it went out or was dropped"
     TAKEN_BACK = "the radio took it back before it reported a transmission; at most a part of it was on air"
+    def _packet_verdict(self, st: dict, base: dict) -> str:
+        """A firmware that does not report the end: the Gateway records "handed_over", which it words apart from "on air". The radio's
+        number for this very packet says it was taken; the burst counter only that it need not be waited for any longer."""
+        if self._packet_own(st, base) and st.get("packet_result_code") == 8 and not int(st.get("valid") or 0) & self.V_PACKET_END \
+                and st.get("tx_bursts", 0) != base.get("tx_bursts", 0):
+            return "sent"
+        return super()._packet_verdict(st, base)
+
     handed_packet: dict | None = None        # the last packet the radio took over: its packet_id, our message, when
 
     def _pump(self, now: float) -> None:
