@@ -138,15 +138,20 @@ RECEIVER = {M.A_TO_B: "B", M.B_TO_A: "A"}
 
 def received_calls(records: Iterable[M.Record]) -> list:
     """The voice records of the intended receiver of each call. An SDR beside it, or the sender's own log, says nothing
-    about delivery. Two logs of the receiver with one ``tx_id`` are one call."""
-    out, seen = [], set()
+    about delivery. Two logs of the receiver with one ``tx_id`` are one call: the one that counted frames, and of several such the
+    first by source name. Neither the order of the files nor the better result decides."""
+    out, seen = [], {}
     for r in records:
         if r.type != "voice" or (r.observer != RECEIVER[r.link] if r.link in RECEIVER else r.observer == "SDR"):
             continue
         if r.tx_id:
-            if (r.link, r.tx_id) in seen:
+            at, rank = seen.get((r.link, r.tx_id), (None, None))
+            mine = (r.value("frames_expected") is None or r.value("frames_received") is None, str(r.source), str(r.event_id))
+            if at is not None:
+                if mine < rank:
+                    out[at], seen[(r.link, r.tx_id)] = r, (at, mine)
                 continue
-            seen.add((r.link, r.tx_id))
+            seen[(r.link, r.tx_id)] = (len(out), mine)
         out.append(r)
     return out
 

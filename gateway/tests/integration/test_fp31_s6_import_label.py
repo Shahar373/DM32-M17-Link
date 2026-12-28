@@ -2,15 +2,17 @@
 """S8-29: what is simulated or synthetic is never stored as measured on hardware (HOST, SYNTHETIC)."""
 import types
 
+import pytest
 from m17link_vgw.location import LocationService
 from test_fp31_s6_lab_api import app_for
 from test_fp31_s6_receivers_and_labels import voice
 
 
-def test_an_import_into_a_synthetic_experiment_cannot_claim_hardware(tmp_path):
+@pytest.mark.parametrize("claim", ["HARDWARE", "OWNER-REPORTED"])
+def test_an_import_into_a_synthetic_experiment_cannot_claim_hardware(tmp_path, claim):
     sv = app_for(tmp_path).service
     exp = sv.create({"name": "syn", "category": "SYNTHETIC"})["id"]
-    sv.ingest(exp, [voice(exp, 1, category="HARDWARE").to_dict()])
+    sv.ingest(exp, [voice(exp, 1, category=claim).to_dict()])
     assert [r.category for r in sv.store.records(exp)] == ["SYNTHETIC"]
     assert sv.ranges(exp)["field_evidence"] is False
 

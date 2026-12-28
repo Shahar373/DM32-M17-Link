@@ -116,7 +116,14 @@ def estimate_clocks(attempts: list, observations: list, window_s: float = 3.0) -
     and at least ``MIN_ANCHORS``, agree within ``window_s``; late ones are left out of it. Otherwise the basis is
     ``insufficient`` and no offset is given; ``unverified`` when there is no pair at all. ``suspect`` says the pairs
     show that the clocks differ (or one stepped) without saying by how much: times of that log are then not used."""
-    by_id = {(a.link, _tid(a)): a for a in attempts if _tid(a)}
+    by_id: dict = {}
+    tries: dict = {}
+    for a in attempts:
+        if _tid(a):
+            by_id[(a.link, _tid(a))] = a
+            tries.setdefault((a.link, _tid(a)), []).append(a.utc)
+    # sent more than once under one id: which try was heard is not known, so the pair says nothing about the clock (S8-70)
+    by_id = {k: a for k, a in by_id.items() if max(tries[k]) - min(tries[k]) <= MIN_UNCERTAINTY_S}
     anchors: dict = {}
     sender_keys = {clock_key(a) for a in attempts}
     seen: dict = {}
