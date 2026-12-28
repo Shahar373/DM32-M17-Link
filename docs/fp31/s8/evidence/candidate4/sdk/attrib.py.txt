@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. The SDK's own Messenger, as Studio uses it, on whole simulated radios in real time: what it says of a text, and
+what the other radio heard. Usage: M17LINK_RADIO_LIB=... M17LINK_LIB=... python attrib.py REPO [case ...]"""
+import sys, threading, time
+from pathlib import Path
+R = Path(sys.argv[1]).resolve()
+sys.path[:0] = [str(R / p) for p in ("tests/fp3", "host/sdk/python", "hddata", "sdr", "research/m17link-hd-voice-data", "research/m17link-hd-voice-data/tests")]
+import two
+from m17link import kiss as K
+from m17link.messenger import Messenger, State
+from m17link.transport import Transport
+A, B, C = "4X1AA", "4X1BB", "4X1CC"
+
+
+class World:
+    def __init__(self, n=3):
+        self.r = [two.Radio(c) for c in (A, B, C)[:n]]
+        self.air = two.Air(*self.r)
+        for r in self.r:
+            r.mode(two.STANDARD); r.receipts(1, 0)
+        self.air.run(1)
+        self.lock, self.stop = threading.RLock(), False
+        self.at, self.plan = 0.0, []                             # what happens at a certain moment of the radio
+        self.t0 = time.monotonic() - self.air.t
+        threading.Thread(target=self.go, daemon=True).start()
+
+    def go(self):
+        while not self.stop:
+            with self.lock:
+                while self.air.t < time.monotonic() - self.t0:
+                    self.air.run(two.STEP)
+                    for p in list(self.plan):
+                        if p[0]():
+                            self.plan.remove(p); p[1]()
+            time.sleep(.004)
+
+
+class Wire(Transport):
+    simulated = False
+
+    def __init__(self, w): self.w, self.dec, self.lose, self.packets = w, K.Decoder(), 0, 0
+    def open(self): self.is_open = True
+    def close(self): self.is_open = False
+    def write(self, b):
+        for f in self.dec.feed(b):
+            if f.port == K.PORT_FULL and f.cmd == K.CMD_DATA:
+                self.packets += 1
+                if self.packets == self.lose:                    # one byte of this packet is damaged
+                    b = bytearray(b); b[len(b) // 2] ^= 1; b = bytes(b)
+        with self.w.lock: self.w.r[0].write(b)
+    def read(self, timeout):
+        end = time.monotonic() + timeout
+        while True:
+            with self.w.lock: b = self.w.r[0].read()
+            if b or time.monotonic() > end: return b
+            time.sleep(.004)
+
+
+def run(name, before=None, during=None, lose=0, seconds=10, texts=1, receipts=False):
+    w = World(); x, y, z = w.r
+    wire = Wire(w); m = Messenger(A); seen = []
+    m.on("message_state", lambda e: seen.append((round(w.air.t - t, 2), str(getattr(e, "local", "")), str(e.state))))
+    t = w.air.t
+    m.connect(lambda: wire)
+    m.request_arm()
+    with w.lock: x.key(0); x.host_accept(1)
+    end = time.monotonic() + 1
+    while time.monotonic() < end: m.process(); time.sleep(.01)
+    base = m._client.get_status()
+    ids = [m.compose(B, ("%d" % i) + "t" * 78, receipt=receipts) for i in range(texts)]
+    wire.lose = lose
+    if before: 
+        with w.lock: before(w)
+        e = time.monotonic() + .8
+        while time.monotonic() < e: m.process(); time.sleep(.01)
+    t = w.air.t
+    if during:
+        with w.lock: during(w)
+    for i in ids: m.submit(i)
+    e = time.monotonic() + seconds
+    while time.monotonic() < e: m.process(); time.sleep(.01)
+    st = m._client.get_status()
+    with w.lock:
+        got = [q["text"][:2] for q in y.box(0)]
+        calls = x.get("tx_calls")
+    print(name, "| says", [m.find(i).state.name + (" (" + m.find(i).error[:60] + ")" if m.find(i).error else "") for i in ids], "| B heard", got, "| radio: result", st["packet_result"],
+          "bursts +%d refused +%d id +%d" % (st["tx_bursts"] - base["tx_bursts"], st["tx_refused"] - base["tx_refused"], K.seq_advanced(base["packet_id"], st["packet_id"])), "refusal", st["packet_refusal"] if "packet_refusal" in st else st["packet_refusal_code"], "| keyed", calls, "| states", seen, flush=True)
+    m.disconnect(); w.stop = True
+
+
+def when_keyed(what, after=0.0):
+    def set_up(w):
+        s = {"t": None}
+        def cond():
+            if s["t"] is None and w.r[0].get("keyed"): s["t"] = w.air.t
+            return s["t"] is not None and w.air.t >= s["t"] + after
+        w.plan.append((cond, lambda: what(w)))
+    return set_up
+
+
+CASES = {
+ "whole": dict(),
+ "whole, two": dict(texts=2),
+ "lost packet, nobody else": dict(lose=1),
+ "lost packet, the operator's own call": dict(lose=1, during=lambda w: w.plan.append((lambda: True, lambda: (w.r[0].ptt(1), w.plan.append(((lambda e: lambda: w.air.t > e)(w.air.t + 1), lambda: w.r[0].ptt(0))))))),
+ "lost packet, the radio answers a receipt": dict(lose=1, during=lambda w: w.r[1].send(two.PACKET if hasattr(two, "PACKET") else 0, A, "hello")),
+ "lost packet, the radio's own text": dict(lose=1, during=lambda w: w.r[0].send(two.PACKET if hasattr(two, "PACKET") else 0, B, "own")),
+ "busy channel for good": dict(before=lambda w: w.r[2].ptt(1), seconds=12),
+}
+CASES["two with receipts"]=dict(texts=2, receipts=True)
+CASES["three"]=dict(texts=3)
+CASES["busy for 4.7 s, then two"]=dict(texts=2, before=lambda w: (w.r[2].ptt(1), w.plan.append(((lambda e: lambda: w.air.t > e)(w.air.t + .8 + 4.7), lambda: w.r[2].ptt(0)))), seconds=14)
+CASES["busy for 2 s, then two"]=dict(texts=2, before=lambda w: (w.r[2].ptt(1), w.plan.append(((lambda e: lambda: w.air.t > e)(w.air.t + 2.8), lambda: w.r[2].ptt(0)))), seconds=14)
+for d in (0.0, .06, .12, .2):
+    CASES[f"operator inhibits {d} s after key-up"] = dict(during=when_keyed(lambda w: w.r[0].inhibit(1), d))
+    CASES[f"operator cancels {d} s after key-up"] = dict(during=when_keyed(lambda w: w.r[0].host_cancel(), d))
+    CASES[f"operator presses PTT {d} s after key-up"] = dict(during=when_keyed(lambda w: (w.r[0].ptt(1), w.plan.append(((lambda e: lambda: w.air.t > e)(w.air.t + .5), lambda: w.r[0].ptt(0)))), d))
+if __name__ == "__main__":
+    for n in sys.argv[2:] or CASES:
+        run(n, **CASES[n])

@@ -1,0 +1,123 @@
+# S8, SIMULATION, 3f6d8c5f. attrib.py REPO, whole radios of candidate 4
+## full, as it is
+whole | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 1
+whole, two | says ['SENT', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +1 id +2 | keyed 1
+lost packet, nobody else | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 | keyed 0
+lost packet, the operator's own call | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 | keyed 1
+lost packet, the radio answers a receipt | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 | keyed 0
+lost packet, the radio's own text | says ['FAILED (the radio did not report the transmission)'] | B heard ['ow'] | radio: result none bursts +0 refused +0 id +0 | keyed 1
+busy channel for good | says ['FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard [] | radio: result refused bursts +0 refused +1 id +1 | keyed 0
+operator inhibits 0.0 s after key-up | says ['SENT'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 | keyed 1
+operator cancels 0.0 s after key-up | says ['SENT'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 | keyed 1
+operator presses PTT 0.0 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 2
+operator inhibits 0.06 s after key-up | says ['SENT'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 | keyed 1
+operator cancels 0.06 s after key-up | says ['SENT'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 | keyed 1
+operator presses PTT 0.06 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 2
+operator inhibits 0.12 s after key-up | says ['SENT'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 | keyed 1
+operator cancels 0.12 s after key-up | says ['SENT'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 | keyed 1
+operator presses PTT 0.12 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 2
+operator inhibits 0.2 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 | keyed 1
+operator cancels 0.2 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result aborted bursts +1 refused +0 id +1 | keyed 1
+operator presses PTT 0.2 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 2
+two with receipts | says ['DELIVERED', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +1 id +2 refusal the radio declined (its own checks, e.g. a CAN other than the channel's) | keyed 1
+three | says ['SENT', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +2 id +3 refusal the radio declined (its own checks, e.g. a CAN other than the channel's) | keyed 1
+whole, two | says ['SENT', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +1 id +2 refusal the radio declined (its own checks, e.g. a CAN other than the channel's) | keyed 1
+busy for 4.7 s, then two | says ['FAILED (refused by the radio (host TX not armed on the radio, TX inh)', 'SENT'] | B heard ['1t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +1 id +2 refusal none | keyed 1
+busy for 2 s, then two | says ['SENT', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +1 id +2 refusal the radio declined (its own checks, e.g. a CAN other than the channel's) | keyed 1
+## full, with the local change below (not committed)
+whole | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 1
+whole, two | says ['SENT', 'SENT'] | B heard ['1t', '0t'] | radio: result sent (aired to its EOS frame) bursts +2 refused +0 id +2 refusal none | keyed 2
+lost packet, nobody else | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 refusal none | keyed 0
+lost packet, the operator's own call | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 refusal none | keyed 1
+lost packet, the radio answers a receipt | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 refusal none | keyed 0
+lost packet, the radio's own text | says ['FAILED (the radio did not report the transmission)'] | B heard ['ow'] | radio: result none bursts +0 refused +0 id +0 refusal none | keyed 1
+busy channel for good | says ['FAILED (refused by the radio)'] | B heard [] | radio: result refused bursts +0 refused +1 id +1 refusal busy channel | keyed 0
+two with receipts | says ['SENT', 'SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +2 refused +0 id +2 refusal none | keyed 2
+three | says ['SENT', 'SENT', 'SENT'] | B heard ['2t', '1t', '0t'] | radio: result sent (aired to its EOS frame) bursts +3 refused +0 id +3 refusal none | keyed 3
+busy for 4.7 s, then two | says ['FAILED (refused by the radio)', 'SENT'] | B heard ['1t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +1 id +2 refusal none | keyed 1
+busy for 2 s, then two | says ['SENT', 'SENT'] | B heard ['1t', '0t'] | radio: result sent (aired to its EOS frame) bursts +2 refused +0 id +2 refusal none | keyed 2
+operator inhibits 0.0 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 refusal none | keyed 1
+operator cancels 0.0 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 refusal none | keyed 1
+operator presses PTT 0.0 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 2
+operator inhibits 0.06 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 refusal none | keyed 1
+operator cancels 0.06 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 refusal none | keyed 1
+operator presses PTT 0.06 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 2
+operator inhibits 0.12 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 refusal none | keyed 1
+operator cancels 0.12 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 refusal none | keyed 1
+operator presses PTT 0.12 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 2
+operator inhibits 0.2 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard ['0t'] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 refusal none | keyed 1
+operator cancels 0.2 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard ['0t'] | radio: result aborted bursts +1 refused +0 id +1 refusal none | keyed 1
+operator presses PTT 0.2 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 2
+## ded, as it is
+whole | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 1
+whole, two | says ['SENT', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +1 id +2 | keyed 1
+lost packet, nobody else | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 | keyed 0
+lost packet, the operator's own call | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 | keyed 1
+lost packet, the radio answers a receipt | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 | keyed 0
+lost packet, the radio's own text | says ['FAILED (the radio did not report the transmission)'] | B heard ['ow'] | radio: result none bursts +0 refused +0 id +0 | keyed 1
+busy channel for good | says ['FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard [] | radio: result refused bursts +0 refused +1 id +1 | keyed 0
+operator inhibits 0.0 s after key-up | says ['SENT'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 | keyed 1
+operator cancels 0.0 s after key-up | says ['SENT'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 | keyed 1
+operator presses PTT 0.0 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 2
+operator inhibits 0.06 s after key-up | says ['SENT'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 | keyed 1
+operator cancels 0.06 s after key-up | says ['SENT'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 | keyed 1
+operator presses PTT 0.06 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 2
+operator inhibits 0.12 s after key-up | says ['SENT'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 | keyed 1
+operator cancels 0.12 s after key-up | says ['SENT'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 | keyed 1
+operator presses PTT 0.12 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 2
+operator inhibits 0.2 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 | keyed 1
+operator cancels 0.2 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result aborted bursts +1 refused +0 id +1 | keyed 1
+operator presses PTT 0.2 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 | keyed 2
+two with receipts | says ['DELIVERED', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +1 id +2 refusal the radio declined (its own checks, e.g. a CAN other than the channel's) | keyed 1
+three | says ['SENT', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +2 id +3 refusal the radio declined (its own checks, e.g. a CAN other than the channel's) | keyed 1
+whole, two | says ['SENT', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +1 id +2 refusal the radio declined (its own checks, e.g. a CAN other than the channel's) | keyed 1
+busy for 4.7 s, then two | says ['FAILED (refused by the radio (host TX not armed on the radio, TX inh)', 'SENT'] | B heard ['1t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +1 id +2 refusal none | keyed 1
+busy for 2 s, then two | says ['SENT', 'FAILED (refused by the radio (host TX not armed on the radio, TX inh)'] | B heard ['0t'] | radio: result refused bursts +1 refused +1 id +2 refusal the radio declined (its own checks, e.g. a CAN other than the channel's) | keyed 1
+## ded, with the local change below (not committed)
+whole | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 1
+whole, two | says ['SENT', 'SENT'] | B heard ['1t', '0t'] | radio: result sent (aired to its EOS frame) bursts +2 refused +0 id +2 refusal none | keyed 2
+lost packet, nobody else | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 refusal none | keyed 0
+lost packet, the operator's own call | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 refusal none | keyed 1
+lost packet, the radio answers a receipt | says ['FAILED (the radio did not report the transmission)'] | B heard [] | radio: result none bursts +0 refused +0 id +0 refusal none | keyed 0
+lost packet, the radio's own text | says ['FAILED (the radio did not report the transmission)'] | B heard ['ow'] | radio: result none bursts +0 refused +0 id +0 refusal none | keyed 1
+busy channel for good | says ['FAILED (refused by the radio)'] | B heard [] | radio: result refused bursts +0 refused +1 id +1 refusal busy channel | keyed 0
+two with receipts | says ['DELIVERED', 'DELIVERED'] | B heard ['1t', '0t'] | radio: result sent (aired to its EOS frame) bursts +2 refused +0 id +2 refusal none | keyed 2
+three | says ['SENT', 'SENT', 'SENT'] | B heard ['2t', '1t', '0t'] | radio: result sent (aired to its EOS frame) bursts +3 refused +0 id +3 refusal none | keyed 3
+busy for 4.7 s, then two | says ['FAILED (refused by the radio)', 'SENT'] | B heard ['1t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +1 id +2 refusal none | keyed 1
+busy for 2 s, then two | says ['SENT', 'SENT'] | B heard ['1t', '0t'] | radio: result sent (aired to its EOS frame) bursts +2 refused +0 id +2 refusal none | keyed 2
+operator inhibits 0.0 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 refusal none | keyed 1
+operator cancels 0.0 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 refusal none | keyed 1
+operator presses PTT 0.0 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 2
+operator inhibits 0.06 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 refusal none | keyed 1
+operator cancels 0.06 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 refusal none | keyed 1
+operator presses PTT 0.06 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 2
+operator inhibits 0.12 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 refusal none | keyed 1
+operator cancels 0.12 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard [] | radio: result aborted bursts +1 refused +0 id +1 refusal none | keyed 1
+operator presses PTT 0.12 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 2
+operator inhibits 0.2 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard ['0t'] | radio: result the radio ended it before the EOS frame bursts +1 refused +0 id +1 refusal none | keyed 1
+operator cancels 0.2 s after key-up | says ['FAILED (the radio ended it, or its end is not known: part of it may )'] | B heard ['0t'] | radio: result aborted bursts +1 refused +0 id +1 refusal none | keyed 1
+operator presses PTT 0.2 s after key-up | says ['SENT'] | B heard ['0t'] | radio: result sent (aired to its EOS frame) bursts +1 refused +0 id +1 refusal none | keyed 2
+## the local change
+diff --git a/host/sdk/python/m17link/messenger.py b/host/sdk/python/m17link/messenger.py
+index c2e8a335..f29d9eb5 100644
+--- a/host/sdk/python/m17link/messenger.py
++++ b/host/sdk/python/m17link/messenger.py
+@@ -487,7 +487,17 @@ class Messenger:
+             base = self._inflight_base
+             m.progress = min(0.99, (now - self._inflight_t0) / max(self._inflight_air, 0.05))
+             self._emit("progress", m)
+-            if st.get("tx_refused", 0) > base.get("tx_refused", 0):
++            if "packet_id" in st and "packet_id" in base:                       # S8 throw-away: the radio's word for exactly this packet
++                from .kiss import seq_advanced
++                n, code = seq_advanced(base["packet_id"], st["packet_id"]), st["packet_result_code"]
++                late = now - self._inflight_t0 > self._inflight_air + 8.0
++                if n == 0 or (n == 1 and code == 8 and int(st.get("valid") or 0) & 0x40):
++                    return self._fail(m, "the radio did not report the transmission") if late else None
++                if n > 1 or code in (3, 7):
++                    return self._fail(m, "the radio ended it, or its end is not known: part of it may have been on air")
++                if code == 6:
++                    return self._fail(m, "refused by the radio")
++            elif st.get("tx_refused", 0) > base.get("tx_refused", 0):
+                 why = "refused by the radio (host TX not armed on the radio, TX inhibit, busy or not an M17 channel)"
+                 return self._fail(m, why)
+             if st.get("tx_bursts", 0) > base.get("tx_bursts", 0):
