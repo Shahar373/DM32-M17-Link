@@ -497,11 +497,12 @@ class Gateway:
             self._stop_told = r["id"]
 
     def _permission_ended(self, why: str) -> None:
-        """The radio ended a call whose data stopped, and the permission to send with it (S8-01). Disarmed here as well,
-        so nothing asks for the permission again; what waits is held, so a new arming does not send it by itself."""
+        """The permission to send is over: the radio ended it (S8-01), or a transmission ended without a word on a
+        radio that would not end it itself (S8-62). Disarmed, so nothing asks for the permission again; what waits is
+        held, so a new arming does not send it by itself."""
         if self.db.closed:
             return
-        self.log("warning", "tx", f"the radio ended the permission to send ({why}): arm again when it is wanted")
+        self.log("warning", "tx", f"the permission to send has ended ({why}): arm again when it is wanted")
         self.hold_queued()
         # also what is being handed over this moment: the stop takes it back, and it must not come back ready to go
         for table in ("messages", "voice"):

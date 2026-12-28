@@ -182,6 +182,7 @@ class HostMessenger(Messenger):
     V_PACKET_END = 0x40          # GET_STATUS ``valid``: packet_result becomes the packet's END under the same packet_id (host contract revision 4)
     WAITS_S = 5.0                # M17_MSG_WAIT_MS
     NOT_AIRED = "the radio took it back; nothing of it was transmitted"
+    HELD_BY_A_BUSY_CHANNEL = "the radio took it over while the channel was busy; this firmware does not report whether it went out or was dropped"
     TAKEN_BACK = "the radio took it back before it reported a transmission; at most a part of it was on air"
     handed_packet: dict | None = None        # the last packet the radio took over: its packet_id, our message, when
 
@@ -232,7 +233,7 @@ class HostMessenger(Messenger):
                 return self._fail(m, f"the radio ended it: {st.get('packet_result')}; a part of it may have been on air")
             m.evidence = "radio_reported"
         elif st.get("channel_busy"):
-            return self._fail(m, "the radio took it over while the channel was busy; this firmware does not report whether it went out or was dropped")
+            return self._fail(m, self.HELD_BY_A_BUSY_CHANNEL)
         else:
             m.evidence = "handed_over"
         super()._pump(now)
