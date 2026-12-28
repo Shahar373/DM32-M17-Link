@@ -1,0 +1,51 @@
+{
+ "schema": "lrd-recovery-manifest-1",
+ "default_target": "own",
+ "targets": {
+  "own": {
+   "status": "OWN_BACKUP",
+   "name": "its own firmware, exactly as in the backup",
+   "range": "0xC000 to 0xFFFFF: application and the radio's own codec",
+   "sha256": "of the radio's own backup; `bind` and `recover` print it",
+   "evidence": "SIMULATION"
+  },
+  "fp31": {
+   "status": "PENDING_FREEZE",
+   "name": "the frozen FP3.1 image",
+   "why": "FP3.1 has no frozen image with the S8-74 correction. Candidate 3 lacks it",
+   "file": "recovery/fp31.bin",
+   "profile": null,
+   "profiles_considered": [
+    "m17link-dedicated",
+    "m17link-engineering"
+   ],
+   "commit": null,
+   "sha256": null,
+   "bytes": null,
+   "must_contain": [
+    "27d6167d5b172fee41881bf27b5f522bcbe273a2"
+   ],
+   "decided_by": "S7 names commit, profile and hash; the owner approves"
+  }
+ },
+ "refused_sha256": {
+  "bcaa3297d708da344687f635c8017142a08282dd1a7bd8963e3b35f9aafac4c1": "candidate 1, fp3-full",
+  "9fd097ec53233dbd3ad5599597e2f7c7162408e5acdaf9653a30733c5dda2daa": "candidate 1, dedicated",
+  "a40c70589982f2a85753407ba23916f9d9660a6cfa64c13edf9897123262d075": "candidate 1, engineering",
+  "980a327995e3bbf9ca13753cfd3c6b8f43b65879d8dd40655eccc7fbd94147a9": "candidate 1, fp3-base",
+  "2fd1f116dd0fb9130ee0465a056937162d4ddfeb21905e4eff33dfdbb45b2bce": "candidate 2, fp3-full",
+  "455085ed453713be2c25518b231dfce5a17a30d5ccdc12f84ba404999ea5a2d5": "candidate 2, dedicated",
+  "1e2df7acd818107e48b5e8a32ebdccabcc025a38bd754b2580193af257b1e8de": "candidate 2, engineering",
+  "0601f3c01b9f9fed998b8983dc4fc2da52a55185d4c0369cba114687c44c10b4": "candidate 2, fp3-base",
+  "398d376096c71bad08fa127fb6df3d52d19c026500582e1163283bdba66a6404": "candidate 3, fp3-full",
+  "71f031eab8c41c2caf628b2202dfe16bc407de6f80d538d1fb5dd8f3acdea81b": "candidate 3, fp3-base",
+  "24274f23459ea25f6639780d9f1ef156e0e757c4468dfec7ef5935c9d6a60a3b": "candidate 3, dedicated",
+  "7d69a4fb47d4dd01c232825d9f27431c47cdbda1363d5d408a267ade3d3c4064": "candidate 3, engineering",
+  "e2cb75606e07d7d094c3c86f1acf1fa4538b16fd7d5d8d4993f6465216d02dfd": "laboratory image of 4bd7113, before register 0x4B was read"
+ },
+ "never": [
+  "the bootloader (below 0xC000)",
+  "the data flash: channels, settings, messages, calibration",
+  "an image of the other radio: it holds the other radio's codec"
+ ]
+}

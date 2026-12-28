@@ -1,0 +1,76 @@
+{
+ "schema": "lrd-lab-manifest-1",
+ "name": "LRD-LAB-PACKAGE-1",
+ "kind": "LABORATORY. Receive only. Not a release, not an update, in no channel of FP3.1 (profiles, updater, CI, releases)",
+ "image": {
+  "file": "firmware/m17link-lrd-lab.bin",
+  "sha256": "0ecd0e2fb64ea988f5663341261ff9d05554305f6141c873a4030bf51ac08f95",
+  "bytes": 306356,
+  "ram_bytes": 123400,
+  "profile": "m17link-lrd-lab",
+  "version_line": "lab=lrd-rx-only",
+  "display_mark": "LRD LAB - RX ONLY",
+  "written_from": "0xC000",
+  "sectors": 75,
+  "evidence": "COMPILED, HOST, SIMULATION. Never on a radio"
+ },
+ "program_flash_jedec": "c84014",
+ "radios": {
+  "A": {
+   "what": "handheld",
+   "stock_firmware": "DM32.NRF.01.049",
+   "data_flash_jedec": "852018",
+   "calibration_address": 733184,
+   "evidence": "HARDWARE, reported by the owner"
+  },
+  "B": {
+   "what": "vehicle base station, the only gateway radio",
+   "stock_firmware": "DM32.NRF.01.049",
+   "data_flash_jedec": "ef4018",
+   "calibration_address": 684032,
+   "evidence": "HARDWARE, reported by the owner"
+  }
+ },
+ "supported_hardware": [
+  {
+   "hardware": "Baofeng DM-32UV that carried stock firmware DM32.NRF.01.049 (RF part A, codec dm32-nrf-049, program flash c84014)",
+   "state": "PREPARED_FOR, and only radio A or B"
+  },
+  {
+   "hardware": "DM-32UV with stock DM32.NRFB.01.050 (RF part B)",
+   "state": "REFUSED: another RF part, never studied here"
+  },
+  {
+   "hardware": "any other radio, also another DM-32UV of the same kind",
+   "state": "REFUSED: not one of the two known radios"
+  }
+ ],
+ "expected_installed": {
+  "name": "FP3, m17link-fp3-full, source 5ea1b0df090e7ae4c049b717ee045ec7cbd926d8",
+  "sha256": "b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be",
+  "bytes": 764152,
+  "evidence": "HARDWARE, reported by the owner"
+ },
+ "gates": {
+  "independent_review": {
+   "status": "OPEN",
+   "what": "somebody other than LRD-S1 has reviewed this package and this image"
+  },
+  "cable_lines": {
+   "status": "OPEN",
+   "what": "the real cable's DTR and RTS do not key a radio that is switched on (HW-G2 of FP3.1)"
+  },
+  "installed_image_test": {
+   "status": "OPEN",
+   "what": "the test that only the installed FP3 image can give (ST-02 of FP3.1) is done, or S7 has given it up"
+  },
+  "owner_flash_approval": {
+   "status": "OPEN",
+   "what": "the owner names one radio and this image's sha256",
+   "radio": null,
+   "image_sha256": null,
+   "date": null,
+   "words": null
+  }
+ }
+}

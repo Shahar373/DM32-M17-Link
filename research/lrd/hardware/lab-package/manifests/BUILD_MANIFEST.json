@@ -1,0 +1,48 @@
+{
+ "schema": "lrd-build-manifest-1",
+ "image_sha256": "0ecd0e2fb64ea988f5663341261ff9d05554305f6141c873a4030bf51ac08f95",
+ "command": "research/lrd/hardware/firmware-lab/build_lab.sh DIR check",
+ "laboratory_sources": {
+  "path": "research/lrd/hardware/firmware-lab",
+  "tree_sha256": "f6d995e23d58036a54e70979af2739ed3cb93bcedb9d701d8183a03be7ad3f59"
+ },
+ "fp31_tree": {
+  "commit": "8daa4ddb5f11aec2df8e5ce5aa0d7b622db7b9f8",
+  "note": "firmware sources equal to integration 65a1c43b"
+ },
+ "radiofoundry": {
+  "commit": "56417e3ea1660122d5911e94bd4f761efbc46b74"
+ },
+ "toolchain": {
+  "image": "ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b",
+  "layer_sha256": "1375ddea5d102e07053d7b1989e717e1ad5a6c8889742e5be470f82db4f2c6b0",
+  "gcc": "14.2.0"
+ },
+ "fixed_time": "commit time of fp31_tree",
+ "production_images_unchanged": {
+  "m17link-fp3-full": "9c4397b0a6c12f18069916007008607ff28cf031bc41ce7d9a5cdea06c04add2",
+  "m17link-dedicated": "4282d4ed57a8305ff3469a697b54f79e27d828d2ee240cafc70ec1906ecfddb0",
+  "m17link-engineering": "69181044072ea708236cabe2cc1ab768cfc02bfd8da9a7c3090dcda0f8e3394d",
+  "m17link-hd-ref": "7fc67831e9e0aef60d3b27f5d45507256f795f3243cb5a6721c4223d70aa4a56",
+  "how": "built with and without the laboratory's files in the tree, at the same fixed time: the same bytes. Not the hashes of any candidate, whose time differs"
+ },
+ "flasher": {
+  "commit": "a8941a69a2bf0f6846bae4a0739b6e55ff9772f4",
+  "files": "flasher_pin.json"
+ },
+ "pyserial": {
+  "version": "3.5",
+  "wheel_sha256": "c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0"
+ },
+ "port_lease": {
+  "commit": "8daa4ddb5f11aec2df8e5ce5aa0d7b622db7b9f8",
+  "files": {
+   "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "devlock.py": "e83a4544177e641cd7cf958f0593ec7a57ccdde21fc483aa6ccb1992101ca8db",
+   "portlock.py": "bbd0927d479ba66288b26b903366f22f3571b69f03a6c1826e7bb18e9f512e10",
+   "lease.py": "079d2cbaed30af58994bcb1f84029a6d4e8cfb7b81b5d17e0bb93ae249058640"
+  }
+ },
+ "package_command": "research/lrd/hardware/lab-package/build_package.py --image ... --flasher ... --pyserial ... --out ...",
+ "image_built_twice": "two builds, the same bytes"
+}

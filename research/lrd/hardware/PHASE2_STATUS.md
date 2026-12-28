@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 # LRD-S1 phase 2: where it stands
 
-Image: 306,356 bytes flash (34.0 %), 123,400 RAM (58.4 %), sha256 `0ecd0e2fb64ea988f5663341261ff9d05554305f6141c873a4030bf51ac08f95` with the build script's fixed time; built twice, the same bytes. It replaces `e2cb7560…` of `4bd7113`: register 0x4B is read too (LRD-S3's request).
+Image: 306,356 bytes flash (34.0 %), 123,400 RAM (58.4 %), sha256 `0ecd0e2fb64ea988f5663341261ff9d05554305f6141c873a4030bf51ac08f95` with the build script's fixed time; built twice, the same bytes. It replaces `e2cb7560…` of `4bd7113`: register 0x4B is read too (LRD-S3's request). S7 rebuilt and accepted `e2cb7560…` as a laboratory build on 2026-12-28 (BUILD, HOST; LR-1 and LR-2 closed, LR-3 pin and LR-4 baud rate open); **that does not cover the new image.** The pin stays at `8daa4ddb` until FP3.1's next candidate is accepted.
 
-**Installation and recovery package, for one radio, not approved for use: [lab-package](lab-package/README.md). Review of LRD-S2's phase 2: [S2_PHASE2_REVIEW](S2_PHASE2_REVIEW.md).**
+**Installation and recovery package, for one radio, not approved for use: [lab-package](lab-package/README.md); 116 tests of its own on a simulated radio. Review of LRD-S2's phase 2: [S2_PHASE2_REVIEW](S2_PHASE2_REVIEW.md).**
 
 A receive-only laboratory image of FP3.1's firmware that records the raw discriminator, and the computer's side of it. **Compiled, host-tested and simulated. Never on a radio: no flash, no port, no RF.**
 
