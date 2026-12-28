@@ -68,9 +68,9 @@ def test_the_file_beside_the_database(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         save(tmp_path, LocationPolicy(store_history=True))
     assert [(p.name, p.read_bytes()) for p in tmp_path.iterdir()] == [("location_policy.json", before)]
-    for damaged in ("", "{", "null", "[]", "\x00\x00", '"on"'):
+    for damaged in ("", "{", "null", "[]", "\x00\x00", '"on"', "[" * 100_000):
         (tmp_path / "location_policy.json").write_text(damaged)
-        assert not any(load(tmp_path, LocationPolicy(store_history=True)).allows(u) for u in USES), damaged
+        assert not any(load(tmp_path, LocationPolicy(store_history=True)).allows(u) for u in USES), damaged[:20]
 
 
 def test_a_switch_is_not_a_coordinate():

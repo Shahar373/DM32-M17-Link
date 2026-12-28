@@ -67,7 +67,7 @@ def load(folder: str, default: LocationPolicy | None = None) -> LocationPolicy:
             return LocationPolicy.read(json.load(f) or [])
     except FileNotFoundError:
         return default or LocationPolicy()
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):          # RecursionError: nested without end
         return LocationPolicy(local_display=False)
 
 
