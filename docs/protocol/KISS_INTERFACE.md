@@ -99,8 +99,9 @@ built before Phase 9 (for example the `fef59f1` diagnostic package) answer versi
 
 Completion (CR-005): `stream_active` (v1 byte 2) drops when the TNC takes the EOS frame, while up to 8 frames may still
 be in the radio's ring. A host that must not start the next transmission early waits until `on_air` is 0, then reads
-`last_result` with a new `result_seq`. SENT means the radio aired every frame to the EOS frame; it does not confirm
-reception at the far end.
+`last_result` with a new `result_seq`. SENT means the radio transmitted the stream through its last
+frame. Single frames may still be missing: one that was lost on the cable, or a moment in which the modem ran dry, does not change the result (S8-78).
+It is no delivery receipt: nothing says that anyone received it.
 
 **Known fault (S8-74):** every image before FP3.1, the installed FP3 (`5ea1b0d`) too, reports 7 for a stream that went out whole; FP3.1's `m17link-fp3-full`,
 `m17link-dedicated` and `m17link-engineering` report 1 or 2
