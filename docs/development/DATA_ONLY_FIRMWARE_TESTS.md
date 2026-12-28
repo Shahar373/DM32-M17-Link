@@ -26,7 +26,7 @@ HOST_VERIFIED and SIMULATION_VERIFIED. **No DATA ONLY stream has gone through a 
 | D1 | The host's CAN must equal the selected channel's CAN, or every DATA ONLY stream is refused as "the radio declined" (10). The CLI defaults to `--can 0` | CONFIRMED by code reading | The channel's CAN is now readable: GET_INFO extension `channel_can` and GET_STATUS byte 10 (CR-006). Session 1/3 should default `--can` to it |
 | D2 | A second datagram sent right after the EOS frame of the first could reset the radio's ring under the engine and cut the first one's tail | CONFIRMED by code reading; FIXED in `f758e3e` | TNC refuses with 7 (still on air); the binding refuses while busy. Hosts wait for `on_air` = 0 |
 | D3 | An encrypted LSF was refused with code 10 instead of 6 | CONFIRMED; FIXED in `fef59f1` | |
-| D4 | SENT means the radio aired every frame to EOS. It does not mean the far end received it | by design | DATA ONLY needs an application-level receipt for delivery |
+| D4 | SENT means the radio transmitted the stream through its last frame; single frames may be missing (S8-78). It does not mean the far end received it | by design | DATA ONLY needs an application-level receipt for delivery |
 | D5 | Zero-filled frames corrupt the datagram (its CRC16 fails at the receiver); they are counted, not repaired | by design | Host reads `zero_fill` / SENT_ZERO_FILL and retries if the user asks |
 
 ## 3. Tests

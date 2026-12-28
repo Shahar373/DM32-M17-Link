@@ -9,6 +9,7 @@
 
 **After Session 8** ([HARDWARE_READINESS](s8/HARDWARE_READINESS.md), a recommendation; each step still needs the owner):
 
+- **The whole order, with the laboratory measurements: [HARDWARE_ORDER](HARDWARE_ORDER.md).** The cable alone is measured first.
 - **Order:** records, read-only inspection, fresh backups, **ST-02, and only then the first install**. ST-02 accepts the installed image alone, and `m17link-dedicated` has neither debug memory writes nor the HD self-test (S8-05).
 - **Stage 1 on a PC**, with the cable moved there and the gateway stopped. With candidate 2 no diagnostic tool runs on the Pi (S8-31), and the updater opens no port, not for `identify` either (S8-41). Candidate 3 corrects both in software (S8-41 closed by Session 8); DTR and RTS still go up at opening, so HW-G2 comes first. `st02.py` never runs beside a gateway.
 - **One updating computer for each radio**, always the same: another one does not know of an interrupted write (S8-44).

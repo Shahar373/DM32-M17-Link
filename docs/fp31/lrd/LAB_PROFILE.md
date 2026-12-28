@@ -5,7 +5,7 @@ S7, 2026-12-28. **Nothing was flashed and nobody approved it.** Building an imag
 
 ## Recommendation
 
-**The isolated image that LRD-S1 builds**, `research/lrd/hardware/firmware-lab` at **`4bd7113a3cecf499ee331fdc9a50fca36aefa838`**: a separate compile-time profile and a reproducible overlay, kept outside `firmware/`. Do not add it to FP3.1's profile list.
+**The isolated image that LRD-S1 builds**, `research/lrd/hardware/firmware-lab` at **`f97dbd56ab38a0114cdff112336b4101df6812e6`**: a separate compile-time profile and a reproducible overlay, kept outside `firmware/`. Do not add it to FP3.1's profile list.
 
 | Way | Judgement |
 |---|---|
@@ -15,7 +15,7 @@ S7, 2026-12-28. **Nothing was flashed and nobody approved it.** Building an imag
 | **LRD-S1's image** | **yes**: it uses the same tap with a ring of its own, and locks more |
 | A copy of the firmware tree | no: a second thing to maintain |
 
-## Review of `4bd7113a` by S7 (BUILD, HOST), from a fresh checkout
+## Earlier: review of `4bd7113a` (BUILD, HOST), replaced
 
 | Check | Result |
 |---|---|
@@ -31,6 +31,34 @@ S7, 2026-12-28. **Nothing was flashed and nobody approved it.** Building an imag
 
 **Accepted as a laboratory build for a computer.** Not shown by any of this: that the locks hold on a chip, that the cable works above 115,200 baud, that the codec's window is free in a running radio.
 The earlier state `06f0e5a2` was checked the same way; it is replaced.
+
+## Review of the new image and the package, `f97dbd56` (BUILD, HOST, SIMULATION)
+
+From a fresh checkout of `f97dbd56ab38a0114cdff112336b4101df6812e6`. **The image below replaces the one of `4bd7113a`.** No port was opened.
+
+| Check | Result |
+|---|---|
+| Image | 306,356 B flash, 123,400 B RAM; SHA-256 `0ecd0e2fb64ea988f5663341261ff9d05554305f6141c873a4030bf51ac08f95`, **as stated** |
+| Difference to the image reviewed before | one more register (0x4B) on the fixed list that the image **reads**. No other line of firmware |
+| Package `LRD-LAB-PACKAGE-1.zip` | 82 files, 1,657,810 B; SHA-256 `048d91f4623c0aa1f745a42ee9f82904472e58fa5f5cf856c2d5532875d1de33`, **as stated**, twice |
+| Production images with the laboratory's files in the tree | the same bytes, four of four |
+| Audit | 0 of 40 transmit, encode and write functions linked; the amplifier's drive only ever written 0; every stack fits |
+| Package tests | 115 passed, 1 skipped (the PowerShell launcher, not available here). Hardware study's tests: 101 passed, 4 skipped |
+| **Every write request** of the whole simulated way, both radios, recorded by S7 | 2,120, all to program memory, `0x00C000` to `0x056FFF`. None to the bootloader, the codec or the data memory |
+| Twelve safety checks taken out, one at a time | eleven are noticed by its tests; LK-1 is not |
+| Installing with the package as delivered | refused, four gates open |
+| The branch | changes nothing outside `research/lrd/hardware/` |
+
+**Accepted for a computer: image and package.** As far as a computer can show, gate `independent_review` may be closed for this image hash once LK-2 is corrected. **It is no permission to flash**; the other three gates stay open.
+
+| Finding | Rank | For LRD-S1 |
+|---|---|---|
+| LK-1 | P3 | No test notices when the rule "the copy must be on another disk" is gone |
+| LK-2 | P3, **before a first boot** | `first-boot` may say "transmitter off" from an incomplete answer: `tx_faults` takes a missing amplifier drive (`dac:0x0C`), a missing FM PTT (`hrc7000:0x560`) or missing output levels (`gpio_b:0x00`) for 0. Missing must be a fault, as it is for the RF chip's state |
+| LK-3 | note | Package 1 fits a radio with today's FP3 only. After FP3.1 a new one is needed, see [HARDWARE_ORDER](../HARDWARE_ORDER.md) |
+| LK-4 | note | Target `fp31` stays closed; S7 names no hash |
+
+Not shown: anything on a radio, Windows itself, the cable's lines, how real flash looks after a cut write.
 
 ## Compatibility
 
@@ -53,6 +81,6 @@ The earlier state `06f0e5a2` was checked the same way; it is replaced.
 ## Before anybody uses it
 
 1. LRD-S3 has reviewed the method and the decision rule, **before** the recording is made.
-2. FP3.1's own hardware blockers are settled for that radio: HW-G2, a fresh backup, a rehearsed way back.
+2. Its turn has come: step 8 of [HARDWARE_ORDER](../HARDWARE_ORDER.md), after HW-G2, ST-02, a rehearsed way back and FP3.1's first install.
 3. The owner approves this image, by hash, for one named radio, by cable and attenuator, receive only.
 4. Transmitting a test pattern is a **different** image and a different approval.

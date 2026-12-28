@@ -37,6 +37,7 @@ Contracts: **`fp31-contracts 6`**. The current integrated host candidate: [CANDI
 | [RF_LAB_ARCHITECTURE](RF_LAB_ARCHITECTURE.md) | measurements and the SDR provider |
 | [ADAPTIVE_RESEARCH](ADAPTIVE_RESEARCH.md) | constraints and acceptance criteria |
 | [lrd](lrd/README.md) | Long Range Data: readiness for a later version. **Not in FP3.1** |
+| **[HARDWARE_ORDER](HARDWARE_ORDER.md)** | which hardware step comes when: cable, backup, ST-02, FP3.1, laboratory. Approves nothing |
 | [HEBREW_UX](HEBREW_UX.md) | Hebrew-only and RTL criteria |
 | [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md) · [ST02_CURRENT_STATE](ST02_CURRENT_STATE.md) | plans for the radios; nothing run |
 | [RISKS](RISKS.md) | risks and contradictions |
