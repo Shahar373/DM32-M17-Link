@@ -5,7 +5,28 @@
 
 ## 1. Saturation at ±300 kHz: why 3.1 to 3.9 dB in phase 2 and about 0.5 dB in phase 3
 
-TODO
+**Both figures are right. They answer different questions about different tones.** Phase 2's is the whole loss of long, weak single tones against an ideal IQ receiver. Phase 3's is what the stop alone adds to the level at which whole coded messages of 20 ms tones get through.
+
+One thing changed at a time, from phase 2's figure to phase 3's:
+
+<!-- table saturation_steps -->
+<!-- end -->
+
+| Asked for | Finding |
+|---|---|
+| **Waveform** | Tones 200 Hz apart instead of 67 Hz lose about 0.3 dB less. The false turns of the phase make noise that is strongest near the tone itself |
+| **Symbol duration** | **The largest real effect.** Every false turn shifts the phase for good, so the phase walks at random: about 70 rad² a second at ±300 kHz, nearly the same at every level tried. Within a 20 ms tone that is 1.5 rad², within 30 ms 2.2, within 60 ms 4.4. The longer the tone, the more of its energy is lost |
+| **Sample rate of the simulation** | **It works the other way and does not explain the smaller figure.** At 768 kHz the stop is all but invisible (walk of 3 rad²/s instead of 70): phase 1's error. 1.5 MHz shows a good half, 3 MHz some 85 %, 6 MHz some 95 %. Phase 3 computes the stop exactly, which is the harshest of all |
+| **Front-end model** | The same detector, noise bandwidth, filter and rounding in both phases. Only the way the stop is computed changed, see the line above |
+| **Criterion** | 0.9 to 1.2 dB of phase 2's figure are not the stop's: every discriminator loses that against IQ, and phase 3's reference has lost it already. And a coded message feels less than a single tone: it works at 4 to 5 dB a tone, where tones are wrong anyway and the code averages over them |
+
+What follows:
+
+* **Do not carry 0.5 dB over to longer tones.** For LRD-M's 60 ms tones phase 2's warning stands unchanged. It is one more reason for 20 ms.
+* All this is for ±300 kHz. Closer stops cost more: ±100 kHz 1.7 dB, ±50 kHz 3.4, ±20 kHz 7.9 ([table](HARDWARE_UNCERTAINTY.md#one-fault-at-a-time)). **Where the radio's detector stops is not known.**
+* Everything here is one model of a detector. No recording has confirmed it.
+
+Every step, with its range:
 
 <!-- table saturation_tones -->
 <!-- end -->

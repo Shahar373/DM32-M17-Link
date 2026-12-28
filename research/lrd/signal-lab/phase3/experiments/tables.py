@@ -152,6 +152,20 @@ def saturation_tones():
 
 
 @table
+def saturation_steps():
+    t = {(q["waveform"], q["level"], q["model"]): q for q in read("saturation_tones")}
+    m = {(q["waveform"], q["receiver"], q["model"]): q for q in read("saturation_messages")}
+    new, cols = "50/s: 20 ms, +-100 +-300 Hz", []
+    for ms in (30, 60):
+        old, wide, k = f"{ms} ms, +-33 +-100 Hz (LRD-M)", f"{ms} ms, +-100 +-300 Hz", "loss_by_stop_db"
+        cols.append([t[old, "9 dB a tone", "stop, 6 MHz"]["loss_against_iq_db"], t[old, "9 dB a tone", "stop, exact"]["loss_against_iq_db"], t[old, "9 dB a tone", "stop, exact"][k], t[wide, "9 dB a tone", "stop, exact"][k],
+                     t[new, "9 dB a tone", "stop, exact"][k], t[new, "22 dB-Hz", "stop, exact"][k], m["50/s", "Python", "stop, exact"]["cost_db"], m["50/s", "C", "stop, exact"]["cost_db"]])
+    say = ["phase 2's figure, simulated again: single tones at 9 dB, stop simulated at 6 MHz, against an IQ receiver", "**sample rate:** the stop computed exactly", "**reference:** only what the stop adds; a detector that never stops loses the rest, too", "**waveform:** tones three times as far apart",
+           "**tone length:** 20 ms, still 9 dB a tone", "**level:** 22 dB-Hz, where the new mode works", "**criterion:** 90 % of whole coded messages, Python", "**receiver:** the same in C"]
+    return md(["One step after the other", "from 30 ms: loss, dB", "step", "from 60 ms: loss, dB", "step"], [[w, *(x for c in cols for x in (f(c[i], 2), "" if not i else f(c[i] - c[i - 1], 2, True)))] for i, w in enumerate(say)])
+
+
+@table
 def saturation_messages():
     return md(["Whole bursts, 90 % decoded", "receiver", "detector", "dB-Hz (90 % interval)", "cost of the stop"], [[q["waveform"], q["receiver"], q["model"], f"{f(q['decoded90_dbhz'])} ({f(q['lo'])}–{f(q['hi'])})", "–" if q["model"] == "no stop" else f(q["cost_db"], 1, True) + " dB"] for q in read("saturation_messages")])
 
