@@ -1,7 +1,24 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hardware contract for LRD-S2
 
-**Revision 1.0, 2026-12-27.** Replaces preliminary-1 (`a571930`); its numbers stand (one estimate moved by 1 %), this adds to them. From source, upstream bench figures, images built here and a path model. No radio was touched. Machine-readable: [hardware_contract.json](hardware_contract.json).
+**Revision 1.1, 2026-12-28.** No value of 1.0 (`dd8d7de`) changed; the section "New in 1.1" adds to them. From source, upstream bench figures, images built here and a path model. **No radio was touched.** Machine-readable: [hardware_contract.json](hardware_contract.json).
+
+## New in 1.1
+
+Written after S2's final results (`493fc9f`). S2's signal model agrees with this contract, but **both are models of the same assumptions**: agreement is no proof of the hardware.
+
+| | Value | Class |
+|---|---|---|
+| Does the discriminator saturate on clicks | **unknown**, and it decides LRD-M: a stop at ±300 kHz costs 1.1 dB, ±100 kHz 5.8, ±20 kHz 14 | loss: S2, synthetic |
+| Can that be seen without a signal | no: neither in the histogram nor in the noise spectrum | synthetic |
+| High-pass or AFC below 6 Hz | still **unknown**; can now be looked for in plain noise with one receiving radio | synthetic |
+| ... and what symbols stand | 0.1 Hz: 30 ms and shorter. 0.3 Hz: 15 ms. 1 Hz: none. Known within 10 % and undone: up to 5 Hz (60 ms symbols: 1 Hz). AFC loop of 0.3 Hz or faster: none. LRD-L: up to 5 Hz | S2, synthetic |
+| Scale error allowed | 5 % for 15 and 30 ms symbols, 2 % for 60 ms | S2, synthetic |
+| Receive gain | leave it: twice the gain breaks 30 and 60 ms symbols | S2, synthetic |
+| Safest choice of symbol while all this is open | **30 ms**, with 15 ms as the way out | judgment |
+| Raw recordings | [LRD-CAPTURE-V1](capture-v1/SPEC.md) at `9ca490a`. Gapless: 5.1 s (quiet) or 12.2 s at 115200 baud; 60 s only from 230400 baud, untried | simulation |
+| LRD-L | outer deviation 1.0 to 1.4 kHz, so that the 1.7 kHz weak-signal filter does not hurt | S2, synthetic |
+| Flash and RAM | unchanged: FP3.1 at `8daa4dd` has the same firmware | built |
 
 ## Use these as constraints
 

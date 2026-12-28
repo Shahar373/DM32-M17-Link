@@ -374,6 +374,47 @@ def test_no_real_port_without_the_owners_word(capsys, monkeypatch, tmp_path):
     assert "owner's approval" in capsys.readouterr().err and not (tmp_path / "x").exists()
 
 
+def test_the_real_port_goes_through_the_projects_lease(monkeypatch, tmp_path):
+    """With a stand-in for pyserial: nothing is opened. HOST."""
+    seen = []
+
+    class Serial:
+        dtr = rts = port = None
+        in_waiting = 0
+
+        def __init__(self, *a, **k):
+            seen.append("made")
+
+        def open(self):
+            seen.append(("open", self.port, self.dtr, self.rts))
+            if self.port.endswith("bad"):
+                raise OSError("no such port")
+
+        def close(self):
+            seen.append("closed")
+    monkeypatch.setitem(sys.modules, "serial", type(sys)("serial"))
+    sys.modules["serial"].Serial = Serial
+    monkeypatch.setenv("M17LINK_RUN_DIR", str(tmp_path))
+    sdk = str(HW.parents[2] / "host" / "sdk" / "python")
+    monkeypatch.syspath_prepend(sdk)
+    from m17link.devlock import DeviceBusy
+    from m17link.lease import hold_port, read_sidecar
+    p = lrdhost.RealPort("/dev/ttyFAKE9", sdk, True)
+    assert seen == ["made", ("open", "/dev/ttyFAKE9", False, False)]
+    with pytest.raises(DeviceBusy):         # the gateway or Studio now finds it taken
+        with hold_port("/dev/ttyFAKE9", "studio", "t", wait_s=0):
+            pass
+    p.close()
+    with hold_port("/dev/ttyFAKE9", "studio", "t", wait_s=0):
+        with pytest.raises(DeviceBusy):     # and we find it taken: never stolen
+            lrdhost.RealPort("/dev/ttyFAKE9", sdk, True)
+    with pytest.raises(OSError):
+        lrdhost.RealPort("/dev/ttyFAKEbad", sdk, True)
+    with hold_port("/dev/ttyFAKEbad", "studio", "t", wait_s=0):
+        pass                                # a failed open leaves no lock
+    assert read_sidecar(str(tmp_path), "ttyFAKE9") is None
+
+
 # ---------------------------------------------------------------- what the overlay may touch
 def test_every_added_line_is_behind_the_switch():
     """Production's images are compared byte for byte by build_lab.sh; this is the same said of the source."""

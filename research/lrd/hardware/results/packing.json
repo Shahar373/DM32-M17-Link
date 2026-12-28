@@ -1,0 +1,54 @@
+{
+ "class": "SYNTHETIC",
+ "bits_a_sample_115200_carries": 10.0,
+ "cases": {
+  "no signal, 3.75 kHz filter": {
+   "rms_counts": 14444,
+   "clipped_percent": 0.406,
+   "bits_a_sample": 15.9,
+   "worst_5_percent_of_blocks": 16.0,
+   "predictor_order": 8,
+   "fits_115200": false
+  },
+  "no signal, 3.0 kHz filter": {
+   "rms_counts": 12631,
+   "clipped_percent": 0.033,
+   "bits_a_sample": 15.6,
+   "worst_5_percent_of_blocks": 15.8,
+   "predictor_order": 8,
+   "fits_115200": false
+  },
+  "no signal, 1.7 kHz filter": {
+   "rms_counts": 8573,
+   "clipped_percent": 0.002,
+   "bits_a_sample": 15.0,
+   "worst_5_percent_of_blocks": 15.1,
+   "predictor_order": 4,
+   "fits_115200": false
+  },
+  "carrier at 25 dB-Hz, 3.75 kHz": {
+   "rms_counts": 14195,
+   "clipped_percent": 0.434,
+   "bits_a_sample": 15.8,
+   "worst_5_percent_of_blocks": 16.0,
+   "predictor_order": 8,
+   "fits_115200": false
+  },
+  "carrier at 45 dB-Hz, 3.75 kHz": {
+   "rms_counts": 3406,
+   "clipped_percent": 0.009,
+   "bits_a_sample": 13.7,
+   "worst_5_percent_of_blocks": 14.0,
+   "predictor_order": 4,
+   "fits_115200": false
+  },
+  "carrier at 60 dB-Hz, 3.75 kHz": {
+   "rms_counts": 500,
+   "clipped_percent": 0.0,
+   "bits_a_sample": 11.0,
+   "worst_5_percent_of_blocks": 11.1,
+   "predictor_order": 2,
+   "fits_115200": false
+  }
+ }
+}

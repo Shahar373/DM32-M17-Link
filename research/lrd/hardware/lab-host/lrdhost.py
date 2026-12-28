@@ -460,23 +460,25 @@ def capture(lab: Lab, *, mode: str, seconds: float | None = None, baud: int = 11
 
 # ------------------------------------------------------------------ a real cable
 class RealPort:
-    """A serial port, for the day the owner approves a radio with the image. Same care as FP3.1's own transport: the project's port lock
-    (so that a gateway, Studio or the updater on the port is not disturbed), DTR and RTS inactive before it opens."""
+    """A serial port, for the day the owner approves a radio with the image. Taken the way FP3.1 asks of every program that is not the
+    gateway: m17link.lease.hold_port (a port that a gateway, Studio or the updater holds is refused, never stolen), DTR and RTS inactive
+    before it opens."""
 
     def __init__(self, name: str, sdk: str, approved: bool):
         if not approved:
             raise LabError("this opens a real serial port: it needs the owner's approval (--owner-approved-hardware)")
         sys.path.insert(0, sdk)
         import serial
-        from m17link.portlock import give_port, take_port
-        self._give, self._taken = give_port, take_port(name, "lrd-lab")
+        from m17link.lease import hold_port
+        self._hold = hold_port(name, "diagnostics", "LRD receive-only capture")
+        self._hold.__enter__()
         try:
-            s = serial.Serial(None, 115200, timeout=0, write_timeout=2.0, rtscts=False, dsrdtr=False)
+            s = serial.Serial(None, 115200, timeout=0, write_timeout=2.0, rtscts=False, dsrdtr=False, **({} if sys.platform == "win32" else {"exclusive": True}))
             s.dtr = s.rts = False
             s.port = name
             s.open()
-        except Exception:
-            give_port(self._taken)
+        except BaseException:
+            self._hold.__exit__(None, None, None)
             raise
         self._s = s
 
@@ -501,7 +503,7 @@ class RealPort:
 
     def close(self):
         self._s.close()
-        self._give(self._taken)
+        self._hold.__exit__(None, None, None)
 
 
 def main(argv=None) -> int:

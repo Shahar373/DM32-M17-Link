@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """What the laboratory image's ELF proves about transmitting and about the data flash (RX_ONLY_AUDIT.md). Fails on any surprise.
 
-    audit_image.py TOOLCHAIN_BIN_DIR IMAGE.elf [FP3.1_FULL.elf]"""
+    audit_image.py TOOLCHAIN_BIN_DIR/ IMAGE.elf [FP3.1_FULL.elf]"""
 import re
 import subprocess
 import sys
@@ -89,7 +89,7 @@ def main(tc, elf, ref=None):
         bad += [f"{n} is not in the reference image: the name says nothing" for n in ABSENT if n not in there]
     for ln in bad:
         print("AUDIT: " + ln, file=sys.stderr)
-    print("audit: transmit starts, feeds and encoders linked: 0 of", len(ABSENT), "| board tx():", size.get("tx"), "bytes")
+    print("audit: transmit starts, feeds and encoders linked:", sum(n in plain for n in ABSENT), "of", len(ABSENT), "| board tx():", size.get("tx"), "bytes")
     print("audit: lock callers:", "; ".join(f"{k}: {', '.join(v)}" for k, v in lrd.items()))
     print("audit: PA drive written only 0, by:", ", ".join(sorted(dac)), "| GPIO bank B level written by address in:", ", ".join(sorted(bank)) or "none")
     if bad:

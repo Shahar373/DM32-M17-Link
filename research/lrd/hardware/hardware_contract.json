@@ -1,7 +1,15 @@
 {
   "schema": "lrd-hardware-contract/1",
-  "revision": "1.0",
-  "date": "2026-12-27",
+  "revision": "1.1",
+  "date": "2026-12-28",
+  "replaces": "1.0 (dd8d7de12448d2567f8f840e7c2c1bd8887952f3); no value of 1.0 changed, fields were added",
+  "answers": "LRD-S2 results at 493fc9fbe1342775b853105449c04e4c92858271",
+  "changes_in_1_1": [
+    "capture: format, longest gapless capture and rates (LRD-CAPTURE-V1)",
+    "discriminator_saturation, receive_scale_tolerance and slow_path_tolerance_by_symbol added from S2; none is measured on a radio",
+    "the firmware is the same in FP3.1 at 8daa4dd: every budget still holds",
+    "a corner below 6 Hz can be looked for in plain noise, without a transmitter"
+  ],
   "changes_since_preliminary_1": [
     "preliminary-1 still holds; the noise bandwidth estimate goes to 9.1 instead of 9 kHz, otherwise fields were only added",
     "dc_response: how much high-pass each rate stands, and that a known one can be undone",
@@ -47,6 +55,23 @@
       "value": {"0.1 Hz": "50/s loses 1.4 dB, 25/s fails", "0.3 Hz": "75/s loses 1.5 dB, 50/s loses 5", "1 Hz": "150/s loses 1 dB, 75/s fails", "6 Hz": "300/s loses 3 dB, slower fails"},
       "undone_with_corner_known_within_10_percent": "no loss at 50/s and faster", "class": "SYNTHETIC", "evidence": "results/impairments.json"},
     "gain_calibration_needed_percent": {"value": 2, "class": "SYNTHETIC", "note": "at frequencies under about 100 Hz; the uncorrected +0.8 dB rise is 9 %"}
+  },
+  "capture": {
+    "format": {"value": "LRD-CAPTURE-V1", "spec": "capture-v1/SPEC.md", "published_in": "9ca490a409c4340c389b1aff5f7f0a1a90da23c2", "class": "HOST"},
+    "tap": {"value": "HR_C7000 FM receive memory, before any software; byte order is the only change", "class": "HOST", "evidence": "RX_CAPTURE_PATH.md; the real driver on simulated registers"},
+    "longest_gapless_s": {"value": {"115200 baud, silent cable": 5.088, "115200 baud, read while running": 12.2, "230400 baud and faster": 2097}, "class": "ESTIMATE", "note": "SIMULATION with the firmware's code. No rate above 115200 was ever tried on this radio"},
+    "polarity": {"value": null, "class": "UNKNOWN", "note": "set-ups A and B may differ in sign"}
+  },
+  "discriminator_saturation": {
+    "value": null, "class": "UNKNOWN",
+    "loss_db_if_it_stops_at_khz": {"300": 1.1, "100": 5.8, "50": 8.7, "20": 14.0}, "loss_class": "SYNTHETIC", "evidence": "LRD-S2 results/click_limit.csv",
+    "note": "a clean histogram at the tap does not exclude it, and noise alone does not show it (results/noise_only.json): it needs a weak carrier"
+  },
+  "tap_clipping": {"value": "full scale near +-5.6 kHz: rare and harmless at today's level (S2: 0.02 % of samples). Half of that range breaks 30 and 60 ms symbols", "class": "SYNTHETIC", "consequence": "do not raise the receive gain"},
+  "receive_scale_tolerance": {"value": {"15 and 30 ms symbols": "5 %", "60 ms symbols": "2 %"}, "class": "SYNTHETIC", "evidence": "LRD-S2 RESULTS.md", "radio_to_radio_spread": null},
+  "slow_path_tolerance_by_symbol": {
+    "value": {"15 ms": "0.1 and 0.3 Hz high-pass stand, 1 Hz fails", "30 ms": "0.1 Hz stands, 0.3 Hz fails; drift of 6 Hz/s leaves 72 to 75 %", "corner known within 10 %": "undone up to 5 Hz, for 60 ms symbols up to 1 Hz", "AFC loop from 0.3 Hz": "fails", "LRD-L": "stands a high-pass up to 5 Hz"},
+    "class": "SYNTHETIC", "evidence": "LRD-S2 RESULTS.md"
   },
   "tx_sample_domain": {"value": "2-bit symbols (4 fixed frequency levels +-1, +-3 thirds of the outer deviation)", "class": "SOURCE", "evidence": "hrc7000_air.c fill_half()"},
   "tx_sample_rate_hz": {"value": 4800, "unit": "symbols/s", "class": "UPSTREAM_BENCH", "note": "0 to -3 ppm. Lower rates are made by repeating a symbol N times: 4800/N"},
