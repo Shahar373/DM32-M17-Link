@@ -140,7 +140,8 @@ static __attribute__((noinline)) uint16_t *spectrum(lrd_t *d, c16_t *x)
 	return up;
 }
 
-static const int8_t STEP[4] = { -(300 * FFT_N + 2000) / 4000, -(100 * FFT_N + 2000) / 4000, (100 * FFT_N + 2000) / 4000, (300 * FFT_N + 2000) / 4000 };
+// The tones lie 6.4 bins apart. Around a carrier half a bin above b they are at -9.1, -2.7, 3.7 and 10.1, never more than 0.3 from a bin (around b itself: 0.4)
+static const int8_t STEP[4] = { -9, -3, 4, 10 };
 
 // evidence of four tones by their log powers, 1/16 nat, against "one of the four"
 static void evidence(const uint16_t p[4], int q, int16_t out[4])
@@ -193,7 +194,7 @@ static int peak(int a, int b, int c)    // vertex of a parabola, 1/64
 	return v > 32 ? 32 : v < -32 ? -32 : v;
 }
 
-static uint32_t carrier(const lrd_finder_t *f) { return (uint32_t)((f->best_bin - BINS / 2) * 64 + f->df) * (0x4000000u / FFT_N); }     // 2^32 / 64 / FFT_N a unit
+static uint32_t carrier(const lrd_finder_t *f) { return (uint32_t)((f->best_bin - BINS / 2) * 64 + 32 + f->df) * (0x4000000u / FFT_N); }     // 2^32 / 64 / FFT_N a unit
 
 static int level(lrd_t *d, const uint16_t *pw)          // noise, 1/16 octave, over about a second
 {
