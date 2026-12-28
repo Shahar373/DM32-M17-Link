@@ -85,6 +85,7 @@ def resources():
     add("the same with two tries (soft values kept while searching)", tot + max(0, ram("finding a burst, 60") + ram("soft") - share), 0, 0, "over the 9.0 KB: needs +-800 Hz instead of +-1100 Hz")
     fl = sum(r["flash_bytes"] for r in rows if r["part"].startswith(("samples", "finding a burst, 60", "following", "tag", "Viterbi", "answer", "text model o2s"))) + 6000
     add("TOTAL, 60 ms formats", tot, fl, sum(r["cpu_percent_while_active"] for r in rows if r["part"].startswith(("samples", "finding a burst, 60", "following"))) * F_ / 100 / X, "with 6 KB for the exchange itself. Free in m17link-dedicated: 9.0 KB RAM, 76.9 KB flash (contract)")
+    add("LRD-L, TOTAL", 1344 + 4096 + 800, 46000, 1536 * 2400 * 1.5, "searching: a ring of 1536 chips x 2 samples x 8 bits (3 KB), sign-only correlation; it takes turns with soft values and Viterbi")
     save("resources", rows)
     for r in rows:
         print(*list(r.values())[:4], sep=" | ")

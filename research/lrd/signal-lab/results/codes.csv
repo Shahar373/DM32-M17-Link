@@ -2,18 +2,18 @@ info_bits,code_rate,code,channel,ebn0_at_10pct,ebn0_at_1pct,blocks_per_point,evi
 96,1/2,LDPC min-sum,steady,6.0938,6.75,300,simulation
 96,1/2,LDPC sum-product,steady,6.0615,6.4769,300,simulation
 96,1/2,LDPC sum-product,rayleigh,9.5333,10.786,300,simulation
-96,1/2,conv K11 1/2 tb,steady,nan,nan,300,simulation
+96,1/2,conv K11 1/2 tb,steady,5.3974,5.975,300,simulation
 96,1/2,conv K11 1/2 tb,rayleigh,8.1905,8.9667,300,simulation
 96,1/2,conv K5 tb,steady,6.05,7,300,simulation
-96,1/2,conv K7 tb,steady,nan,6.5,300,simulation
+96,1/2,conv K7 tb,steady,5.7297,6.5,300,simulation
 96,1/2,conv K7 tb,rayleigh,8.625,9.8333,300,simulation
-96,1/2,conv K9 tail,steady,nan,6.375,300,simulation
-96,1/2,conv K9 tb,steady,nan,nan,300,simulation
+96,1/2,conv K9 tail,steady,5.7,6.375,300,simulation
+96,1/2,conv K9 tb,steady,5.4298,5.9524,300,simulation
 96,1/2,conv K9 tb,rayleigh,8.1389,8.9375,300,simulation
-96,1/2,polar L4,steady,nan,6.4643,300,simulation
-96,1/2,polar L8,steady,nan,6.4643,300,simulation
+96,1/2,polar L4,steady,5.8793,6.4643,300,simulation
+96,1/2,polar L8,steady,5.8627,6.4643,300,simulation
 96,1/2,polar L8,rayleigh,8.8864,10.667,300,simulation
-96,1/2,polar L8 + 11 bits of CRC,steady,nan,6.7,300,simulation
+96,1/2,polar L8 + 11 bits of CRC,steady,5.907,6.7,300,simulation
 96,1/2,polar L8 + 11 bits of CRC,rayleigh,9.0263,10.625,300,simulation
 96,1/3,LDPC min-sum,steady,6.4734,6.9783,300,simulation
 96,1/3,LDPC sum-product,steady,6.4551,7,300,simulation
@@ -23,12 +23,12 @@ info_bits,code_rate,code,channel,ebn0_at_10pct,ebn0_at_1pct,blocks_per_point,evi
 96,1/3,conv K5 tb,steady,6.8065,7.4688,300,simulation
 96,1/3,conv K7 tb,steady,6.1167,6.8333,300,simulation
 96,1/3,conv K7 tb,rayleigh,7.8158,8.9286,300,simulation
-96,1/3,conv K9 tail,steady,nan,6.8333,300,simulation
-96,1/3,conv K9 tb,steady,nan,6.4583,300,simulation
-96,1/3,conv K9 tb,rayleigh,nan,8.8,300,simulation
+96,1/3,conv K9 tail,steady,5.9623,6.8333,300,simulation
+96,1/3,conv K9 tb,steady,5.8095,6.4583,300,simulation
+96,1/3,conv K9 tb,rayleigh,7.4844,8.8,300,simulation
 96,1/3,polar L4,steady,6.8333,8.1,300,simulation
 96,1/3,polar L8,steady,6.8333,8.1,300,simulation
-96,1/3,polar L8,rayleigh,9.6333,nan,300,simulation
+96,1/3,polar L8,rayleigh,9.6333,11.667,300,simulation
 96,1/3,polar L8 + 11 bits of CRC,steady,6.3611,7.5,300,simulation
 96,1/3,polar L8 + 11 bits of CRC,rayleigh,8.48,10.273,300,simulation
 96,1/3,repetition of K5 1/2,steady,6.8065,7.4688,300,simulation
@@ -62,7 +62,7 @@ info_bits,code_rate,code,channel,ebn0_at_10pct,ebn0_at_1pct,blocks_per_point,evi
 448,1/2,polar L4,steady,5.7,6.375,300,simulation
 448,1/2,polar L8,steady,5.6071,6.3571,300,simulation
 448,1/2,polar L8,rayleigh,8.6552,9.8333,300,simulation
-448,1/2,polar L8 + 11 bits of CRC,steady,nan,5.963,300,simulation
+448,1/2,polar L8 + 11 bits of CRC,steady,5.4932,5.963,300,simulation
 448,1/2,polar L8 + 11 bits of CRC,rayleigh,8.4722,9.25,300,simulation
 448,1/3,LDPC min-sum,steady,6.2769,6.4846,300,simulation
 448,1/3,LDPC sum-product,steady,6.2,6.47,300,simulation
@@ -81,7 +81,7 @@ info_bits,code_rate,code,channel,ebn0_at_10pct,ebn0_at_1pct,blocks_per_point,evi
 448,1/3,polar L8 + 11 bits of CRC,steady,6.2404,6.5,300,simulation
 448,1/3,polar L8 + 11 bits of CRC,rayleigh,8.0833,8.9286,300,simulation
 448,1/3,repetition of K5 1/2,steady,7.2805,7.95,300,simulation
-448,1/3,repetition of K5 1/2,rayleigh,9.9545,nan,300,simulation
+448,1/3,repetition of K5 1/2,rayleigh,9.9545,11.167,300,simulation
 448,2/3,conv K11 1/2 tb,steady,5.6711,6.2,300,simulation
 448,2/3,conv K5 tb,steady,6.7794,7.9286,300,simulation
 448,2/3,conv K7 tb,steady,6.1714,6.7857,300,simulation
@@ -92,15 +92,15 @@ info_bits,code_rate,code,channel,ebn0_at_10pct,ebn0_at_1pct,blocks_per_point,evi
 448,2/3,polar L8 + 11 bits of CRC,steady,5.7857,6.25,300,simulation
 448,1/3,RS GF(256) hard,steady,8.9838,9.2395,,exact formula
 448,1/3,BCH hard,steady,9.0564,9.2675,,exact formula
-448,1/2,RS GF(256) hard,steady,nan,nan,,exact formula
-448,1/2,BCH hard,steady,nan,nan,,exact formula
-448,2/3,RS GF(256) hard,steady,nan,nan,,exact formula
-448,2/3,BCH hard,steady,nan,nan,,exact formula
+448,1/2,RS GF(256) hard,steady,7.8743,8.1903,,exact formula
+448,1/2,BCH hard,steady,7.7183,7.9796,,exact formula
+448,2/3,RS GF(256) hard,steady,7.3597,7.7446,,exact formula
+448,2/3,BCH hard,steady,7.1629,7.4824,,exact formula
 448,any,no scheme can do better,steady,-1.2115,-0.86973,,theoretical bound
 96,1/3,RS GF(256) hard,steady,9.2593,9.7955,,exact formula
 96,1/3,BCH hard,steady,8.9203,9.3547,,exact formula
-96,1/2,RS GF(256) hard,steady,nan,nan,,exact formula
-96,1/2,BCH hard,steady,nan,nan,,exact formula
+96,1/2,RS GF(256) hard,steady,8.1711,8.834,,exact formula
+96,1/2,BCH hard,steady,7.5521,8.0861,,exact formula
 96,1/6,RS GF(256) hard,steady,11.578,11.966,,exact formula
 96,1/6,BCH hard,steady,11.518,11.829,,exact formula
 96,any,no scheme can do better,steady,-0.87819,-0.18222,,theoretical bound

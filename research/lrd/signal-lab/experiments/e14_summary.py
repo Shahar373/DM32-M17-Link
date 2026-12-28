@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """From counts to thresholds: a logistic curve through each sensitivity curve by maximum likelihood, 95 % intervals by redrawing the counts, and the
-balance of where the gain comes from. Reads results/*.csv -> results/thresholds.csv, results/attribution.csv, results/ranking.csv"""
+balance of where the gain comes from. Reads results/*.csv -> results/thresholds.csv, results/attribution.csv, results/candidates.csv"""
 import numpy as np
 from common import RES, load, save
 from scipy.optimize import minimize
-from lrd import units as U
+from lrd import exchange as E, linear as N, modem as X, radio as R, units as U
 
 LOGIT = {p: np.log(p / (1 - p)) for p in (.5, .9, .95, .99)}
 
@@ -87,3 +87,33 @@ if __name__ == "__main__":
             out.append(dict(task=task, step=n, cn0_90_confirmed=c, better_than_fp31_as_is=steps[0][1] - c, better_than_fp31_equal_time=steps[1][1] - c, evidence=e))
             print(f"{task:24} {n:72} {c:.1f}  {steps[0][1] - c:+.1f} {steps[1][1] - c:+.1f}")
     save("attribution", out)
+
+    # every figure the brief asks for, per candidate
+    F = {r["receiver"]: r for r in load("false")} if (RES / "false.csv").exists() else {}
+    fa = {m: sum(r["openings_per_hour"] * r["hours"] for r in load("false") if r["receiver"] == m and "LRD" not in r["on_the_air"]) / sum(r["hours"] for r in load("false") if r["receiver"] == m and "LRD" not in r["on_the_air"]) for m in F}
+    C = [(1, "LRD-M, 60 ms, one try", "final_text", "LRD-M radio, 60 ms", E.radio_plans(60), 448, "remod", "H2"), (1, "LRD-M, 60 ms, one try", "final_position", "LRD-M radio, 60 ms", E.radio_plans(60), 96, "remod", "H2"),
+         (2, "LRD-M, 30 ms, one try (moving)", "final_text", "LRD-M radio, 30 ms", E.radio_plans(30), 448, "remod", "H2"), (2, "LRD-M, 30 ms, one try (moving)", "final_position", "LRD-M radio, 30 ms", E.radio_plans(30), 96, "remod", "H2"),
+         (3, "LRD-L (fallback)", "exchange_linear", "LRD-L, 1 try", {448: E.linear_plan(448), 96: E.linear_plan(96)}, 448, "linear", "H1"), (3, "LRD-L (fallback)", "exchange_linear", "LRD-L, 1 try", {448: E.linear_plan(448), 96: E.linear_plan(96)}, 96, "linear", "H1"),
+         ("SDR", "LRD-M, 60 ms, IQ receiver", "exchange_sdr", "LRD-M 60 ms, 1 try", {448: E.plan(448, 1, 60, 32, 64), 96: E.plan(96, 1, 60, 64, 80)}, 448, "iq", "H4"), ("SDR", "LRD-M, 60 ms, IQ receiver", "exchange_sdr", "LRD-M 60 ms, 1 try", {448: E.plan(448, 1, 60, 32, 64), 96: E.plan(96, 1, 60, 64, 80)}, 96, "iq", "H4")]
+    base = {k: (at("90", source="yardstick", plan=f"FP3.1 HD DATA, 3 tries: {w}", rayleigh_doppler_hz=0.), at("90", source="yardstick", plan=f"FP3.1 HD DATA, until 30 s: {w}", rayleigh_doppler_hz=0.)) for k, w in ((448, "100 Hebrew characters, UTF-8"), (96, "position, FP3.1 body"))}
+    rank = []
+    for no, name, src, plan, plans, k, rx, cl in C:
+        p, lin = plans[k], rx == "linear"
+        m = p.mode
+        t = next(r for r in rows if (r["source"], r["plan"], r["information_bits"], r["rayleigh_doppler_hz"]) == (src, plan, k, 0.))
+        q = sorted((r for r in load(src) if (r["plan"], r["information_bits"], r["rayleigh_doppler_hz"]) == (plan, k, 0.)), key=lambda r: r["cn0_dbhz"])
+        g = lambda key: float(np.interp(t["cn0_90"], [r["cn0_dbhz"] for r in q], [r[key] if r[key] == r[key] else 0 for r in q]))      # noqa: E731, B023
+        w = N.send(m, np.zeros(k, np.uint8), 5) if lin else X.send(X.tones_of(m, np.zeros(k, np.uint8), 5), m)
+        es = t["cn0_90"] + U.db(1 / m.rate if lin else m.sym_s) - (0 if rx == "iq" else 1.)
+        ser = U.ser_mfsk_nc(es, 4) if not lin else float("nan")
+        good = min(q, key=lambda r: abs(r["cn0_dbhz"] - t["cn0_99"]))
+        rank.append(dict(rank=no, candidate=name, task="100 characters" if k == 448 else "position", modulation="2-FSK chips, +-2000 Hz" if lin else "4-FSK, +-100 / +-33 Hz, non-coherent", symbols_per_s=round(m.rate if lin else 1 / m.sym_s, 2), gross_bit_per_s=round(m.rate / m.spread if lin else 2 / m.sym_s, 1),
+                         net_bit_per_s=round((k - 24) / E.DEADLINE_S, 1), code="K=9 tail-biting", code_rate=round(k / m.ncoded, 3), occupied_99_hz=round(R.occupied(w)), noise_bandwidth_hz=3000 if lin else round(1 / m.sym_s, 1),
+                         cn0_90=t["cn0_90"], cn0_95=t["cn0_95"], cn0_99=t["cn0_99"], ebn0_90=t["cn0_90"] - U.db((k - 24) / m.airtime), snr_12k5_90=t["snr_12k5_at_90"], gain_vs_fp31=base[k][0] - t["cn0_90"], gain_vs_fp31_equal_time=base[k][1] - t["cn0_90"],
+                         found_at_90=g("first_try_found"), false_openings_per_hour=fa.get(rx, float("nan")), channel_ber_at_90=ser * 2 / 3, burst_error_rate_at_90=1 - g("delivered"), delivered_at_90=g("delivered"), wrong_text_bound_per_decoding=2. ** -24, false_confirm_bound=1e-7,
+                         latency_level=good["cn0_dbhz"], latency_median_s=good["latency_median_s"], latency_p95_s=good["latency_p95_s"], latency_p99_s=good["latency_p99_s"], never_confirmed_there=1 - good["confirmed"], burst_s=m.airtime, answer_s=p.answer_s,
+                         sender_joule_per_confirmed_at_5w=5 * good["sender_airtime_per_confirmed_s"], carrier_range_hz="any inside the filter" if lin else 1100, drift_ok_hz_per_s="any" if lin else 6, ram_kb={"remod": 8.7, "linear": 6.3}.get(rx, "a computer"),
+                         flash_kb={"iq": "a computer"}.get(rx, 47), cpu_percent={"remod": 3, "iq": "a computer"}.get(rx, 5), hardware_class=cl, evidence=t["evidence"]))
+    save("candidates", rank)
+    for r in rank:
+        print(r["rank"], r["candidate"], r["task"], *(f"{x}={r[x]:.4g}" for x in ("cn0_90", "cn0_99", "ebn0_90", "snr_12k5_90", "gain_vs_fp31", "gain_vs_fp31_equal_time", "found_at_90", "occupied_99_hz", "latency_median_s", "false_openings_per_hour", "channel_ber_at_90")))

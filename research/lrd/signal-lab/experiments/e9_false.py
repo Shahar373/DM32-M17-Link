@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""What does the receiver do when nobody calls it? Five text formats, 60 ms and 30 ms tones, 16 known peers, on noise, today's 4FSK, FM voice-like
+"""What does the receiver do when nobody calls it? The proposed receiver with all nine formats, 60 ms and 30 ms tones, 16 known peers, on noise, today's 4FSK, FM voice-like
 modulation, a drifting carrier and other people's LRD bursts. Openings cost only computing; an accepted message would be an error.
 -> results/false.csv"""
 import time
 import numpy as np
 from scipy import signal
 from common import run, save
-from lrd import linear as N, modem as X, packet as P, radio as R
+from lrd import exchange as E, linear as N, modem as X, radio as R
 
 SEC = 60
-FORMATS = [X.Mode(f"{k}t{int(1000 * reps / 4800)}", k, 400 if reps == 144 else 200, reps=reps, front=48) for reps in (144, 288) for k in P.CLASSES]
+P60, P30 = ([p.mode for p in E.radio_plans(ms).values()] for ms in (60, 30))
+FORMATS = P60 + P30
 LIN = N.Mode("448L", 448, 18)
 
 
@@ -46,8 +47,8 @@ def job(a):
         h = N.hear_answer(x, m, N.answer((3, 4, 1), 3072, m), (0., .16))[0]
     else:
         y = R.front(z, model, r)
-        ev = [e for g in (FORMATS[:5], FORMATS[5:]) for e in X.listen(y, g, list(range(1, 17)), tries=5)]
-        h = X.hear_answer(y, FORMATS[5], X.answer_tones(3, 4, 1, 64), (0., .16))[0]
+        ev = [e for g in (P60, P30) for e in X.listen(y, g, list(range(1, 17)), tries=5, bits8=True)]
+        h = X.hear_answer(y, P60[0], X.answer_tones(3, 4, 1, 64), (0., .16))[0]
     return kind, model, len(ev), sum(e["info"] is not None for e in ev), max([e["score"] for e in ev], default=0.), h
 
 

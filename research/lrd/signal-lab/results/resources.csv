@@ -14,3 +14,4 @@ text model o1 instead,200,6565,0,18 % more bits
 full-front search with stored spectra (for comparison),50688,2500,0,does not fit
 the same with two tries (soft values kept while searching),10412,0,0,over the 9.0 KB: needs +-800 Hz instead of +-1100 Hz
 "TOTAL, 60 ms formats",8684,46921,3.02,"with 6 KB for the exchange itself. Free in m17link-dedicated: 9.0 KB RAM, 76.9 KB flash (contract)"
+"LRD-L, TOTAL",6240,46000,4.94,"searching: a ring of 1536 chips x 2 samples x 8 bits (3 KB), sign-only correlation; it takes turns with soft values and Viterbi"

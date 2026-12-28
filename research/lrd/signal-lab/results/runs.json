@@ -1,4 +1,10 @@
 {
+ "attribution": {
+  "command": "python experiments/e14_summary.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 14,
+  "seconds": null
+ },
  "bursts_doppler": {
   "command": "python experiments/e6_bursts.py doppler",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
@@ -20,11 +26,17 @@
   "seconds": 299,
   "seeds": "0..47"
  },
+ "candidates": {
+  "command": "python experiments/e14_summary.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 8,
+  "seconds": null
+ },
  "codes": {
   "command": "python experiments/e4_codes.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 105,
-  "seconds": 270,
+  "seconds": 347,
   "seeds": "0..2"
  },
  "dm32_path": {
@@ -83,6 +95,34 @@
   "seconds": 4,
   "seeds": "0..299"
  },
+ "final_fading": {
+  "command": "python experiments/e12_final.py fading",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 12,
+  "seconds": 315,
+  "seeds": "100000..100099"
+ },
+ "final_other_sizes": {
+  "command": "python experiments/e12_final.py other_sizes",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 10,
+  "seconds": 193,
+  "seeds": "100000..100099"
+ },
+ "final_position": {
+  "command": "python experiments/e12_final.py position",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 9,
+  "seconds": 333,
+  "seeds": "100000..100199"
+ },
+ "final_text": {
+  "command": "python experiments/e12_final.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 9,
+  "seconds": 819,
+  "seeds": "100000..100199"
+ },
  "fp31_check": {
   "command": "python experiments/e7_fp31_curves.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
@@ -132,7 +172,7 @@
  "resources": {
   "command": "python experiments/e13_analysis.py resources",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
-  "rows": 15,
+  "rows": 16,
   "seconds": null
  },
  "stress_air": {
@@ -148,6 +188,12 @@
   "rows": 44,
   "seconds": 218,
   "seeds": "0..39"
+ },
+ "thresholds": {
+  "command": "python experiments/e14_summary.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 65,
+  "seconds": null
  },
  "waveforms": {
   "command": "python experiments/e1_waveforms.py",

@@ -282,7 +282,8 @@ def close(z, modes, end, f):
         w = np.concatenate([word(m.reps), m.fronts[-8:]])
         for s in (-8, 0, 8, 16, 24, 32):
             t = end + (s - 8) * m.sym_s
-            e = D.energies(z, t, f, m.tones, m.sym_s, 16)
+            a = max(0, int((t - .1) * FS8))                         # only this stretch of samples matters
+            e = D.energies(z[a:a + int((16 * m.sym_s + .2) * FS8)], t - a / FS8, f, m.tones, m.sym_s, 16)
             x = ratio(e, w)
             if best is None or x > best[0]:
                 best = (x, m, t, w)
