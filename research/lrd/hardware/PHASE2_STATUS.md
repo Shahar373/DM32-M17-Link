@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 # LRD-S1 phase 2: where it stands
 
+Image: 306,180 bytes flash (34.0 %), 123,400 RAM (58.4 %), sha256 `6c4f9675…b41d5138d4a` with the build script's fixed time.
+
 A receive-only laboratory image of FP3.1's firmware that records the raw discriminator, and the computer's side of it. **Compiled, host-tested and simulated. Never on a radio: no flash, no port, no RF.**
 
 | | |
@@ -30,7 +32,7 @@ A receive-only laboratory image of FP3.1's firmware that records the raw discrim
 | Losses counted, never hidden | yes | 6,000 random steps against a model | yes | **no** |
 | Continuous capture from 230400 baud | yes | | yes | **no** |
 | 5.1 s and 12.2 s without a gap at 115200 | yes | | yes | **no** |
-| No transmit code, locks hold | yes, image inspected | yes | | **no** |
+| Nothing that starts a transmission, locks hold | yes, image inspected twice | yes | | **no** |
 | FP3.1's images are unchanged | four profiles, byte for byte | | | |
 | A high-pass shows in plain noise | | | model of the path | **no** |
 
@@ -50,4 +52,12 @@ A receive-only laboratory image of FP3.1's firmware that records the raw discrim
 OPENBLAS_NUM_THREADS=1 python3 -m pytest -q research/lrd/hardware/tests
 ```
 
-@TESTS@
+96 tests: 52 of the capture and the locks, 33 of the file format, 11 of phase 1. In the patched firmware tree also RadioFoundry's own HR_C7000 and FD6818 tests (13,416 checks and two suites) and the tap's (159 checks); `build_lab.sh ... check` runs them.
+
+| Asked for | Where |
+|---|---|
+| exact round trip, order, limits, random, clicks, wraparound | `test_lab_capture.py`: every sample, values are untouched, numbers go round; `test_capture_v1.py` |
+| damaged and missing blocks, partial reads, short writes | faults of the cable: nothing lost |
+| overruns, restart, retune | real losses: said, with their size when it can be known |
+| transmit inhibition | locks, allowed requests, refusal to start |
+| production builds | `build_lab.sh ... prod` |

@@ -32,6 +32,8 @@ lrdcap_t lrd_cap;
 static bool ready;		// the ring has its memory
 static bool running;		// the tap is on: the modem is ours
 static uint32_t last_ms;	// the last good request
+static uint32_t silent_ms;	// how long the host may be silent for the capture's sake, from the start
+static uint32_t start_ms;
 static uint8_t baud, baud_next;
 static bool afc_off;
 static uint16_t afc_was;
@@ -67,7 +69,8 @@ bool lrdlab_allows(uint8_t cmd, const uint8_t *req, uint16_t len)
 	case DL_CMD_LRD:
 		return true;
 	case DL_CMD_RADIO:
-		return len >= 1 && (req[0] == DL_OP_VFO || req[0] == DL_OP_VFO_SET ||
+		// Not during a capture: its samples would be of two frequencies (one from the keypad is flagged, LRD_F_RETUNE)
+		return !running && len >= 1 && (req[0] == DL_OP_VFO || req[0] == DL_OP_VFO_SET ||
 				    (req[0] == DL_OP_DMR_FIELDS && len >= 2 && req[1] == RADIO_MODE_DMR));
 	default:
 		return false;
@@ -128,7 +131,10 @@ static size_t start(const uint8_t *req, uint16_t len, uint8_t *out)
 	if (radio_get_state() != RS_IDLE) {
 		return only(out, DL_ST_BUSY);
 	}
-	lrdcap_start(&lrd_cap, (uint32_t)req[1] | (uint32_t)req[2] << 8, 0);
+	uint32_t limit = (uint32_t)req[1] | (uint32_t)req[2] << 8;
+	lrdcap_start(&lrd_cap, limit, 0);
+	start_ms = hal_millis();
+	silent_ms = limit != 0 && limit <= lrd_cap.n ? limit * (LRD_HALF_US / 1000u) + 500u : 0u;
 	running = board.baseband->rx_start();
 	if (!running) {
 		lrdcap_stop(&lrd_cap);
@@ -257,8 +263,9 @@ size_t lrdlab_cmd(uint8_t seq, const uint8_t *req, uint16_t len, uint8_t *out, s
 
 void lrdlab_service(void)
 {
-	// A capture with a limit may run with nothing on the cable: it ends by itself, and the host's time counts from there
-	if (lrd_cap.on && lrd_cap.limit != 0) {
+	// A capture that fits the ring may run with nothing on the cable: the host's time counts from its end. Only for as
+	// long as it should take, so that one that got stuck (the radio left DMR) holds neither the rate nor the receiver
+	if (lrd_cap.on && hal_millis() - start_ms < silent_ms) {
 		last_ms = hal_millis();
 	}
 	uint32_t quiet = hal_millis() - last_ms;

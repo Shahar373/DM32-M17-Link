@@ -8,7 +8,7 @@
 | | Layer | From | Evidence |
 |---|---|---|---|
 | 1 | The state machine never keys: `tx_held()` and `tx_check()` are constant (`radio_sm.c:1835, 1856`); the board's `tx()` returns false (`radio_dm32.c:596`) | FP3.1, `RX_ONLY` | in the image `tx()` is 4 bytes |
-| 2 | The modem's transmit code is not there: no encoder, no framer, no burst queue, no FM key-up | FP3.1, `NO_TX_PATH`, and the profile | **0 of 37** such functions linked. Each name was checked to exist in the full image, so a renamed one cannot pass as absent |
+| 2 | What starts and feeds a transmission is not there: no encoder, no framer, no burst queue, no FM key-up; nor code that writes a register by an address from outside | FP3.1, `NO_TX_PATH`, the profile, the laboratory | **0 of 40** such functions linked. Each name was checked to exist in the full image, so a renamed one cannot pass as absent |
 | 3 | One lock at the lowest function of each thing a transmission needs: PA select pins, the RF chip's state word, the DMR burst's key-up | laboratory | host test over every pin and all 65,536 words; calls seen in the disassembly |
 | 4 | Refusals are counted; the tool reads PA pins, their direction, PA drive, RF state and FM PTT before each capture and will not start if one looks on | laboratory | host test for each of six faults |
 
@@ -44,7 +44,18 @@ FP3.1's strictest receive-only build (`NO_TX_PATH`) still links `burst_on`, whic
 
 The data flash's write and erase are refused at their lowest function, and the chip driver's program and erase code is not linked. Codeplug, settings and contacts stay as they were. **Putting the image on the radio is itself a write** of the program area.
 
-@REVIEW@
+## Independent review
+
+A second reader got the code without this page's conclusions, and read source and disassembly. **It found no path to transmit** either. What it did find, and what came of it:
+
+| Finding | Now |
+|---|---|
+| The debug link's register and memory writer was linked behind one check; the locks could not have seen it | not linked; the platform's register function refuses writes; both names are in the build's audit |
+| Two functions that set the modem's slot direction to "send" are linked (`arm`, `write_half`, in the DMR engine's interrupt) | **still there.** They act only in a transmit state that nothing in the image can set, and the PA pins, the PA drive and the RF chip stay off even then |
+| A turn of the knob during a capture was not seen: samples of two frequencies without a mark | flagged as a gap, no single frequency is given in the file; the computer cannot tune during a capture |
+| A capture could hold the high rate and the receiver for long when the radio left DMR | bounded by the time the capture should take |
+| A changed setting is tried again every 100 ms, so the flash counter climbs | harmless; that counter is no alarm. The PA and RF counters are |
+| After leaving and entering DMR during a capture, DMR may stay silent until the next channel change | known, harmless for a laboratory image |
 
 ## Proven, and not
 

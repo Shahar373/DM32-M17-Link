@@ -37,8 +37,8 @@ SAMPLES, HALF_S, BURST = 256, 0.032, 8
 DATA_HDR = 14
 DATA_WIRE = HDR + DATA_HDR + 2 * SAMPLES + 2         # one block on the line
 QUIET_S = 0.05
-F_OVERRUN, F_LATE, F_RESTART, F_PARITY, F_NO_HALF = 1, 2, 4, 8, 16
-F_UNKNOWN = F_RESTART | F_PARITY | F_NO_HALF
+F_OVERRUN, F_LATE, F_RESTART, F_PARITY, F_NO_HALF, F_RETUNE = 1, 2, 4, 8, 16, 32
+F_UNKNOWN = F_RESTART | F_PARITY | F_NO_HALF | F_RETUNE
 
 
 class LabError(RuntimeError):
@@ -316,7 +316,7 @@ class Assembler:
                 raise LabError(f"block {b.seq} after {self.next - 1}: out of order")
             unknown, over = b.flags & F_UNKNOWN, b.flags & (F_OVERRUN | F_LATE)
             if unknown or ahead:
-                why = "multiple" if (unknown and ahead) else "source_restart" if b.flags & F_RESTART else "unknown" if unknown \
+                why = "multiple" if (unknown and ahead) else "source_restart" if b.flags & (F_RESTART | F_RETUNE) else "unknown" if unknown \
                     else "overrun" if over else "transport"
                 self.gaps.append({"sample_index": len(self.raw) // 2, "missing_samples": None if unknown else ahead * SAMPLES, "reason": why})
             else:
@@ -440,10 +440,12 @@ def capture(lab: Lab, *, mode: str, seconds: float | None = None, baud: int = 11
     if not asm.blocks:
         raise LabError("no samples")
     raw = bytes(asm.raw)
+    # with a retune the file is of two frequencies: its gap says where, and no single one is given
+    one_frequency = not asm.flags & F_RETUNE and after.get("center_hz", info["center_hz"]) == info["center_hz"]
     r73, r43 = regs.get("fd6818:0x73"), regs.get("fd6818:0x43")
     meta = lrdcap.make_meta(
         raw, capture_id=capture_id, device_type="dm32uv", measurement_source=source, device_revision=f"RF set-up {info['rf_setup']}",
-        firmware_commit=(version.get("git", "").split("-")[0] or None), center_frequency_hz=info["center_hz"] or None,
+        firmware_commit=(version.get("git", "").split("-")[0] or None), center_frequency_hz=(info["center_hz"] or None) if one_frequency else None,
         capture_start_utc=utc.strftime("%Y-%m-%dT%H:%M:%SZ"), discontinuities=asm.gaps, overrun_count=after.get("overruns"),
         afc_state=None if r73 is None else {"state": "off" if r73 & 0x10 else "on", "register": f"FD6818 0x73 = 0x{r73:04X}", "pull_range_hz": None},
         channel_filter=None if r43 is None else {"state": "unknown", "register": f"FD6818 0x43 = 0x{r43:04X}", "half_bandwidth_hz": None,

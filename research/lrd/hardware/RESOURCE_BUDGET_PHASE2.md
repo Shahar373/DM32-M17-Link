@@ -8,12 +8,12 @@ BUILD figures: DM-32UV, FP3.1 at `8daa4dd`, the project's tool chain. Phase 1's 
 | `m17link-fp3-full` | 764,152 | 84.8 % | 177,280 | 83.8 % |
 | `m17link-dedicated` | 689,036 | 76.5 % | 170,736 | 80.7 % |
 | `m17link-hd-ref` (FP3.1's own receive-only build) | 552,276 | 61.3 % | 164,504 | 77.8 % |
-| **laboratory** | **@FLASH@** | **@FP@ %** | **@RAM@** | **@RP@ %** |
-| left under the 85 % gate | @FL@ | | @RL@ | |
+| **laboratory** | **306,180** | **34.0 %** | **123,400** | **58.4 %** |
+| left under the 85 % gate | 459,772 | | 56,337 | |
 
 RAM includes the 32 KB RTOS heap. The ring comes on top and costs nothing of it: 83,456 bytes in the window the DMR voice codec would use (outside the 211,456).
 
-**What the capture itself adds:** 2.5 KB of code, 103 bytes of variables and 83,316 bytes of ring in use. The rest of the difference to the production images is what the profile leaves out.
+**What the capture itself adds:** 2.6 KB of code, about 120 bytes of variables and 83,316 bytes of ring in use. The rest of the difference to the production images is what the profile leaves out.
 
 | Task | Stack | Free, static analysis |
 |---|---:|---:|

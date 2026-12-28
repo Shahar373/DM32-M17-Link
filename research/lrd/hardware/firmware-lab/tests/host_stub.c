@@ -101,6 +101,7 @@ int sim_half(const int16_t *s, uint32_t t_us, int half, int restart)
 	lrdcap_commit(&lrd_cap, t_us, (uint8_t)half, restart != 0);
 	return 1;
 }
+void sim_retune(void) { lrdcap_retuned(&lrd_cap); }
 void sim_no_half(void) { lrdcap_no_half(&lrd_cap); }
 void sim_seq(uint32_t seq) { lrd_cap.st.next_seq = seq; }
 void sim_locks(uint32_t out[3]) { out[0] = lrdlock.pa; out[1] = lrdlock.rf; out[2] = lrdlock.flash; }

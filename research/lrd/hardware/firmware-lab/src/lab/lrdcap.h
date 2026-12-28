@@ -22,7 +22,8 @@
 #define LRD_F_RESTART	0x04u		// the receive copy was set up again: how much is missing is not known
 #define LRD_F_PARITY	0x08u		// the half the chip names is not the one seq expects: something is missing, not known how much
 #define LRD_F_NO_HALF	0x10u		// an interrupt named neither half
-#define LRD_F_UNKNOWN	(LRD_F_RESTART | LRD_F_PARITY | LRD_F_NO_HALF)
+#define LRD_F_RETUNE	0x20u		// the receiver was tuned or set up again: the samples do not belong together
+#define LRD_F_UNKNOWN	(LRD_F_RESTART | LRD_F_PARITY | LRD_F_NO_HALF | LRD_F_RETUNE)
 
 typedef struct {
 	uint32_t seq;
@@ -56,6 +57,8 @@ typedef struct {
 	uint32_t taken;			// halves since the start, lost ones too
 	uint32_t t_ref;			// the last half's end as the clock has it, without the interrupt's delay
 	uint8_t parity;
+	volatile uint32_t retunes;	// written by the radio task
+	uint32_t retunes_seen;		// ... and what of it a block has said
 	lrd_stats_t st;
 } lrdcap_t;
 
@@ -73,6 +76,9 @@ void lrdcap_commit(lrdcap_t *c, uint32_t t_us, uint8_t half, bool restart);
 void lrdcap_drop(lrdcap_t *c, uint32_t t_us, uint8_t half, bool restart);
 // Interrupt: the chip named neither half
 void lrdcap_no_half(lrdcap_t *c);
+
+// The radio task: the receiver is being tuned, or just was
+void lrdcap_retuned(lrdcap_t *c);
 
 // Task: blocks waiting; the i-th of them (NULL past the end). The samples stay until they are freed
 uint32_t lrdcap_waiting(const lrdcap_t *c);

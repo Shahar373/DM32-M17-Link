@@ -110,8 +110,10 @@ def test_a_full_ring_is_an_overrun_of_known_size(lib):
     radio = simradio.SimRadio(counter, lib=lib)
     lab = Lab(radio)
     lab.set_baud(750000)
-    lab.start(400)
-    radio.sleep(200.5 * 0.032)              # 41 more than the ring holds
+    lab.start(0)
+    for _ in range(4):
+        radio.sleep(50.1 * 0.032)
+        lab.info()                          # or the rate would fall back              # 41 more than the ring holds
     asm = Assembler()
     for _ in range(40):
         for b in lab.read(asm.next or 0) or ():
@@ -139,6 +141,31 @@ def test_the_copy_set_up_again_is_a_loss_of_unknown_size(lib):
 def test_an_interrupt_that_names_no_half(lib):
     r, _ = grab(lib, seconds=20 * 0.032, no_half=(4,))
     expect(r.meta, [(4 * 256, None, "unknown")])
+
+
+def test_a_retune_during_a_capture_is_said(lib):
+    r, _ = grab(lib, seconds=20 * 0.032, retune=(6,))
+    expect(r.meta, [(6 * 256, None, "source_restart")])
+    assert r.meta["center_frequency_hz"] is None and r.raw == halves(counter, range(20))
+    radio = simradio.SimRadio(counter, lib=lib)
+    lab = Lab(radio)
+    lab.start(0)
+    with pytest.raises(LabError, match="refused"):      # and the computer cannot cause one
+        lab.tune(145000000)
+
+
+def test_a_capture_that_gets_stuck_holds_nothing(lib):
+    for limit in (159, 60000):
+        radio = simradio.SimRadio(counter, lib=lib, stuck_from=10)
+        lab = Lab(radio)
+        lab.set_baud(250000)
+        lab.start(limit)
+        radio.sleep(9)
+        assert radio.g("sim_baud").value == 115200
+        radio.sleep(31)
+        assert radio.g("sim_tap", ctypes.c_int).value == 0
+    with pytest.raises(LabError, match="no more samples"):
+        lrdhost.capture(Lab(simradio.SimRadio(counter, lib=lib, stuck_from=10)), mode="quiet", source="host_test", capture_id="t")
 
 
 def test_late_interrupts_are_no_loss(lib):

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // DM32-M17-Link LRD laboratory: one lock for the transmitter and one for the data flash, at the lowest function each
-// write goes through. The transmit code is not linked in this image (the build checks it); this is what still holds if
-// something new calls one of these functions. Every refusal is counted and the host can read the counts.
+// write goes through. What starts and feeds a transmission is not linked in this image (the build checks it; two dead
+// ends of the DMR engine's interrupt still are, RX_ONLY_AUDIT.md); this is what still holds if something new calls one
+// of these functions. Code that writes any register by address is not linked either, a lock could not see it. Every refusal is counted and the host can read the counts.
 //
 //   the power amplifier's two select pins	hrc_pin_write, hrc_pin_out (platform/hrc7000/gpio.c)
 //   the RF chip's transmit state		rfbus_write (drivers/rf/rfbus/rfbus.h)

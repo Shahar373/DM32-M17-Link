@@ -30,14 +30,14 @@ fi
 export M17LINK_FW_TREE=$D/tree
 TIME=$(git -C "$ROOT" show -s --format=%ct "$FP31")
 lab_in() { [ -d "$D/tree/core/lab" ]; }
-lab_out() { if lab_in; then git -C "$D/tree" apply -R "$HERE/hooks.patch" && rm -r "$D/tree/core/lab"; fi; }
+lab_out() { if lab_in; then git -C "$D/tree" apply -R "$D/applied.patch" && rm -r "$D/tree/core/lab"; fi; }
 images() { M17LINK_FW_TIME=$TIME sh "$D/fp31/firmware/scripts/build_profiles.sh" $prod > "$D/$1.log" 2>&1 || { tail -5 "$D/$1.log" >&2; exit 1; }
 	for p in $prod; do (cd "$D/tree/build/m17link-$p" && echo "$(sha256sum rfoundry_dm32.bin | cut -d' ' -f1) $p"); done; }
 lab_out
 sh "$D/fp31/firmware/scripts/build_profiles.sh" --prepare | tail -1
 [ -z "$prod" ] || images before > "$D/before.sha"
 
-git -C "$D/tree" apply "$HERE/hooks.patch"
+git -C "$D/tree" apply "$HERE/hooks.patch"; cp "$HERE/hooks.patch" "$D/applied.patch"	# the one to take back next time
 mkdir -p "$D/tree/core/lab"; cp "$HERE"/src/lab/*.[ch] "$D/tree/core/lab/"
 if [ -n "$prod" ]; then
 	images after > "$D/after.sha"

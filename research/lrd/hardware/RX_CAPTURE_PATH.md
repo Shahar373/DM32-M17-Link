@@ -32,6 +32,7 @@ The one transformation is the byte order: the modem's memory is big-endian, the 
 | ring full, reader too slow | the ring counts each half | gap of exact size, `overrun` |
 | an interrupt never ran | time since the last half, and the half's number (they alternate) | gap of exact size, `overrun` |
 | the chip's copy stopped and was set up again | the driver's 200 ms watchdog | gap of unknown size, `source_restart` |
+| the receiver was tuned by hand | the board's receive function | gap of unknown size, `source_restart` |
 | the chip names neither half, or moved on during the copy | its half register, read before and after | gap of unknown size, `unknown` |
 | a frame damaged on the cable | CRC-16 | **no gap**: the block is asked for again |
 
@@ -39,7 +40,7 @@ Block numbers are 32 bit and count lost halves too; each block has a microsecond
 
 ## Limits
 
-* The radio must be on a DMR channel (the tap is part of the digital receiver). The tool sets the VFO to DMR on the wanted frequency; the setting is not stored. A change of channel during a capture is a `source_restart`.
+* The radio must be on a DMR channel (the tap is part of the digital receiver). The tool sets the VFO to DMR on the wanted frequency; the setting is not stored. A change of channel or frequency during a capture is a `source_restart`, and the file then names no frequency.
 * Full scale is near ±5.6 kHz at 5.7 to 6 counts per Hz. The tool counts the samples at both limits. Such a sample is clipped, not wrong elsewhere. **Clean limits do not prove a clean discriminator**: the low-pass comes after it.
 * Set-ups A and B may have opposite sign (`RF_MODE` bit 4 differs). The capture says `polarity: null` until measured.
 * None of this has run on a radio.

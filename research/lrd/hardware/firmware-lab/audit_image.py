@@ -13,7 +13,8 @@ ABSENT = """m17_engine_tx_start m17_engine_tx_read m17_stream_encode m17_lsf_enc
 c2fx_enc_init fec_conv_encode air_session_tx_prime air_session_tx_go air_framer_tx hrc7000_air_tx_begin hrc7000_air_tx_queue
 hrc7000_dmr_tx_begin hrc7000_dmr_tx_queue hrc7000_dmr_tx_fill hrc7000_dmr_tx_listen hrc_audio_pcm_tx_gate hrc7000_tx_dtmf hrc7000_fm_tx
 hrc7000_tx_tail fd6818_fm_tx_prepare fd6818_fm_tx_cal drive_set pa_select pa_ramp m17link_host_start m17l_rtx_step m17link_remote_tx_use
-key_tx m17hd_tx_frame radio_m17_packet_tx_prepare m17l_kiss_decoder_feed hrc_gps_init spi_nor_program spi_nor_erase_sector""".split()
+key_tx m17hd_tx_frame radio_m17_packet_tx_prepare m17l_kiss_decoder_feed hrc_gps_init spi_nor_program spi_nor_erase_sector
+debuglink_cmd_chip_reg debuglink_cmd_mem dl_mem_cmd""".split()
 ALSO_ABSENT = ["stub_entry_request"]     # the jump to code in RAM: no FP3.1 radio profile links it either
 PRESENT = "lrdlock_pin lrdlock_rf lrdcap_commit lrdlab_cmd lrdlab_allows".split()
 DAC, GPIOB = 0x140F, 0x1410             # the upper halves of the two blocks' addresses
@@ -89,7 +90,7 @@ def main(tc, elf, ref=None):
         bad += [f"{n} is not in the reference image: the name says nothing" for n in ABSENT if n not in there]
     for ln in bad:
         print("AUDIT: " + ln, file=sys.stderr)
-    print("audit: transmit starts, feeds and encoders linked:", sum(n in plain for n in ABSENT), "of", len(ABSENT), "| board tx():", size.get("tx"), "bytes")
+    print("audit: transmit starts, feeds, encoders and address writers linked:", sum(n in plain for n in ABSENT), "of", len(ABSENT), "| board tx():", size.get("tx"), "bytes")
     print("audit: lock callers:", "; ".join(f"{k}: {', '.join(v)}" for k, v in lrd.items()))
     print("audit: PA drive written only 0, by:", ", ".join(sorted(dac)), "| GPIO bank B level written by address in:", ", ".join(sorted(bank)) or "none")
     if bad:

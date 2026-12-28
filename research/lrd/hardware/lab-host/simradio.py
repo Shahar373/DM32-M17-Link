@@ -36,10 +36,10 @@ class SimRadio:
     """The port lrdhost talks to, and the radio behind it. Time is simulated, in seconds. source(k): the k-th half, 256 values.
 
     faults: skip (halves whose interrupt never runs), late {k: us}, restart_at (the copy is set up again before half k),
-    no_half (an interrupt naming neither half, before k), damage(frame number, bytes) -> bytes, garbled_rates (the cable fails there)"""
+    no_half (an interrupt naming neither half, before k), retune (a turn of the knob before half k), stuck_from (no half from k on: DMR left), damage(frame number, bytes) -> bytes, garbled_rates (the cable fails there)"""
 
     def __init__(self, source, *, lib: Path | None = None, adapter_s=0.016, poll_s=0.005, read_chunk=65536, write_chunk=65536, jitter_us=lambda k: 0,
-                 skip=(), restart_at=(), no_half=(), damage=None, garbled_rates=(), first_seq=0, reset_at_s=None):
+                 skip=(), restart_at=(), no_half=(), retune=(), stuck_from=None, damage=None, garbled_rates=(), first_seq=0, reset_at_s=None):
         self._tmp = None
         if lib is None:
             self._tmp = tempfile.TemporaryDirectory()
@@ -52,6 +52,7 @@ class SimRadio:
         self.g = lambda n, t=ctypes.c_uint32: t.in_dll(self.c, n)
         self.source, self.adapter, self.poll, self.read_chunk, self.write_chunk = source, adapter_s, poll_s, read_chunk, write_chunk
         self.jitter, self.skip, self.restart_at, self.no_half, self.damage = jitter_us, set(skip), set(restart_at), set(no_half), damage
+        self.retune, self.stuck_from = set(retune), stuck_from
         self.garbled, self.first_seq, self.reset_at = set(garbled_rates), first_seq, reset_at_s
         self.t = 0.0
         self.host_baud = 115200
@@ -92,8 +93,10 @@ class SimRadio:
                 break
             k, self.k = self.k, self.k + 1
             self._tick(at)
-            if k in self.skip:
+            if k in self.skip or (self.stuck_from is not None and k >= self.stuck_from):
                 continue
+            if k in self.retune:
+                self.c.sim_retune()
             if k in self.no_half:
                 self.c.sim_no_half()
             s = (ctypes.c_int16 * 256)(*self.source(k))

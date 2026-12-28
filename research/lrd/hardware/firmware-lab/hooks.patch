@@ -13,10 +13,20 @@ index 7e53e7e..69e1cea 100644
  CORE_DIRS += core/mbe
  endif
 diff --git a/boards/dm32/radio_dm32.c b/boards/dm32/radio_dm32.c
-index fdac0f2..9669187 100644
+index fdac0f2..fc1397e 100644
 --- a/boards/dm32/radio_dm32.c
 +++ b/boards/dm32/radio_dm32.c
-@@ -212,6 +212,9 @@ static void pa_ramp(bool up, uint8_t pct, uint16_t crawl, uint16_t crawl_us, uin
+@@ -17,6 +17,9 @@
+ #include "hrc_afsk.h"
+ #include "radio/ref_trim.h"
+ #include "radio/pa_keyup.h"
++#if CONFIG_M17LINK_LRD_LAB
++#include "lab/lrdlab.h"
++#endif
+ 
+ #define DAC_C_INIT		0x06E2u
+ 
+@@ -212,6 +215,9 @@ static void pa_ramp(bool up, uint8_t pct, uint16_t crawl, uint16_t crawl_us, uin
  
  static void fm_key_down(void)
  {
@@ -26,7 +36,7 @@ index fdac0f2..9669187 100644
  	if (transmitting && mode == RADIO_MODE_FM) {
  		pa_ramp(false, DM32_DOWN_END_PCT, DM32_DOWN_CRAWL_STEPS, DM32_DOWN_CRAWL_US, DM32_DOWN_RISE_STEPS,
  			DM32_DOWN_RISE_US);
-@@ -288,6 +291,10 @@ static void burst_switch(void)
+@@ -288,6 +294,10 @@ static void burst_switch(void)
  // point from the RF TX interrupt. Without a boost the PA is keyed at its point at the step's drive
  static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
  {
@@ -37,6 +47,26 @@ index fdac0f2..9669187 100644
  	(void)wait;
  	bool boost = dmr_keyed && ku.boost != 0u;
  	bool split = tx_hz != rx_hz;
+@@ -485,6 +495,9 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
+ 	if (!board_in_band(hz, false) || (am && mode != RADIO_MODE_FM)) {
+ 		return false;
+ 	}
++#if CONFIG_M17LINK_LRD_LAB
++	lrdcap_retuned(&lrd_cap);	// overlay 9000: the half this happens in ...
++#endif
+ 	dmr_disarm();	// a retune ends DMR TX (the hotspot's rx() disarms too)
+ 	bool back = keep && mode == RADIO_MODE_DMR && have_rx && hz == rx_hz && !asleep;
+ 	wake();
+@@ -524,6 +537,9 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am,
+ 	transmitting = false;
+ 	rx_gate();
+ 	speaker_source();
++#if CONFIG_M17LINK_LRD_LAB
++	lrdcap_retuned(&lrd_cap);	// ... and the one it is over in
++#endif
+ 	return true;
+ }
+ 
 diff --git a/config/features.mk b/config/features.mk
 index 7842473..d6e7cb6 100644
 --- a/config/features.mk
@@ -73,7 +103,7 @@ index d4d58e7..5aedd4b 100644
  #define M17LINK_RF_OFF			(CONFIG_M17LINK_RX_ONLY || CONFIG_M17LINK_RF_LOCK)
  // ... and the modem is never told to transmit
 diff --git a/core/debuglink/debuglink.c b/core/debuglink/debuglink.c
-index 1c1e105..368e3ee 100644
+index 1c1e105..f7a8b6e 100644
 --- a/core/debuglink/debuglink.c
 +++ b/core/debuglink/debuglink.c
 @@ -15,6 +15,10 @@
@@ -102,7 +132,18 @@ index 1c1e105..368e3ee 100644
  	switch (cmd) {
  	case DL_CMD_LINK_HOLD: {
  		uint32_t watch_s = (len == 3) ? ((uint32_t)req[1] | ((uint32_t)req[2] << 8)) : 0u;
-@@ -984,6 +996,9 @@ static size_t side_feed(const uint8_t *buf, size_t len, uint32_t now_ms)
+@@ -904,8 +916,10 @@ static size_t serve(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out,
+ 		return debuglink_cmd_t3(req, len, out, cap);
+ 	case DL_CMD_CPKV:
+ 		return debuglink_cmd_cpkv(req, len, out, cap);
++#if !CONFIG_M17LINK_LRD_LAB	// overlay 9000: writes any address
+ 	case DL_CMD_CHIP_REG:
+ 		return debuglink_cmd_chip_reg(req, len, out, cap);
++#endif
+ 	case DL_CMD_HWOPT:
+ 		return debuglink_cmd_hwopt(req, len, out, cap);
+ 	case DL_CMD_SATELLITE:
+@@ -984,6 +998,9 @@ static size_t side_feed(const uint8_t *buf, size_t len, uint32_t now_ms)
  	reply_gen++;		// the over-the-air transport's last reply in reply[] may go
  #endif
  	size_t took = dl_parser_feed(&parser, buf, len, now_ms, handle, write_out, reply);
@@ -139,7 +180,7 @@ index 4984ce4..517f408 100644
  		while (more) {
  			size_t n = port->read(buf, sizeof(buf));
 diff --git a/drivers/modem/hrc7000/hrc7000_air.c b/drivers/modem/hrc7000/hrc7000_air.c
-index b9ebb7d..23f7699 100644
+index b9ebb7d..ead1f46 100644
 --- a/drivers/modem/hrc7000/hrc7000_air.c
 +++ b/drivers/modem/hrc7000/hrc7000_air.c
 @@ -4,6 +4,9 @@
@@ -152,7 +193,7 @@ index b9ebb7d..23f7699 100644
  
  #if CONFIG_AIR	// the whole file
  
-@@ -180,9 +183,43 @@ static void copy_off(hrc7000_air_t *a)
+@@ -180,9 +183,48 @@ static void copy_off(hrc7000_air_t *a)
  	w(a, C7_LAYER2_TXRX_CTRL, TXRX_NONE);
  }
  
@@ -176,10 +217,15 @@ index b9ebb7d..23f7699 100644
 +		return;
 +	}
 +	(void)hrc7000_fm_rx_audio(a->dev, to);
-+	if ((r(a, C7_FM_ADDR_SW) & 3u) != sw) {
-+		lrdcap_no_half(&lrd_cap);	// the chip went on to the next half meanwhile: these samples may be of both
++	// The chip went on to the next half meanwhile: these samples may be of both, or of the next, which then comes twice
++	bool moved = (r(a, C7_FM_ADDR_SW) & 3u) != sw;
++	if (moved) {
++		lrdcap_no_half(&lrd_cap);
 +	}
 +	lrdcap_commit(&lrd_cap, t, (uint8_t)(sw - 1u), again);
++	if (moved) {
++		lrdcap_no_half(&lrd_cap);	// so neither this one nor the one after it is taken as following on
++	}
 +	a->st.halves++;
 +}
 +#endif
@@ -300,6 +346,22 @@ index ea4045a..4fdd925 100644
  // Weak, called from the receive interrupt for every character (error: the UART flagged it)
  void hrc_host_uart_rx_tap(uint8_t b, bool error);
  void hrc_host_uart_put_polled(const char *s);	// interrupts off, no RTOS: the fault trace (irq.c)
+diff --git a/platform/hrc7000/system.c b/platform/hrc7000/system.c
+index 80f1e6f..07e8199 100644
+--- a/platform/hrc7000/system.c
++++ b/platform/hrc7000/system.c
+@@ -80,6 +80,11 @@ static bool mem_window(unsigned i, hal_mem_window_t *w)
+ // between them
+ static bool reg(uint32_t addr, uint32_t *val, bool write)
+ {
++#if CONFIG_M17LINK_LRD_LAB
++	if (write) {
++		return false;	// overlay 9000: no register is written by address
++	}
++#endif
+ 	if (!hrc_reg_allowed(addr)) {
+ 		return false;
+ 	}
 diff --git a/platform/hrc7000/uart.c b/platform/hrc7000/uart.c
 index 3fccbaa..71e6f31 100644
 --- a/platform/hrc7000/uart.c

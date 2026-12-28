@@ -34,6 +34,7 @@ void lrdcap_start(lrdcap_t *c, uint32_t limit, uint32_t seq0)
 	c->taken = 0;
 	memset(&c->st, 0, sizeof(c->st));
 	c->st.next_seq = seq0;
+	c->retunes_seen = c->retunes;
 	__atomic_thread_fence(__ATOMIC_SEQ_CST);
 	c->on = c->n >= 2u;
 }
@@ -92,6 +93,15 @@ static LRD_ISR void place(lrdcap_t *c, uint32_t t, uint8_t half, bool restart)
 	}
 }
 
+static LRD_ISR void retune(lrdcap_t *c)
+{
+	uint32_t n = c->retunes;
+	if (n != c->retunes_seen) {
+		c->retunes_seen = n;
+		c->pend |= LRD_F_RETUNE;
+	}
+}
+
 static LRD_ISR void took(lrdcap_t *c)
 {
 	c->st.next_seq++;
@@ -107,6 +117,7 @@ LRD_ISR void lrdcap_commit(lrdcap_t *c, uint32_t t_us, uint8_t half, bool restar
 		return;
 	}
 	place(c, t_us, half, restart);
+	retune(c);
 	lrd_block_t *b = &c->b[c->wr];
 	b->seq = c->st.next_seq;
 	b->t_us = t_us;
@@ -127,6 +138,7 @@ LRD_ISR void lrdcap_drop(lrdcap_t *c, uint32_t t_us, uint8_t half, bool restart)
 		return;
 	}
 	place(c, t_us, half, restart);
+	retune(c);
 	c->st.lost++;
 	if (!c->full) {
 		c->st.overruns++;
@@ -142,6 +154,11 @@ LRD_ISR void lrdcap_no_half(lrdcap_t *c)
 		c->st.no_half++;
 		c->pend |= LRD_F_NO_HALF;
 	}
+}
+
+void lrdcap_retuned(lrdcap_t *c)
+{
+	c->retunes = c->retunes + 1u;
 }
 
 uint32_t lrdcap_waiting(const lrdcap_t *c)

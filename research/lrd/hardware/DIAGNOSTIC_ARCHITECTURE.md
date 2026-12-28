@@ -44,7 +44,7 @@ Debug link request `0x6C`; first byte is the operation. Everything little-endian
 | 5 AFC | on or off | bit 4 of 0x73 before and after. The tool sets it back; without a host the radio does after 30 s |
 | 6 BAUD | one of five rates | takes effect after the answer; falls back after 3 s |
 
-Of FP3.1's own commands only ping, version, diagnostics, log, view and chip information answer, and of the radio command only the VFO, its frequency and DMR mode. Every other request is refused.
+Of FP3.1's own commands only ping, version, diagnostics, log, view and chip information answer, and of the radio command only the VFO, its frequency and DMR mode. Every other request is refused, and tuning too while a capture runs.
 
 **What it can change:** the VFO's frequency and mode, and the AFC bit, all in RAM, gone at power-off. Nothing is written to the data flash, so codeplug, settings and contacts stay as they are. Putting the image on a radio replaces the program, and needs FP3.1 put back afterwards.
 
