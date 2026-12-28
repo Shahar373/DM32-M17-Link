@@ -111,6 +111,8 @@ class LiveLocationManager:
                     continue                       # stale: leave the message where it is
                 lat, lon = round(pos["lat"], 6), round(pos["lon"], 6)
                 heading = int(pos["course_deg"]) if pos.get("course_deg") and (pos.get("speed_mps") or 0) > 1 else None
+                if not self._may_send(sid, chat):
+                    continue                       # taken back while this pass waited for Telegram; the next pass stops it
                 try:
                     if not live:
                         r = await api.send_location(chat, lat, lon, live_period=self.lcfg.live_period_s,
@@ -140,6 +142,11 @@ class LiveLocationManager:
                         self._save(sid, chat, error=err.description[:200])
                         if err.network:
                             return
+
+    def _may_send(self, sid: str, chat: int) -> bool:
+        """Asked before every position that leaves, not once a pass: a slow line makes a pass long (S8-64)."""
+        st = self.stations.get(sid)
+        return bool(self.enabled and st and st["allow_location"] and chat in self.tg.chats_for_station(sid, "location"))
 
     async def _stop(self, e: dict, why: str) -> None:
         try:
