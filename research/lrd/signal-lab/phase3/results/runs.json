@@ -129,7 +129,7 @@
   "command": "python experiments/x5_transactions.py text 150",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 5,
-  "seconds": 171,
+  "seconds": 181,
   "seeds": "0..149"
  }
 }
