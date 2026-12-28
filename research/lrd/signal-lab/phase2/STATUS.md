@@ -14,6 +14,7 @@
 | `START_LAB.bat` | written, checked by reading. **Never run on Windows**: none here | not verified |
 | `start_lab.sh` | run from a clean copy with a new environment | HOST |
 | Phase receivers, faults, deadlines, candidates side by side, strong signals | done | SIMULATION |
+| Independent review | fifteen findings, all fixed, each with a test where one is possible (`tests/test_review.py`) | HOST |
 | Receiver in fixed-point C, memory | done; never on the radio, no cycles measured | BUILD, HOST |
 
 Blocked, and by what: [docs/HARDWARE_UNCERTAINTY.md](docs/HARDWARE_UNCERTAINTY.md#what-stays-blocked).
@@ -23,5 +24,6 @@ Blocked, and by what: [docs/HARDWARE_UNCERTAINTY.md](docs/HARDWARE_UNCERTAINTY.m
 # Hand-off
 
 - Branch `research/lrd-signal-lab`, same branch as phase 1, no pull request (none was asked for). Nothing outside `research/lrd/signal-lab/` was touched. Phase 1's results and code are unchanged; its `README.md` and `STATUS.md` got a pointer to here.
+- For the FP3.1 integration: what K = 7 and pauses for the PTT key cost is in [RESULTS](docs/RESULTS.md#two-wishes-of-the-firmware-side-x11_optionspy); the memory page now counts the stack floor and the HD DATA pool.
 - For S1: the cost of a detector that stops at ±300 kHz is 3.1 to 3.9 dB, not 1.1 (phase 1 simulated too coarsely). The capture contract stays as it is. The rebuild of S1's 80 and 50 symbols/s modes in `experiments/plans.py` wants a look from S1.
 - Tests: `./run.sh test`; phase 1: `../run.sh test`.
