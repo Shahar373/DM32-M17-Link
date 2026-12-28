@@ -47,7 +47,7 @@ def main(what):
     only = None if what == "steady" else ("k9", "k9-48", "k7", "k7-half")
     acc = {}
     jobs = [(c, d, s, True, only) for s in range(n) for c, d in points]
-    for a, o in zip(jobs, run(job, jobs, 2)):
+    for a, o in zip(jobs, run(job, jobs, 4)):
         for v, q in o.items():
             acc.setdefault((a[1], v), {}).setdefault(a[0], []).append(q)
     rows = []

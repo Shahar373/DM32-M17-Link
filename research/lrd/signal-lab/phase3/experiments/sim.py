@@ -49,8 +49,46 @@ def spread(r, cfo=1000., drift=1., ppm=10.):
     return dict(cfo=float(r.uniform(-cfo, cfo)), drift=float(r.uniform(-drift, drift)), ppm=float(r.uniform(-ppm, ppm)))
 
 
+def _angle(a, b, T, limit):
+    """Phase that z gains on a straight line from a to b in time T, the frequency never beyond +-limit Hz. On a line it is w / ((t - t0)^2 + w^2): cut off exactly"""
+    d = (b - a) / T
+    q = np.abs(d) ** 2 + 1e-30
+    t0, w = -(np.conj(d) * a).real / q, (np.conj(a) * d).imag / q
+    w = np.where(np.abs(w) < 1e-15, 1e-15, w)
+    g = np.arctan((T - t0) / w) + np.arctan(t0 / w)
+    if limit:
+        h = np.sqrt(np.maximum(0, np.abs(w) / (2 * np.pi * limit) - w * w))
+        p, e = np.clip(t0 - h, 0, T), np.clip(t0 + h, 0, T)
+        g += np.where(h > 0, np.sign(w) * 2 * np.pi * limit * (e - p) - np.arctan((e - t0) / w) + np.arctan((p - t0) / w), 0)
+    return g
+
+
+_X = np.arange(33) / 32
+_CUBIC = np.c_[-_X * (_X - 1) * (_X - 2) / 6, (_X + 1) * (_X - 1) * (_X - 2) / 2, -(_X + 1) * _X * (_X - 2) / 2, (_X + 1) * _X * (_X - 1) / 6]
+
+
+def stopped(z, limit, up=8):
+    """A discriminator that stops at +-limit Hz, without a finite internal rate: the path of the band-limited signal between samples 5 us apart, finer (0.16 us) where it
+    passes near zero, is taken as straight lines, and along a line the stop can be applied exactly"""
+    u = H.signal.resample_poly(z, up, 1)
+    T = 1 / (up * R.FS)
+    g = np.r_[0, _angle(u[:-1], u[1:], T, limit)]
+    near = np.flatnonzero(np.abs(u[1:-2]) + np.abs(u[2:-1]) < 6 * np.abs(u[2:-1] - u[1:-2])) + 1               # lines from u[i] to u[i + 1]
+    for i in np.array_split(near, near.size // 20000 + 1):
+        if i.size:
+            v = np.stack([u[i - 1], u[i], u[i + 1], u[i + 2]], 1) @ _CUBIC.T
+            g[i + 1] = _angle(v[:, :-1], v[:, 1:], T / 32, limit).sum(1)
+    return H.signal.resample_poly(g / (2 * np.pi * T), 1, up)
+
+
 def receive(z, hw=None, r=None):
-    """Baseband with noise -> the radio's int16 samples. hw None: phase 1's radio; else a H.Hw with its faults"""
+    """Baseband with noise -> the radio's int16 samples. hw None: phase 1's radio; else a H.Hw with its faults (phase 2's model; a hard stop: stopped())"""
     if hw is None:
         return R.dm32(z, phase=float(r.uniform()) if r is not None else 0.)
-    return H.receive(z, hw, r)
+    if hw.up or hw.modulo or hw.soft_hz or hw.lag_us:
+        return H.receive(z, hw, r)
+    find, H.frequency = H.frequency, lambda y, q: stopped(y, q.limit_hz)
+    try:
+        return H.receive(z, hw, r)
+    finally:
+        H.frequency = find

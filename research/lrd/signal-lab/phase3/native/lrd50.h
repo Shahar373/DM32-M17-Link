@@ -138,10 +138,12 @@ void lrd_cancel(lrd_t *d);              // stop and wipe; lrd_restart begins aga
 int lrd_block(lrd_t *d, const int16_t *x, unsigned n);      // up to 256 samples -> one event
 int lrd_gap(lrd_t *d, int32_t lost);    // `lost` samples of 8 kHz are missing here; < 0: unknown how many
 void lrd_listen(lrd_t *d, uint32_t pair, uint8_t msg, uint32_t skip);      // the answer can begin `skip` samples from now, or up to 0.16 s later
+void lrd_wait(lrd_t *d, const uint8_t *tones, uint32_t skip);   // the same with the answer's tones already made: no stack for making them
 unsigned lrd_sizes(int what);
 
 // --- known sequences, CRC, sending ---
 void lrd_sequence(const char *what, uint32_t a, int32_t b, int32_t c, uint8_t *tone, unsigned n);
+#define TAG_SURE 12                     // margin of lrd_tag_find from which the number is believed, quarter nats
 unsigned lrd_tag_of(uint32_t pair, uint8_t msg, unsigned version);
 int lrd_tag_find(const lrd_t *d, uint32_t pair, unsigned number, uint8_t *msg);     // message number behind the tag, its lowest 5 bits being known. -> margin, 1/4 nat
 uint32_t lrd_crc(const uint8_t *b, unsigned nbits);

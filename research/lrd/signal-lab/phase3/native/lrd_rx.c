@@ -452,18 +452,20 @@ static __attribute__((noinline)) int track(lrd_t *d, unsigned base, int good)
 	uint16_t last = 0;
 	for (int o = 0; o < OFFS; o++) {
 		uint32_t cur = t->p[o], nx = o + 1 < OFFS ? t->p[o + 1] : 0;
-		uint32_t pr = (cur * 486 + (last + nx) * 13) >> 9;                      // 5 % move, half each way
+		uint32_t pr = (cur * 486 + (last + nx) * 13) >> 8;                      // 5 % move, half each way; twice the scale of p
 		last = (uint16_t)cur;
 		if (good) {
 			int s = mx - four(t->lg[o], q);
-			pr = (pr * (s < (int)(sizeof EXPN / 2) ? EXPN[s] : 0)) >> 15;
+			pr = (pr * (s < (int)(sizeof EXPN / 2) ? EXPN[s] : 0) + 0x4000) >> 15;       // rounded: the least chance must live on where the evidence is best
 		}
 		if (pr > top) { top = pr; best = o; }
 		t->p[o] = (uint16_t)pr;
 		sum += pr;
 	}
-	if (good)                               // ln of (chance of this tone with a signal of the design level) / (with noise alone)
-		t->alive += mx - LN4 - DES_NAT + ((int)lg(sum) - 240) * 11 / 16;
+	if (good) {                             // ln of (chance of this tone with a signal of the design level) / (with noise alone)
+		t->alive += mx - LN4 - DES_NAT + ((int)lg(sum) - 256) * 11 / 16;
+		if (t->alive > 0) t->alive = 0; // what was heard long ago says nothing about now: a burst that was cut must not hold the receiver until its planned end
+	}
 	if (!sum) sum = 1;
 	const uint32_t g = 0x7fff0000u / sum;   // back to a sum of one; a floor keeps every carrier possible
 	for (int o = 0; o < OFFS; o++) {
@@ -588,9 +590,16 @@ void lrd_cancel(lrd_t *d) { lrd_open(d, d->par); d->state = LRD_OFF; }
 
 void lrd_listen(lrd_t *d, uint32_t pair, uint8_t msg, uint32_t skip)
 {
+	uint8_t w[LRD_ANSWER];
+	lrd_sequence("answer ", pair, msg, 1, w, LRD_ANSWER);
+	lrd_wait(d, w, skip);
+}
+
+void lrd_wait(lrd_t *d, const uint8_t *tones, uint32_t skip)
+{
 	fresh_start(d, LRD_LISTEN);
 	lrd_answer_t *a = &d->u.a;
-	lrd_sequence("answer ", pair, msg, 1, a->tone, LRD_ANSWER);
+	memcpy(a->tone, tones, LRD_ANSWER);
 	memset(a->sum, FLOOR, sizeof a->sum);
 	a->skip = skip;
 	a->need = 95;                           // ln(24 x 71 / 1e-7) = 23.6 nats
