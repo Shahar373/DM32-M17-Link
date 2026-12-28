@@ -150,6 +150,8 @@ def carrier(f, fs=FS8, ref=0.):
         return dict(found=False, why="no steady tone at any scale after rescaling", agree=agree, line=float(r))
     e, d = growth(v, fs=fs, f0=f1)
     e1, d1 = growth(u, fs=fs, f0=f0)
+    if d1 < d:                                                                # with few clicks left (41 to 44 dB-Hz) the search can settle on a wrong scale: what the samples show as they are counts then
+        g, g_ok, v, f1, e, d = 1., False, u, f0, e1, d1
     n, half = v.size // 2, []
     for a, b in ((0, n), (n, 2 * n)):                                         # the two halves alone: how repeatable is it?
         half.append(growth(v[a:b], fs=fs, f0=f1[a:b])[1])

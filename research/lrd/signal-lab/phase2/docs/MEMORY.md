@@ -5,13 +5,14 @@ BUILD and HOST. `native/lrdm.c` is a complete fixed-point receiver, from the dis
 
 ## What there is
 
-From LRD-S1 (`RESOURCE_BUDGET.md`, corrected at `4bd7113`), dedicated profile:
+From LRD-S1 (`RESOURCE_BUDGET.md` at `4bd7113`) and the FP3.1 integration (`docs/fp31/lrd/RESOURCES.md` at `65a1c43`, read only), dedicated profile:
 
 | | |
 |---|---:|
-| RAM up to the project's 85 % gate | **9,001 B** |
-| `dmr` task, where a modem runs: stack left in the worst case | **696 B** of 2,048 |
+| RAM up to the project's 85 % gate | **8,993 B** |
+| `dmr` task, where a modem runs: stack left in the worst case | **696 B** of 2,048, of which the project keeps 676 as a floor: **20 B usable** |
 | Flash up to the gate | 76,916 B |
+| Pool that HD DATA holds only while a program uses it; could be lent, not proven | 7,912 B |
 | `m17link-fp3-full` | 2,457 B RAM, 1,800 B flash: **no room for LRD-M** |
 
 ## What the receiver takes (real compiler, alignment included)
@@ -23,7 +24,7 @@ From LRD-S1 (`RESOURCE_BUDGET.md`, corrected at `4bd7113`), dedicated profile:
 | 30-K7 | the K = 7 code FP3.1 already has | 4,080 | 3,436 | 456 | 768 | 1,728 | 512 | 7,498 | 296 |
 | **60** | 60 ms tones, ±1100 Hz | **7,536** | 6,492 | 896 | 4,096 | 1,728 | 912 | 7,530 | 408 |
 | 60-lean | traceback 64 | 7,536 | 6,492 | 896 | 3,072 | 1,728 | 912 | 7,512 | 408 |
-| 60-narrow | ±550 Hz, for trimmed radios | 5,844 | 3,948 | 896 | 3,072 | 1,728 | 912 | 7,484 | 308 |
+| 60-narrow | ±550 Hz, for trimmed radios, traceback 64 | 5,844 | 3,948 | 896 | 3,072 | 1,728 | 912 | 7,484 | 308 |
 
 No static data besides: everything lives in one structure.
 
@@ -55,14 +56,16 @@ So the peak is `max(finder, soft + max(tracker, decoder))`, and:
 | Text model: work space (tables stay in flash) | 200 | 200 | 200 | 200 |
 | Answer: tones to send; the finder looks for them | 80 | 80 | 80 | 80 |
 | Exchange: timers, numbers, state | 100 | 100 | 100 | 100 |
-| **Sum** | **7,412** | **6,388** | **8,480** | **6,788** |
-| Left of 9,001 | 1,589 | 2,613 | **521** | 2,213 |
-| A second try added to the first (+1,728 for the kept soft bits) | does not fit | 885 left | does not fit | 485 left |
+| More stack for the modem task, so that its floor stays | 288 | 288 | 400 | 288 |
+| **Sum** | **7,700** | **6,676** | **8,880** | **7,076** |
+| Left of 8,993 | 1,293 | 2,317 | **113** | 1,917 |
+| A second try added to the first (+1,728 for the kept soft bits) | does not fit | 589 left | does not fit | 189 left |
+| Left when the receiver lives in the lent pool | 7,761 | 7,761 | 7,649 | 7,761 |
 
 The first two lines are BUILD, the others are ESTIMATED by counting.
 
 * Message in and message out are counted at the same time: a user writes while the radio listens. The receiver itself idles while the radio sends.
-* **Stack:** 296 B of 696 leaves 400 (30 ms); 408 B leaves 288 (60 ms). S1's checker counts what it cannot follow as 64 B, so this is no run-time figure. Nothing in the receiver is recursive or of variable size.
+* **Stack:** the receiver needs 296 B (30 ms) or 408 B (60 ms) in the worst case, and only 20 B are above the project's floor. So the stack must grow, as counted above. The first version of this page missed that. A task of its own for the decoder would take 1 to 2 KB instead. Nothing in the receiver is recursive or of variable size. All this is static analysis, not a run-time figure.
 * **Interrupts:** the copy of 256 samples every 32 ms is there today and stays. The receiver runs in the task and shares nothing with the interrupt but that ring. A task that comes 64 ms late loses samples; the receiver must then be restarted, never continued.
 * **Compression:** the order-2 table is 31,208 B, order 1 is 5,252 B, both in flash. With code and receiver about 46 KB of 76.9 KB.
 * **Worst case message:** 576 bits is the longest format the soft bits are sized for. A text that does not fit must be refused or split before sending.
@@ -73,7 +76,7 @@ The first two lines are BUILD, the others are ESTIMATED by counting.
 | | Saves | Costs |
 |---|---:|---|
 | Traceback 64 | 1,024 B (30 ms) | nothing seen, see below |
-| Search ±550 Hz | 1,692 B (60 ms) | both radios together within 1.2 ppm at 433 MHz: they must be trimmed |
+| Search ±550 Hz instead of ±1100 | 668 B (60 ms); with traceback 64 as well 1,692 B | both radios together within 1.2 ppm at 433 MHz: they must be trimmed |
 | K = 7 code | 2,388 B (30 ms) | about 0.6 dB (phase 1, codes) |
 | Share FP3.1's idle K = 7 work area (`m17hd_work_t`) | up to 2.7 KB | a dependency on production code; not tried |
 | Longest message 448 bits instead of 576 | 384 B | fewer long texts |
@@ -88,4 +91,4 @@ One burst through the simulated radio, carrier up to ±450 Hz off, drift and clo
 
 ## Verdict
 
-**30 ms tones fit the dedicated profile, on paper with 1.6 KB to spare, and with 2.6 KB in the lean form.** 60 ms tones fit only just, or with a narrower search. Nothing fits the full profile. What is missing: real cycles, the real stack at run time, and speech or display running beside it.
+**30 ms tones fit the dedicated profile, on paper with 1.3 KB to spare, and with 2.3 KB in the lean form.** 60 ms tones at full search do not fit in practice (0.1 KB left); with a narrower search they do. Lending the HD DATA pool would end the shortage, but then HD DATA and LRD exclude each other, and that has to be proven first. Nothing fits the full profile. What is missing: real cycles, the real stack at run time, and speech or display running beside it.

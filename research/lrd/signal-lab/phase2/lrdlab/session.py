@@ -16,8 +16,12 @@ HERE = Path(__file__).resolve().parent
 def analyse(capture, sdr=None, offset_hz=None, one_antenna=False, limit_s=None, center=None, order=None):
     """One capture, with the SDR's recording of the same time beside it if there is one. offset_hz: where the DM32's channel lies from the SDR's center; computed when both files say their frequency"""
     c = C.read(capture, limit_s)
-    r = A.dm32(c)
-    r.setdefault("id", c.meta.get("capture_id") or Path(c.path).name)
+    try:
+        r = A.dm32(c)
+    except Exception as e:                                                   # noqa: BLE001: one odd file must not take the others' report with it
+        c = C.Capture(c.x[:0], c.meta if isinstance(c.meta.get("extensions", {}), dict) else {}, [*c.issues, C.Issue("error", "L_FAILED", f"the analysis failed on this file: {type(e).__name__}: {e}")], c.path)
+        r = A.dm32(C.Capture(c.x, {k: v for k, v in c.meta.items() if k != "gain_calibration"}, c.issues, c.path))
+    r["id"] = r["id"] if isinstance(r.get("id"), str) and r["id"] else Path(c.path).name
     r["path"] = Path(c.path).name
     if sdr:
         q = I.load(sdr, center=center, order=order, seconds=600)
@@ -31,11 +35,17 @@ def analyse(capture, sdr=None, offset_hz=None, one_antenna=False, limit_s=None, 
         if c.ok and s["valid"] and c.rate == 8000:
             a, b = c.longest()
             u, v = max(q.segments(), key=lambda w: w[1] - w[0])
-            r["pair"] = Q.compare(c.x[a:b], I.channel(q, offset_hz, a=u, b=v), r["counts_per_hz"], one_antenna)
+            r["pair"] = p = Q.compare(c.x[a:b], I.channel(q, offset_hz, a=u, b=v), r["counts_per_hz"], one_antenna)
+            t = c.time_of(a)
+            if p["match"]["ok"] and t is not None:
+                p["match"]["sdr_lead_s"] = p["match"]["lag_s"] + u / q.rate - t / c.rate               # from file start to file start; the lag counts from the stretches compared
+        if r["label"] == "HARDWARE" and s["label"] == "SYNTHETIC":
+            r["label"] = "SYNTHETIC"
+            r["issues"].append(dict(level="warning", code="L_MIXED", text="a hardware capture beside a synthetic SDR recording: the pair counts as synthetic"))
     return r
 
 
-def plain(j, label):
+def plain(j, label, rejected=0):
     """The judgement in sentences for everybody -> (en, he)"""
     c = {k: v["cls"] for k, v in j.items()}
     en, he = [], []
@@ -43,13 +53,17 @@ def plain(j, label):
     def add(e, h):
         en.append(e)
         he.append(h)
-    if label != "HARDWARE":
+    if label == "UNKNOWN":
+        add("The file does not say, or says unreadably, where this recording comes from. Nothing is concluded about your radio.", "הקובץ לא אומר, או שאי אפשר לקרוא ממנו, מאיפה ההקלטה. לא מוסקת ממנה שום מסקנה על המכשיר שלך.")
+    elif label != "HARDWARE":
         add("These recordings were made up by a computer to try the software. They say nothing about your radio.", "ההקלטות האלה נוצרו במחשב כדי לבדוק את התוכנה. הן לא אומרות כלום על המכשיר שלך.")
-    if c["integrity"] == D.BAD:
+    if c["integrity"] == D.BAD or rejected:
         add("At least one file is damaged or does not fit its description and was not used.", "לפחות קובץ אחד פגום או לא מתאים לתיאור שלו, ולא נעשה בו שימוש.")
         if all(v == D.BAD for v in c.values()):
             return en, he
-    if c["phase"] in (D.SUP, D.PRO):
+    if c["phase"] == D.PRO and label == "HARDWARE":
+        add("In this one recording a long, weak tone survived the receiver. A second recording that agrees is needed.", "בהקלטה האחת הזו צליל ארוך וחלש עבר את המקלט בשלמותו. צריך עוד הקלטה שמסכימה איתה.")
+    elif c["phase"] in (D.SUP, D.PRO):
         add("A long, weak tone survives the receiver. That is what the sensitive mode (LRD-M) needs.", "צליל ארוך וחלש עובר את המקלט בשלמותו. זה מה שהמצב הרגיש (LRD-M) צריך.")
     elif c["phase"] in (D.DEG, D.NOT):
         add("A long, weak tone loses strength inside the receiver. The sensitive mode (LRD-M) would gain less than planned.", "צליל ארוך וחלש נפגע בתוך המקלט. המצב הרגיש (LRD-M) ירוויח פחות מהמתוכנן.")
@@ -92,8 +106,8 @@ def build(rs, wave_s=60., lang="he"):
     g = []
     for label, v in sorted(D.groups(rs).items(), key=lambda k: k[0] != "HARDWARE"):
         j = D.judge(v, [q for q in pooled if q["label"] == label])
-        e, h = plain(j, label)
-        if len({str((r["meta"].get("extensions") or {}).get("scene")) for r in v}) > 1:
+        e, h = plain(j, label, sum(not r["valid"] for r in v))
+        if len({str(x.get("scene")) for r in v if isinstance(x := r["meta"].get("extensions"), dict)}) > 1:
             e.insert(1, "Each demo recording carries another fault on purpose, so the joint table below shows the worst of all of them. Look at one recording at a time.")
             h.insert(1, "בכל הקלטת הדגמה הוכנסה תקלה אחרת בכוונה, ולכן הטבלה המשותפת למטה מציגה את הגרוע מכולן. כדאי להסתכל על כל הקלטה לבד.")
         g.append(dict(label=label, judge=j, plain=(e, h)))

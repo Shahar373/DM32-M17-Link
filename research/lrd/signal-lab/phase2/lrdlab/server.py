@@ -4,6 +4,7 @@ Nothing is sent anywhere; a page from another site can neither read nor start an
 from __future__ import annotations
 
 import html as H
+import os
 import secrets
 import threading
 import traceback
@@ -62,10 +63,8 @@ def make(root, reports, port):
                 return self.fail(403, "only for this computer")
             u = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
             if u.startswith("/reports/"):
-                p = (reports / u[9:]).resolve()
-                if p.parent != reports or p.suffix != ".html" or not p.is_file():
-                    return self.fail(404, "no such report")
-                return self.out(200, p.read_bytes())
+                p = {q.name: q for q in reports.glob("*.html")}.get(u[9:])                   # looked up, never built from the address: \\\\host\\share would make Windows call that host
+                return self.out(200, p.read_bytes()) if p else self.fail(404, "no such report")
             if u != "/":
                 return self.fail(404, "not found")
             rel = lambda p: H.escape(p.relative_to(root).as_posix())                      # noqa: E731
@@ -115,7 +114,10 @@ def make(root, reports, port):
                 traceback.print_exc()
                 self.fail(500, f"{type(e).__name__}: {e}")
 
-    s = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    class Server(ThreadingHTTPServer):
+        allow_reuse_address = os.name != "nt"                                             # there it would let a second laboratory take the same port
+
+    s = Server(("127.0.0.1", port), Handler)
     s.token = token
     return s
 

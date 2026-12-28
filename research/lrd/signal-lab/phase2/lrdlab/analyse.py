@@ -176,21 +176,23 @@ def dm32(c: C.Capture, counts=None):
     s = np.array([v[a:b][i:i + int(fs)].std() for a, b in seg for i in range(0, b - a - int(fs) + 1, int(fs))])
     k, lo = np.histogram(x, 201)
     m, sd = float(v.mean()), float(v.std())
-    out["stats"] = dict(mean=m, mean_hz=m / counts, rms=sd, rms_hz=sd / counts, median=float(np.median(v)), kurtosis=float(((v - m) ** 4).mean() / (sd ** 4 + 1e-30)), skew=float(((v - m) ** 3).mean() / (sd ** 3 + 1e-30)),
-                        rms_by_second_db=(20 * np.log10(s / counts + 1e-9)).tolist(), rms_sd_db=float((20 * np.log10(s + 1e-9)).std()) if s.size else None,
+    out["stats"] = dict(mean=m, mean_hz=m / counts, rms=sd, rms_hz=sd / abs(counts), median=float(np.median(v)), kurtosis=float(((v - m) ** 4).mean() / (sd ** 4 + 1e-30)), skew=float(((v - m) ** 3).mean() / (sd ** 3 + 1e-30)),
+                        rms_by_second_db=(20 * np.log10(s / abs(counts) + 1e-9)).tolist(), rms_sd_db=float((20 * np.log10(s + 1e-9)).std()) if s.size else None,
                         rms_trend_db=float(np.polyfit(np.arange(s.size), 20 * np.log10(s + 1e-9), 1)[0] * (s.size - 1)) if s.size > 3 else None)
-    out["hist"] = [((lo[:-1] + lo[1:]) / 2 / counts).tolist(), k.tolist()]
+    d = 1 if counts > 0 else -1
+    out["hist"] = [((lo[:-1] + lo[1:]) / 2 / counts)[::d].tolist(), k[::d].tolist()]
     parts = [v[a:b] / counts for a, b in seg]
     f, p = psd(parts, fs, 4.)
     out["psd"] = [f.tolist(), (10 * np.log10(p + 1e-12)).tolist()]
-    sm = np.convolve(np.pad(10 * np.log10(p + 1e-12), 12, "edge"), np.ones(25) / 25, "valid")
-    ref = float(np.median(sm[(f > 800) & (f < 1200)]))
-    fall = np.flatnonzero((f > 1200) & (sm < ref - 3))
-    out["band"] = dict(level_1k_db=ref, falls_3db_hz=float(f[fall[0]]) if fall.size else None, tilt_100_1000_db=float(np.median(sm[(f > 60) & (f < 140)]) - ref), at_3k_db=float(np.interp(3000, f, sm) - ref) if fs >= 7000 else None)
+    if fs == FS8:
+        sm = np.convolve(np.pad(10 * np.log10(p + 1e-12), 12, "edge"), np.ones(25) / 25, "valid")
+        ref = float(np.median(sm[(f > 800) & (f < 1200)]))
+        fall = np.flatnonzero((f > 1200) & (sm < ref - 3))
+        out["band"] = dict(level_1k_db=ref, falls_3db_hz=float(f[fall[0]]) if fall.size else None, tilt_100_1000_db=float(np.median(sm[(f > 60) & (f < 140)]) - ref), at_3k_db=float(np.interp(3000, f, sm) - ref))
     out["waterfall"] = waterfall(v / counts, fs, [g[0] for g in c.gaps])
-    s = slow(parts, fs)
+    s = slow(parts, fs) if fs == FS8 else []                                    # another rate is no DM32 as we know it: response and notch are not read
     out["slow"] = [b64(v, "<f4") for v in s]
-    out["highpass"] = slowpass(s, fs / int(fs // 40))
+    out["highpass"] = slowpass(s)
     a, b = c.longest()
     out["longest"] = (a / fs, b / fs)
     if fs == FS8 and b - a >= 2 * fs:
@@ -210,11 +212,17 @@ def dm32(c: C.Capture, counts=None):
     return out
 
 
+def strong(r):
+    """A carrier over the FM threshold quiets the slow part of the noise: neither notch nor audio response can be read off it then"""
+    c = [q["cn0_dbhz"] for q in (r.get("carrier"), (r.get("pair") or {}).get("phase")) if q and q.get("found")]
+    return bool(c) and max(c) > 41.
+
+
 def pool(rs):
     """The notch fit over several recordings of one set-up together: many short captures see a corner that none of them sees alone. -> [(ids, highpass dict)]"""
     sets = {}
     for r in rs:
-        if r.get("valid") and r.get("slow") and r["rate"] == FS8:
+        if r.get("valid") and r.get("slow") and r["rate"] == FS8 and not strong(r):
             m = r["meta"]
             k = (r["label"], m.get("device_type"), m.get("device_revision"), m.get("firmware_commit"), str(m.get("afc_state")), str(m.get("channel_filter")))
             sets.setdefault(k, []).append(r)

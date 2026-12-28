@@ -57,3 +57,11 @@ def test_feed_in_any_pieces_gives_the_same():
         i += k
     f = lambda ev: [(e[0], e[1].k) for e in ev]          # noqa: E731
     assert f(a) == f(b) and any(e[0] == "done" for e in a)
+
+
+@pytest.mark.parametrize("ms", [30, 60])
+def test_the_search_may_count_anew_without_shifting_a_burst(ms, monkeypatch):
+    """The hop counter would overflow after nine hours. Here it starts again every 2.4 s, also in the middle of a front"""
+    monkeypatch.setitem(B.VARIANTS, "anew", [f"TONE_N={ms * 8 // 3}", "REBASE=240u"])
+    for seed in range(3):
+        assert hear(ms, 96, 24., "anew", seed) == hear(ms, 96, 24., str(ms), seed) == [(96, True)]

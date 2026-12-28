@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +21,7 @@ NO_AFC, NO_FILTER = dict(state="unknown", register=None, pull_range_hz=None), di
 NO_GAIN = dict(status="unknown", hz_per_count=None, uncertainty_percent=None, polarity=None)
 
 whole = lambda least: lambda v: type(v) is int and v >= least                                      # noqa: E731
-number = lambda v: type(v) in (int, float) and math.isfinite(v)                                    # noqa: E731
+number = lambda v: type(v) in (int, float) and abs(v) <= sys.float_info.max                       # noqa: E731
 above0 = lambda v: number(v) and v > 0                                                             # noqa: E731
 from0 = lambda v: number(v) and v >= 0                                                             # noqa: E731
 text = lambda v: isinstance(v, str) and v != ""                                                    # noqa: E731
@@ -79,7 +80,7 @@ class Capture:
     def counts(self):
         """Counts per Hz as the file gives them, with the sign of the polarity; None when unknown."""
         g = self.meta.get("gain_calibration")
-        return 1 / g["hz_per_count"] * (-1 if g["polarity"] == "positive_is_lower" else 1) if isinstance(g, dict) and above0(g.get("hz_per_count")) else None
+        return 1 / g["hz_per_count"] * (-1 if g.get("polarity") == "positive_is_lower" else 1) if isinstance(g, dict) and above0(g.get("hz_per_count")) else None
 
     def segments(self, least=1):
         """[(first, last + 1)]: stretches without a gap, at least `least` samples long."""
@@ -156,7 +157,7 @@ def read(path, limit_s=None):
         return fail("E_FILES", f"capture.json and capture.raw are both needed: {e}")
     try:
         meta = json.loads(s)
-    except (json.JSONDecodeError, RecursionError) as e:
+    except (ValueError, RecursionError) as e:                                 # also a number of 5000 digits
         return fail("E_JSON", f"capture.json: {e}")
     out = check(meta, data)
     x = np.frombuffer(data[:len(data) // 2 * 2], "<i2").astype(np.int16)

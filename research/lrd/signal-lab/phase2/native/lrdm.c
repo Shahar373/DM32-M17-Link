@@ -46,6 +46,9 @@
 #define WRAP (8 * CONS)
 #define RING (TONE_N + TONE_N / 4 + 4)
 #define TAPS 24
+#ifndef REBASE
+#define REBASE 960000u                  // hops after which the search counts anew: 2.7 hours at 30 ms
+#endif
 #define OPEN 64                         // 16 nats in quarter nats
 
 typedef struct { int16_t re, im; } c16_t;
@@ -512,6 +515,10 @@ int lrd_push(lrd_t *d, const int16_t *x, int n, int *ev)
 				continue;
 			*ev = search(d);
 			d->hop++;
+			if (d->state == SEARCH && !d->u.f.best && d->hop >= REBASE + 240) {      // the counts start again before they overflow: a word of 8 tones and 3 hops still divides
+				d->hop -= REBASE;
+				d->n -= REBASE / 3 * TONE_N;
+			}
 			if (*ev) return i + 1;
 		} else {
 			uint32_t from = (d->start >> 4) + TONE_N + (uint32_t)d->sym * TONE_N;     // the data begin where the closing word's last tone ended

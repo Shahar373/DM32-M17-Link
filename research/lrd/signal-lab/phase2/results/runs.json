@@ -38,14 +38,14 @@
   "command": "python experiments/x6_deadline.py position",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 8,
-  "seconds": 459,
+  "seconds": 495,
   "seeds": "300000..300079"
  },
  "deadline_text": {
   "command": "python experiments/x6_deadline.py text",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 16,
-  "seconds": 669,
+  "seconds": 741,
   "seeds": "300000..300079"
  },
  "noise_corner": {

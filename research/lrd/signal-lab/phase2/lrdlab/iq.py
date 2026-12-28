@@ -10,16 +10,20 @@ Amplitude is a share of the file's full scale (dBFS). It is NOT power at the ant
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import re
 import struct
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
+from scipy import signal
 
 from .capture import Issue
 
 RAW = {"cs16le": "<i2", "cs16be": ">i2", "cf32le": "<f4", "cf32be": ">f4", "cs8": "i1", "cu8": "u1", "cs32le": "<i4", "cf64le": "<f8"}
+MOST = 120_000_000                                          # samples read at once: 1 GB in memory
 SETTINGS = ("gain", "attenu", "agc", "lna", "if_gain", "antenna", "calib", "reference", "ppm", "bandwidth")
 
 
@@ -61,6 +65,9 @@ def _take(path, at, size, dt, start, seconds, rate, issues, order="IQ", trailing
         issues.append(Issue("warning", "truncated", "the data does not end on a whole I/Q pair"))
     a = min(n, int(start * rate))
     b = n if seconds is None else min(n, a + int(seconds * rate))
+    if b - a > MOST:
+        b = a + MOST
+        issues.append(Issue("warning", "long", f"only {MOST / rate:.0f} s are read at once at this sample rate. Record at a lower rate, or choose the start by hand"))
     if a or b < n:
         issues.append(Issue("note", "shortened", f"samples {a} to {b} of {n} are used"))
     if b <= a:
@@ -77,7 +84,12 @@ def _take(path, at, size, dt, start, seconds, rate, issues, order="IQ", trailing
     if not np.isfinite(v).all():
         issues.append(Issue("error", "not-a-number", "the samples hold NaN or infinity: wrong format or byte order"))
         v = np.nan_to_num(v, posinf=0, neginf=0)
-    lim = top - 1.5 if top > 1 else .99999
+    if top == 1 and v.size and np.abs(v).max() > 1.001:
+        issues.append(Issue("warning", "scale", f"float samples up to {np.abs(v).max():.3g}: full scale is not 1 and not stated. Levels are relative, and clipping cannot be seen"))
+        top = float(np.abs(v).max())
+        lim = np.inf
+    else:
+        lim = top - 1.5 if top > 1 else .99999
     c = int((np.abs(v) >= lim).sum())
     p = (v / np.float32(top)).reshape(-1, 2)
     z = np.empty(len(p), np.complex64)
@@ -126,7 +138,7 @@ def wav(path, start=0., seconds=None, order="IQ"):
             elif i == b"data":
                 at = p + 8
                 size = big if k == 0xFFFFFFFF and big is not None else k
-                if k == 0xFFFFFFFF and big is None:
+                if (k == 0xFFFFFFFF and big is None) or (not size and n - at >= 4):
                     size = None
                     iss.append(Issue("warning", "size", "the data size was never filled in (recording not closed?): the rest of the file is taken"))
                 if size is None or p + 8 + size + 8 > n:
@@ -156,6 +168,14 @@ def wav(path, start=0., seconds=None, order="IQ"):
             meta["name_suggests_hz"] = int(m[1])
     iss.append(Issue("note", "iq-order", "WAV: first channel taken as I. The samples cannot prove it; a known signal or a paired DM32 recording can"))
     return Iq(z, float(rate), float(fc) if fc else None, f"WAV {meta['container']}, {bits} bit {'float' if code == 3 else 'integer'}", iss, meta, {k: v for k, v in aux.items() if k in ("ad_frequency_hz", "bandwidth_hz") and v}, "UNKNOWN", aux.get("start"), [], c, str(path), total)
+
+
+def _digest(path, kind):
+    h = hashlib.new(kind)
+    with open(path, "rb") as f:
+        while b := f.read(1 << 20):
+            h.update(b)
+    return h.hexdigest()
 
 
 def _label(text):
@@ -192,10 +212,8 @@ def sigmf(path, start=0., seconds=None, order="IQ"):
         i0, i1 = q.get("core:global_index"), c1.get("core:global_index")
         gaps.append((s1 - a, None if i0 is None or i1 is None else int(i1 - i0 - (s1 - s0))))
     if g.get("core:sha512"):
-        import hashlib
-        with open(d, "rb") as f:
-            if hashlib.file_digest(f, "sha512").hexdigest() != str(g["core:sha512"]).lower():
-                iss.append(Issue("error", "hash", "SHA-512 of the data differs from the metadata"))
+        if _digest(d, "sha512") != str(g["core:sha512"]).lower():
+            iss.append(Issue("error", "hash", "SHA-512 of the data differs from the metadata"))
     s = {k_: v for k_, v in {**g, **caps[0]}.items() if any(w in k_.lower() for w in SETTINGS)}
     fc = caps[0].get("core:frequency")
     if fc is None:
@@ -226,10 +244,8 @@ def raw(path, start=0., seconds=None, order=None):
     if n is not None and n != total:
         iss.append(Issue("error", "sample-count", f"the sidecar says {n} samples, the file holds {total}"))
     if m.get("raw_sha256"):
-        import hashlib
-        with open(p, "rb") as h:
-            if hashlib.file_digest(h, "sha256").hexdigest() != str(m["raw_sha256"]).lower():
-                iss.append(Issue("error", "hash", "SHA-256 of the data differs from the sidecar"))
+        if _digest(p, "sha256") != str(m["raw_sha256"]).lower():
+            iss.append(Issue("error", "hash", "SHA-256 of the data differs from the sidecar"))
     fc = m.get("center_frequency_hz")
     if fc is None:
         iss.append(Issue("warning", "center", "the sidecar does not say the center frequency"))
@@ -287,14 +303,20 @@ def check(q: Iq):
 
 def channel(q: Iq, offset_hz, half_hz=12000., fs=24000, a=0, b=None):
     """One channel at offset_hz from the center -> complex samples at fs. The filter is flat inside, so the DM32's own filter can follow."""
-    from fractions import Fraction
-    from scipy import signal
     z = q.z[a:b]
     if abs(offset_hz) + min(half_hz, 6000.) > q.rate / 2:
         raise ValueError(f"offset {offset_hz:g} Hz lies outside the recorded {q.rate:g} Hz")
-    w = z * np.exp(-2j * np.pi * offset_hz * np.arange(z.size) / q.rate)
     f = Fraction(int(fs), int(round(q.rate))).limit_denominator(100000)
-    return signal.resample_poly(w, f.numerator, f.denominator, window=("kaiser", 8.))
+    u, d = f.numerator, f.denominator
+    edge = 12 * max(u, d) // (u * d) + 2                                        # the filter's half length, in steps of d samples in and u out
+    step, out = max(4 * edge, 2_000_000 // d), []
+    for i in range(0, -(-z.size // d), step):                                  # in pieces: a long recording at 2 MHz would not fit in memory
+        s = max(0, i - edge)
+        w = z[s * d:(i + step + edge) * d]
+        w = w * np.exp(-2j * np.pi * offset_hz * (np.arange(w.size) + s * d) / q.rate)
+        o = signal.resample_poly(w, u, d, window=("kaiser", 8.))[(i - s) * u:]
+        out.append(o[:step * u] if (i + step) * d < z.size else o)
+    return np.concatenate(out) if out else np.zeros(0, complex)
 
 
 def write_wav(path, z, rate, center=None, bits=16, rf64=False, start=(2026, 1, 4, 1, 0, 0, 0, 0), gain=.5):

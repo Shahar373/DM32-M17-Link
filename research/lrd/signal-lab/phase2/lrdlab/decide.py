@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import math
 
+from .analyse import strong
+
 SUP, PRO, INC, DEG, NOT, BAD = "SUPPORTED_BY_MEASUREMENT", "PROMISING_REQUIRES_MORE_DATA", "INCONCLUSIVE", "DEGRADED", "INCOMPATIBLE", "INVALID_CAPTURE"
 LEAD = {30: 9.5, 60: 10.0, "position": 11.2}                 # dB by which LRD-M beats LRD-L in phase 1's model
 WINDOW = (20., 42.)                                          # C/N0 where clicks are frequent enough to be judged and the tone can be followed
@@ -34,10 +36,18 @@ def hp_loss(ms, corner):
     return t[-1][1]
 
 
+def extra(ms, deficit):
+    """Shortfall of the growth test -> what the receiver loses beyond an intact one, dB: detectors that stop at 300, 100, 50 and 20 kHz, results/carrier_faults.csv against phase_converge.csv"""
+    a = ((0, 0), (2.6, 1.6), (6., 3.6), (8.6, 6.), (13.9, 10.2)) if ms == 30 else ((0, 0), (2.6, 2.8), (6., 5.8), (8.6, 8.6), (13.9, 13.9))
+    for (x, u), (y, v) in zip(a, a[1:]):
+        if deficit <= y:
+            return max(0., u + (v - u) * (deficit - x) / (y - x))
+    return a[-1][1]
+
+
 def _worst_first(v):
     """Several findings for one criterion -> the one that counts: a fault beats a pass, a pass beats 'cannot tell'."""
-    order = [BAD, NOT, DEG, SUP, PRO, INC] if any(q[0] != BAD for q in v) else [BAD]
-    v = [q for q in v if q[0] != BAD] or v
+    order = [BAD, NOT, DEG, SUP, PRO, INC]
     return min(v, key=lambda q: order.index(q[0]))
 
 
@@ -67,17 +77,26 @@ def judge(rs, pooled=()):
         else:
             say("integrity", top, f"size, hash, count and gaps agree; {len(r['gaps'])} gap(s), longest stretch {r['longest'][1] - r['longest'][0]:.1f} s", f"גודל, חתימה, מניין ופערים מתאימים; {len(r['gaps'])} פערים, קטע רציף מרבי {r['longest'][1] - r['longest'][0]:.1f} שניות", r)
 
+    bad = [r for r in rs if not r.get("valid")]
+    if bad and good:
+        f["integrity"].append((BAD, f"{len(bad)} of {len(rs)} files rejected and not used: {f['integrity'][[q[0] for q in f['integrity']].index(BAD)][1]}", f"{len(bad)} מתוך {len(rs)} קבצים נדחו ולא נעשה בהם שימוש", ", ".join(r.get("id") or "" for r in bad[:3])))
+        f["integrity"].insert(0, f["integrity"].pop())
+
     for r in good:
         lost = any(i["code"] == "W_OVERRUN_NO_GAP" for i in r["issues"])
-        b, p = r["band"], r.get("pair") or {}
+        b, p, loud = r.get("band"), r.get("pair") or {}, strong(r)
         # frequency response
-        w = b["falls_3db_hz"]
+        w = b and b["falls_3db_hz"]
         if p.get("gain") and p.get("gain_band_hz"):
             say("response", top, f"measured against the SDR from {p['gain_band_hz'][0]:.0f} to {p['gain_band_hz'][1]:.0f} Hz", f"נמדד מול ה-SDR בין {p['gain_band_hz'][0]:.0f} ל-{p['gain_band_hz'][1]:.0f} הרץ", r)
-        if w and w < 1500:
+        if not b:
+            say("response", INC, f"{r['rate']:g} samples a second: not the DM32's 8000, so nothing is said about its response", f"קצב של {r['rate']:g} דגימות בשנייה, לא 8000 של ה-DM32: לא נאמר דבר על התגובה שלו", r)
+        elif loud:
+            say("response", INC, "a strong signal quiets the slow part of the noise: use a recording without a signal", "אות חזק משתיק את החלק האיטי של הרעש: צריך הקלטה בלי אות", r)
+        elif w and w < 1500:
             say("response", DEG, f"falls by 3 dB already at {w:.0f} Hz: slow tones pass, but the clicks around them lose area", f"נחלש ב-3dB כבר ב-{w:.0f} הרץ: הצלילים האיטיים עוברים, אבל הקליקים מאבדים שטח", r)
         elif abs(b["tilt_100_1000_db"]) > 3:
-            say("response", DEG, f"100 Hz stands {b['tilt_100_1000_db']:+.1f} dB against 1 kHz", f"‏100 הרץ ביחס ל-1 קילוהרץ: {b['tilt_100_1000_db']:+.1f}dB", r)
+            say("response", DEG if b["tilt_100_1000_db"] > 0 else INC, f"100 Hz stands {b['tilt_100_1000_db']:+.1f} dB against 1 kHz" + ("" if b["tilt_100_1000_db"] > 0 else ": a filter, or a strong signal in the recording. Record noise alone to tell"), f"‏100 הרץ ביחס ל-1 קילוהרץ: {b['tilt_100_1000_db']:+.1f}dB" + ("" if b["tilt_100_1000_db"] > 0 else ". זה מסנן, או אות חזק בהקלטה. הקלטת רעש בלבד תכריע"), r)
         else:
             say("response", PRO, f"the spectrum is {b['tilt_100_1000_db']:+.1f} dB at 100 Hz against 1 kHz and falls by 3 dB at {f'{w:.0f} Hz' if w else 'more than the band'}. Noise shows filter and wire together, not each alone", f"הספקטרום ב-100 הרץ {b['tilt_100_1000_db']:+.1f}dB ביחס ל-1 קילוהרץ, נפילה של 3dB ב-{f'{w:.0f} הרץ' if w else 'מעבר לתחום'}. רעש מראה את המסנן והחיווט יחד", r)
         # range
@@ -92,15 +111,24 @@ def judge(rs, pooled=()):
             c = top if z >= 5000 and share < 1e-3 else DEG if z >= 3300 else NOT
             say("range", c, f"samples pile up at +-{z:.0f} Hz ({share:.3%}). " + ("Harmless at this level" if c == top else "The model loses 10 dB and more when the range ends at 2.8 kHz: lower the receive gain"), f"הדגימות נערמות ב-±{z:.0f} הרץ ({share:.3%}). " + ("לא מזיק ברמה הזו" if c == top else "במודל אובדים 10dB ויותר כשהטווח נגמר ב-2.8 קילוהרץ: צריך להוריד את הגבר הקליטה"), r)
         # notch at zero frequency
-        h, cs = r.get("highpass"), [] if lost else list(carriers(r))
+        h, cs = None if loud else r.get("highpass"), [] if lost else list(carriers(r))
+        span = r["longest"][1] - r["longest"][0]
+        off = [c for _, c in cs if abs(c["offset_hz"]) >= 50]
+        # an AFC or a capacitor drags a carrier towards zero: in the tested time it must have moved by less than 1.5 % of its distance
+        still = [c for c in off if abs(c["drift_hz_s"]) * min(span, 120.) < .015 * abs(c["offset_hz"]) and c["deficit_db"] < 1.]
         afc = (r["meta"].get("afc_state") or {}).get("state")
         if h and h["evidence"] >= NOTCH:
             c = DEG if h["corner_hz"] <= UNDO[30] else NOT
             say("afc", c, f"slow frequencies are removed: corner {h['corner_hz']:.2f} Hz ({h['low_hz']:.2f} to {h['high_hz']:.2f}), evidence {h['evidence']:.0f}. A capacitor can be undone in software, an AFC must be switched off (0x73 bit 4)" + ("; the file says AFC is off" if afc == "off" else ""),
                 f"תדרים איטיים מוסרים: תדר ברך {h['corner_hz']:.2f} הרץ ({h['low_hz']:.2f} עד {h['high_hz']:.2f}), עוצמת הראיה {h['evidence']:.0f}. קבל אפשר לבטל בתוכנה, AFC צריך לכבות (0x73 סיבית 4)" + ("; לפי הקובץ ה-AFC כבוי" if afc == "off" else ""), r)
-        elif cs and any(abs(c["offset_hz"]) >= 50 and abs(c["drift_hz_s"]) < 3 for _, c in cs):
-            c = next(c for _, c in cs if abs(c["offset_hz"]) >= 50)
-            say("afc", top, f"a carrier {c['offset_hz']:+.0f} Hz off the center stayed there ({c['drift_hz_s']:+.2f} Hz/s) for {r['seconds']:.0f} s", f"נושא במרחק {c['offset_hz']:+.0f} הרץ מהמרכז נשאר במקומו ({c['drift_hz_s']:+.2f} הרץ לשנייה) במשך {r['seconds']:.0f} שניות", r)
+        elif still:
+            c = still[0]
+            say("afc", top, f"a carrier {c['offset_hz']:+.0f} Hz off the center stayed there ({c['drift_hz_s']:+.2f} Hz/s) for {min(span, 120.):.0f} s", f"נושא במרחק {c['offset_hz']:+.0f} הרץ מהמרכז נשאר במקומו ({c['drift_hz_s']:+.2f} הרץ לשנייה) במשך {min(span, 120.):.0f} שניות", r)
+        elif off:
+            c = off[0]
+            say("afc", INC, f"a carrier {c['offset_hz']:+.0f} Hz off the center moved ({c['drift_hz_s']:+.2f} Hz/s) or lost strength with time: an AFC, a capacitor, or the source itself. Compare with the SDR, and with AFC off", f"נושא במרחק {c['offset_hz']:+.0f} הרץ מהמרכז זז ({c['drift_hz_s']:+.2f} הרץ לשנייה) או נחלש עם הזמן: AFC, קבל, או המקור עצמו. צריך להשוות ל-SDR, ולהקליט גם עם AFC כבוי", r)
+        elif loud:
+            say("afc", INC, "a strong signal quiets the slow part of the noise: use a recording without a signal", "אות חזק משתיק את החלק האיטי של הרעש: צריך הקלטה בלי אות", r)
         elif h and h["evidence"] >= HINT:
             say("afc", INC, f"a hint of a notch at zero frequency (evidence {h['evidence']:.0f}, {NOTCH:.0f} needed): record longer", f"רמז לשקע בתדר אפס (ראיה {h['evidence']:.0f}, נדרש {NOTCH:.0f}): להקליט זמן ארוך יותר", r)
         elif h and h["high_hz"] < .1:
@@ -119,17 +147,22 @@ def judge(rs, pooled=()):
                 for q in ("clicks", "phase"):
                     say(q, INC, f"{tail}, but the SDR saw the same carrier wander ({src['deficit_db']:.1f} dB): the source is unsteady, not the DM32", f"{tailh}, אבל גם ה-SDR ראה שהנושא נודד ({src['deficit_db']:.1f}dB): המקור לא יציב, לא ה-DM32", r)
                 continue
-            inside = WINDOW[0] - 4 * (kind == "pair") <= n <= WINDOW[1] - 4 * (kind == "pair")
+            low, high = (WINDOW[0] - 4 * (kind == "pair"), WINDOW[1] - 4 * (kind == "pair"))              # a strong pair shows the SDR's own modulation error, about 0.5 dB at 40 and 6 dB at 50
+            low -= 2                                                             # the estimate reads up to 1.6 dB low down there
+            inside = low <= n <= high
             sure = "" if src.get("found") or kind == "pair" else ". The source's own steadiness was not checked with the SDR"
             sureh = "" if src.get("found") or kind == "pair" else ". יציבות המקור עצמו לא נבדקה עם ה-SDR"
             if hi < 1. and inside and c["scale_known"]:
                 say("clicks", top, "intact: " + tail, "תקין: " + tailh, r)
                 say("phase", top, "a held tone gains with time as it should: " + tail, "צליל רצוף נצבר עם הזמן כמו שצריך: " + tailh, r)
-            elif hi < 1. and not inside:
+            elif n < low:
+                say("clicks", INC, f"the signal is too weak ({n:.0f} dB-Hz) to judge. Wanted: {WINDOW[0]:.0f} to {WINDOW[1]:.0f}", f"האות חלש מדי ({n:.0f}dB-Hz) בשביל לשפוט. צריך בין {WINDOW[0]:.0f} ל-{WINDOW[1]:.0f}", r)
+                say("phase", INC, f"the signal is too weak ({n:.0f} dB-Hz) to judge", f"האות חלש מדי ({n:.0f}dB-Hz) בשביל לשפוט", r)
+            elif n > high and (hi < 1. or kind == "pair"):
                 say("clicks", INC, f"the signal is too strong ({n:.0f} dB-Hz): no clicks, nothing to judge. Wanted: {WINDOW[0]:.0f} to {WINDOW[1]:.0f}", f"האות חזק מדי ({n:.0f}dB-Hz): אין קליקים ואין מה לשפוט. צריך בין {WINDOW[0]:.0f} ל-{WINDOW[1]:.0f}", r)
                 say("phase", INC, "the phase holds at a strong signal; that says nothing about a weak one", "הפאזה נשמרת באות חזק; זה לא מלמד על אות חלש", r)
             elif lo > .8:
-                x = {30: .65 * c["deficit_db"], 60: c["deficit_db"]}
+                x = {t: extra(t, c["deficit_db"]) for t in (30, 60)}
                 bad = NOT if x[30] >= LEAD[30] else DEG
                 say("clicks", bad if n < 44 else INC, "clicks lose area, or slow noise moves the phase: " + tail + sure, "הקליקים מאבדים שטח, או שרעש איטי מזיז את הפאזה: " + tailh + sureh, r)
                 say("phase", bad, f"{tail}. Expected extra loss: about {x[30]:.1f} dB at 30 ms, {x[60]:.1f} dB at 60 ms" + sure, f"{tailh}. הפסד נוסף צפוי: כ-{x[30]:.1f}dB ב-30ms, ‏{x[60]:.1f}dB ב-60ms" + sureh, r)
@@ -137,7 +170,7 @@ def judge(rs, pooled=()):
                 say("clicks", INC, tail + ": neither clearly intact nor clearly not. Record longer", tailh + ": לא ברור. להקליט זמן ארוך יותר", r)
                 say("phase", INC, tail + ": not decided", tailh + ": לא הוכרע", r)
             # gain
-            if c["scale_known"] and hi < 1.5:
+            if c["scale_known"] and hi < 1.5 and n <= 40:
                 g = (1 / c["scale"] - 1) * 100
                 say("gain", top if abs(g) < 2 else DEG, f"counts per Hz are {g:+.1f} % off the value used ({r['counts_per_hz']:.2f}). " + ("Good for 60 ms tones (2 %)" if abs(g) < 2 else "Good for 30 ms (5 %), not for 60 ms (2 %), unless corrected" if abs(g) < 5 else "Must be corrected; measured this way it can be"),
                     f"הספירות להרץ סוטות ב-{g:+.1f}% מהערך שבשימוש ({r['counts_per_hz']:.2f}). " + ("מתאים לצלילי 60ms ‏(2%)" if abs(g) < 2 else "מתאים ל-30ms ‏(5%), לא ל-60ms ‏(2%) בלי תיקון" if abs(g) < 5 else "חייבים לתקן; המדידה הזו מאפשרת זאת"), r)
@@ -167,7 +200,7 @@ def judge(rs, pooled=()):
         elif h and h["high_hz"] < .2:
             say("afc", PRO, f"{len(q['of'])} recordings together ({q['seconds']:.0f} s): no notch, any corner lies under {h['high_hz']:.2f} Hz. An AFC that waits for a signal is not excluded", f"{len(q['of'])} הקלטות יחד ({q['seconds']:.0f} שניות): אין שקע, תדר הברך, אם קיים, מתחת ל-{h['high_hz']:.2f} הרץ. AFC שמחכה לאות לא נשלל", name)
 
-    miss = dict(integrity=("no recording", "אין הקלטה"), response=("no usable recording", "אין הקלטה שמישה"), range=("no usable recording", "אין הקלטה שמישה"), clicks=("needs a weak steady carrier or a pair with an SDR. Noise alone cannot tell: with today's unknowns a guess is right 50 to 55 % of the time (results/noise_only_power.csv)", "צריך נושא חלש ויציב או זוג הקלטות עם SDR. רעש לבדו לא מגלה: עם מה שלא ידוע היום ניחוש צודק ב-50 עד 55 אחוז"),
+    miss = dict(integrity=("no recording", "אין הקלטה"), response=("no usable recording", "אין הקלטה שמישה"), range=("no usable recording", "אין הקלטה שמישה"), clicks=("needs a weak steady carrier or a pair with an SDR. Noise alone cannot tell: with today's unknowns a guess about a stop at 50 kHz or more is right 50 to 55 % of the time (results/noise_only_power.csv)", "צריך נושא חלש ויציב או זוג הקלטות עם SDR. רעש לבדו לא מגלה: עם מה שלא ידוע היום, ניחוש אם הגלאי נעצר ב-50 קילוהרץ ומעלה צודק ב-50 עד 55 אחוז"),
                 gain=("needs a weak steady carrier or a strong modulated signal beside an SDR", "צריך נושא חלש ויציב, או אות מאופנן חזק לצד SDR"), afc=("no usable recording", "אין הקלטה שמישה"), phase=("needs a weak steady carrier or a pair with an SDR", "צריך נושא חלש ויציב או זוג הקלטות עם SDR"), drift=("needs a steady carrier", "צריך נושא יציב"),
                 loss=("needs both receivers on one antenna with a splitter", "צריך את שני המקלטים על אנטנה אחת עם מפצל"))
     for k in NAMES:
@@ -193,11 +226,12 @@ def judge(rs, pooled=()):
             if slow and out["clicks"]["cls"] in WORSE:
                 out["clicks"].update(cls=INC, en="the shortfall grows with level: slow phase noise hides what the clicks do", he="החוסר גדל עם הרמה: רעש פאזה איטי מסתיר את מצב הקליקים")
     # the candidates
-    h = next((r["highpass"] for r in [*good, *pooled] if r.get("highpass") and r["highpass"]["evidence"] >= NOTCH), None)
+    h = max((r["highpass"] for r in [*(r for r in good if not strong(r)), *pooled] if r.get("highpass") and r["highpass"]["evidence"] >= NOTCH), key=lambda q: q["corner_hz"], default=None)
     d = max((c["deficit_db"] for r in good for _, c in carriers(r)), default=None) if out["phase"]["cls"] in WORSE else 0.
     g = out["gain"]
     for ms, k in ((30, "lrdm30"), (60, "lrdm60")):
-        x = (d or 0.) * (.65 if ms == 30 else 1.)
+        x = extra(ms, d or 0.)
+        hurt = [q for q in ("range", "drift", "response") if out[q]["cls"] in WORSE]
         y = hp_loss(ms, h["corner_hz"]) if h else 0.
         need = [q for q in ("clicks", "afc", "gain", "range") if out[q]["cls"] in (INC, BAD)]
         if out["range"]["cls"] == NOT:
@@ -209,6 +243,8 @@ def judge(rs, pooled=()):
         elif x > 1.5 or y > 1.5:
             v = (DEG, (f"about {x:.1f} dB lost to the phase fault" if x > 1.5 else "") + (" and " if x > 1.5 and y > 1.5 else "") + (f"{y:.1f} dB to the slow-frequency cut unless undone" if y > 1.5 else "") + f"; it leads LRD-L by {LEAD[ms]:.1f} dB when all is well",
                  (f"כ-{x:.1f}dB אובדים בגלל תקלת הפאזה" if x > 1.5 else "") + (" ו-" if x > 1.5 and y > 1.5 else "") + (f"‏{y:.1f}dB בגלל חיתוך התדרים האיטיים אם לא יבוטל" if y > 1.5 else "") + f"; היתרון על LRD-L כשהכול תקין הוא {LEAD[ms]:.1f}dB")
+        elif hurt:
+            v = (DEG, "a fault that costs range: " + ", ".join(NAMES[q][0].lower() for q in hurt) + ". See there", "תקלה שעולה בטווח: " + ", ".join(NAMES[q][1] for q in hurt) + ". הפירוט שם")
         elif need:
             v = (INC, "open: " + ", ".join(NAMES[q][0].lower() for q in need), "פתוח: " + ", ".join(NAMES[q][1] for q in need))
         else:

@@ -36,7 +36,7 @@ The page is served on 127.0.0.1 only. It sends nothing, loads nothing from outsi
 
 ## Every number again
 
-Linux, a C compiler, Python 3.10 or newer:
+Linux, a C compiler, Python 3.11 or newer:
 
 ```bash
 ./run.sh setup

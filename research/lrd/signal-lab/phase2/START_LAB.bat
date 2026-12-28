@@ -14,7 +14,7 @@ set "PY="
 where py >nul 2>nul && set "PY=py -3"
 if not defined PY (where python >nul 2>nul && set "PY=python")
 if not defined PY goto nopython
-%PY% -c "import sys; sys.exit(sys.version_info < (3, 10))" || goto nopython
+%PY% -c "import sys; sys.exit(sys.version_info < (3, 11))" || goto nopython
 echo Making the Python environment, once...
 %PY% -m venv "%V%" || goto failed
 :packages
@@ -36,7 +36,7 @@ goto end
 goto end
 :nopython
 echo.
-echo Python 3.10 or newer was not found. Install it from https://www.python.org/downloads/ and tick "Add python.exe to PATH".
+echo Python 3.11 or newer was not found. Install it from https://www.python.org/downloads/ and tick "Add python.exe to PATH".
 goto end
 :failed
 echo.

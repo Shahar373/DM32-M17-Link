@@ -24,6 +24,8 @@ Error codes that begin with `E_` and `W_` are S1's. Those that begin with `L_` a
 |---|---|---|
 | `L_BYTES_SWAPPED` | error | the samples only make sense with their bytes swapped, though size and hash agree |
 | `L_CONSTANT` | error | every sample is the same |
+| `L_FAILED` | error | the analysis stopped on this file; the others in the report go on |
+| `L_MIXED` | warning | a hardware capture beside a synthetic SDR file: treated as synthetic |
 | `L_RATE` | warning | not 8000 samples/s: levels and spectrum are shown, the phase tests are not run |
 | `L_UNKNOWN` | note | fields the file calls unknown. They stay unknown; nothing is filled in |
 | `L_GAPS` | note | how many gaps; analysis stays between them |
@@ -31,6 +33,7 @@ Error codes that begin with `E_` and `W_` are S1's. Those that begin with `L_` a
 
 ## What the laboratory does with the numbers
 
+* Before the phase tests the fall of the DM32's own audio path up to 3 kHz (phase 1's model of it) is undone on a copy. That is the only filter used, and only at 8000 samples/s.
 * Samples are shown as they are. Counts per Hz are applied to a copy, and the page says which value and where it came from (`file (nominal)`, or the project's nominal value when the file has none).
 * A gain that a carrier reveals is reported and used only inside that test.
 * A gap ends a stretch. Phase is never carried across. After a gap of unknown length no time is given either.

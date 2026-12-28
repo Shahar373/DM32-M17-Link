@@ -32,6 +32,7 @@ Sidecar for `name.iq` (or `.cs16`, `.cf32`, `.raw`): `name.json` or `name.iq.jso
 | `retuned` | the center frequency changes inside the file: refused |
 | `not-a-number`, `byte-order` | wrong format or swapped bytes |
 | `one-channel`, `imbalance` | an audio recording, or I and Q at different level |
+| `scale`, `long` | float samples whose full scale nobody states; more than 120 million samples, of which the first part is read |
 | `clipping`, `level`, `dc` | gain too high, too low, or the signal sits on the SDR's own line at zero |
 
 A mirrored spectrum (Q before I) cannot be seen in one file. In a pair the laboratory notices it and says so.
