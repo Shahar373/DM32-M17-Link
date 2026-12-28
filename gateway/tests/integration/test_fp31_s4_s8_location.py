@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sqlite3
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -107,3 +109,47 @@ def test_s8_66_an_exported_backup_leaves_out_the_stations_that_said_no(make_cfg,
         assert about["stations_left_out"] == [FIELD] and about["points_left_out"] >= 1 and points == {other} and not report
         about, points, report = read(whole=True)                  # the computer's own copy: a rollback loses nothing
         assert "stations_left_out" not in about and points == {FIELD, other} and report
+
+
+@pytest.mark.parametrize("store", [False, True])
+def test_s8_67_a_distance_told_in_telegram_and_the_bytes_of_a_sent_position(make_cfg, tmp_path, store):
+    gw, _ = build(make_cfg, field="", location={"sharing_enabled": True, "telegram_sources": [FIELD]},
+                  telegram={"enabled": True, "mode": "mock", "allowed_users": [1001]})
+    if store:
+        on(gw, "store_history")
+    gw.location.ingest(RxFrame("location", FIELD, "@ALL", location={"lat": LAT, "lon": LON, "fix_time": time.time()},
+                               rx_time=time.time(), simulated=True))
+
+    def disk() -> bytes:
+        return b"".join(p.read_bytes() for p in Path(gw.cfg.gateway.data_dir).glob("gateway.sqlite3*"))
+
+    async def run():
+        await gw.telegram._command("/stations", 1001, "t", "user", 1001, {"message_id": 1, "date": time.time()}, "k")
+        gw.telegram.enqueue(1001, "location", json.dumps({"lat": LAT, "lon": LON}), ref=FIELD, about=[("location", FIELD)])
+        assert " km" in gw.db.one("SELECT body FROM tg_outbox WHERE kind='text'")["body"]
+        locbackup.write(gw.cfg, gw.db, str(tmp_path / "out.sqlite3"))        # a copy that says it holds no coordinate
+        assert " km".encode() not in (tmp_path / "out.sqlite3").read_bytes()
+        for _ in range(5):
+            await gw.telegram.flush()
+    asyncio.run(run())
+    assert {r["state"] for r in gw.db.all("SELECT state FROM tg_outbox")} == {"SENT"}
+    assert bool(gw.db.one("SELECT body FROM tg_outbox WHERE kind='text'")["body"]) is store
+    if not store:                                            # in the files too, not only in the table, and while it runs
+        assert str(LAT).encode() not in disk() and " km".encode() not in disk()
+    gw.db.close()
+
+
+def test_s8_67_a_clock_that_is_behind_does_not_let_old_points_be_removed_by_age(make_cfg, monkeypatch):
+    real = time.time
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    gw.db.execute("DELETE FROM kv WHERE key LIKE 'location.%'")              # as before the switches
+    for i in range(3):
+        gw.db.insert("positions", {"station_id": FIELD, "lat": LAT, "lon": LON, "rx_time": real() - 86400 * i - 60,
+                                   "source": "v1", "out_of_order": 0, "dedup_key": f"k{i}", "simulated": 1})
+    gw.db.close()
+    monkeypatch.setattr(time, "time", lambda: real() - 3 * 86400)           # no clock chip: three days behind
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    monkeypatch.setattr(time, "time", real)
+    assert gw.retention(now=real() + 40 * 86400)["positions"] == 0
+    assert gw.db.scalar("SELECT COUNT(*) FROM positions") == 3
+    gw.db.close()

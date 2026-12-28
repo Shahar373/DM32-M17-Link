@@ -440,7 +440,11 @@ class Gateway:
         except ValueError:
             since = None
         if not isinstance(since, (int, float)):
-            self.db.kv_set(self.LOCATION_SINCE_KV, time.time())
+            # never before the newest point there is: a computer without a clock chip may start days behind, and what was
+            # stored before the switches is never removed by age (S8-67)
+            newest = self.db.scalar("SELECT MAX(t) FROM (SELECT MAX(rx_time) t FROM positions "
+                                    "UNION ALL SELECT MAX(rx_time) FROM rc23_reports)")
+            self.db.kv_set(self.LOCATION_SINCE_KV, max(time.time(), (newest or 0) + 1))
             if self.db.scalar("SELECT (SELECT COUNT(*) FROM positions) + (SELECT COUNT(*) FROM stations)"):
                 self.db.kv_set(self.LOCATION_NOTICE_KV, True)            # used before the switches: say it once
 

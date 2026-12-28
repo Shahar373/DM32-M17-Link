@@ -99,7 +99,7 @@ def test_one_switch_per_request_with_confirmation_and_an_audit_line(make_cfg):
             assert c.post("/api/v1/settings/location", json=bad).status_code == 422
         log = [e["message"] for e in gw.db.all("SELECT message FROM events")]
         assert sum(m.startswith("location switch store_history ON by ") for m in log) == 1
-        assert c.post("/api/v1/settings", json={"location_sharing": True}).status_code == 200
+        assert c.post("/api/v1/settings", json={"location_sharing": True, "confirm": True}).status_code == 200
         assert gw.location_policy.external_sharing is True and gw.location_policy.store_history is False
 
 

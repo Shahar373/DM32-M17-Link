@@ -57,6 +57,7 @@ def _leave_out(db: sqlite3.Connection, stations: list[str]) -> int:
 
 def _strip_words(db: sqlite3.Connection) -> None:
     """The coordinates in free text: log lines, the alert state, and a Telegram answer that told a distance."""
+    db.execute("UPDATE tg_outbox SET body='' WHERE ('tgpos:' || id) IN (SELECT key FROM kv)")
     for rid, message, data in db.execute("SELECT rowid, message, data FROM events").fetchall():
         db.execute("UPDATE events SET message=?, data=? WHERE rowid=?", (redact_location(message), _text(data or "{}"), rid))
     for key, value in db.execute("SELECT key, value FROM meta WHERE key LIKE 'rc23%'").fetchall():

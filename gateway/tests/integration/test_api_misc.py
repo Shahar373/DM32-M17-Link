@@ -128,7 +128,9 @@ def test_unknown_delivery_is_counted_while_it_lasts(client):
 def test_settings_location_sharing(client):
     gw = client.gw
     assert client.get("/api/v1/settings").json()["runtime"]["location_sharing"] is False
-    r = client.post("/api/v1/settings", json={"location_sharing": True, "quick_messages": ["  ", "בסדר", "x" * 300]})
+    r = client.post("/api/v1/settings", json={"location_sharing": True})
+    assert (r.status_code, r.json()["error"]) == (409, "confirmation_required") and gw.cfg.location.sharing_enabled is False
+    r = client.post("/api/v1/settings", json={"location_sharing": True, "confirm": True, "quick_messages": ["  ", "בסדר", "x" * 300]})
     assert r.status_code == 200
     assert gw.cfg.location.sharing_enabled is True
     # run time only: nothing is persisted, so a restart returns to the configuration file (off by default)

@@ -81,6 +81,7 @@ class SettingsBody(BaseModel):
     location_sharing: bool | None = None
     quick_messages: list[str] | None = None
     telegram_status_notifications: bool | None = None
+    confirm: bool = False                    # turning location sharing on needs it (C13 rule 1), as the newer route does
 
 
 class AutonomyStart(BaseModel):
@@ -920,6 +921,8 @@ def create_app(gw: Gateway, *, static_dir: str | None = None, start: bool = True
 
     @app.post("/api/v1/settings")
     async def settings_set(body: SettingsBody, u=Depends(admin)):
+        if body.location_sharing and not body.confirm:
+            return JSONResponse({"error": "confirmation_required", "detail": "send confirm: true to turn location sharing on"}, 409)
         if body.location_sharing is not None:          # the older way to say it; a restart returns to the file's value
             gw.set_location_switch("external_sharing", body.location_sharing, u["name"])
         if body.quick_messages is not None:
