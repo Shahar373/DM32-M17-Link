@@ -1,0 +1,291 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:lrd-capture-v1",
+ "title": "LRD-CAPTURE-V1 capture.json",
+ "description": "SPEC.md is the authority. Size, hash, duration, order and sums are checked by lrdcap.py",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "capture_id",
+  "device_type",
+  "device_revision",
+  "firmware_commit",
+  "sample_domain",
+  "sample_rate_hz",
+  "sample_format",
+  "channel_count",
+  "sample_count",
+  "center_frequency_hz",
+  "capture_start_utc",
+  "duration_seconds",
+  "dropped_samples",
+  "overrun_count",
+  "discontinuities",
+  "afc_state",
+  "channel_filter",
+  "gain_calibration",
+  "measurement_source",
+  "raw_sha256"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "lrd-capture-v1"
+  },
+  "capture_id": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9._-]{1,64}$"
+  },
+  "device_type": {
+   "type": "string",
+   "minLength": 1
+  },
+  "device_revision": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "minLength": 1
+  },
+  "firmware_commit": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^[0-9a-f]{7,40}$"
+  },
+  "sample_domain": {
+   "const": "fm_discriminator"
+  },
+  "sample_rate_hz": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "sample_format": {
+   "const": "s16le"
+  },
+  "channel_count": {
+   "const": 1
+  },
+  "sample_count": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "center_frequency_hz": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "minimum": 1
+  },
+  "capture_start_utc": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,6})?Z$"
+  },
+  "duration_seconds": {
+   "type": "number",
+   "exclusiveMinimum": 0
+  },
+  "dropped_samples": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "minimum": 0
+  },
+  "overrun_count": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "minimum": 0
+  },
+  "discontinuities": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "sample_index",
+     "missing_samples",
+     "reason"
+    ],
+    "properties": {
+     "sample_index": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "first sample after the gap; 1 to sample_count - 1, checked by the validator"
+     },
+     "missing_samples": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1
+     },
+     "reason": {
+      "enum": [
+       "overrun",
+       "transport",
+       "source_restart",
+       "multiple",
+       "unknown"
+      ]
+     }
+    }
+   }
+  },
+  "afc_state": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "state",
+    "register",
+    "pull_range_hz"
+   ],
+   "properties": {
+    "state": {
+     "enum": [
+      "on",
+      "off",
+      "unknown",
+      "not_applicable"
+     ]
+    },
+    "register": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "minLength": 1
+    },
+    "pull_range_hz": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    }
+   }
+  },
+  "channel_filter": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "state",
+    "register",
+    "half_bandwidth_hz",
+    "weak_signal_half_bandwidth_hz"
+   ],
+   "properties": {
+    "state": {
+     "enum": [
+      "known",
+      "unknown",
+      "not_applicable"
+     ]
+    },
+    "register": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "minLength": 1
+    },
+    "half_bandwidth_hz": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "exclusiveMinimum": 0
+    },
+    "weak_signal_half_bandwidth_hz": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "exclusiveMinimum": 0
+    }
+   }
+  },
+  "gain_calibration": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "status",
+    "hz_per_count",
+    "uncertainty_percent",
+    "polarity"
+   ],
+   "properties": {
+    "status": {
+     "enum": [
+      "exact",
+      "measured",
+      "nominal",
+      "unknown"
+     ]
+    },
+    "hz_per_count": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "exclusiveMinimum": 0
+    },
+    "uncertainty_percent": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "polarity": {
+     "enum": [
+      "positive_is_higher",
+      "positive_is_lower",
+      null
+     ]
+    }
+   },
+   "if": {
+    "properties": {
+     "status": {
+      "const": "unknown"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "hz_per_count": {
+      "type": "null"
+     }
+    }
+   },
+   "else": {
+    "properties": {
+     "hz_per_count": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "measurement_source": {
+   "enum": [
+    "synthetic",
+    "host_test",
+    "hardware"
+   ]
+  },
+  "raw_sha256": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "extensions": {
+   "type": "object"
+  }
+ }
+}

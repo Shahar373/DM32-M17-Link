@@ -1,0 +1,171 @@
+{
+ "schema_version": "lrd-capture-v1",
+ "valid": {
+  "extremes": {
+   "sample_count": 1024,
+   "raw_bytes": 2048,
+   "raw_sha256": "4eebd422a36dbe6688bfd73c25c8080dadc00945f2fcaf3140b5d67e3afd72a4",
+   "dropped_samples": 0,
+   "first_samples": [
+    -32768,
+    32767,
+    -1,
+    0,
+    1,
+    256,
+    -256,
+    255
+   ]
+  },
+  "noise-clicks": {
+   "sample_count": 8000,
+   "raw_bytes": 16000,
+   "raw_sha256": "112e570eccc1c7063df815ba1dd4a26d0d8adf5e873beb6b710973a3c6dbeacb",
+   "dropped_samples": 0,
+   "first_samples": [
+    -800,
+    -8882,
+    4743,
+    -4660,
+    6011,
+    10012,
+    8628,
+    641
+   ]
+  },
+  "slow-fsk": {
+   "sample_count": 8000,
+   "raw_bytes": 16000,
+   "raw_sha256": "ca7b0599221ae858c653d230e06c419bd88c009ec218841534fd8a9746c3e38c",
+   "dropped_samples": 0,
+   "first_samples": [
+    -534,
+    -25,
+    278,
+    -268,
+    191,
+    540,
+    63,
+    -193
+   ]
+  },
+  "gaps-known": {
+   "sample_count": 7423,
+   "raw_bytes": 14846,
+   "raw_sha256": "3fa775659d98dbcddb1e5c03ed04b1ebb0ef32dbda78603e7a6a523d996bb3ec",
+   "dropped_samples": 769,
+   "first_samples": [
+    2533,
+    4755,
+    6076,
+    -8049,
+    -5356,
+    1028,
+    -4973,
+    -9879
+   ]
+  },
+  "gap-unknown": {
+   "sample_count": 3946,
+   "raw_bytes": 7892,
+   "raw_sha256": "04eb4026d778d534f2485bac0b0b4aa804e2a83155ba0ae2ece163892ea6c676",
+   "dropped_samples": null,
+   "first_samples": [
+    5311,
+    8350,
+    555,
+    -8022,
+    2131,
+    -3291,
+    1918,
+    4694
+   ]
+  },
+  "metadata-unknown": {
+   "sample_count": 256,
+   "raw_bytes": 512,
+   "raw_sha256": "ebfcfecc3dab9e8cfe97fe4e81385d2024e055c270b5be1f0fa0badb0aa66856",
+   "dropped_samples": 0,
+   "first_samples": [
+    -126,
+    7402,
+    3464,
+    -2023,
+    -762,
+    1877,
+    -3400,
+    11
+   ]
+  }
+ },
+ "negative": {
+  "truncated-raw": [
+   "E_SIZE",
+   "E_SHA"
+  ],
+  "odd-byte": [
+   "E_SIZE",
+   "E_SHA"
+  ],
+  "one-bit-changed": [
+   "E_SHA"
+  ],
+  "big-endian": [
+   "E_SHA"
+  ],
+  "wrong-duration": [
+   "E_DURATION"
+  ],
+  "gap-sum": [
+   "E_GAP_SUM"
+  ],
+  "gap-sum-hides-unknown": [
+   "E_GAP_SUM"
+  ],
+  "gap-order": [
+   "E_GAP_ORDER"
+  ],
+  "gap-at-zero": [
+   "E_GAP_RANGE"
+  ],
+  "gap-past-end": [
+   "E_GAP_RANGE"
+  ],
+  "gap-of-zero": [
+   "E_SCHEMA"
+  ],
+  "missing-field": [
+   "E_SCHEMA"
+  ],
+  "unknown-field": [
+   "E_SCHEMA"
+  ],
+  "wav-format": [
+   "E_SCHEMA"
+  ],
+  "stereo": [
+   "E_SCHEMA"
+  ],
+  "iq-domain": [
+   "E_SCHEMA"
+  ],
+  "string-number": [
+   "E_SCHEMA"
+  ],
+  "unknown-source": [
+   "E_SCHEMA"
+  ],
+  "wrong-version": [
+   "E_SCHEMA"
+  ],
+  "gain-claimed-unknown": [
+   "E_SCHEMA"
+  ],
+  "local-time": [
+   "E_SCHEMA"
+  ],
+  "not-json": [
+   "E_JSON"
+  ]
+ }
+}

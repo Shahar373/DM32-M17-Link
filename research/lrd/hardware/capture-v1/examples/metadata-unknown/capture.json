@@ -1,0 +1,37 @@
+{
+  "schema_version": "lrd-capture-v1",
+  "capture_id": "metadata-unknown",
+  "device_type": "synthetic",
+  "device_revision": null,
+  "firmware_commit": null,
+  "sample_domain": "fm_discriminator",
+  "sample_rate_hz": 8000,
+  "sample_format": "s16le",
+  "channel_count": 1,
+  "sample_count": 256,
+  "center_frequency_hz": null,
+  "capture_start_utc": null,
+  "duration_seconds": 0.032,
+  "dropped_samples": 0,
+  "overrun_count": null,
+  "discontinuities": [],
+  "afc_state": {
+    "state": "unknown",
+    "register": null,
+    "pull_range_hz": null
+  },
+  "channel_filter": {
+    "state": "unknown",
+    "register": null,
+    "half_bandwidth_hz": null,
+    "weak_signal_half_bandwidth_hz": null
+  },
+  "gain_calibration": {
+    "status": "unknown",
+    "hz_per_count": null,
+    "uncertainty_percent": null,
+    "polarity": null
+  },
+  "measurement_source": "synthetic",
+  "raw_sha256": "ebfcfecc3dab9e8cfe97fe4e81385d2024e055c270b5be1f0fa0badb0aa66856"
+}

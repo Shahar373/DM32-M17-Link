@@ -1,0 +1,48 @@
+{
+  "schema_version": "lrd-capture-v1",
+  "capture_id": "gap-unknown",
+  "device_type": "synthetic",
+  "device_revision": null,
+  "firmware_commit": null,
+  "sample_domain": "fm_discriminator",
+  "sample_rate_hz": 8000,
+  "sample_format": "s16le",
+  "channel_count": 1,
+  "sample_count": 3946,
+  "center_frequency_hz": null,
+  "capture_start_utc": null,
+  "duration_seconds": 0.49325,
+  "dropped_samples": null,
+  "overrun_count": null,
+  "discontinuities": [
+    {
+      "sample_index": 1000,
+      "missing_samples": 100,
+      "reason": "overrun"
+    },
+    {
+      "sample_index": 2900,
+      "missing_samples": null,
+      "reason": "unknown"
+    }
+  ],
+  "afc_state": {
+    "state": "not_applicable",
+    "register": null,
+    "pull_range_hz": null
+  },
+  "channel_filter": {
+    "state": "not_applicable",
+    "register": null,
+    "half_bandwidth_hz": null,
+    "weak_signal_half_bandwidth_hz": null
+  },
+  "gain_calibration": {
+    "status": "exact",
+    "hz_per_count": 0.171,
+    "uncertainty_percent": 0,
+    "polarity": "positive_is_higher"
+  },
+  "measurement_source": "synthetic",
+  "raw_sha256": "04eb4026d778d534f2485bac0b0b4aa804e2a83155ba0ae2ece163892ea6c676"
+}

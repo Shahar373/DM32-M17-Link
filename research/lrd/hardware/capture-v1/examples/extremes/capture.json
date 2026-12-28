@@ -1,0 +1,37 @@
+{
+  "schema_version": "lrd-capture-v1",
+  "capture_id": "extremes",
+  "device_type": "synthetic",
+  "device_revision": null,
+  "firmware_commit": null,
+  "sample_domain": "fm_discriminator",
+  "sample_rate_hz": 8000,
+  "sample_format": "s16le",
+  "channel_count": 1,
+  "sample_count": 1024,
+  "center_frequency_hz": null,
+  "capture_start_utc": null,
+  "duration_seconds": 0.128,
+  "dropped_samples": 0,
+  "overrun_count": 0,
+  "discontinuities": [],
+  "afc_state": {
+    "state": "not_applicable",
+    "register": null,
+    "pull_range_hz": null
+  },
+  "channel_filter": {
+    "state": "not_applicable",
+    "register": null,
+    "half_bandwidth_hz": null,
+    "weak_signal_half_bandwidth_hz": null
+  },
+  "gain_calibration": {
+    "status": "exact",
+    "hz_per_count": 0.171,
+    "uncertainty_percent": 0,
+    "polarity": "positive_is_higher"
+  },
+  "measurement_source": "synthetic",
+  "raw_sha256": "4eebd422a36dbe6688bfd73c25c8080dadc00945f2fcaf3140b5d67e3afd72a4"
+}
