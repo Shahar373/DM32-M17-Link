@@ -1,0 +1,120 @@
+# S8, SYNTHETIC, bc210b37. The scripts of evidence/candidate3/location once more; the new one is n1.py
+## s14_rule8.py
+positions                                before=True after 'no'=[]
+tracks/4X1XYZ                            before=True after 'no'=[]
+stations/4X1XYZ/telemetry/history        before=True after 'no'=[]
+stations/4X1XYZ/telemetry/reports        before=True after 'no'=[]
+hddata                                   before=True after 'no'=[]
+telegram                                 before=True after 'no'=[]
+telemetry/alerts                         before=True after 'no'=[]
+report: None None 
+hddata received: {'latitude': None, 'longitude': None, 'altitude_m': None, 'fix_time': 1798438337.0, 'position_source': 'gps', 'fix_dimension': None, 'version': 2, 'position_withheld': True}
+telegram live: ['health', 'config', 'live_location', 'live_entries', 'outbox']
+{'contains_coordinates': True, 'points_left_out': 2, 'switches_on': ['store_history', 'external_sharing', 'export_coordinates'], 'stations_left_out': ['4X1XYZ']}
+in the exported backup: []
+## s6_race.py
+switched off at 0.45 ; positions that left: [(0.3, 5001, 32.4321), (0.6, 5002, 32.4321)]
+left AFTER the switch, and begun after it: 0
+queue: sent 2 ['EXPIRED', 'EXPIRED', 'EXPIRED', 'SENT', 'SENT']
+station 5 said no at .45; sent [(0.3, 5001, 32.4321), (0.6, 5002, 32.4321), (0.9, 5001, 32.4321), (1.2, 5002, 32.4321), (1.51, 5003, 32.4321), (1.81, 5004, 32.4321), (2.11, 5005, 32.4321), (2.41, 5001, 32.4321), (2.71, 5002, 32.4321), (3.01, 5003, 32.4321), (3.31, 5004, 32.4321), (3.61, 5005, 32.4321), (3.91, 5001, 32.4321), (4.21, 5002, 32.4321), (4.51, 5003, 32.4321), (4.82, 5004, 32.4321), (5.12, 5005, 32.4321), (
+## s7_home.py
+display: False
+GET stations []
+PATCH stations/SIM8 200 {"callsign":"SIM8","first_seen":null,"last_seen":null,"messages":0,"last_message":"","last_receiver":"","last_level_dbfs":null,"best_level_dbfs":null,"last_above_floor_db":null,"last_rssi_dbm":null,"battery_mv":null,"battery_pct":null,"battery_at":null,"alias":"x","notes":"","favorite":false,"labels":"","simulated":false,"location":{"latitude":null,"longitude":null,"fix_valid":true,"position_s
+receiving: synthetic synthetic (no hardware) session 20261228-061229-fb799a
+receiving: synthetic synthetic (no hardware) session 20261228-061234-95ced1
+worker storing False files with the place: {} hb: {'live_locations_refused': 'S8_TMP/tmpzzdmbf8g/run is not in memory'}
+receiving: synthetic synthetic (no hardware) session 20261228-061239-fb95a5
+receiving: synthetic synthetic (no hardware) session 20261228-061245-eaaa4a
+worker storing True files with the place: {"data/sessions/20261228-061239-fb95a5-synthetic/events.jsonl": ["text:lat 32.43209510232", "text:lat 32.4321", "text:lon 35.1234", "text:lon 35.12340249102"], "data/sessions/20261228-061245-eaaa4a-synthetic/events.jsonl": ["text:lat 32.43209510232", "text:lat 32.4321", "text:lon 35.1234", "text:lon 35.12340249102"]} hb: {}
+## s12_p10http.py
+display False
+GET /api/v1/contacts 200 []
+GET /api/v1/devices 200 []
+GET /api/v1/link/4X1QQQ 200 []
+GET /api/v1/events?kind=radio 200 []
+GET /api/v1/messages 200 []
+GET /api/v1/settings 200 []
+GET /api/v1/status 200 []
+PUT contacts 200 {"callsign":"4X1QQQ","name":"x","note":"","saved":1,"first_heard":"2026-12-28T06:12:50.922Z","last_heard":"2026-12-28T06:12:50.922Z","rx_messages":0,"tx_messages":0,"delivered":0,"failed":0,"last_rssi":null,"battery_mv":7400,"battery_pct":80,"lat":null,"lon":null,"simulated":true,"loc_at":"2026-12-28T06:12:50.922Z","location_v1":{"schema_version":"m17link.location.v1","source":"gateway","callsign"
+## s3_backup.py
+plain {'contains_coordinates': False, 'points_left_out': 3, 'switches_on': ['store_history', 'external_sharing', 'export_coordinates']} positions rows: [] 
+   rc23: [('4X1XYZ', '{"acc_max_m": null, "acc_worse": false, "age_older": false, "age_s": 0, "alt_m": 30, "course_deg": null, "fix": "gnss_3d", "lat": null, "lon": null, "position_withheld": true, "speed_mps": null}', '')]
+   scan {'plain.sqlite3': ['text:lat 32.432', 'text:lat 32.4321', 'text:lat_int 324321000', 'text:lon 35.123', 'text:lon 35.1234']}
+asked {'contains_coordinates': True, 'points_left_out': 3, 'switches_on': ['store_history', 'external_sharing', 'export_coordinates'], 'stations_left_out': ['4X1NNN', '4X1XYZ']} positions rows: [] 
+   rc23: [('4X1XYZ', '{"acc_max_m": null, "acc_worse": false, "age_older": false, "age_s": 0, "alt_m": 30, "course_deg": null, "fix": "gnss_3d", "lat": null, "lon": null, "position_withheld": true, "speed_mps": null}', '')]
+   scan {'asked.sqlite3': ['text:lat 32.432', 'text:lat 32.4321', 'text:lat_int 324321000', 'text:lon 35.123', 'text:lon 35.1234']}
+track gpx of that station 409
+## s1_disk.py 0 0
+record {'recording': '8c54a5307da7', 'counters': {'recorded': 0, 'ignored': 0, 'errors': 0, 'dropped': 0}}
+rc23 {"duplicate": 1, "other_gateway": 1, "crc": 1} Counter({'frames': 5, 'accepted': 2, 'accepted_d1': 1, 'accepted_v1': 1})
+hd send 201 {'id': 1, 'bytes': 26, 'to': '4X1XYZ'}
+marker 201
+live [('sendMessage', None, 'שיתוף מיקום כבוי.'), ('sendMessage', None, '\u20664X1XYZ\u2069: נשמעה לפני 0 שניות; מיקום לא משותף'), ('sendMessage', None, 'מפה: פתחו את אתר השער דרך Tailscale\n\u2066http://127.0.0.1:8480/m'), ('sendMessage', None, 'אין דיווחי סוללה.'), ('sendMessage', None, '\u2066M17Link Gateway\u2069 (\u20664X1ABC\u2069)\nרדי
+shown live: ['distance 50750.3', 'lat 32.4321', 'lon 35.1234']
+RUNNING: {}
+outbox [('text', 'SENT', 'שיתוף מיקום כבוי.'), ('text', 'SENT', '\u20664X1XYZ\u2069: נשמעה לפני 0 שניות; מיקום לא משותף'), ('text', 'SENT', 'מפה: פתחו את אתר השער דרך Tailscale\n\u2066http://127.0.0.1:8480/map\u2069'), ('text', 'SENT', 'אין דיווחי סוללה.'), ('text', 'SENT', '\u2066M17Link Gateway\u2069 (\u20664X1ABC\u2069)\nרדיו: מחובר 
+STOPPED: {}
+## s1_disk.py 0 1
+record {'recording': '17b853c4c9c2', 'counters': {'recorded': 0, 'ignored': 0, 'errors': 0, 'dropped': 0}}
+rc23 {"duplicate": 1, "other_gateway": 1, "crc": 1} Counter({'frames': 5, 'accepted': 2, 'accepted_d1': 1, 'accepted_v1': 1})
+hd send 201 {'id': 1, 'bytes': 26, 'to': '4X1XYZ'}
+marker 201
+live [('sendLocation', 32.4321, ''), ('sendMessage', None, '\u20664X1XYZ\u2069: מיקום עדכני, המיקום בן 0 שניות (הרדיו לא שלח את זמ'), ('sendLocation', 32.4321, ''), ('sendMessage', None, '\u20664X1XYZ\u2069: נשמעה לפני 0 שניות; מיקום עדכני, \u206650.8 km\u2069'), ('sendMessage', None, 'מפה: פתחו את אתר השער דרך Tailscale\n\u2066http://127
+shown live: ['distance 50750.3', 'lat 32.4321', 'lon 35.1234']
+RUNNING: {}
+outbox [('text', 'SENT', '\u20664X1XYZ\u2069: מיקום עדכני, המיקום בן 0 שניות (הרדיו לא שלח את זמן המדידה; הגיל לפי זמן הקליטה)'), ('location', 'SENT', ''), ('text', 'SENT', ''), ('text', 'SENT', 'מפה: פתחו את אתר השער דרך Tailscale\n\u2066http://127.0.0.1:8480/map\u2069'), ('text', 'SENT', 'אין דיווחי סוללה.'), ('text', 'SENT
+STOPPED: {}
+## s11_residue.py
+waiting   : {'gateway.sqlite3': ['text:lat 32.4321', 'text:lon 35.1234']}
+states [('location', 'SENT', ''), ('text', 'SENT', 'filler 0 fil'), ('location', 'SENT', ''), ('text', 'SENT', 'filler 1 fil')]
+after sent, running: {}
+after a checkpoint : {}
+after a clean stop : {}
+## s5_damage.py
+  nested      ON -  -  -   after display on: ON -  -  -  
+  DIR         -  -  -  -   change refused: IsADirectoryError False
+  dangling    ON -  -  -   after display on: ON -  -  -  
+  deep        -  -  -  -   after display on: ON -  -  -  
+config says True
+  missing     ON ON ON ON  after display on: ON ON ON ON 
+  empty       -  -  -  -   after display on: ON -  -  -  
+  {}          -  -  ON -   after display on: ON -  ON -  
+  []          -  -  -  -   after display on: ON -  -  -  
+  null        -  -  -  -   after display on: ON -  -  -  
+  true        -  -  -  -   after display on: ON -  -  -  
+  garbage     -  -  -  -   after display on: ON -  -  -  
+  truncated   -  -  -  -   after display on: ON -  -  -  
+  strings     -  -  ON -   after display on: ON -  ON -  
+  ones        -  -  ON -   after display on: ON -  ON -  
+  only store  ON ON ON -   after display on: ON ON ON -  
+  dupkeys     ON -  ON -   after display on: ON -  ON -  
+  all true    ON ON ON ON  after display on: ON ON ON ON 
+  nested      ON -  ON -   after display on: ON -  ON -  
+  DIR         -  -  -  -   change refused: IsADirectoryError False
+  dangling    ON -  -  -   after display on: ON -  -  -  
+  deep        -  -  -  -   after display on: ON -  -  -  
+store_history 500 {'error': 'not_saved', 'detail': 'the choice could not be written: No space left on device'}
+external_sharing 200 {'local_display': True, 'store_history': False, 'external_sharing': True, 'export_coordinates': False}
+export_coordinates 500 {'error': 'not_saved', 'detail': 'the choice could not be written: No space left on device'}
+left over files ['gateway.sqlite3', 'lab.sqlite3', 'voice', 'gateway.sqlite3-wal', 'gateway.sqlite3-shm', 'maps', 'lab.sqlite3-shm', 'lab.sqlite3-wal']
+new route, no confirm: 409
+OLD route /settings, no confirm: 409 sharing now False
+restore 200 {'stations': 0, 'contains_coordinates': False, 'location_was_on': ['store_history', 'external_sharing', 'export_coordinates']} LocationPolicy(local_display=True, store_history=False, external_sharing=False, export_coordinates=False)
+restore2 200 LocationPolicy(local_display=True, store_history=False, external_sharing=False, export_coordinates=False)
+## s13_misc.py
+--- policy_since with a clock that is 3 days behind at the first start
+old points 3 since is 0.0 days ago; storing False
+retention 40 days later: 0 removed; left 3
+--- a socket that comes back with since= after display went off, and a viewer
+10 events, coordinates []
+## s15_ws.py
+position events 1 coordinates []
+## s2_routes.py station_no
+200
+WS 5 [('position.new', 11, ['distance 50750.3', 'lat 32.4321', 'lon 35.1234']), ('position.new', 15, ['distance 50750.4', 'lat 32.43210196495', 'lon 35.12339830398']), ('position.new', 19, ['distance 50750.3', 'lat 32.4321', 'lon 35.1234'])]
+346 answers; statuses {422: 104, 200: 156, 201: 15, 404: 58, 409: 13}
+   200 GET /api/v1/sim ['distance 50.8', 'lat 32.4321', 'lon 35.1234']
+## n1.py
+one old point 0 days ahead: 5 new points; removed 400 days later: 5 left 1
+one old point 3650 days ahead: 5 new points; removed 400 days later: 0 left 6

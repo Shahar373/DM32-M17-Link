@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. An HD LIVE call of a browser that ends in the ordinary way, nobody at the key: does the permission stay (S8-62)?"""
+import sys
+from pathlib import Path
+sys.argv = [sys.argv[0], "none"]
+exec(compile((Path(__file__).resolve().parent / "joint_probe.py").read_text().split("CASES = {")[0], "joint_probe", "exec"))
+
+
+async def plain(gw, radio):
+    await asyncio.to_thread(armed, gw, radio)
+    said = []
+    async with websockets.connect(f"ws://127.0.0.1:{gw.http}/api/v1/audio/ptt?token={gw.token}", additional_headers={"Authorization": f"Bearer {gw.token}"}) as s:
+        await s.send(json.dumps(dict(type="start", dst=rig.FIELD, codec="imbe_4400")))
+
+        async def listen():
+            try:
+                async for m in s:
+                    said.append(json.loads(m))
+            except websockets.ConnectionClosed:
+                pass
+        task = asyncio.create_task(listen())
+        t0 = time.monotonic()
+        for n in range(150):
+            await s.send(bytes(640))
+            await asyncio.sleep(max(0, t0 + n * .04 - time.monotonic()))
+        await s.send(json.dumps(dict(type="stop")))
+        for _ in range(100):
+            await asyncio.sleep(.1)
+            if any(m["type"] in ("end", "refused") for m in said): break
+        task.cancel()
+    t = (await asyncio.to_thread(gw.call, "POST", "/messages", {"station": rig.FIELD, "text": "after the call"}))[1]
+    await asyncio.sleep(8)
+    st = gw.get("/status")["radio"]["tx"]
+    return dict(gateway_armed=st["armed"], radio_armed=radio.armed, text=gw.get(f"/messages/{t['id']}")["state"], browser=[(m.get("type"), m.get("why") or m.get("state")) for m in said])
+for _ in range(2):
+    with tempfile.TemporaryDirectory(dir=os.environ.get("S8_TMP")) as d:
+        gw, radio, cable = make(Path(d), True)
+        try: print("fp3-full" if FULL else "dedicated", "HD LIVE, no key", json.dumps(asyncio.run(plain(gw, radio))), flush=True)
+        finally:
+            gw.stop(); cable.close()

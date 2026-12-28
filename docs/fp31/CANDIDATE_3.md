@@ -1,18 +1,25 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1: third integrated host candidate
 
-2026-12-28. Owner: S7. **Source: `bc210b37b2465fcbeb29774a0993a89e472ce5f1`** on `integration/field-preview-3.1`. Commits after it hold documents and evidence only.
+2026-12-28. Owner: S7. **Source: `bc210b37b2465fcbeb29774a0993a89e472ce5f1`** on `integration/field-preview-3.1`. Commits after it up to `22931d00` hold documents and evidence only; later ones begin the corrections of S8-74 to 76 and are **not** part of this candidate.
 
 **This is a candidate for tests on a computer and for Session 8's delta review. It is not a release, not approved for a radio, and nothing in it has run on a radio or a Raspberry Pi.**
 Candidate 2, `08b389239e9d8e097c8372f0bfbeaf17540edb17`, stays as it is ([report](CANDIDATE_2.md)).
 
-## State: ready for Session 8's second delta look
+## State: accepted as a host candidate, one finding named as open
 
-CI, the 30 minutes and the two hours passed on exactly this source, sixth freeze. **It is not accepted yet:** Session 8 has not looked at the corrections of its last twelve findings.
+Session 8, 2026-12-28: "The source can be accepted as host candidate, with S8-74 named as open. No P0 and no P1 is open" ([review, part 2](s8/CANDIDATE_3_REVIEW_2.md)). **That is not an approval for a radio or the Pi**; the first installation stays NO-GO.
+Session 8 read every job of CI, both long runs and the image hashes itself. S8-62 to S8-73 are closed, S8-71 with a remainder.
 
-An earlier source of candidate 3, `66282144`, passed its runs too, and Session 8 then found S8-62 to S8-73 in it ([CANDIDATE_3_REVIEW](s8/CANDIDATE_3_REVIEW.md)): no P0, no P1, five P2, seven P3. All twelve are corrected here. Its runs stay what they are and are not counted for this source ([its report](https://github.com/Shahar373/DM32-M17-Link/blob/5f45b0c074f10207e3423eac32c9168d48238257/docs/fp31/CANDIDATE_3.md)).
+New in this look:
 
-**During that look Session 8 has found S8-74 (P2), confirmed by S7:** a complete voice message is reported as "delivery unknown", and with the daily image `m17link-fp3-full` the gateway loses its permission to send after each one; what waits is held. It errs to the safe side ([evidence](evidence/s8-findings/S8-74/README.md)). Open; the review goes on.
+| | | What it means | State |
+|---|---|---|---|
+| **[S8-74](evidence/s8-findings/S8-74/README.md)** | P2 | a complete voice message is reported as "delivery unknown"; with the daily image the gateway loses its permission after each one, and what waits is held; more than about 10 s never goes out whole. Safe side | correction ready on S3's branch, not merged. **To be in before any image is written to a radio** |
+| [S8-75](s8/CANDIDATE_3_REVIEW_2.md#s8-75) | P3 | `dedicated`: a short key at the very end of a call is not remembered, waiting texts go out | corrected after this source |
+| [S8-76](s8/CANDIDATE_3_REVIEW_2.md#s8-76) | P3 | five small remainders | corrected after this source |
+
+Before it, `66282144` was candidate 3's source. Session 8 found S8-62 to S8-73 in it ([part 1](s8/CANDIDATE_3_REVIEW.md)); its runs are not counted for this source ([its report](https://github.com/Shahar373/DM32-M17-Link/blob/5f45b0c074f10207e3423eac32c9168d48238257/docs/fp31/CANDIDATE_3.md)).
 
 ## What it is
 
@@ -33,7 +40,7 @@ Candidate 2 with corrections, and the coordinator's decision about locations. No
 
 ## Session 8's findings
 
-S8-01 to S8-73, with gaps. **All five P1 are closed.** Open on purpose:
+S8-01 to S8-76, with gaps. **All five P1 are closed.** Open besides S8-74 to 76, on purpose:
 
 | | Severity | Why | In the way of |
 |---|---|---|---|
@@ -43,7 +50,7 @@ S8-01 to S8-73, with gaps. **All five P1 are closed.** Open on purpose:
 | S8-12, S8-13 | P2 | recorded as gaps of staging | writing the codeplug |
 | S8-37 | P2 | both halves are in; needs one real installation by the owner | installing on the Pi |
 
-**Corrected and seen by S7, waiting for Session 8:** S8-62 to S8-73. S7 ran Session 8's own scripts and its surviving changes of the code again. One of those changes is still not noticed by a test: "one slowed chat delays the others to the next pass" (S8-53), a delay only.
+**Closed by S7's runs and by Session 8:** S8-62 to S8-73. S7 ran Session 8's own scripts and its surviving changes of the code again. One of those changes is still not noticed by a test: "one slowed chat delays the others to the next pass" (S8-53), a delay only.
 Corrected earlier, closed by S7's runs before Session 8's review of `66282144`: S8-03, 07, 11, 14, 15, 16, 21, 22, 24 to 29, 32 to 36, 38, 53 to 56, 61. Closed by Session 8 itself: S8-20, 23, 30, 31, 40 to 52, 57 to 60.
 Line by line: [table](CANDIDATE_3_DELTA.md#session-8s-findings).
 
@@ -135,7 +142,7 @@ Positions are not stored by default now, so the vehicle and load runs store none
 - A call for which the radio does not answer for about a second before it starts is not sent and not repeated by itself; a person sends it again. Right, and new only as a test (S7-9).
 - Automatic does not become Gateway with today's gateway; that is D-1.
 - The other limits are [candidate 2's](CANDIDATE_2.md#known-limits), except the RF lab's S6-7, 8 and 11, which are closed.
-- Locations: events that are still in memory can reach a reconnecting page after a station has said no, and coordinates that a person types into free text in an unusual form are not recognized ([LOCATION_POLICY](LOCATION_POLICY.md)). For Session 8 to judge.
+- Locations: events that are still in memory can reach a reconnecting page after a station has said no, and coordinates that a person types into free text in an unusual form are not recognized ([LOCATION_POLICY](LOCATION_POLICY.md)). Session 8: P3, does not stop the candidate.
 - S6's half of S8-22, and its S8-70 and 71, were written by S7, because S6's session is stopped with four commits of its own that are not pushed.
 
 ## What stands between this and a radio
@@ -146,6 +153,6 @@ Each needs the owner; no session can do it. None was started.
 2. **HW-G2**: what DTR and RTS do on the real cable when a program opens the port.
 3. **Fresh backups** of both radios, and the way back rehearsed.
 4. **S8-37**: one real installation on the Pi.
-5. Session 8's second delta look, at this source.
+5. **S8-74 corrected**, in a source with its own runs and Session 8's look; otherwise the radios are written twice.
 
 First installation: **NO-GO** ([HARDWARE_READINESS](s8/HARDWARE_READINESS.md), [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md)).

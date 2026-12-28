@@ -1,0 +1,15 @@
+"""S8-71 again: a prepared map file with a view that has no recursion and yet no end (a cross join). SYNTHETIC."""
+import sqlite3,sys,tempfile,time,threading,pathlib
+sys.path[:0]=[sys.argv[1]+"/station_map",sys.argv[1]+"/host/sdk/python"]
+from m17link_station_map import mbtiles as B
+d=pathlib.Path(tempfile.mkdtemp()); p=d/"x.mbtiles"; c=sqlite3.connect(p)
+c.executescript("create table metadata(name text,value text); insert into metadata values('name','x'),('format','png'); create table n(i int);")
+c.executemany("insert into n values(?)",[(i,) for i in range(1000)])
+c.execute("create view tiles as select a.i zoom_level,b.i tile_column,c.i tile_row,x'89504E47' tile_data from n a,n b,n c,n d,n e"); c.commit(); c.close()
+r=[]
+def go():
+    try: r.append(B.open_source(p))
+    except Exception as e: r.append(f"{type(e).__name__}: {e}")
+t=threading.Thread(target=go,daemon=True); t0=time.time(); t.start(); t.join(20)
+print("file",p.stat().st_size,"bytes; answer after",round(time.time()-t0,1),"s:",str(r[0])[:120] if r else "NONE in 20 s",flush=True)
+import os; os._exit(0)

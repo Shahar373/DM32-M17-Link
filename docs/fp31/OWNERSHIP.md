@@ -28,6 +28,8 @@ In the table, `V` = `gateway/vgw/m17link_vgw`, `F` = `gateway/frontend/src`, `SD
 | **S6** maps and analytics | `feature/fp31-mapping-analytics` | `station_map/`, `sdr/`, `SDK/location.py`, `SDK/telemetry/`, `V/{location,lab}/`, `V/fieldtelemetry.py`, `V/gwpos.py`, map and lab routers, map, chart and telemetry pages, `tools/{analyzer,station_map}/`, `tests/{station_map,sdr}/` |
 | **S7** integration | `integration/field-preview-3.1` | everything else: `docs/`, `.github/`, root files, other `tools/` and `tests/`, `hddata/`, `home_station/`, `plugins/`, `upstream/`, older `research/` |
 
+Long Range Data research, apart from FP3.1 ([lrd](lrd/PLAN.md#owners)): **LRD-S1** `research/lrd/hardware/`, **LRD-S2** `research/lrd/signal-lab/`, **LRD-S3** `research/lrd/review/`, nothing else.
+
 Every session also owns `docs/fp31/s<N>/`, `.github/workflows/fp31-s<N>-*` and `gateway/tests/**/test_fp31_s<N>_*`.
 
 ## Frozen (S7 holds them; nobody edits them during parallel work)

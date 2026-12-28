@@ -5,6 +5,8 @@ Session 8, 2026-12-27. **Reviewed: `66282144106323de48a1e575117f48908619d67c`**,
 Labels: HOST, SIMULATION, SYNTHETIC, BUILD, SOURCE. **HARDWARE: none.** No radio, port, Pi, Telegram or transmission was used, and no product code was changed.
 Earlier parts: [CORRECTIONS_REVIEW](CORRECTIONS_REVIEW.md), [part 2](CORRECTIONS_REVIEW_2.md) (the updater). Evidence: [`evidence/candidate3/`](evidence/README.md).
 
+**The corrected source `bc210b37` is in [part 2](CANDIDATE_3_REVIEW_2.md).** This page stays as it was for `66282144`, except for one marked correction.
+
 ## Result
 
 **Candidate 3 is better than candidate 2 in every corrected area, and it is what it says it is. The nine verdicts do not change.** No P0 and no P1 is open. Three corrections are not complete:
@@ -22,7 +24,7 @@ New: **5 of P2, 7 of P3.** None is in the way of the inspection, the backup or S
 | Statement | Checked by me | |
 |---|---|---|
 | Commits after `66282144` hold documents and evidence only | `git diff` | **true**; two lines of `STATUS.md` are among them |
-| All ten workflows green on exactly this source | read through GitHub's API | **true** |
+| All ten workflows green on exactly this source | read through GitHub's API | ~~true~~ **wrong, my error**: the job `composite` failed and was hidden, see [part 2](CANDIDATE_3_REVIEW_2.md#a-correction-of-my-own) |
 | The validation runs ran on this source | both temporary commits have `66282144` as parent and differ in `.fp31-validation.json` only | **true** |
 | Image hashes | four profiles built here again; CI's eight builds read in the artifacts | **equal** |
 | Firmware changed only for S8-01 | six files, +36 −5 | **true** |

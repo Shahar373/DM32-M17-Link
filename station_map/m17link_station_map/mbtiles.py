@@ -26,11 +26,31 @@ RASTER_FORMATS = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
 MAX_ZOOM = 24
 MAX_TILE_BYTES = 4 * 1024 * 1024        # a 256 px tile is tens of kilobytes
 MAX_VERIFY_BYTES = 4 * 1024 ** 3        # a full check reads the whole file
+TOO_MUCH = "its tables or views ask for far more work than a map of this size needs"
 _VALID_ZOOM = f"typeof(zoom_level) = 'integer' AND zoom_level BETWEEN 0 AND {MAX_ZOOM}"
 
 
 class MBTilesError(Exception):
     pass
+
+
+class _Work:
+    """What one question to a map file may cost, in steps of the database engine and not in time: a slow disk is no reason to refuse a large map.
+    A row of a real package takes tens of bytes and a few dozen steps; a view that multiplies its tables needs far more than its file is long (S8-76)."""
+    BASE, PER_BYTE, EVERY = 10_000_000, 20, 100_000
+
+    def __init__(self, conn: sqlite3.Connection, size: int):
+        self.limit = self.BASE + self.PER_BYTE * size
+        self.renew()
+        conn.set_progress_handler(self._more, self.EVERY)
+
+    def renew(self) -> None:
+        self.used, self.over = 0, False
+
+    def _more(self) -> bool:
+        self.used += self.EVERY
+        self.over = self.used > self.limit
+        return self.over
 
 
 def xyz_to_tms(z: int, y: int) -> int:
@@ -78,6 +98,7 @@ class MBTilesSource:
     problems: list = field(default_factory=list)    # wrong but survivable: what was ignored, for a check to report
     _conn: sqlite3.Connection | None = field(default=None, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _work: _Work | None = field(default=None, repr=False)
 
     def info(self) -> dict:
         return {"id": self.id, "name": self.name or self.id, "format": self.format, "minzoom": self.minzoom,
@@ -91,9 +112,15 @@ class MBTilesSource:
             return None
         row = y if self.scheme == "xyz" else xyz_to_tms(z, y)
         with self._lock:
-            r = self._conn.execute(
-                "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
-                (z, x, row)).fetchone()
+            self._work.renew()
+            try:
+                r = self._conn.execute(
+                    "SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
+                    (z, x, row)).fetchone()
+            except sqlite3.OperationalError:
+                if not self._work.over:
+                    raise
+                r = None
         data = r[0] if r else None                       # text or a number in tile_data is not a tile
         return data if isinstance(data, bytes) and len(data) <= MAX_TILE_BYTES else None
 
@@ -139,9 +166,11 @@ def open_source(path: Path, source_id: str | None = None, bundled: bool = False)
     path = Path(path)
     sid = source_id or safe_id(path.stem)
     src = MBTilesSource(id=sid, path=path, bundled=bundled)
+    work = None
     try:
         conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, check_same_thread=False)
         conn.execute("PRAGMA query_only=ON")
+        work = _Work(conn, _size(path) or 0)
         names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")}
         if "tiles" not in names:
             raise MBTilesError("no tiles table")
@@ -198,10 +227,10 @@ def open_source(path: Path, source_id: str | None = None, bundled: bool = False)
             src.problems.append("metadata center is not three finite numbers; ignored")
         if src.bounds is None:
             src.bounds = _bounds_from_tiles(conn, src.minzoom, src.scheme)
-        src._conn = conn
+        src._conn, src._work = conn, work
     except (sqlite3.Error, MBTilesError, ValueError, TypeError, OverflowError, OSError) as e:
         src.available = False
-        src.reason = str(e) if isinstance(e, MBTilesError) else f"cannot read: {e.__class__.__name__}: {e}"
+        src.reason = str(e) if isinstance(e, MBTilesError) else TOO_MUCH if work and work.over else f"cannot read: {e.__class__.__name__}: {e}"
         try:
             conn.close()  # type: ignore[possibly-undefined]
         except Exception:
@@ -379,13 +408,16 @@ def _scan(path: Path) -> dict:
         if (_size(path) or 0) > MAX_VERIFY_BYTES:
             out["problems"].append("too large to check in full")
             return out
+        src._work.renew()
         check = conn.execute("PRAGMA quick_check").fetchone()[0]
         if check != "ok":
             out["problems"].append(f"database damaged: {str(check)[:200]}")
         bad = 0
+        src._work.renew()
         for (head,) in conn.execute("SELECT substr(tile_data, 1, 16) FROM tiles"):
             fmt = sniff_format(head) if isinstance(head, bytes) else None
             bad += fmt != src.format
+        src._work.renew()
         big = conn.execute("SELECT COUNT(*) FROM tiles WHERE length(tile_data) > ?", (MAX_TILE_BYTES,)).fetchone()[0]
         if big:
             out["problems"].append(f"{big} tiles are larger than {MAX_TILE_BYTES} bytes and are not served")
@@ -395,7 +427,7 @@ def _scan(path: Path) -> dict:
         if src.bounds:
             out["expected"], out["missing"] = _coverage(conn, src)
     except sqlite3.Error as e:
-        out["problems"].append(f"cannot read: {e.__class__.__name__}: {e}"[:200])
+        out["problems"].append(TOO_MUCH if src._work.over else f"cannot read: {e.__class__.__name__}: {e}"[:200])
     finally:
         src.close()
     if not src.attribution:
@@ -425,6 +457,7 @@ def _coverage(conn: sqlite3.Connection, src: MBTilesSource) -> tuple[int | None,
         if expected > MAX_EXPECTED:
             return None, None
         r0, r1 = (y0, y1) if src.scheme == "xyz" else (size - 1 - y1, size - 1 - y0)
+        src._work.renew()
         present += conn.execute("SELECT COUNT(*) FROM tiles WHERE zoom_level=? AND tile_column BETWEEN ? AND ?"
                                 " AND tile_row BETWEEN ? AND ?", (z, x0, x1, r0, r1)).fetchone()[0]
     return expected, max(0, expected - present)

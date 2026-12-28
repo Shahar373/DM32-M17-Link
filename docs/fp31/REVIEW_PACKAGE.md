@@ -18,7 +18,7 @@ Sections 1 to 8 are the package of candidate 2, which was reviewed. For candidat
 | Runs and digests | [VALIDATION](VALIDATION.md#the-third-candidate-bc210b37), originals in [evidence/bc210b37](evidence/README.md) |
 | Before and after of each finding | [evidence/s8-findings](evidence/s8-findings/), [evidence/s8-22](evidence/s8-22/README.md) |
 
-Asked of Session 8 now:
+**Answered on 2026-12-28:** accepted as a host candidate, S8-74 open ([review, part 2](s8/CANDIDATE_3_REVIEW_2.md)). The questions as they were asked:
 
 1. **S8-62 to S8-73**, corrected and seen only by S7 and the owners. Most of all S8-62 (`8559bd0d`): an order of events in which waiting texts still go out after the operator's key, with `full` and with `dedicated`.
 2. **Locations again** (S8-22, 63 to 67; `621b7e89` to `f93fc201`). One case is known and not corrected: events still in memory can reach a reconnecting page after a station has said no. S4 says that a filter for one station is not small. Does it stop this candidate?

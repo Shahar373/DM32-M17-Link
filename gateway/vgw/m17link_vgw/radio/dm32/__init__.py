@@ -419,7 +419,8 @@ class Dm32SerialBackend(RadioBackend):
                     ended = f"a voice stream ended as: {word}"
                     if (n or done) and not word.startswith(("sent", K.TX_RESULTS[K.RESULT_MAX_TIME], K.TX_RESULTS[K.RESULT_REFUSED],
                                                              K.TX_RESULTS[K.RESULT_UNDERRUN])):     # an underrun ended it above
-                        self._no_result(ended, stops)
+                        said = word.startswith("code ") or word in [v for k, v in K.TX_RESULTS.items() if k != K.RESULT_NONE]
+                        self._no_result(ended, stops, said=said)
                     else:
                         self._ended_unclean(ended)
                     return no(f"segment {seg.index + 1}/{seg.count} failed ({word}); {done} segment(s) aired; "
@@ -989,18 +990,19 @@ class Dm32SerialBackend(RadioBackend):
         from m17link import kiss as K
         return bool(self.adapter is not None and self.adapter.info.capabilities & K.CAP_ROLE_AUTO)
 
-    def _no_result(self, why: str, stops: int) -> None:
-        """A transmission of ours ended and the radio did not say how: its operator's PTT may be the reason, and a key
-        that is up again leaves no trace. A radio that does not take the permission back itself still counts us armed,
-        so the Gateway ends it here (S8-62). ``stops``: the stop count when the transmission began; our own stop is
-        not such an end."""
+    def _no_result(self, why: str, stops: int, *, said: bool = False) -> None:
+        """A transmission of ours did not end well: its operator's PTT may be the reason, and a key that is up again
+        leaves no trace. With no result at all the Gateway ends the permission with every radio: one that takes it back
+        itself does so only for a key that breaks a call on the air (S8-75). With a result (``said``) such a radio is
+        believed, and only for one that does not take it back is it ended here (S8-62). ``stops``: the stop count when
+        the transmission began; our own stop is not such an end."""
         self._ended_unclean(why)
-        if not self._radio_takes_it_back() and self.stops.count == stops and not self.stops.owed and self.may_go_on()[0]:
+        if not (said and self._radio_takes_it_back()) and self.stops.count == stops and not self.stops.owed and self.may_go_on()[0]:
             self._permission_over(why)
 
-    def _hd_ended_unclean(self, why: str, unexplained: bool) -> None:
+    def _hd_ended_unclean(self, why: str, unexplained: bool, said: bool = True) -> None:
         if unexplained:
-            self._no_result(why, self._hd_stops)
+            self._no_result(why, self._hd_stops, said=said)
         else:
             self._ended_unclean(why)
 

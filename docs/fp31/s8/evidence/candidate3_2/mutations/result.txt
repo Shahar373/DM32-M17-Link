@@ -1,0 +1,71 @@
+# S8. mut2.py on throw-away copies of bc210b37. First the named suites; then the survivors again with more suites
+CONTROL loc 0 157 passed, 1 warning in 55.34s
+CONTROL lab 0 207 passed, 1 warning in 20.52s
+caught   S8-63 hddata shows the stored place
+caught   S8-63 live entries show it
+caught   S8-64 asked once a pass
+caught   S8-64 the station's no is not asked
+caught   S8-66 stations that said no are in
+caught   S8-66 their reports stay
+caught   S8-67.1 the distance stays
+caught   S8-67.1 the distance is in a backup
+caught   S8-67.2 no secure_delete (gateway)
+caught   S8-67.2 no checkpoint
+SURVIVED S8-67.3 old route without a confirmation | 157 passed, 1 warning in 41.69s
+caught   S8-67.4 the clock alone decides
+caught   S8-70 the first file decides
+caught   S8-70 tries of one id count
+caught   72 rc23: alert distance stays in meta
+caught   72 rc23: alert keeps the latitude
+caught   72 display off: raw bytes answered
+caught   72 display off: socket, live
+caught   72 display off: socket, replay
+caught   72 lab store not told of the switch
+caught   72 backup: live message's place
+caught   72 hddata: partial frames stored
+caught   72 no Kish
+caught   72 mixed track without a label
+caught   72 an import claims its origin
+CONTROL p10 0 3 passed, 1 warning in 0.94s
+CONTROL home 0 30 passed, 1 warning in 8.48s
+CONTROL map 0 39 passed in 0.73s
+CONTROL hd 0 4 passed in 0.54s
+CONTROL cps 0 37 passed in 0.43s
+CONTROL port 0 4 passed, 1 warning in 11.44s
+CONTROL store 0 powercut: PASS (0 failures)
+CONTROL radio 0 24 passed, 1 warning in 79.32s (0:01:19)
+caught   S8-62 the gateway does not end it
+caught   S8-62 every radio is thought to end it
+caught   S8-62 no result of a voice stream
+caught   S8-62 no result of a packet
+SURVIVED S8-62 busy channel ends it too | 24 passed, 1 warning in 76.02s (0:01:16)
+caught   S8-62 HD LIVE not told
+SURVIVED S8-62 our own stop counts as a break-in | 24 passed, 1 warning in 73.51s (0:01:13)
+caught   S8-62 HD: our own end counts as unexplained
+SURVIVED S8-62 HD: silent radio is explained | 24 passed, 1 warning in 73.79s (0:01:13)
+caught   S8-65 contact answer is the row
+caught   S8-65 station answer ignores the display
+caught   S8-67.2 no secure_delete (phase 10)
+caught   S8-68 no claim before the erase | tests/storage/c/test_m17s_basic.c:224: CHECK failed: !f.powered || r == M17S_OK
+SURVIVED S8-68 headers may go first | powercut: PASS (0 failures)
+caught   S8-69 only the magic is compared | tests/storage/c/test_m17s_basic.c:342: CHECK failed: !memcmp(was, f.mem, 4u * 4096u)
+caught   S8-69 rest of the sector not looked at | , 1, "x", 1) == 0, expected M17S_ERR_FOREIGN == -8
+tests/storage/c/test_m17s_basic.c:265: f.prog_bytes == 160, expected pb == 56
+tests/storage/c/test_
+caught   S8-69 magic need not be begun | tests/storage/c/test_m17s_basic.c:342: CHECK failed: !memcmp(was, f.mem, 4u * 4096u)
+caught   S8-71 a passing error is kept
+caught   S8-71 recursive view allowed
+caught   72 approval bound to the codeplug only
+caught   72 a dropped area counts as whole
+caught   72 no size limit of a tile
+caught   72 the lease follows a held lock
+caught   72 written on an older status
+## S8-67.3 again, with test_api_misc.py
+CONTROL loc 0 169 passed
+caught   S8-67.3 old route without a confirmation
+## WIDE=1
+CONTROL radio 0 110 passed, 1 warning in 309.38s (0:05:09)
+caught   S8-62 busy channel ends it too
+caught   S8-62 our own stop counts as a break-in
+SURVIVED S8-62 HD: silent radio is explained | 110 passed, 1 warning in 309.51s (0:05:09)
+## S8-68 headers may go first: campaign, seeds 1 to 2000, 300 cuts each: 0 failures; no effect found

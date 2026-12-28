@@ -413,6 +413,7 @@ class Gateway:
 
     # ---- the four location switches (contract C13, docs/fp31/LOCATION_POLICY.md) ---------------------------------
     LOCATION_SINCE_KV, LOCATION_NOTICE_KV = "location.policy_since", "location.notice"
+    LOCATION_KEPT_KV = "location.kept_ids"              # per table, the last row stored before the switches
     _KEPT = ("local_display", "store_history", "export_coordinates")      # sharing returns to the configuration's value
 
     @property
@@ -440,11 +441,11 @@ class Gateway:
         except ValueError:
             since = None
         if not isinstance(since, (int, float)):
-            # never before the newest point there is: a computer without a clock chip may start days behind, and what was
-            # stored before the switches is never removed by age (S8-67)
-            newest = self.db.scalar("SELECT MAX(t) FROM (SELECT MAX(rx_time) t FROM positions "
-                                    "UNION ALL SELECT MAX(rx_time) FROM rc23_reports)")
-            self.db.kv_set(self.LOCATION_SINCE_KV, max(time.time(), (newest or 0) + 1))
+            # what is here now is never removed by age. Known by its row, not by its time: a computer without a clock chip
+            # may start days behind (S8-67), and one point from a clock far ahead must not stop all later removal (S8-76)
+            self.db.kv_set(self.LOCATION_KEPT_KV, {t: self.db.scalar(f"SELECT MAX(id) FROM {t}") or 0
+                                                   for t in ("positions", "rc23_reports")})
+            self.db.kv_set(self.LOCATION_SINCE_KV, time.time())
             if self.db.scalar("SELECT (SELECT COUNT(*) FROM positions) + (SELECT COUNT(*) FROM stations)"):
                 self.db.kv_set(self.LOCATION_NOTICE_KV, True)            # used before the switches: say it once
 
@@ -716,11 +717,13 @@ class Gateway:
         # what was stored before the four switches is kept until a person deletes it (C13 rule 4)
         since = self.db.kv_get(self.LOCATION_SINCE_KV)
         since = now if since is None else since
-        out["positions"] = self.db.execute("DELETE FROM positions WHERE rx_time < ? AND rx_time >= ?",
-                                           (now - r.positions_days * day, since)).rowcount
+        kept = self.db.kv_get(self.LOCATION_KEPT_KV) or {}
+        first = kept.get("positions", 0)
+        out["positions"] = self.db.execute("DELETE FROM positions WHERE rx_time < ? AND rx_time >= ? AND id > ?",
+                                           (now - r.positions_days * day, since, first)).rowcount
         # RC2.3 C3: the raw v1 / D1 / DT1 reports follow the positions' retention (they are its source records)
-        out["rc23_reports"] = self.db.execute("DELETE FROM rc23_reports WHERE rx_time < ? AND rx_time >= ?",
-                                              (now - r.positions_days * day, since)).rowcount
+        out["rc23_reports"] = self.db.execute("DELETE FROM rc23_reports WHERE rx_time < ? AND rx_time >= ? AND id > ?",
+                                              (now - r.positions_days * day, since, kept.get("rc23_reports", 0))).rowcount
         out["events"] = self.db.execute("DELETE FROM events WHERE at < ?", (now - r.events_days * day,)).rowcount
         self.db.execute("DELETE FROM metrics WHERE at < ?", (now - 7 * day,))
         self.db.execute("DELETE FROM connectivity WHERE at < ?", (now - 7 * day,))
@@ -728,6 +731,7 @@ class Gateway:
         self.db.execute("DELETE FROM tg_outbox WHERE updated_at < ? AND state IN ('SENT','FAILED','UNCERTAIN','EXPIRED')",
                         (now - 7 * day,))
         self.db.execute("DELETE FROM kv WHERE key LIKE 'tgabout:%' AND substr(key, 9) NOT IN (SELECT id FROM tg_outbox)")
+        self.db.execute("DELETE FROM kv WHERE key LIKE 'tgpos:%' AND substr(key, 7) NOT IN (SELECT id FROM tg_outbox)")
         old = self.db.all("SELECT id, ogg_path, c2_path FROM voice WHERE created_at < ? AND state NOT IN "
                           "('QUEUED','TRANSMITTING','CONVERTING')", (now - r.voice_days * day,))
         for v in old:
@@ -740,9 +744,9 @@ class Gateway:
         trimmed = 0
         while self.db.used_mb() > r.max_db_mb and trimmed < 20:
             # never the last day's, and never all: a history that ends today is worth more than a file below its cap
-            left = self.db.scalar("SELECT COUNT(*) FROM positions WHERE rx_time >= ?", (since,)) or 0
+            left = self.db.scalar("SELECT COUNT(*) FROM positions WHERE rx_time >= ? AND id > ?", (since, first)) or 0
             n = self.db.execute("DELETE FROM positions WHERE id IN (SELECT id FROM positions WHERE rx_time < ? AND rx_time >= ?"
-                                " ORDER BY rx_time LIMIT ?)", (now - day, since, min(5000, max(0, left - 1000)))).rowcount
+                                " AND id > ? ORDER BY rx_time LIMIT ?)", (now - day, since, first, min(5000, max(0, left - 1000)))).rowcount
             self.db.checkpoint()
             trimmed += 1
             if not n:

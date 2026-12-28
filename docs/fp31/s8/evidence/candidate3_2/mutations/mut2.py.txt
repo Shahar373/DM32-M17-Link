@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence: single wrong changes in the corrections of S8-62 to S8-71 and in what survived in the last review, on a throw-away checkout
+(TREE). The control of every group runs first; every file gets its own bytes back."""
+import glob, os, subprocess, sys
+T = os.environ["TREE"]
+V, D = "gateway/vgw/m17link_vgw/", "host/sdk/python/m17link/"
+PP = ":".join(f"{T}/{p}" for p in ("gateway/vgw", "gateway", "host/sdk/python", "hddata", "sdr", "updater", "station_map", "home_station"))
+g = lambda *k: sorted({os.path.relpath(p, T) for x in k for p in glob.glob(f"{T}/{x}")})
+PY = [sys.executable, "-m", "pytest", "-q", "-x", "--tb=line", "-p", "no:cacheprovider"]
+S = {
+ "radio": [PY + g("gateway/tests/unit/test_fp31_s4_underrun.py", "gateway/tests/integration/test_fp31_s4_radio_ended.py", "gateway/tests/unit/test_fp31_s7_silent_radio.py", *(["gateway/tests/integration/test_radio_stop.py", "gateway/tests/integration/test_fp31_s4_consent_recovery.py", "gateway/tests/integration/test_hd_live_dm32.py", "gateway/tests/integration/test_fp21_dm32_readiness.py"] if os.environ.get("WIDE") else []))],
+ "loc": [PY + g("gateway/tests/*/test_fp31_s4_*location*.py", "gateway/tests/*/test_fp31_s7_l*.py", "gateway/tests/unit/test_fp31_s4_telegram_*.py", "gateway/tests/unit/test_live_location.py", "gateway/tests/integration/test_rc23_receive.py", "gateway/tests/integration/test_api_misc.py")],
+ "p10": [PY + g("tests/gateway/test_fp31_s4_*.py")],
+ "home": [PY + g("tests/home_station/test_hs_location_policy.py")],
+ "map": [PY + g("tests/station_map/test_mb*.py")],
+ "lab": [PY + g("gateway/tests/*/test_fp31_s6*.py", "gateway/tests/unit/test_fp31_s7_lab_order.py")],
+ "hd": [PY + g("tests/hddata/test_hd_location_policy.py")],
+ "cps": [PY + g("tests/fp31_studio/test_review_s8.py")],
+ "port": [PY + g("gateway/tests/integration/test_fp31_s4_lease_renumber.py")],
+ "store": [["bash", "-c", "set -e; B=$(mktemp -d); trap 'rm -rf $B' EXIT; L=research/storage/lib; for t in test_m17s_basic test_m17s_model; do gcc -O1 -DM17S_MAX_SECTORS=1024 "
+            "-I$L tests/storage/c/$t.c $L/m17s.c $L/m17s_model.c $L/m17s_sim.c -lm -o $B/$t; $B/$t; done; gcc -O1 -DM17S_MAX_SECTORS=1024 -I$L tests/storage/c/m17s_campaign.c $L/m17s.c "
+            "$L/m17s_model.c $L/m17s_sim.c -lm -o $B/c; for s in 7 19 1604; do $B/c powercut --count 2000 --seed $s; done"]],
+}
+R = V + "radio/dm32/__init__.py"
+M = [
+ ("S8-62 the gateway does not end it", R, "            self._permission_over(why)\n\n    def _hd_ended", "            pass\n\n    def _hd_ended", "radio"),
+ ("S8-62 every radio is thought to end it", R, "return bool(self.adapter is not None and self.adapter.info.capabilities & K.CAP_ROLE_AUTO)", "return True", "radio"),
+ ("S8-62 no result of a voice stream", R, "                        self._no_result(ended, stops)\n                    else:\n                        self._ended_unclean(ended)\n                    return", "                        self._ended_unclean(ended)\n                    else:\n                        self._ended_unclean(ended)\n                    return", "radio"),
+ ("S8-62 no result of a packet", R, "            else:\n                self._no_result(ended, stops)", "            else:\n                self._ended_unclean(ended)", "radio"),
+ ("S8-62 busy channel ends it too", R, 'if "while the channel was busy" in err:', "if False:", "radio"),
+ ("S8-62 HD LIVE not told", R, "        if unexplained:\n            self._no_result(why, self._hd_stops)", "        if False:\n            self._no_result(why, self._hd_stops)", "radio"),
+ ("S8-62 our own stop counts as a break-in", R, "and self.stops.count == stops and not self.stops.owed and", "and", "radio"),
+ ("S8-62 HD: our own end counts as unexplained", V + "radio/dm32/hdvoice.py", '(silent or not self.tx.get("ours"))', "True", "radio"),
+ ("S8-62 HD: silent radio is explained", V + "radio/dm32/hdvoice.py", '(silent or not self.tx.get("ours"))', 'not self.tx.get("ours")', "radio"),
+ ("S8-63 hddata shows the stored place", V + "core/hddata.py", 'if "latitude" in r["value"] and not shows(r["from"]):', "if False:", "loc"),
+ ("S8-63 live entries show it", V + "telegram/live.py", 'if not self.loc.shows_stored(r["station_id"]):', "if False:", "loc"),
+ ("S8-64 asked once a pass", V + "telegram/live.py", "if not self._may_send(sid, chat):", "if False:", "loc"),
+ ("S8-64 the station's no is not asked", V + "telegram/live.py", 'st and st["allow_location"] and chat', "st and chat", "loc"),
+ ("S8-65 contact answer is the row", "gateway/m17link_gateway/web/server.py", 'row = next(r for r in contacts(u)["items"] if r["callsign"] == cs)', 'row = core.db.one("SELECT * FROM contacts WHERE callsign = ?", (cs,))', "p10"),
+ ("S8-65 station answer ignores the display", "home_station/m17link_home/station.py", 'True if self.location_policy.local_display else "withheld")\n', "True)\n", "home"),
+ ("S8-66 stations that said no are in", V + "locbackup.py", "no = [] if whole else [r[0]", "no = [] if True else [r[0]", "loc"),
+ ("S8-66 their reports stay", V + "locbackup.py", """        db.execute("UPDATE rc23_reports SET fields=?, raw='' WHERE id=?", (json.dumps(withhold(json.loads(fields)), sort_keys=True), rid))
+    db.execute(f"UPDATE live""", """        pass
+    db.execute(f"UPDATE live""", "loc"),
+ ("S8-67.1 the distance stays", V + "telegram/service.py", "if oid and placed:", "if False:", "loc"),
+ ("S8-67.1 the distance is in a backup", V + "locbackup.py", """    db.execute("UPDATE tg_outbox SET body='' WHERE ('tgpos:' || id) IN (SELECT key FROM kv)")\n""", "", "loc"),
+ ("S8-67.2 no secure_delete (gateway)", V + "storage/__init__.py", '        conn.execute("PRAGMA secure_delete=ON")', '        conn.execute("PRAGMA secure_delete=OFF")', "loc"),
+ ("S8-67.2 no secure_delete (phase 10)", "gateway/m17link_gateway/db.py", "PRAGMA secure_delete = ON", "PRAGMA secure_delete = OFF", "p10"),
+ ("S8-67.2 no checkpoint", V + "telegram/service.py", "            self.db.checkpoint()                 # or", "            pass                 # or", "loc"),
+ ("S8-67.3 old route without a confirmation", V + "api/__init__.py", "if body.location_sharing and not body.confirm:", "if False:", "loc"),
+ ("S8-67.4 the clock alone decides", V + "core/gateway.py", "max(time.time(), (newest or 0) + 1)", "time.time()", "loc"),
+ ("S8-68 no claim before the erase", "research/storage/lib/m17s.c", "            r = claim_before_erase(s, i);", "            r = M17S_OK;", "store"),
+ ("S8-68 headers may go first", "research/storage/lib/m17s.c", "if (n >= nsec(s) && s->sec[i].state == S_USED", "if (s->sec[i].state == S_USED", "store"),
+ ("S8-69 only the magic is compared", "research/storage/lib/m17s.c", "for (uint32_t k = 0; k < M17S_SEC_HDR; k++) {\n                fits", "for (uint32_t k = 0; k < 8u; k++) {\n                fits", "store"),
+ ("S8-69 rest of the sector not looked at", "research/storage/lib/m17s.c", "        if (!rest) {", "        if (false) {", "store"),
+ ("S8-69 magic need not be begun", "research/storage/lib/m17s.c", "    *is = begun;", "    *is = true;", "store"),
+ ("S8-70 the first file decides", D + "telemetry/labstats.py", "if mine < rank:", "if False:", "lab"),
+ ("S8-70 tries of one id count", D + "telemetry/reconcile.py", "if max(tries[k]) - min(tries[k]) <= MIN_UNCERTAINTY_S}", "}", "lab"),
+ ("S8-71 a passing error is kept", "station_map/m17link_station_map/mbtiles.py", 'if key and not any(p.startswith(_PASSING) for p in out["problems"]):', "if key:", "map"),
+ ("S8-71 recursive view allowed", "station_map/m17link_station_map/mbtiles.py", "            _refuse_recursion(conn, name)\n", "            pass\n", "map"),
+ # survivors of the last review
+ ("72 rc23: alert distance stays in meta", V + "rc23.py", "near = self.gw.may_store_position(self.field or None)", "near = True", "loc"),
+ ("72 rc23: alert keeps the latitude", V + "rc23.py", 'latest.pop("latitude", None)', "pass", "loc"),
+ ("72 display off: raw bytes answered", V + "api/locpriv.py", "out = _no_bytes(withhold(obj))", "out = withhold(obj)", "loc"),
+ ("72 display off: socket, live", V + "api/__init__.py", "                d = locpriv.shown(gw, ev.to_dict())", "                d = ev.to_dict()", "loc"),
+ ("72 display off: socket, replay", V + "api/__init__.py", "await sock.send_json(locpriv.shown(gw, ev.to_dict()))", "await sock.send_json(ev.to_dict())", "loc"),
+ ("72 lab store not told of the switch", V + "api/routers/lab.py", "may_store_position=lambda c: gw.may_store_position(c.upper() if c else None)", "may_store_position=None", "loc"),
+ ("72 backup: live message's place", V + "locbackup.py", '    db.execute("UPDATE live_locations SET last_lat=NULL, last_lon=NULL")\n', "", "loc"),
+ ("72 hddata: partial frames stored", "hddata/m17link_hd/store.py", "if p.size <= SMALL and not self.keep_positions(p.key[0]):", "if False:", "loc"),
+ ("72 approval bound to the codeplug only", D + "domain/adapters.py", "json.dumps(doc.to_dict(), sort_keys", "json.dumps(doc.codeplug_dict(), sort_keys", "cps"),
+ ("72 a dropped area counts as whole", D + "domain/codeplug_import.py", 'if v or (k == "secrets" and v is None)', 'if v and k != "dropped"', "cps"),
+ ("72 no Kish", D + "telemetry/labstats.py", "n_eff = total * total / sum(n * n for _, n in pairs)", "n_eff = float(m)", "lab"),
+ ("72 mixed track without a label", D + "telemetry/labexport.py", 'other = sorted({r.category for r in records} - {"HARDWARE"})', "other = sorted({r.category for r in records}) if all(r.category != 'HARDWARE' for r in records) else []", "lab"),
+ ("72 an import claims its origin", V + "lab/service.py", 'r.category in ("HARDWARE", "OWNER-REPORTED")', 'r.category in ("HARDWARE",)', "lab"),
+ ("72 no size limit of a tile", "station_map/m17link_station_map/mbtiles.py", "isinstance(data, bytes) and len(data) <= MAX_TILE_BYTES", "isinstance(data, bytes)", "map"),
+ ("72 the lease follows a held lock", V + "core/radio_lease.py", "if key == old or self._holder() or any(", "if key == old or any(", "port"),
+ ("72 written on an older status", R, "if u and not ignore_call and a.state.status is u[2]:", "if False:", "radio"),
+]
+
+
+def run(name):
+    e = dict(os.environ, PYTHONPATH=PP + ":" + T, PYTHONDONTWRITEBYTECODE="1", QT_QPA_PLATFORM="offscreen", M17LINK_LIB=T + "/build/core/libm17link.so")
+    for c in S[name]:
+        if c[0] != "bash" and len(c) == len(PY): return 99, "no tests"
+        p = subprocess.run(c, cwd=T, env=e, capture_output=True, text=True, timeout=900)
+        o = p.stdout + p.stderr
+        if p.returncode: return p.returncode, ([x for x in o.splitlines() if x.startswith(("FAILED", "ERROR")) or "FAIL" in x or "CHECK" in x] or [o[-200:]])[0][:150]
+    return 0, (p.stdout.strip().splitlines() or [""])[-1][:80]
+
+
+only = sys.argv[1].split(","); pick = sys.argv[2:]
+for s in only:
+    r = run(s); print("CONTROL", s, *r, flush=True)
+    if r[0]: sys.exit("the control is red: nothing would be proven")
+for n, f, a, b, s in M:
+    if s not in only or pick and not any(x in n for x in pick): continue
+    p = f"{T}/{f}"; o = open(p, encoding="utf-8", newline="").read()
+    if o.count(a) != 1: print("PATTERN", o.count(a), n, flush=True); continue
+    try:
+        open(p, "w", encoding="utf-8", newline="").write(o.replace(a, b)); r = run(s)
+    finally:
+        open(p, "w", encoding="utf-8", newline="").write(o)
+    print("SURVIVED" if r[0] == 0 else "caught  " if r[0] == 1 or s == "store" else f"RC{r[0]}", n, "|", r[1], flush=True)

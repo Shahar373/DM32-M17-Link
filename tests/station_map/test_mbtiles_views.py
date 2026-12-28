@@ -64,6 +64,59 @@ def test_nor_does_an_endless_table_of_names(tmp_path):
     assert not available and "recursive" in reason
 
 
+CROSS = "FROM n a,n b,n c,n d,n e"
+
+
+def crossed(tmp_path, tiles, metadata=None):
+    """No recursion, and yet practically no end (S8-76): 24 kB that multiply to 10^15 rows."""
+    p = with_views(tmp_path, tiles, metadata)
+    c = sqlite3.connect(p)
+    c.execute("CREATE TABLE n(i INT)")
+    c.executemany("INSERT INTO n VALUES(?)", [(i,) for i in range(1000)])
+    c.commit()
+    c.close()
+    return p
+
+
+def test_a_view_that_multiplies_its_tables_does_not_hold_the_start(tmp_path):
+    crossed(tmp_path, f"SELECT a.i zoom_level,b.i tile_column,c.i tile_row,x'89504E47' tile_data {CROSS}")
+    assert start(tmp_path) == [(False, T.TOO_MUCH)]
+
+
+def test_nor_do_multiplied_names(tmp_path):
+    crossed(tmp_path, "SELECT * FROM map", f"SELECT 'k' name,'v' value {CROSS} WHERE a.i<0 OR e.i<0")
+    assert start(tmp_path) == [(False, T.TOO_MUCH)]
+
+
+def test_one_costly_tile_is_no_tile_and_the_next_one_is_served(tmp_path):
+    p = with_views(tmp_path, "SELECT * FROM map")
+    s = T.open_source(p)
+    s._work.limit = 0
+    s._work.EVERY = 1
+    s._conn.set_progress_handler(s._work._more, 1)
+    assert s.tile(0, 0, 0) is None
+    s._work.limit = 10 ** 6
+    assert s.tile(0, 0, 0) == PNG
+
+
+def test_a_large_real_package_stays_far_below_the_limit(tmp_path):
+    """The usual two tables behind a view, small tiles, nothing indexed: the most steps for each byte that a real package may need."""
+    p = tmp_path / "big.mbtiles"
+    c = sqlite3.connect(p)
+    c.executescript("CREATE TABLE metadata(name,value);CREATE TABLE map(zoom_level INTEGER,tile_column INTEGER,tile_row INTEGER,tile_id TEXT);"
+                    "CREATE TABLE images(tile_id TEXT PRIMARY KEY,tile_data BLOB);"
+                    "CREATE VIEW tiles AS SELECT zoom_level,tile_column,tile_row,tile_data FROM map JOIN images ON images.tile_id=map.tile_id;")
+    c.execute("INSERT INTO images VALUES('0',?)", (PNG,))
+    c.executemany("INSERT INTO map VALUES(9,?,?,'0')", [(i % 512, i // 512) for i in range(4 ** 9)])
+    c.commit()
+    c.close()
+    s = T.open_source(p)
+    assert s.available and s.tile_count == 4 ** 9
+    assert s._work.used < T._Work.PER_BYTE * p.stat().st_size, "the part for the size alone is enough"
+    s.close()
+    assert T.TOO_MUCH not in T.verify(p)["problems"]
+
+
 def test_a_file_that_could_not_be_read_once_is_asked_again(tmp_path, monkeypatch):
     p = make(tmp_path)
     real = sqlite3.connect
