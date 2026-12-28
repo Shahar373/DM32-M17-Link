@@ -1,0 +1,90 @@
+{
+ "label": "HOST code of FP3.1's modem, SYNTHETIC signal",
+ "what": "LRD-S2's x11 with 48 ordinary M17 packets a case instead of 6, modem of integration 3f6d8c5f",
+ "rows": [
+  {
+   "between_packets": "noise",
+   "level_dbhz": 0,
+   "packets": 48,
+   "lost": 0,
+   "wrong": 0,
+   "false_messages": 0,
+   "hours": 0.467,
+   "modem_locks": 4696,
+   "frames_rejected": 4683,
+   "modem_astray": 327
+  },
+  {
+   "between_packets": "LRD",
+   "level_dbhz": 22,
+   "packets": 48,
+   "lost": 0,
+   "wrong": 0,
+   "false_messages": 0,
+   "hours": 0.467,
+   "modem_locks": 6568,
+   "frames_rejected": 6557,
+   "modem_astray": 368
+  },
+  {
+   "between_packets": "LRD",
+   "level_dbhz": 30,
+   "packets": 48,
+   "lost": 0,
+   "wrong": 0,
+   "false_messages": 0,
+   "hours": 0.467,
+   "modem_locks": 5164,
+   "frames_rejected": 5152,
+   "modem_astray": 351
+  },
+  {
+   "between_packets": "LRD",
+   "level_dbhz": 40,
+   "packets": 48,
+   "lost": 0,
+   "wrong": 0,
+   "false_messages": 0,
+   "hours": 0.467,
+   "modem_locks": 2885,
+   "frames_rejected": 2874,
+   "modem_astray": 204
+  },
+  {
+   "between_packets": "LRD",
+   "level_dbhz": 50,
+   "packets": 48,
+   "lost": 0,
+   "wrong": 0,
+   "false_messages": 0,
+   "hours": 0.467,
+   "modem_locks": 4118,
+   "frames_rejected": 4106,
+   "modem_astray": 213
+  },
+  {
+   "between_packets": "LRD",
+   "level_dbhz": 60,
+   "packets": 48,
+   "lost": 0,
+   "wrong": 0,
+   "false_messages": 0,
+   "hours": 0.467,
+   "modem_locks": 5344,
+   "frames_rejected": 5332,
+   "modem_astray": 219
+  },
+  {
+   "between_packets": "LRD",
+   "level_dbhz": 80,
+   "packets": 48,
+   "lost": 0,
+   "wrong": 0,
+   "false_messages": 0,
+   "hours": 0.467,
+   "modem_locks": 3580,
+   "frames_rejected": 3568,
+   "modem_astray": 218
+  }
+ ]
+}

@@ -11,7 +11,7 @@ Hardware and PHY study, 2026-12-27, from `63b7784`. **No radio was flashed, keye
 4. **One unmeasured property decides it**: whether a tone held 20 ms or longer survives the RF chip's frequency correction and the wire between the chips.
 5. A second detector beside M17 and HD fits the dedicated profile, not `fp3-full`. Slow signals opened no M17 or HD call in simulation.
 
-Phase 2 built the tool to measure point 4: a receive-only laboratory image and its capture tool, not yet on any radio. **Start at [PHASE2_STATUS](PHASE2_STATUS.md)**; the installation and recovery package is in [lab-package](lab-package/README.md); next step: part A of [the measurement plan](MEASUREMENT_PLAN.md).
+Phase 2 built the tool to measure point 4: a receive-only laboratory image and its capture tool, not yet on any radio. **Start at [PHASE3_READINESS](PHASE3_READINESS.md)** (today's FP3.1 and LRD-S2's receiver) and [PHASE2_STATUS](PHASE2_STATUS.md); the installation and recovery package is in [lab-package](lab-package/README.md); next step: part A of [the measurement plan](MEASUREMENT_PLAN.md).
 
 ## Pages
 

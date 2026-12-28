@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hardware contract for LRD-S2
 
-**Revision 1.3, 2026-12-28.** 1.3 takes LRD-S2's phase 2 figures for a detector that stops, and says what noise alone can show; no hardware value changed. 1.2 corrected one figure: the modem task has 696 bytes of stack left, not 512, and FP3.1 keeps a floor of 676, so a detector there must use static memory. 1.1: No value of 1.0 (`dd8d7de`) changed; the section "New in 1.1" adds to them. From source, upstream bench figures, images built here and a path model. **No radio was touched.** Machine-readable: [hardware_contract.json](hardware_contract.json).
+**Revision 1.4, 2026-12-28.** 1.4 corrects what the stack figure means: 696 is what the modem task's **deepest** path may grow (floor 676). A detector called beside that path may be 1,156 bytes deep without changing it; LRD-S2's is 388 ([phase 3](PHASE3_READINESS.md)). 1.3 takes LRD-S2's phase 2 figures for a detector that stops, and says what noise alone can show; no hardware value changed. 1.2 corrected one figure: the modem task has 696 bytes of stack left, not 512, and FP3.1 keeps a floor of 676. 1.1: No value of 1.0 (`dd8d7de`) changed; the section "New in 1.1" adds to them. From source, upstream bench figures, images built here and a path model. **No radio was touched.** Machine-readable: [hardware_contract.json](hardware_contract.json).
 
 ## New in 1.1
 

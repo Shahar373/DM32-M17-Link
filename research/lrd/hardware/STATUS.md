@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # LRD-S1 status, phase 1
 
-Phase 2: [PHASE2_STATUS](PHASE2_STATUS.md).
+Phase 2: [PHASE2_STATUS](PHASE2_STATUS.md). Phase 3: [PHASE3_READINESS](PHASE3_READINESS.md).
 
 Branch `research/lrd-hardware-phy`, from `63b7784` (`integration/field-preview-3.1`). Nothing outside `research/lrd/hardware/` is changed. No radio, no RF.
 

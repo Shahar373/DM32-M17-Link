@@ -1,6 +1,6 @@
 {
  "schema": "lrd-lab-manifest-1",
- "name": "LRD-LAB-PACKAGE-1",
+ "name": "LRD-LAB-PACKAGE-2",
  "kind": "LABORATORY. Receive only. Not a release, not an update, in no channel of FP3.1 (profiles, updater, CI, releases)",
  "image": {
   "file": "firmware/m17link-lrd-lab.bin",

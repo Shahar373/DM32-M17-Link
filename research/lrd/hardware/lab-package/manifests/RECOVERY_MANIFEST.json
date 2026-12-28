@@ -12,7 +12,7 @@
   "fp31": {
    "status": "PENDING_FREEZE",
    "name": "the frozen FP3.1 image",
-   "why": "FP3.1 has no frozen image with the S8-74 correction. Candidate 3 lacks it",
+   "why": "FP3.1 has no accepted freeze: the first one of candidate 4 was rejected (S8-77). FP3.1 is installed by its own updater, says S7",
    "file": "recovery/fp31.bin",
    "profile": null,
    "profiles_considered": [

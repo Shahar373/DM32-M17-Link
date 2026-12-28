@@ -344,18 +344,21 @@ class Assembler:
 # ------------------------------------------------------------------ is the transmitter off?
 def tx_faults(regs: dict, info: dict) -> list[str]:
     """What of the read-only registers would speak against a silent transmitter. Empty is what the image must show."""
-    bad = []
-    out, dr = regs.get("gpio_b:0x04", 0), regs.get("gpio_b:0x00", 0)
+    # an answer without one of these shows nothing: missing is a fault, never 0
+    bad = [f"{k} is missing in the answer" for k in ("gpio_b:0x00", "gpio_b:0x04", "dac:0x0C", "fd6818:0x30", "hrc7000:0x560") if k not in regs]
+    if bad:
+        return bad
+    out, dr = regs["gpio_b:0x04"], regs["gpio_b:0x00"]
     for name, bit in (("UHF", 3), ("VHF", 23)):
         if dr >> bit & 1:
             bad.append(f"the {name} PA select is high")
         if not out >> bit & 1:
             bad.append(f"the {name} PA select is not driven")
-    if regs.get("dac:0x0C", 0):
+    if regs["dac:0x0C"]:
         bad.append("the PA drive is not 0")
-    if regs.get("fd6818:0x30") not in (0x0000, 0x0200, 0xBFF1):
-        bad.append(f"the RF chip's state is {regs.get('fd6818:0x30')}")
-    if regs.get("hrc7000:0x560", 0):
+    if regs["fd6818:0x30"] not in (0x0000, 0x0200, 0xBFF1):
+        bad.append(f"the RF chip's state is {regs['fd6818:0x30']}")
+    if regs["hrc7000:0x560"]:
         bad.append("the modem's FM PTT is set")
     for k in ("pa_refused", "rf_refused"):
         if info[k]:

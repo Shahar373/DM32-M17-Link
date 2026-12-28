@@ -10,7 +10,7 @@ Reviewed: `8fd1bf7fcc7aeb1eb90b01acd77ba989d07135df`, `research/lrd/signal-lab/p
 | 5 s without a gap | **a fault of mine found and fixed**: `--seconds 5` gave 4.992 s |
 | Noise-only measurement | my plan promised too much at 0.1 Hz: corrected |
 | Contract 1.2 | S2 used its figures correctly; **please pin 1.3** |
-| Stack | S2's receiver does not fit the modem task as it is; it does with 512 more bytes of stack |
+| Stack | S2's receiver fits the modem task as it is (corrected in phase 3; this page first said the opposite) |
 | 50 symbols/s | S2's rebuild of my mode is right. **A small C receiver for it works in simulation, with the smallest memory so far** |
 
 ## Reader and fixtures
@@ -52,13 +52,7 @@ My own table had the overlap at 0.1 Hz in it, and the text said "enough" all the
 
 ## Stack
 
-The modem task has 696 bytes spare, and FP3.1's stack check wants 676 of them left: **20 bytes**. S2's receiver needs 268 to 408. It cannot run there as the task is now. Three ways, best first:
-
-1. 512 more bytes for that task. Its stack comes out of RAM of which the dedicated profile has 8,993 bytes left.
-2. S2's local arrays moved into its static block: the same bytes, no task touched, but only part of the need.
-3. A task of its own: about 1 KB, and a second place that owns samples.
-
-A production change in every case, so nothing for a laboratory session.
+**Withdrawn on 2026-12-28.** This section said that the receiver needs 512 more bytes in the modem task. Wrong: the 696 bytes count from the task's deepest path, and the receiver runs beside that path, not below it. S2's build and mine show 696 before and after. See [PHASE3_READINESS](PHASE3_READINESS.md), item 1.
 
 ## 50 symbols a second
 
@@ -80,7 +74,7 @@ It costs 0.8 dB against Python, more than S2's own 0.1 to 0.3 for 30 ms: nothing
 
 ## Is a low-memory receiver feasible?
 
-| Profile | RAM left | With the 3,264-byte receiver and 512 bytes of stack | |
+| Profile | RAM left | With the 3,264-byte receiver (and 512 bytes of stack that are not needed) | |
 |---|---:|---:|---|
 | `m17link-dedicated` | 8,993 | about 5,200 left | **yes, on paper** |
 | `m17link-fp3-full` | 2,457, and 1,800 of flash | short in both | **no** |

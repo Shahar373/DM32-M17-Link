@@ -1,0 +1,200 @@
+{
+ "label": "HOST code of the firmware's PTT driver on a SIMULATED line",
+ "scan_ms": 10,
+ "as_is": {
+  "new_press_seen_while_keyed_30s": false,
+  "held_from_before": {
+   "pressed_after_ms": 30,
+   "released_after_ms": 17
+  },
+  "pause": [
+   {
+    "scan_late_ms": 0,
+    "median_ms": 34.0,
+    "worst_ms": 39
+   },
+   {
+    "scan_late_ms": 5,
+    "median_ms": 39.0,
+    "worst_ms": 54
+   },
+   {
+    "scan_late_ms": 10,
+    "median_ms": 40.0,
+    "worst_ms": 59
+   },
+   {
+    "scan_late_ms": 20,
+    "median_ms": 39.0,
+    "worst_ms": 77
+   },
+   {
+    "scan_late_ms": 40,
+    "median_ms": 36.0,
+    "worst_ms": 106
+   }
+  ]
+ },
+ "watch": [
+  {
+   "line": "no cable, quiet line",
+   "hold_ms": 30,
+   "noticed": 1.0,
+   "median_ms": 45.0,
+   "worst_ms": 49,
+   "false_alarms_per_25s_burst": 0.0
+  },
+  {
+   "line": "no cable, quiet line",
+   "hold_ms": 50,
+   "noticed": 1.0,
+   "median_ms": 64.0,
+   "worst_ms": 69,
+   "false_alarms_per_25s_burst": 0.0
+  },
+  {
+   "line": "no cable, quiet line",
+   "hold_ms": 100,
+   "noticed": 1.0,
+   "median_ms": 115.0,
+   "worst_ms": 119,
+   "false_alarms_per_25s_burst": 0.0
+  },
+  {
+   "line": "no cable, quiet line",
+   "hold_ms": 200,
+   "noticed": 1.0,
+   "median_ms": 215.0,
+   "worst_ms": 219,
+   "false_alarms_per_25s_burst": 0.0
+  },
+  {
+   "line": "no cable, quiet line",
+   "hold_ms": 400,
+   "noticed": 1.0,
+   "median_ms": 414.0,
+   "worst_ms": 419,
+   "false_alarms_per_25s_burst": 0.0
+  },
+  {
+   "line": "cable, 350 characters a minute, low half the time",
+   "hold_ms": 30,
+   "noticed": 1.0,
+   "median_ms": 44.0,
+   "worst_ms": 49,
+   "false_alarms_per_25s_burst": 14.18
+  },
+  {
+   "line": "cable, 350 characters a minute, low half the time",
+   "hold_ms": 50,
+   "noticed": 1.0,
+   "median_ms": 64.5,
+   "worst_ms": 69,
+   "false_alarms_per_25s_burst": 8.3
+  },
+  {
+   "line": "cable, 350 characters a minute, low half the time",
+   "hold_ms": 100,
+   "noticed": 1.0,
+   "median_ms": 115.0,
+   "worst_ms": 119,
+   "false_alarms_per_25s_burst": 0.38
+  },
+  {
+   "line": "cable, 350 characters a minute, low half the time",
+   "hold_ms": 200,
+   "noticed": 1.0,
+   "median_ms": 215.0,
+   "worst_ms": 219,
+   "false_alarms_per_25s_burst": 0.0
+  },
+  {
+   "line": "cable, 350 characters a minute, low half the time",
+   "hold_ms": 400,
+   "noticed": 1.0,
+   "median_ms": 414.0,
+   "worst_ms": 419,
+   "false_alarms_per_25s_burst": 0.0
+  },
+  {
+   "line": "the same, low 9 of 10 scans",
+   "hold_ms": 30,
+   "noticed": 1.0,
+   "median_ms": 45.0,
+   "worst_ms": 49,
+   "false_alarms_per_25s_burst": 17.0
+  },
+  {
+   "line": "the same, low 9 of 10 scans",
+   "hold_ms": 50,
+   "noticed": 1.0,
+   "median_ms": 64.0,
+   "worst_ms": 69,
+   "false_alarms_per_25s_burst": 16.31
+  },
+  {
+   "line": "the same, low 9 of 10 scans",
+   "hold_ms": 100,
+   "noticed": 1.0,
+   "median_ms": 114.0,
+   "worst_ms": 119,
+   "false_alarms_per_25s_burst": 14.71
+  },
+  {
+   "line": "the same, low 9 of 10 scans",
+   "hold_ms": 200,
+   "noticed": 1.0,
+   "median_ms": 215.0,
+   "worst_ms": 219,
+   "false_alarms_per_25s_burst": 7.75
+  },
+  {
+   "line": "the same, low 9 of 10 scans",
+   "hold_ms": 400,
+   "noticed": 1.0,
+   "median_ms": 414.0,
+   "worst_ms": 419,
+   "false_alarms_per_25s_burst": 0.44
+  },
+  {
+   "line": "the same, low all the time",
+   "hold_ms": 30,
+   "noticed": 1.0,
+   "median_ms": 45.0,
+   "worst_ms": 49,
+   "false_alarms_per_25s_burst": 17.0
+  },
+  {
+   "line": "the same, low all the time",
+   "hold_ms": 50,
+   "noticed": 1.0,
+   "median_ms": 64.0,
+   "worst_ms": 69,
+   "false_alarms_per_25s_burst": 17.0
+  },
+  {
+   "line": "the same, low all the time",
+   "hold_ms": 100,
+   "noticed": 1.0,
+   "median_ms": 114.0,
+   "worst_ms": 119,
+   "false_alarms_per_25s_burst": 16.03
+  },
+  {
+   "line": "the same, low all the time",
+   "hold_ms": 200,
+   "noticed": 1.0,
+   "median_ms": 214.0,
+   "worst_ms": 219,
+   "false_alarms_per_25s_burst": 14.4
+  },
+  {
+   "line": "the same, low all the time",
+   "hold_ms": 400,
+   "noticed": 1.0,
+   "median_ms": 414.0,
+   "worst_ms": 419,
+   "false_alarms_per_25s_burst": 8.78
+  }
+ ]
+}

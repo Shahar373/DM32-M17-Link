@@ -1,0 +1,478 @@
+{
+ "label": "SIMULATION",
+ "runs": 45,
+ "source": "lrd-signal-lab a5f44880 (channel, discriminator, tones)",
+ "gain": [
+  {
+   "cn0_dbhz": 22.0,
+   "tones": 96,
+   "limit_hz": 0.0,
+   "runs": 45,
+   "deviation_known": {
+    "bias_pct": -0.33,
+    "p90_abs_pct": 1.08,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.33,
+    "p90_abs_pct": 1.12,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 22.0,
+   "tones": 1000,
+   "limit_hz": 0.0,
+   "runs": 15,
+   "deviation_known": {
+    "bias_pct": -0.39,
+    "p90_abs_pct": 0.56,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.39,
+    "p90_abs_pct": 0.56,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 25.0,
+   "tones": 96,
+   "limit_hz": 0.0,
+   "runs": 45,
+   "deviation_known": {
+    "bias_pct": -0.28,
+    "p90_abs_pct": 0.55,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.28,
+    "p90_abs_pct": 0.55,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 25.0,
+   "tones": 1000,
+   "limit_hz": 0.0,
+   "runs": 15,
+   "deviation_known": {
+    "bias_pct": -0.33,
+    "p90_abs_pct": 0.4,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.33,
+    "p90_abs_pct": 0.4,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "tones": 96,
+   "limit_hz": 0.0,
+   "runs": 45,
+   "deviation_known": {
+    "bias_pct": -0.34,
+    "p90_abs_pct": 0.57,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.34,
+    "p90_abs_pct": 0.57,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 40.0,
+   "tones": 96,
+   "limit_hz": 0.0,
+   "runs": 45,
+   "deviation_known": {
+    "bias_pct": -0.32,
+    "p90_abs_pct": 0.46,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -1.89,
+    "p90_abs_pct": 2.17,
+    "within_2pct": 0.64,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 22.0,
+   "tones": 96,
+   "limit_hz": 100000.0,
+   "runs": 45,
+   "deviation_known": {
+    "bias_pct": -0.37,
+    "p90_abs_pct": 1.09,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.37,
+    "p90_abs_pct": 1.13,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 22.0,
+   "tones": 1000,
+   "limit_hz": 100000.0,
+   "runs": 15,
+   "deviation_known": {
+    "bias_pct": -0.37,
+    "p90_abs_pct": 0.53,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.37,
+    "p90_abs_pct": 0.53,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 25.0,
+   "tones": 96,
+   "limit_hz": 100000.0,
+   "runs": 45,
+   "deviation_known": {
+    "bias_pct": -0.25,
+    "p90_abs_pct": 0.55,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.25,
+    "p90_abs_pct": 0.55,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 25.0,
+   "tones": 1000,
+   "limit_hz": 100000.0,
+   "runs": 15,
+   "deviation_known": {
+    "bias_pct": -0.28,
+    "p90_abs_pct": 0.39,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.28,
+    "p90_abs_pct": 0.39,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "tones": 96,
+   "limit_hz": 100000.0,
+   "runs": 45,
+   "deviation_known": {
+    "bias_pct": -0.32,
+    "p90_abs_pct": 0.53,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -0.32,
+    "p90_abs_pct": 0.53,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   }
+  },
+  {
+   "cn0_dbhz": 40.0,
+   "tones": 96,
+   "limit_hz": 100000.0,
+   "runs": 45,
+   "deviation_known": {
+    "bias_pct": -0.3,
+    "p90_abs_pct": 0.43,
+    "within_2pct": 1.0,
+    "within_5pct": 1.0
+   },
+   "deviation_free": {
+    "bias_pct": -1.22,
+    "p90_abs_pct": 2.1,
+    "within_2pct": 0.78,
+    "within_5pct": 1.0
+   }
+  }
+ ],
+ "corner": [
+  {
+   "cn0_dbhz": 25.0,
+   "corner_hz": 0.0,
+   "chosen": {
+    "0": 41,
+    "0.02": 4
+   },
+   "within_factor_1_5": 0.91
+  },
+  {
+   "cn0_dbhz": 25.0,
+   "corner_hz": 0.1,
+   "chosen": {
+    "0.1": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 25.0,
+   "corner_hz": 0.3,
+   "chosen": {
+    "0.3": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 25.0,
+   "corner_hz": 1.0,
+   "chosen": {
+    "1": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 25.0,
+   "corner_hz": 3.0,
+   "chosen": {
+    "3": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "corner_hz": 0.0,
+   "chosen": {
+    "0": 43,
+    "0.02": 2
+   },
+   "within_factor_1_5": 0.96
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "corner_hz": 0.1,
+   "chosen": {
+    "0.1": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "corner_hz": 0.3,
+   "chosen": {
+    "0.3": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "corner_hz": 1.0,
+   "chosen": {
+    "1": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "corner_hz": 3.0,
+   "chosen": {
+    "3": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 40.0,
+   "corner_hz": 0.0,
+   "chosen": {
+    "0": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 40.0,
+   "corner_hz": 0.1,
+   "chosen": {
+    "0.1": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 40.0,
+   "corner_hz": 0.3,
+   "chosen": {
+    "0.3": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 40.0,
+   "corner_hz": 1.0,
+   "chosen": {
+    "1": 45
+   },
+   "within_factor_1_5": 1.0
+  },
+  {
+   "cn0_dbhz": 40.0,
+   "corner_hz": 3.0,
+   "chosen": {
+    "3": 45
+   },
+   "within_factor_1_5": 1.0
+  }
+ ],
+ "noise_corner": [
+  {
+   "seconds": 5,
+   "corner_hz": 0.03,
+   "median_error_pct": 538.8,
+   "p90_abs_error_pct": 2414.8
+  },
+  {
+   "seconds": 5,
+   "corner_hz": 0.1,
+   "median_error_pct": 133.3,
+   "p90_abs_error_pct": 541.9
+  },
+  {
+   "seconds": 5,
+   "corner_hz": 0.3,
+   "median_error_pct": 13.1,
+   "p90_abs_error_pct": 196.0
+  },
+  {
+   "seconds": 5,
+   "corner_hz": 1.0,
+   "median_error_pct": 15.0,
+   "p90_abs_error_pct": 47.7
+  },
+  {
+   "seconds": 60,
+   "corner_hz": 0.03,
+   "median_error_pct": -0.5,
+   "p90_abs_error_pct": 208.6
+  },
+  {
+   "seconds": 60,
+   "corner_hz": 0.1,
+   "median_error_pct": -2.5,
+   "p90_abs_error_pct": 41.0
+  },
+  {
+   "seconds": 60,
+   "corner_hz": 0.3,
+   "median_error_pct": 1.9,
+   "p90_abs_error_pct": 31.1
+  },
+  {
+   "seconds": 60,
+   "corner_hz": 1.0,
+   "median_error_pct": 1.9,
+   "p90_abs_error_pct": 14.4
+  },
+  {
+   "seconds": 300,
+   "corner_hz": 0.03,
+   "median_error_pct": 20.3,
+   "p90_abs_error_pct": 65.2
+  },
+  {
+   "seconds": 300,
+   "corner_hz": 0.1,
+   "median_error_pct": -2.6,
+   "p90_abs_error_pct": 18.0
+  },
+  {
+   "seconds": 300,
+   "corner_hz": 0.3,
+   "median_error_pct": -5.0,
+   "p90_abs_error_pct": 11.2
+  },
+  {
+   "seconds": 300,
+   "corner_hz": 1.0,
+   "median_error_pct": -0.1,
+   "p90_abs_error_pct": 7.4
+  }
+ ],
+ "both": [
+  {
+   "cn0_dbhz": 22.0,
+   "corner_hz": 0.0,
+   "gain_p90_abs_pct": 1.06,
+   "corner_chosen": {
+    "0": 19,
+    "0.02": 4,
+    "0.05": 1
+   }
+  },
+  {
+   "cn0_dbhz": 22.0,
+   "corner_hz": 0.14,
+   "gain_p90_abs_pct": 1.06,
+   "corner_chosen": {
+    "0.1": 18,
+    "0.2": 6
+   }
+  },
+  {
+   "cn0_dbhz": 22.0,
+   "corner_hz": 0.85,
+   "gain_p90_abs_pct": 1.74,
+   "corner_chosen": {
+    "0.7": 11,
+    "1": 13
+   }
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "corner_hz": 0.0,
+   "gain_p90_abs_pct": 0.09,
+   "corner_chosen": {
+    "0": 23,
+    "0.02": 1
+   }
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "corner_hz": 0.14,
+   "gain_p90_abs_pct": 1.0,
+   "corner_chosen": {
+    "0.1": 23,
+    "0.2": 1
+   }
+  },
+  {
+   "cn0_dbhz": 30.0,
+   "corner_hz": 0.85,
+   "gain_p90_abs_pct": 1.06,
+   "corner_chosen": {
+    "0.7": 12,
+    "1": 12
+   }
+  }
+ ]
+}

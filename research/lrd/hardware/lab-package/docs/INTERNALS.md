@@ -26,7 +26,7 @@ Exit codes: 0 done, 1 refused and the radio as it was before the command, 2 wron
 | `own` (default) | ready | 0xC000 to the end from this radio's own backup: the FP3 that is in it today, with its codec |
 | `fp31` | `PENDING_FREEZE` | the frozen image, 0xFF up to 0xE8000, then the radio's own codec |
 
-To open `fp31`: S7 names commit, profile, hash and size; they go into `manifests/RECOVERY_MANIFEST.json` with `"status": "FROZEN"`; the package is built with `--fp31-image`. The builder refuses unless the commit contains `27d6167d` (S8-74) and the image has the hash. Hashes of candidates 1 to 3 are refused by name.
+**`fp31` stays closed.** S7 (2026-12-28): FP3.1 is put on a radio by its updater alone, and no hash will be named. The way is built and tested on simulated radios in case that changes: S7 names commit, profile, hash and size; they go into `manifests/RECOVERY_MANIFEST.json` with `"status": "FROZEN"`; the package is built with `--fp31-image`. The builder refuses unless the commit contains `27d6167d` (S8-74) and the image has the hash. Hashes of candidates 1 to 3 are refused by name.
 
 ## Kept apart from FP3.1's production
 

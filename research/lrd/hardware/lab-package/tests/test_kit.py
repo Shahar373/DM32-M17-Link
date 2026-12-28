@@ -29,7 +29,7 @@ pytestmark = pytest.mark.skipif(not all(IN), reason="LRD_IMAGE, LRD_FLASHER, LRD
 def build(out, *more):
     a = ["--image", IN[0], "--flasher", IN[1], "--pyserial", IN[2], "--out", str(out), *more]
     assert BP.main(a) == 0
-    return out / "LRD-LAB-PACKAGE-1"
+    return out / "LRD-LAB-PACKAGE-2"
 
 
 @pytest.fixture(scope="session")
@@ -127,7 +127,7 @@ def ready(request, built, tool, tmp_path):
 # ------------------------------------------------------------------ the package
 def test_the_same_inputs_give_the_same_zip(built, tmp_path):
     build(tmp_path)
-    assert (tmp_path / "LRD-LAB-PACKAGE-1.zip").read_bytes() == built.with_suffix(".zip").read_bytes()
+    assert (tmp_path / "LRD-LAB-PACKAGE-2.zip").read_bytes() == built.with_suffix(".zip").read_bytes()
 
 
 def test_a_changed_missing_or_added_file_stops_everything(pkg, tool, tmp_path):
@@ -513,6 +513,16 @@ def test_new_backups_without_a_new_binding_cannot_be_installed_over(ready):
     assert b("bind", "--radio", b.label, "--copy", str(b.tmp / "copy2")) == (0, None)
     assert b("ready")[0] == K.REFUSED and b("rehearse") == (0, None) and b.go("install") == (0, None)
     assert b.go("recover") == (0, None) and b.radio.images["progmem"] == b.images["progmem"] and b.radio.images["q128"] == bytes(q)
+
+
+def test_the_copy_must_be_on_another_disk(built, tool, tmp_path):
+    """S7's LK-1: nothing noticed when this rule was gone. A simulated radio skips it, so the binding itself, which opens no port, runs here as for a real one"""
+    b = Bench(built, tool, tmp_path)
+    for n in "12":
+        assert b.go("backup", "--pass", n) == (0, None)
+    b.kit.sim = None
+    assert b("bind", "--radio", "A", "--copy", str(tmp_path / "copy")) == (K.REFUSED, "NO_COPY")
+    assert not (tmp_path / "copy").exists() and not (tmp_path / "work/radio.json").exists()
 
 
 @pytest.mark.parametrize("which", ["work/backup1", "work/backup2", "copy/backup1", "copy/backup2"])

@@ -422,6 +422,19 @@ def test_no_capture_when_the_transmitter_does_not_look_off(lib):
         lrdhost.capture(Lab(radio), mode="quiet", seconds=1, source="host_test", capture_id="t")
 
 
+@pytest.mark.parametrize("gone", ["gpio_b:0x00", "gpio_b:0x04", "dac:0x0C", "hrc7000:0x560", "fd6818:0x30"])
+def test_a_register_that_is_missing_is_no_silent_transmitter(lib, monkeypatch, gone):
+    """S7's LK-2: an incomplete answer was read as 0, and first-boot said "transmitter off" """
+    radio, lines, whole = simradio.SimRadio(counter, lib=lib), [], Lab.regs
+    lab = Lab(radio)
+    lab.version = lambda: {"lab": "lrd-rx-only", "ver": "t"}
+    assert gone in whole(lab)
+    monkeypatch.setattr(Lab, "regs", lambda self: {k: v for k, v in whole(self).items() if k != gone})
+    assert lrdhost.first_look(lab, lines.append) == 1 and "FAIL" in lines[-1] and gone in lines[-1]
+    with pytest.raises(LabError, match="not started"):
+        lrdhost.capture(Lab(radio), mode="quiet", seconds=1, source="host_test", capture_id="t")
+
+
 def test_no_real_port_without_the_owners_word(capsys, monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "serial", None)        # and none could open in this test anyway
     assert lrdhost.main(["capture", str(tmp_path / "x"), "--port", "COM99"]) == 2

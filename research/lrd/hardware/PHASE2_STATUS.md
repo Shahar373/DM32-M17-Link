@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: MIT -->
 # LRD-S1 phase 2: where it stands
 
-Image: 306,356 bytes flash (34.0 %), 123,400 RAM (58.4 %), sha256 `0ecd0e2fb64ea988f5663341261ff9d05554305f6141c873a4030bf51ac08f95` with the build script's fixed time; built twice, the same bytes. It replaces `e2cb7560…` of `4bd7113`: register 0x4B is read too (LRD-S3's request). S7 rebuilt and accepted `e2cb7560…` as a laboratory build on 2026-12-28 (BUILD, HOST; LR-1 and LR-2 closed, LR-3 pin and LR-4 baud rate open); **that does not cover the new image.** The pin stays at `8daa4ddb` until FP3.1's next candidate is accepted.
+**Phase 3, the review of LRD-S2's receiver against today's FP3.1: [PHASE3_READINESS](PHASE3_READINESS.md), [handoff](PHASE3_HANDOFF.md).**
 
-**Installation and recovery package, for one radio, not approved for use: [lab-package](lab-package/README.md); 116 tests of its own on a simulated radio. Review of LRD-S2's phase 2: [S2_PHASE2_REVIEW](S2_PHASE2_REVIEW.md).**
+Image: 306,356 bytes flash (34.0 %), 123,400 RAM (58.4 %), sha256 `0ecd0e2fb64ea988f5663341261ff9d05554305f6141c873a4030bf51ac08f95` with the build script's fixed time; built twice, the same bytes. It replaces `e2cb7560…` of `4bd7113`: register 0x4B is read too (LRD-S3's request). S7 rebuilt this image and package 1 and accepted both for a computer (`0b6ad517`; LR-3 pin and LR-4 baud rate open), once LK-2 is corrected; **package 2 does that and has not been reviewed.** The pin stays at `8daa4ddb` until FP3.1's next candidate is accepted.
+
+**Installation and recovery package, for one radio, not approved for use: [lab-package](lab-package/README.md); 117 tests of its own on a simulated radio. Review of LRD-S2's phase 2: [S2_PHASE2_REVIEW](S2_PHASE2_REVIEW.md).**
 
 A receive-only laboratory image of FP3.1's firmware that records the raw discriminator, and the computer's side of it. **Compiled, host-tested and simulated. Never on a radio: no flash, no port, no RF.**
 
@@ -13,7 +15,7 @@ A receive-only laboratory image of FP3.1's firmware that records the raw discrim
 | FP3.1 studied and built | `8daa4ddb5f11aec2df8e5ce5aa0d7b622db7b9f8` |
 | RadioFoundry | `56417e3ea1660122d5911e94bd4f761efbc46b74`, unchanged |
 | Capture format for S2 | **LRD-CAPTURE-V1 at `9ca490a409c4340c389b1aff5f7f0a1a90da23c2`** |
-| Hardware contract | revision 1.3 |
+| Hardware contract | revision 1.4 |
 
 | Page | Answers |
 |---|---|

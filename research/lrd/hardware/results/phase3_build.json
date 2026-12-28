@@ -1,0 +1,358 @@
+{
+ "label": "BUILD",
+ "integration": "3f6d8c5f629c254423667e9c4e14ab1621e66d0c",
+ "s2": "a5f44880b078dadd2f7e545e5038f1b7ee9292b5 (C code the same at 31a48159)",
+ "profile": "m17link-dedicated",
+ "budget_85pct": {
+  "flash": 765952,
+  "ram": 179737
+ },
+ "variants": {
+  "none": {
+   "FLASH": 688924,
+   "RAM": 170744,
+   "stack_check": true,
+   "free": {
+    "dmr": 696,
+    "radio": 816,
+    "ui": 1148,
+    "host": 1256,
+    "input": 396,
+    "dmrrf": 436
+   },
+   "d_flash": 0,
+   "d_ram": 0
+  },
+  "k9-shared": {
+   "FLASH": 710272,
+   "RAM": 171288,
+   "stack_check": true,
+   "free": {
+    "dmr": 696,
+    "radio": 816,
+    "ui": 1148,
+    "host": 1256,
+    "input": 396,
+    "dmrrf": 436
+   },
+   "d_flash": 21348,
+   "d_ram": 544
+  },
+  "k9-static": {
+   "FLASH": 710268,
+   "RAM": 175792,
+   "stack_check": true,
+   "free": {
+    "dmr": 696,
+    "radio": 816,
+    "ui": 1148,
+    "host": 1256,
+    "input": 396,
+    "dmrrf": 436
+   },
+   "d_flash": 21344,
+   "d_ram": 5048
+  },
+  "k7-static": {
+   "FLASH": 710128,
+   "RAM": 174616,
+   "stack_check": true,
+   "free": {
+    "dmr": 696,
+    "radio": 816,
+    "ui": 1148,
+    "host": 1256,
+    "input": 396,
+    "dmrrf": 436
+   },
+   "d_flash": 21204,
+   "d_ram": 3872
+  },
+  "k7-shared": {
+   "FLASH": 710132,
+   "RAM": 171288,
+   "stack_check": true,
+   "free": {
+    "dmr": 696,
+    "radio": 816,
+    "ui": 1148,
+    "host": 1256,
+    "input": 396,
+    "dmrrf": 436
+   },
+   "d_flash": 21208,
+   "d_ram": 544
+  },
+  "k9-split": {
+   "FLASH": 710356,
+   "RAM": 174624,
+   "stack_check": true,
+   "free": {
+    "dmr": 696,
+    "radio": 816,
+    "ui": 1148,
+    "host": 1256,
+    "input": 396,
+    "dmrrf": 436
+   },
+   "d_flash": 21432,
+   "d_ram": 3880
+  },
+  "k9-split-fftstack": {
+   "FLASH": 710344,
+   "RAM": 174112,
+   "stack_check": true,
+   "free": {
+    "dmr": 696,
+    "radio": 816,
+    "ui": 1148,
+    "host": 1256,
+    "input": 396,
+    "dmrrf": 436
+   },
+   "d_flash": 21420,
+   "d_ram": 3368
+  },
+  "k9-inline": {
+   "FLASH": 710256,
+   "RAM": 175792,
+   "stack_check": true,
+   "free": {
+    "dmr": 696,
+    "radio": 816,
+    "ui": 1148,
+    "host": 1256,
+    "input": 396,
+    "dmrrf": 436
+   },
+   "d_flash": 21332,
+   "d_ram": 5048
+  }
+ },
+ "stack_paths": {
+  "k9 as S2 has it": {
+   "dmr_task": {
+    "deepest": 1156,
+    "lrd": {
+     "lrd_svc_samples": {
+      "below": 248,
+      "whole_path": 388,
+      "path": [
+       "lrd_svc_samples",
+       "lrd_block",
+       "due",
+       "search",
+       "at_bin",
+       "evidence"
+      ]
+     },
+     "lrd_block": {
+      "below": 224,
+      "whole_path": 388,
+      "path": [
+       "lrd_block",
+       "due",
+       "search",
+       "at_bin",
+       "evidence"
+      ]
+     }
+    }
+   },
+   "radio_task": {
+    "deepest": 2092,
+    "lrd": {
+     "lrd_trial_poll": {
+      "below": 712,
+      "whole_path": 2088,
+      "path": [
+       "lrd_trial_poll",
+       "lrd_svc_poll",
+       "lrd_tag_find",
+       "lrd_sequence",
+       "digest",
+       "memcpy"
+      ]
+     },
+     "lrd_svc_poll": {
+      "below": 512,
+      "whole_path": 2088,
+      "path": [
+       "lrd_svc_poll",
+       "lrd_tag_find",
+       "lrd_sequence",
+       "digest",
+       "memcpy"
+      ]
+     },
+     "lrd_svc_tx": {
+      "below": 88,
+      "whole_path": 1664,
+      "path": [
+       "lrd_svc_tx",
+       "lrd_tx_tone",
+       "coded",
+       "lrd_get"
+      ]
+     }
+    }
+   }
+  },
+  "split": {
+   "dmr_task": {
+    "deepest": 1156,
+    "lrd": {
+     "lrd_samples": {
+      "below": 252,
+      "whole_path": 392,
+      "path": [
+       "lrd_samples",
+       "lrd_svc_samples",
+       "lrd_block",
+       "due",
+       "track",
+       "energies"
+      ]
+     },
+     "lrd_svc_samples": {
+      "below": 248,
+      "whole_path": 392,
+      "path": [
+       "lrd_svc_samples",
+       "lrd_block",
+       "due",
+       "track",
+       "energies"
+      ]
+     },
+     "lrd_block": {
+      "below": 224,
+      "whole_path": 392,
+      "path": [
+       "lrd_block",
+       "due",
+       "track",
+       "energies"
+      ]
+     }
+    }
+   },
+   "radio_task": {
+    "deepest": 2092,
+    "lrd": {
+     "lrd_trial_poll": {
+      "below": 712,
+      "whole_path": 2088,
+      "path": [
+       "lrd_trial_poll",
+       "lrd_svc_poll",
+       "lrd_tag_find",
+       "lrd_sequence",
+       "digest",
+       "memcpy"
+      ]
+     },
+     "lrd_svc_poll": {
+      "below": 512,
+      "whole_path": 2088,
+      "path": [
+       "lrd_svc_poll",
+       "lrd_tag_find",
+       "lrd_sequence",
+       "digest",
+       "memcpy"
+      ]
+     },
+     "lrd_svc_tx": {
+      "below": 88,
+      "whole_path": 1664,
+      "path": [
+       "lrd_svc_tx",
+       "lrd_tx_tone",
+       "coded",
+       "lrd_get"
+      ]
+     }
+    }
+   }
+  },
+  "split, transform on the stack": {
+   "dmr_task": {
+    "deepest": 1156,
+    "lrd": {
+     "lrd_samples": {
+      "below": 764,
+      "whole_path": 904,
+      "path": [
+       "lrd_samples",
+       "lrd_svc_samples",
+       "lrd_block",
+       "due",
+       "track",
+       "energies"
+      ]
+     },
+     "lrd_svc_samples": {
+      "below": 760,
+      "whole_path": 904,
+      "path": [
+       "lrd_svc_samples",
+       "lrd_block",
+       "due",
+       "track",
+       "energies"
+      ]
+     },
+     "lrd_block": {
+      "below": 736,
+      "whole_path": 904,
+      "path": [
+       "lrd_block",
+       "due",
+       "track",
+       "energies"
+      ]
+     }
+    }
+   },
+   "radio_task": {
+    "deepest": 2092,
+    "lrd": {
+     "lrd_trial_poll": {
+      "below": 712,
+      "whole_path": 2088,
+      "path": [
+       "lrd_trial_poll",
+       "lrd_svc_poll",
+       "lrd_tag_find",
+       "lrd_sequence",
+       "digest",
+       "memcpy"
+      ]
+     },
+     "lrd_svc_poll": {
+      "below": 512,
+      "whole_path": 2088,
+      "path": [
+       "lrd_svc_poll",
+       "lrd_tag_find",
+       "lrd_sequence",
+       "digest",
+       "memcpy"
+      ]
+     },
+     "lrd_svc_tx": {
+      "below": 88,
+      "whole_path": 1664,
+      "path": [
+       "lrd_svc_tx",
+       "lrd_tx_tone",
+       "coded",
+       "lrd_get"
+      ]
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,110 @@
+{
+ "label": "HOST code, SYNTHETIC signal",
+ "rows": [
+  {
+   "before": "noise",
+   "hd_dbhz": 46,
+   "lrd_dbhz": null,
+   "runs": 100,
+   "calls_heard": 75
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 46,
+   "lrd_dbhz": 25,
+   "runs": 100,
+   "calls_heard": 79
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 46,
+   "lrd_dbhz": 46,
+   "runs": 100,
+   "calls_heard": 71
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 46,
+   "lrd_dbhz": 70,
+   "runs": 100,
+   "calls_heard": 74
+  },
+  {
+   "before": "LRD alone",
+   "hd_dbhz": 46,
+   "lrd_dbhz": 46,
+   "runs": 100,
+   "calls_heard": 0
+  },
+  {
+   "before": "noise",
+   "hd_dbhz": 50,
+   "lrd_dbhz": null,
+   "runs": 100,
+   "calls_heard": 100
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 50,
+   "lrd_dbhz": 25,
+   "runs": 100,
+   "calls_heard": 100
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 50,
+   "lrd_dbhz": 50,
+   "runs": 100,
+   "calls_heard": 98
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 50,
+   "lrd_dbhz": 70,
+   "runs": 100,
+   "calls_heard": 100
+  },
+  {
+   "before": "LRD alone",
+   "hd_dbhz": 50,
+   "lrd_dbhz": 50,
+   "runs": 100,
+   "calls_heard": 0
+  },
+  {
+   "before": "noise",
+   "hd_dbhz": 60,
+   "lrd_dbhz": null,
+   "runs": 100,
+   "calls_heard": 100
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 60,
+   "lrd_dbhz": 25,
+   "runs": 100,
+   "calls_heard": 100
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 60,
+   "lrd_dbhz": 60,
+   "runs": 100,
+   "calls_heard": 100
+  },
+  {
+   "before": "LRD",
+   "hd_dbhz": 60,
+   "lrd_dbhz": 70,
+   "runs": 100,
+   "calls_heard": 99
+  },
+  {
+   "before": "LRD alone",
+   "hd_dbhz": 60,
+   "lrd_dbhz": 60,
+   "runs": 100,
+   "calls_heard": 0
+  }
+ ]
+}
