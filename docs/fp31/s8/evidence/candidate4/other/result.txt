@@ -1,0 +1,7 @@
+# S8, HOST, 116966c2
+## real_packages.py: 524,288 rows of about 16 bytes, three shapes without an index: opened, a tile served, checked; 7 to 17 % of the limit used
+## heavy.py, heavy2.py: files of 24,576 bytes
+cross join of five: refused at once
+one row that builds 400 MB of random bytes: opened after 15.5 s
+100 MB of random bytes for each of 1000 rows: NO ANSWER in 40 s
+## test_clock_ahead.py: first start with the computer's clock ten years ahead, then right; five points stored, 400 days later: 0 of 5 removed

@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence: single wrong changes in the corrections of S8-62 to S8-71 and in what survived in the last review, on a throw-away checkout
+(TREE). The control of every group runs first; every file gets its own bytes back."""
+import glob, os, subprocess, sys
+T = os.environ["TREE"]
+V, D = "gateway/vgw/m17link_vgw/", "host/sdk/python/m17link/"
+PP = ":".join(f"{T}/{p}" for p in ("gateway/vgw", "gateway", "host/sdk/python", "hddata", "sdr", "updater", "station_map", "home_station"))
+g = lambda *k: sorted({os.path.relpath(p, T) for x in k for p in glob.glob(f"{T}/{x}")})
+PY = [sys.executable, "-m", "pytest", "-q", "-x", "--tb=line", "-p", "no:cacheprovider"]
+S = {
+ "radio": [PY + g("gateway/tests/unit/test_fp31_s4_underrun.py", "gateway/tests/integration/test_fp31_s4_radio_ended.py", "gateway/tests/unit/test_fp31_s7_silent_radio.py", *(["gateway/tests/integration/test_radio_stop.py", "gateway/tests/integration/test_fp31_s4_consent_recovery.py", "gateway/tests/integration/test_hd_live_dm32.py", "gateway/tests/integration/test_fp21_dm32_readiness.py"] if os.environ.get("WIDE") else []))],
+ "loc": [PY + g("gateway/tests/*/test_fp31_s4_*location*.py", "gateway/tests/*/test_fp31_s7_l*.py", "gateway/tests/unit/test_fp31_s4_telegram_*.py", "gateway/tests/unit/test_live_location.py", "gateway/tests/integration/test_rc23_receive.py", "gateway/tests/integration/test_api_misc.py")],
+ "p10": [PY + g("tests/gateway/test_fp31_s4_*.py")],
+ "home": [PY + g("tests/home_station/test_hs_location_policy.py")],
+ "map": [PY + g("tests/station_map/test_mb*.py")],
+ "lab": [PY + g("gateway/tests/*/test_fp31_s6*.py", "gateway/tests/unit/test_fp31_s7_lab_order.py")],
+ "hd": [PY + g("tests/hddata/test_hd_location_policy.py")],
+ "cps": [PY + g("tests/fp31_studio/test_review_s8.py")],
+ "port": [PY + g("gateway/tests/integration/test_fp31_s4_lease_renumber.py")],
+ "store": [["bash", "-c", "set -e; B=$(mktemp -d); trap 'rm -rf $B' EXIT; L=research/storage/lib; for t in test_m17s_basic test_m17s_model; do gcc -O1 -DM17S_MAX_SECTORS=1024 "
+            "-I$L tests/storage/c/$t.c $L/m17s.c $L/m17s_model.c $L/m17s_sim.c -lm -o $B/$t; $B/$t; done; gcc -O1 -DM17S_MAX_SECTORS=1024 -I$L tests/storage/c/m17s_campaign.c $L/m17s.c "
+            "$L/m17s_model.c $L/m17s_sim.c -lm -o $B/c; for s in 7 19 1604; do $B/c powercut --count 2000 --seed $s; done"]],
+}
+R = V + "radio/dm32/__init__.py"
+M = [
+ ("S8-75 a radio with the role is always believed", R, "if not (said and self._radio_takes_it_back()) and", "if not self._radio_takes_it_back() and", "radio"),
+ ("S8-75 no radio is believed", R, "if not (said and self._radio_takes_it_back()) and", "if", "radio"),
+ ("S8-75 'none' counts as a word of the radio", R, " if k != K.RESULT_NONE]", "]", "radio"),
+ ("S8-75 an unknown code is no word", R, 'said = word.startswith("code ") or word in', "said = word in", "radio"),
+ ("S8-75 HD: silence counts as a word", V + "radio/dm32/hdvoice.py", "unexplained, not silent)", "unexplained, True)", "radio"),
+ ("S8-75 HD: the word is not handed on", R, "self._no_result(why, self._hd_stops, said=said)", "self._no_result(why, self._hd_stops, said=True)", "radio"),
+ ("S8-62 the gateway does not end it", R, "            self._permission_over(why)\n\n    def _hd_ended", "            pass\n\n    def _hd_ended", "radio"),
+ ("S8-62 our own stop counts as a break-in", R, "and self.stops.count == stops and not self.stops.owed and", "and", "radio"),
+ ("S8-76.5 HD: silent radio is explained", V + "radio/dm32/hdvoice.py", '(silent or not self.tx.get("ours"))', 'not self.tx.get("ours")', "radio"),
+ ("S8-76.1 old points are removed by age", V + "core/gateway.py", 'first = kept.get("positions", 0)', "first = 0", "loc"),
+ ("S8-76.1 old reports are removed by age", V + "core/gateway.py", 'since, kept.get("rc23_reports", 0))', "since, 0)", "loc"),
+ ("S8-76.1 the border follows the newest point again", V + "core/gateway.py", "self.db.kv_set(self.LOCATION_SINCE_KV, time.time())", 'self.db.kv_set(self.LOCATION_SINCE_KV, max(time.time(), (self.db.scalar("SELECT MAX(rx_time) FROM positions") or 0) + 1))', "loc"),
+ ("S8-76.1 trimming takes old points", V + "core/gateway.py", """" AND id > ? ORDER BY rx_time LIMIT ?)", (now - day, since, first,""", """" AND id > ? ORDER BY rx_time LIMIT ?)", (now - day, since, 0,""", "loc"),
+ ("S8-76.1 trimming counts old points", V + "core/gateway.py", "rx_time >= ? AND id > ?\", (since, first)) or 0", "rx_time >= ? AND id > ?\", (since, 0)) or 0", "loc"),
+ ("S8-76.3 marks are kept", V + "core/gateway.py", "DELETE FROM kv WHERE key LIKE 'tgpos:%' AND", "DELETE FROM kv WHERE 0 AND", "loc"),
+ ("S8-76.3 marks of living answers go too", V + "core/gateway.py", "'tgpos:%' AND substr(key, 7)", "'tgpos:%' AND substr(key, 6)", "loc"),
+ ("S8-76.2 no limit", "station_map/m17link_station_map/mbtiles.py", "        self.over = self.used > self.limit\n", "        self.over = False\n", "map"),
+ ("S8-76.2 a large map gets no more", "station_map/m17link_station_map/mbtiles.py", "self.limit = self.BASE + self.PER_BYTE * size", "self.limit = self.BASE", "map"),
+ ("S8-76.2 one count for all tiles", "station_map/m17link_station_map/mbtiles.py", "            self._work.renew()\n            try:", "            try:", "map"),
+ ("S8-76.2 a costly tile raises", "station_map/m17link_station_map/mbtiles.py", "                if not self._work.over:\n                    raise", "                raise", "map"),
+ ("S8-76.2 other errors are hidden", "station_map/m17link_station_map/mbtiles.py", "                if not self._work.over:\n                    raise\n", "", "map"),
+ ("S8-76.2 the check has no fresh count", "station_map/m17link_station_map/mbtiles.py", "        bad = 0\n        src._work.renew()", "        bad = 0", "map"),
+]
+
+
+def run(name):
+    e = dict(os.environ, PYTHONPATH=PP + ":" + T, PYTHONDONTWRITEBYTECODE="1", QT_QPA_PLATFORM="offscreen", M17LINK_LIB=T + "/build/core/libm17link.so")
+    for c in S[name]:
+        if c[0] != "bash" and len(c) == len(PY): return 99, "no tests"
+        p = subprocess.run(c, cwd=T, env=e, capture_output=True, text=True, timeout=900)
+        o = p.stdout + p.stderr
+        if p.returncode: return p.returncode, ([x for x in o.splitlines() if x.startswith(("FAILED", "ERROR")) or "FAIL" in x or "CHECK" in x] or [o[-200:]])[0][:150]
+    return 0, (p.stdout.strip().splitlines() or [""])[-1][:80]
+
+
+only = sys.argv[1].split(","); pick = sys.argv[2:]
+for s in only:
+    r = run(s); print("CONTROL", s, *r, flush=True)
+    if r[0]: sys.exit("the control is red: nothing would be proven")
+for n, f, a, b, s in M:
+    if s not in only or pick and not any(x in n for x in pick): continue
+    p = f"{T}/{f}"; o = open(p, encoding="utf-8", newline="").read()
+    if o.count(a) != 1: print("PATTERN", o.count(a), n, flush=True); continue
+    try:
+        open(p, "w", encoding="utf-8", newline="").write(o.replace(a, b)); r = run(s)
+    finally:
+        open(p, "w", encoding="utf-8", newline="").write(o)
+    print("SURVIVED" if r[0] == 0 else "caught  " if r[0] == 1 or s == "store" else f"RC{r[0]}", n, "|", r[1], flush=True)

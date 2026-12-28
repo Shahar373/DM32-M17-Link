@@ -1,0 +1,25 @@
+# steps used by real-shaped packages of several kinds, and hostile files
+import sqlite3, sys, time, tempfile, pathlib, os
+sys.path.insert(0, "station_map")
+from m17link_station_map import mbtiles as T
+PNG=b"\x89PNG\r\n\x1a\n"+b"0"*60
+d=pathlib.Path(tempfile.mkdtemp(dir=os.environ["S8_TMP"]))
+def meta(c): c.executemany("INSERT INTO metadata VALUES(?,?)",[("format","png"),("name","n"),("minzoom","0"),("maxzoom","10")])
+def kinds():
+    n=4**10//2
+    rows=((10,i%1024,i//1024,i%7) for i in range(n))
+    yield "int ids, no index at all", "CREATE TABLE metadata(name,value);CREATE TABLE map(zoom_level INTEGER,tile_column INTEGER,tile_row INTEGER,tile_id INTEGER);CREATE TABLE images(tile_id INTEGER PRIMARY KEY,tile_data BLOB);CREATE VIEW tiles AS SELECT zoom_level,tile_column,tile_row,tile_data FROM map JOIN images ON images.tile_id=map.tile_id;", rows, True
+    rows=((10,i%1024,i//1024,i%7) for i in range(n))
+    yield "int ids, images without key", "CREATE TABLE metadata(name,value);CREATE TABLE map(zoom_level INTEGER,tile_column INTEGER,tile_row INTEGER,tile_id INTEGER);CREATE TABLE images(tile_id INTEGER,tile_data BLOB);CREATE VIEW tiles AS SELECT zoom_level,tile_column,tile_row,tile_data FROM map JOIN images ON images.tile_id=map.tile_id;", rows, True
+    rows=((10,i%1024,i//1024,i%7) for i in range(n))
+    yield "left join, order by", "CREATE TABLE metadata(name,value);CREATE TABLE map(zoom_level INTEGER,tile_column INTEGER,tile_row INTEGER,tile_id INTEGER);CREATE TABLE images(tile_id INTEGER PRIMARY KEY,tile_data BLOB);CREATE VIEW tiles AS SELECT zoom_level,tile_column,tile_row,tile_data FROM map LEFT JOIN images USING(tile_id) ORDER BY zoom_level,tile_column,tile_row;", rows, True
+for name,sql,rows,_ in kinds():
+    p=d/"k.mbtiles"; p.unlink(missing_ok=True)
+    c=sqlite3.connect(p); c.executescript(sql); meta(c)
+    c.executemany("INSERT INTO images VALUES(?,?)",[(i,PNG) for i in range(7)]); c.executemany("INSERT INTO map VALUES(?,?,?,?)",rows); c.commit(); c.close()
+    t=time.time(); s=T.open_source(p); t1=time.time()-t
+    print(f"{name}: {p.stat().st_size/1e6:.1f} MB available={s.available} {s.reason} used/limit={s._work and round(s._work.used/s._work.limit,3)} per byte={s._work and round(s._work.used/p.stat().st_size,1)} open {t1:.1f}s", end=" ")
+    if s.available:
+        t=time.time(); got=s.tile(10,5,1023-3 if s.scheme!='xyz' else 3); print("tile", got is not None, f"{time.time()-t:.2f}s", "over", s._work.over, end=" "); s.close()
+        t=time.time(); v=T.verify(p); print("verify", v["problems"][:3], f"{time.time()-t:.1f}s")
+    else: print()

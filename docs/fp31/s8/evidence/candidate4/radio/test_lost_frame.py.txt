@@ -1,0 +1,18 @@
+import pytest, two
+from m17link import kiss, pacing
+from test_stream_end import Talk
+from test_two_radios import pair  # noqa
+@pytest.mark.parametrize("how", ["dropped", "one byte"])
+def test_lost(pair, how):
+    t = Talk(pair); t.p.control(kiss.OP_GET_STATUS); n = 40; b4 = t.p.status(); t.p.control(kiss.OP_GET_STATUS)
+    out = [kiss.encode(kiss.PORT_STREAM, kiss.CMD_DATA, f) for f in t.frames(n)]; t.n = n
+    if how == "dropped": out[15] = b""
+    else: x = bytearray(out[15]); x[12] ^= 1; out[15] = bytes(x)
+    t0, i = t.a.t, 0
+    while i < len(out):
+        while i < len(out) and i < 1 + pacing.DEFAULT_LEAD + (t.a.t - t0) / .04:
+            if out[i]: t.p.write(out[i])
+            i += 1
+        t.a.run(two.STEP)
+    code, whole, got = t.over(); s = t.p.status()
+    print("\nLOST", how, kiss.TX_RESULTS[code], "heard", len(got), "of", n, "payload order", [f.payload[0] for f in got][10:18], "violations", s["protocol_violations"] - b4["protocol_violations"], "zero_fill", s["zero_fill"] - b4["zero_fill"])

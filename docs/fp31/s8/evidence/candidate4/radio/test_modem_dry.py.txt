@@ -1,0 +1,22 @@
+import pytest
+from test_stream_end import *  # noqa
+from test_stream_end import Talk
+import two
+from m17link import kiss
+
+@pytest.mark.parametrize("slots", [0, 1, 2, 4, 10])
+@pytest.mark.parametrize("n", [40])
+def test_dry(pair, slots, n):
+    t = Talk(pair)
+    t.p.control(kiss.OP_GET_STATUS)
+    t.n, out, t0, i, done = n, t.frames(n), t.a.t, 0, False
+    from m17link import pacing
+    while i < len(out):
+        while i < len(out) and i < 1 + pacing.DEFAULT_LEAD + (t.a.t - t0) / .04:
+            t.say(out[i]); i += 1
+        if i > 20 and not done:
+            t.x.fn("rc_dry")(slots) if hasattr(t.x, "fn") else t.x.dry(slots)
+            done = True
+        t.a.run(two.STEP)
+    code, whole, got = t.over()
+    print("DRY", slots, kiss.TX_RESULTS[code], "whole at the other radio:", whole, "frames heard", len(got), "of", n, "zero_fill", t.p.status()["zero_fill"])

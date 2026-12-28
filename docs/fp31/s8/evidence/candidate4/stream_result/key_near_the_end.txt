@@ -1,0 +1,58 @@
+dedicated end_4.5_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated end_5.0_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated end_5.3_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated end_5.6_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated end_5.9_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated end_6.1_0.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated end_6.3_0.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated end_6.5_0.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated end_6.8_0.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated end_5.6_0.8 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated end_5.9_0.8 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated end_6.1_0.8 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated end_6.3_0.8 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated gap_0 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress False ent 1/2 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated gap_0.1 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress False ent 1/2 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated gap_0.2 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress False ent 1/2 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated gap_0.4 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 2/2 failed (no stream result from the radio (TimeoutError)); 1 segment(s) ai
+dedicated gap_0.7 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 2/2 failed (no stream result from the radio (TimeoutError)); 1 segment(s) ai
+dedicated short_5.9 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress True 
+dedicated short_6.0 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+dedicated short_6.1 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated short_6.2 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated short_6.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated short_6.4 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated short_6.5 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+dedicated voice_0 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress None ent 1/1 failed (no stream result from the radio (T
+dedicated voice_05 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress None ent 1/1 failed (no stream result from the radio (T
+dedicated voice_1 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', False]] DELIVERY_UNKNOWN onpress None ent 1/1 failed (no stream result from the radio (T
+dedicated voice_early ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress None ent 1/1 failed (no stream result from the radio (T
+fp3-full end_4.5_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_5.0_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_5.3_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_5.6_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_5.9_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_6.1_0.3 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_6.3_0.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+fp3-full end_6.5_0.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+fp3-full end_6.8_0.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+fp3-full end_5.6_0.8 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_5.9_0.8 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_6.1_0.8 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress False ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full end_6.3_0.8 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress False ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full gap_0 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress False ent 1/2 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full gap_0.1 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress False ent 1/2 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full gap_0.2 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress False ent 1/2 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full gap_0.4 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 2/2 failed (no stream result from the radio (TimeoutError)); 1 segment(s) ai
+fp3-full gap_0.7 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 2/2 failed (no stream result from the radio (TimeoutError)); 1 segment(s) ai
+fp3-full short_5.9 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress True 
+fp3-full short_6.0 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress True ent 1/1 failed (no stream result from the radio (TimeoutError)); 0 segment(s) ai
+fp3-full short_6.1 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+fp3-full short_6.2 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+fp3-full short_6.3 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+fp3-full short_6.4 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+fp3-full short_6.5 NOT-OK again 2 asked 0 gw True radio True [['ACKNOWLEDGED', False], ['ACKNOWLEDGED', False]] TRANSMITTED onpress False 
+fp3-full voice_0 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress None ent 1/1 failed (no stream result from the radio (T
+fp3-full voice_05 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress None ent 1/1 failed (no stream result from the radio (T
+fp3-full voice_1 ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', False]] DELIVERY_UNKNOWN onpress None ent 1/1 failed (no stream result from the radio (T
+fp3-full voice_early ok again 0 asked 0 gw False radio False [['QUEUED', True], ['QUEUED', True]] DELIVERY_UNKNOWN onpress None ent 1/1 failed (no stream result from the radio (T

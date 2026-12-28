@@ -1,0 +1,29 @@
+import os, shutil, subprocess, sys, tempfile
+from pathlib import Path
+W=Path("S8_BASE"); ROOT=W/"c5"; TREE=ROOT/"firmware/_work/pr"
+M17,SM,TNC="core/radio/radio_m17.c","core/radio/radio_sm.c","core/m17link/m17_tnc.c"
+G="	hs_good = clean && hs_on_air && hs_eos && !hs_cancel && hs_count() == 0;"
+C=[("control",M17,"",""),
+ ("the last frame need not have come",M17,G,G.replace(" && hs_eos","")),
+ ("a cancelled stream is good",M17,G,G.replace(" && !hs_cancel","")),
+ ("frames may be left",M17,G,G.replace(" && hs_count() == 0","")),
+ ("not on the air is good",M17,G,G.replace(" && hs_on_air","")),
+ ("not keyed is good",SM,"radio_m17_host_stream_finish(keyed && !failed && ","radio_m17_host_stream_finish(!failed && "),
+ ("a stalled modem is good",SM,"radio_m17_host_stream_finish(keyed && !failed && ","radio_m17_host_stream_finish(keyed && "),
+ ("a reason to stop is no matter",SM,"!failed && sm->m17_msg.reason == 0);\n#endif\n		o->tx_clear","!failed);\n#endif\n		o->tx_clear"),
+ ("an old good end stays",M17,"#if CONFIG_M17LINK_STREAM_END\n	hs_good = false;","#if CONFIG_M17LINK_STREAM_END"),
+ ("the old question again",M17,"	return hs_good;","	return hs_eos && !hs_cancel && hs_count() == 0;"),
+ ("kept only after the stream is free",SM,"			radio_m17_host_stream_finish(keyed && !failed && sm->m17_msg.reason == 0);\n#endif\n		o->tx_clear();","			;\n#endif\n		o->tx_clear();\n		if (packet && sm->m17_msg.request != NULL && sm->m17_msg.request->stream_data != 0) radio_m17_host_stream_finish(keyed && !failed && sm->m17_msg.reason == 0);"),
+]
+prof=sys.argv[1]
+env=dict(os.environ,RADIO_PROFILE=prof)
+if prof=="m17link-dedicated": env["RADIO_EXTRA"]="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192"
+with tempfile.TemporaryDirectory(dir=W/"s8c4/tmp") as d:
+    tree=Path(d)/"pr"; shutil.copytree(TREE,tree,symlinks=True,ignore=shutil.ignore_patterns(".git","build")); env["M17LINK_FW_TREE"]=str(tree)
+    for n,f,a,b in C:
+        t=(tree/f).read_text()
+        if a: assert t.count(a)==1,(n,t.count(a)); (tree/f).write_text(t.replace(a,b))
+        r=subprocess.run(["sh",str(ROOT/"tests/fp3/build_radio.sh"),d],cwd=ROOT,env=env,capture_output=True,text=True); assert "built" in r.stdout,r.stdout+r.stderr
+        r=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","tests/fp3/test_stream_end.py"],cwd=ROOT,env=dict(env,M17LINK_RADIO_LIB=d+"/libradio.so"),capture_output=True,text=True)
+        print(prof,"control" if not a else "SURVIVED" if r.returncode==0 else "caught",n,"|",r.stdout.strip().splitlines()[-1],flush=True)
+        (tree/f).write_text(t)

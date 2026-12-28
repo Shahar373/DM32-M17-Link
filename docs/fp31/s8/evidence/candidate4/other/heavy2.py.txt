@@ -1,0 +1,13 @@
+import sqlite3, sys, time, os, pathlib, tempfile, multiprocessing as mp
+sys.path.insert(0,"station_map")
+from m17link_station_map import mbtiles as T
+def go(p,q):
+    t=time.time(); s=T.open_source(pathlib.Path(p)); q.put((s.available,s.reason,round(time.time()-t,1)))
+CR="FROM n a,n b,n c"
+for name,tiles in {"100 MB of random bytes for each row, 1000 rows":"SELECT 1 zoom_level,a.i tile_column,1 tile_row,x'89504E47' tile_data FROM n a WHERE length(randomblob(100000000+a.i))>0"}.items():
+    p=os.path.join(tempfile.mkdtemp(dir=os.environ["S8_TMP"]),"h.mbtiles"); c=sqlite3.connect(p)
+    c.executescript(f"CREATE TABLE metadata(name,value);INSERT INTO metadata VALUES('format','png');CREATE TABLE n(i INT);CREATE VIEW tiles AS {tiles};")
+    c.executemany("INSERT INTO n VALUES(?)",[(i,) for i in range(1000)]); c.commit(); c.close()
+    q=mp.Queue(); P=mp.Process(target=go,args=(p,q)); P.start(); P.join(40)
+    print(name, os.path.getsize(p),"bytes:", q.get() if not q.empty() else "NO ANSWER in 40 s", flush=True)
+    if P.is_alive(): P.kill()

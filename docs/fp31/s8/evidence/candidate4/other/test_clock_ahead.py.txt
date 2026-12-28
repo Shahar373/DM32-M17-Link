@@ -1,0 +1,19 @@
+import time
+from test_fp31_s4_s8_location import build, FIELD, LAT, LON
+def point(gw, key, at):
+    gw.db.insert("positions", {"station_id": FIELD, "lat": LAT, "lon": LON, "rx_time": at, "source": "v1", "out_of_order": 0, "dedup_key": key, "simulated": 1})
+def test_ahead(make_cfg, monkeypatch):
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: real() + 3650 * 86400)       # the clock is wrong at the first start with the switches
+    gw, _ = build(make_cfg, telegram={"enabled": False}); gw.db.close()
+    monkeypatch.setattr(time, "time", real)
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    for i in range(5): point(gw, f"n{i}", time.time() + i)
+    r = gw.retention(now=time.time() + 400 * 86400)
+    print("\nAHEAD removed", r["positions"], "of 5, left", len(gw.db.all("SELECT 1 FROM positions")))
+def test_kept_rows_and_trim(make_cfg):
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    gw.db.execute("DELETE FROM kv WHERE key LIKE 'location.%'")
+    point(gw, "old", time.time() - 5); gw.db.execute("INSERT INTO rc23_reports(rx_time,src,dst,path,kind,vd_id,crc,raw,fields) VALUES(?,?,?,?,?,?,?,?,?)", (time.time() + 100, "A", "B", "p", "d1", 1, 1, "", "{}")) 
+    gw.db.close(); gw, _ = build(make_cfg, telegram={"enabled": False})
+    r = gw.retention(now=time.time() + 400 * 86400); print("\nKEPT removed", r["positions"], r["rc23_reports"], "left", gw.db.scalar("SELECT COUNT(*) FROM positions"), gw.db.scalar("SELECT COUNT(*) FROM rc23_reports"))
