@@ -11,7 +11,7 @@ from scipy.optimize import minimize_scalar
 
 from . import capture as C, iq as I, phase as H
 
-COUNTS = 5.8                                                 # S1 contract: 5.7 to 6.0 counts per Hz, one radio, upstream bench
+COUNTS = 1 / C.NOMINAL["hz_per_count"]                       # 5.85; S1's contract: 5.7 to 6.0 counts per Hz, one radio, upstream bench
 FS8 = 8000
 
 
@@ -69,22 +69,28 @@ def waterfall(x, fs, cuts, cols=512, rows=400):
     return dict(rows=k, cols=cols, dt=hop / fs, f0=-fs / 2 if cx else 0., df=fs / cols if cx else fs / 2 / cols, lo_db=float(lo), hi_db=float(hi), data=b64(z, np.uint8))
 
 
+def slow(parts, fs=FS8, least=4.):
+    """The part of each stretch that lies under 20 Hz, 40 samples a second: all that highpass() needs, small enough to keep and pool"""
+    q = int(fs // 40)
+    return [signal.resample_poly(x - x.mean(), 1, q, window=("kaiser", 8.)) for x in parts if x.size >= least * fs]
+
+
 def highpass(parts, fs=FS8, top=6.):
+    """slow() and slowpass() in one"""
+    return slowpass(slow(parts, fs), fs / int(fs // 40), top)
+
+
+def slowpass(parts, r=40., top=6.):
     """Noise that has passed the receiver is flat near zero frequency (clicks see to that), so a high-pass or an active AFC shows as a dip there.
     Whittle likelihood of a first-order corner against none. -> corner Hz, 95 % range, twice the log likelihood ratio, lowest frequency seen"""
     F, P = [], []
-    for x in parts:
-        if x.size < 20 * fs:
-            continue
-        q = int(fs // 40)                                    # 40 samples a second are enough for what lies under 6 Hz
-        y = signal.resample_poly(x - x.mean(), 1, q, window=("kaiser", 8.)) if q > 1 else x
-        r = fs / q
+    for y in parts:
         y = y - y.mean()
-        p = np.abs(np.fft.rfft(y * np.hanning(y.size))) ** 2
+        p = np.abs(np.fft.rfft(y)) ** 2                      # no window: the lowest bin, 1 / length, tells most, and flat noise does not leak
         f = np.fft.rfftfreq(y.size, 1 / r)
-        ok = (f >= 3 * r / y.size) & (f <= top)
+        ok = (f > .5 * r / y.size) & (f <= top)
         F.append(f[ok])
-        P.append(p[ok] / np.sum(np.hanning(y.size) ** 2))
+        P.append(p[ok] / y.size)
     if not F:
         return None
     f, p = np.concatenate(F), np.concatenate(P)
@@ -92,7 +98,7 @@ def highpass(parts, fs=FS8, top=6.):
     def cost(lc):
         g = f ** 2 / (f ** 2 + np.exp(2 * lc)) if lc is not None else np.ones_like(f)
         s = np.mean(p / g)
-        return float(np.sum(np.log(s * g) + p / (s * g))) / 1.5              # neighbours under a Hann window are not independent
+        return float(np.sum(np.log(s * g) + p / (s * g)))
     lo, hi = np.log(f.min() / 5), np.log(top / 1.5)
     grid = np.linspace(lo, hi, 80)
     c = np.array([cost(v) for v in grid])
@@ -156,16 +162,16 @@ def codes(x):
 
 def dm32(c: C.Capture, counts=None):
     """A discriminator capture -> results. Wrong captures are described as far as they can be read, and marked."""
-    g = C.known(c.meta, "gain_calibration")
-    given = g.get("counts_per_hz") if isinstance(g, dict) else g if isinstance(g, (int, float)) and not isinstance(g, bool) else None
+    g = c.meta.get("gain_calibration") if isinstance(c.meta.get("gain_calibration"), dict) else {}
+    given = c.counts
     counts = counts or given or COUNTS
-    out = dict(kind="dm32", path=c.path, label=c.label, meta=c.meta, issues=[vars(i) for i in c.issues], valid=c.ok, counts_per_hz=counts, counts_from="file" if given else "contract (assumed)")
+    out = dict(kind="dm32", path=c.path, label=c.label, meta=c.meta, issues=[vars(i) for i in c.issues], valid=c.ok, counts_per_hz=counts, counts_from=f"file ({g.get('status')})" if given else "nominal, assumed", counts_uncertainty_percent=g.get("uncertainty_percent") if given else 10, polarity=g.get("polarity"), id=c.meta.get("capture_id"))
     x, fs = c.x, c.rate or FS8
     if x.size < 100:
         out["valid"] = False
         return out
     seg = c.segments(64)
-    out.update(samples=int(x.size), seconds=x.size / fs, rate=fs, stretches=[(a / fs, b / fs) for a, b in seg], gaps=[(a / fs, k) for a, k in c.gaps], wave=b64(x[:int(240 * fs)], "<i2"), codes=codes(x))
+    out.update(samples=int(x.size), seconds=x.size / fs, rate=fs, stretches=[(a / fs, b / fs) for a, b in seg], gaps=[(a / fs, k, why) for a, k, why in c.gaps], wave=b64(x[:int(240 * fs)], "<i2"), codes=codes(x))
     v = x.astype(float)
     s = np.array([v[a:b][i:i + int(fs)].std() for a, b in seg for i in range(0, b - a - int(fs) + 1, int(fs))])
     k, lo = np.histogram(x, 201)
@@ -181,8 +187,10 @@ def dm32(c: C.Capture, counts=None):
     ref = float(np.median(sm[(f > 800) & (f < 1200)]))
     fall = np.flatnonzero((f > 1200) & (sm < ref - 3))
     out["band"] = dict(level_1k_db=ref, falls_3db_hz=float(f[fall[0]]) if fall.size else None, tilt_100_1000_db=float(np.median(sm[(f > 60) & (f < 140)]) - ref), at_3k_db=float(np.interp(3000, f, sm) - ref) if fs >= 7000 else None)
-    out["waterfall"] = waterfall(v / counts, fs, [a for a, _ in c.gaps])
-    out["highpass"] = highpass(parts, fs)
+    out["waterfall"] = waterfall(v / counts, fs, [g[0] for g in c.gaps])
+    s = slow(parts, fs)
+    out["slow"] = [b64(v, "<f4") for v in s]
+    out["highpass"] = slowpass(s, fs / int(fs // 40))
     a, b = c.longest()
     out["longest"] = (a / fs, b / fs)
     if fs == FS8 and b - a >= 2 * fs:
@@ -198,7 +206,23 @@ def dm32(c: C.Capture, counts=None):
         ph = H.turn(fz[:int(30 * fs)])
         d = max(1, ph.size // 6000)
         out["phase"] = dict(t0=a / fs, dt=d / fs, turns=[round(float(q), 3) for q in ph[::d]])
-        out["burst"] = _burst(x[a:b][:int(90 * fs)], counts)
+        out["burst"] = _burst(x[a:b][:int(90 * fs)], counts, g.get("polarity") is None)
+    return out
+
+
+def pool(rs):
+    """The notch fit over several recordings of one set-up together: many short captures see a corner that none of them sees alone. -> [(ids, highpass dict)]"""
+    sets = {}
+    for r in rs:
+        if r.get("valid") and r.get("slow") and r["rate"] == FS8:
+            m = r["meta"]
+            k = (r["label"], m.get("device_type"), m.get("device_revision"), m.get("firmware_commit"), str(m.get("afc_state")), str(m.get("channel_filter")))
+            sets.setdefault(k, []).append(r)
+    out = []
+    for v in sets.values():
+        if len(v) > 1:
+            h = slowpass([np.frombuffer(base64.b64decode(s), "<f4").astype(float) for r in v for s in r["slow"]])
+            out.append(dict(of=[r["id"] for r in v], label=v[0]["label"], seconds=float(sum(r["seconds"] for r in v)), highpass=h))
     return out
 
 
@@ -216,17 +240,21 @@ def _estimates(f, times=(.015, .03, .06, .12)):
     return o
 
 
-def _burst(x, counts):
-    """Is there an LRD-M burst of the laboratory's test pair (number 1) in it? Phase 1's blind receiver, unchanged."""
+def _burst(x, counts, both=False):
+    """Is there an LRD-M burst of the laboratory's test pair (number 1) in it? Phase 1's blind receiver, unchanged. both: the sign of the samples is not known, try both"""
     from lrd import exchange as E, modem as X, radio as R
     if x.size < 20 * FS8:
         return None
-    for ms in (30, 60):
+    best = dict(found=False)
+    for ms, s in ((ms, s) for s in ((1, -1) if both else (1,)) for ms in (30, 60)):
         m = [p.mode for p in E.radio_plans(ms).values()]
-        for e in X.listen(R.remod(x, R.Dm32(counts=counts)), m, [1], bits8=True):
-            if e["info"] is not None or e["margin"] > 12:
-                return dict(tone_ms=ms, bits=e["mode"].k, start_s=float(e["t0"]), carrier_hz=float(e["f0"]), front_score=float(e["score"]), tag_margin=float(e["margin"]), decoded=e["info"] is not None)
-    return dict(found=False)
+        for e in X.listen(R.remod(x.astype(float), R.Dm32(counts=s * counts)), m, [1], bits8=True):
+            if e["info"] is not None or (e["margin"] > 12 and not best.get("found", True)):
+                r = dict(found=True, inverted=s < 0, tone_ms=ms, bits=e["mode"].k, start_s=float(e["t0"]), carrier_hz=float(e["f0"]), front_score=float(e["score"]), tag_margin=float(e["margin"]), decoded=e["info"] is not None)
+                if r["decoded"]:
+                    return r
+                best = r
+    return best
 
 
 def sdr(q: I.Iq, offset_hz=0., half_hz=6000.):

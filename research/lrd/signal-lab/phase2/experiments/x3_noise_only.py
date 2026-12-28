@@ -13,6 +13,7 @@ from lrd import radio as R
 from lrdlab import path as P
 
 LIMITS = (0., 300e3, 100e3, 50e3, 20e3)
+UP = (32, 64, 64, 32, 32)                                    # internal rate 24 kHz x this: the band must reach beyond the stop
 SEC, EACH = 20., 60
 NAMES = ("rms", "kurtosis", "0-100 Hz / 1 kHz", "100-500 Hz / 1 kHz", "2 kHz / 1 kHz", "2.8 kHz / 1 kHz", "peak per ms (99.9 %)", "share at the rail")
 
@@ -30,7 +31,7 @@ def job(a):
     j, i, known = a
     r = np.random.default_rng([j, 77])
     u = r.uniform
-    hw = P.Hw(limit_hz=LIMITS[i], up=16) if known else P.Hw(limit_hz=LIMITS[i], up=16, half_hz=float(u(3500, 4000)), shape=str(r.choice(["fir", "butter"])), counts=float(u(5.0, 5.8)))
+    hw = P.Hw(limit_hz=LIMITS[i], up=UP[i]) if known else P.Hw(limit_hz=LIMITS[i], up=UP[i], half_hz=float(u(3500, 4000)), shape=str(r.choice(["fir", "butter"])), counts=float(u(5.0, 5.8)))
     x = P.receive(P.noise(SEC, np.random.default_rng([j, i, 5])), hw).astype(float)
     if not known:                                                       # tilt of the unknown analog wire: up to 1 dB each way at 3 kHz
         g = 10 ** (u(-1, 1) / 20)

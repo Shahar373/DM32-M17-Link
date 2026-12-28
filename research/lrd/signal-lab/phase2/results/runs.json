@@ -20,6 +20,34 @@
   "seconds": 123,
   "seeds": "0..5"
  },
+ "compare_steady": {
+  "command": "python experiments/x7_compare.py steady",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 9,
+  "seconds": 393,
+  "seeds": "300000.. (steady, fading), 400000.. (parts)"
+ },
+ "deadline_linear": {
+  "command": "python experiments/x6_deadline.py linear",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 8,
+  "seconds": 218,
+  "seeds": "300000..300079"
+ },
+ "deadline_position": {
+  "command": "python experiments/x6_deadline.py position",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 8,
+  "seconds": 459,
+  "seeds": "300000..300079"
+ },
+ "deadline_text": {
+  "command": "python experiments/x6_deadline.py text",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 16,
+  "seconds": 669,
+  "seeds": "300000..300079"
+ },
  "noise_only": {
   "command": "python experiments/x3_noise_only.py",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
@@ -33,6 +61,27 @@
   "rows": 8,
   "seconds": 87,
   "seeds": "0..59"
+ },
+ "pair_faults": {
+  "command": "python experiments/x4_pair.py faults",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 9,
+  "seconds": 324,
+  "seeds": "0..5"
+ },
+ "pair_level": {
+  "command": "python experiments/x4_pair.py level",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 10,
+  "seconds": 200,
+  "seeds": "0..5"
+ },
+ "pair_refuse": {
+  "command": "python experiments/x4_pair.py refuse",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 121,
+  "seeds": "0..5"
  },
  "phase_converge": {
   "command": "python experiments/x1_phase.py converge",

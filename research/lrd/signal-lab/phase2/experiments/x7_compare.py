@@ -15,7 +15,7 @@ from base import run, save, show
 from lrd import exchange as E, linear as N, modem as X, radio as R
 
 RUNS = 80
-P = [("s1-80", Q.s1(448, 80, 1), 32.5), ("s1-80x3", Q.s1(448, 80, 3), 31.), ("s1-50", Q.s1(448, 50, 1), 30.5), ("s1-50x2", Q.s1(448, 50, 2), 29.5), ("s1-80 long", Q.s1(448, 80, 1, True), 22.3), ("s1-50 long", Q.s1(448, 50, 1, True), 21.4),
+P = [("s1-80", Q.s1(448, 80, 1), 28.5), ("s1-80x3", Q.s1(448, 80, 3), 27.5), ("s1-50", Q.s1(448, 50, 1), 26.5), ("s1-50x2", Q.s1(448, 50, 2), 26.), ("s1-80 long", Q.s1(448, 80, 1, True), 22.3), ("s1-50 long", Q.s1(448, 50, 1, True), 21.4),
      ("lrdm-30", Q.lrdm(448, 30, 30), 20.8), ("lrdm-60", Q.lrdm(448, 60, 30), 20.3), ("lrdl", Q.lrdl(448, 30), 30.3)]
 OFF = (-1.6, -.6, .4, 1.4, 2.6)
 
@@ -40,32 +40,45 @@ def parts(a):
     return i, c, (int(any(abs(v["t0"] - .5) < .1 for v in a)), int(ok(b)), int(ok(a)))
 
 
+def look(part):
+    if part == "parts":
+        names = [i for i in range(len(P)) if P[i][0] not in ("s1-80x3", "s1-50x2")]
+
+        def runner(todo):
+            out = {}
+            for i, c, v in run(parts, [(i, c, s) for s in range(400_000, 400_000 + RUNS) for (i, w), c in todo if w == 0], 4):
+                for w in range(3):
+                    out.setdefault(((i, w), c), []).append(v)
+            return out
+        have = {i: {} for i in names}
+        for w in range(3):                                        # found, decoded when given, both: each has its own 90 % point
+            r = Q.bracket({(i, 0): P[i][2] - (1.5, 1., .5)[w] for i in names}, runner, RUNS, share=lambda v, w=w: np.mean([x[w] for x in v]))
+            for (i, _), h in r.items():
+                have[i].update(h)
+        return have
+    fd = [0.] if part == "steady" else [1., 10., 36.]
+    up = {0.: 0., 1.: 3.6, 10.: 3.2, 36.: 5.}
+    plan = {n: p for n, p, _ in P}
+    runner = lambda todo: Q.sweep([((k, x), plan[k[0]], E.World(x, doppler=k[1])) for k, x in todo], RUNS)          # noqa: E731
+    return Q.bracket({(n, f): c + up[f] for n, _, c in P for f in fd}, runner, RUNS, OFF if part == "steady" else (-2., 0., 2., 5., 10.), share=lambda v: E.summary(v)["confirmed"])
+
+
 if __name__ == "__main__":
     for part in sys.argv[1:] or ["steady", "parts", "fading"]:
         t, rows = time.time(), []
-        if part == "parts":
-            jobs = [(i, round(P[i][2] + o, 1), s) for s in range(400_000, 400_000 + RUNS) for i in range(len(P)) if P[i][0] not in ("s1-80x3", "s1-50x2") for o in (-6., -4.5, -3., *OFF)]
-            acc = {}
-            for i, c, v in run(parts, jobs, 4):
-                acc.setdefault(i, {}).setdefault(c, []).append(v)
-            for i, d in sorted(acc.items()):
-                lv, p = sorted(d), P[i][1]
-                s = np.array([np.mean(d[c], 0) for c in lv])
+        for key, h in look(part).items():
+            lv = list(h)
+            if part == "parts":
+                p, s = P[key][1], np.array([np.mean(h[c], 0) for c in lv])
                 q = [Q.curve(lv, s[:, k], RUNS) for k in range(3)]
-                rows.append(dict(plan=P[i][0], what=p.name, burst_s=p.mode.airtime, found_90_dbhz=q[0][0], decoded_when_given_90_dbhz=q[1][0], found_and_decoded_90_dbhz=q[2][0], lo=q[2][1], hi=q[2][2], runs_a_level=RUNS,
+                rows.append(dict(plan=P[key][0], what=p.name, burst_s=p.mode.airtime, found_90_dbhz=q[0][0], decoded_when_given_90_dbhz=q[1][0], found_and_decoded_90_dbhz=q[2][0], lo=q[2][1], hi=q[2][2], runs_a_level=RUNS,
                                  shares=" ".join(f"{c:g}:{a:.2f}/{b:.2f}/{g:.2f}" for c, (a, b, g) in zip(lv, s))))
-        else:
-            fd = [0.] if part == "steady" else [1., 10., 36.]
-            up = {0.: 0., 1.: 3.6, 10.: 3.2, 36.: 5.}
-            points = [((n, f, round(c + up[f] + o, 1)), p, E.World(round(c + up[f] + o, 1), doppler=f)) for n, p, c in P for f in fd for o in (OFF if part == "steady" else (-2., 0., 2., 5., 12.))]
-            res = Q.sweep(points, RUNS)
-            for n, p, c in P:
-                for f in fd:
-                    lv = sorted(k[2] for k in res if k[:2] == (n, f))
-                    s = [E.summary(res[n, f, x]) for x in lv]
-                    a, lo, hi = Q.curve(lv, [v["confirmed"] for v in s], RUNS)
-                    rows.append(dict(plan=n, what=p.name, rayleigh_doppler_hz=f, sender_airtime_s=p.tries * p.mode.airtime, whole_s=p.total_s, confirmed_90_dbhz=a, lo=lo, hi=hi, best_share=max(v["confirmed"] for v in s), latency_median_s=s[-1]["latency_median_s"],
-                                     airtime_mean_at_threshold_s=float(np.interp(a, lv, [v["sender_airtime_mean_s"] for v in s])) if a == a else float("nan"), wrong=sum(v["wrong_accepted"] for v in s), false_confirms=sum(v["false_confirms"] for v in s),
-                                     shares=" ".join(f"{x:g}:{v['confirmed']:.2f}" for x, v in zip(lv, s)), runs_a_level=RUNS))
+                continue
+            n, f = key
+            p, s = next(p for m, p, _ in P if m == n), [E.summary(v) for v in h.values()]
+            a, lo, hi = Q.curve(lv, [v["confirmed"] for v in s], RUNS)
+            rows.append(dict(plan=n, what=p.name, rayleigh_doppler_hz=f, longest_airtime_s=p.tries * p.mode.airtime, longest_exchange_s=p.total_s, confirmed_90_dbhz=a, lo=lo, hi=hi, best_share=max(v["confirmed"] for v in s), latency_median_s=s[-1]["latency_median_s"],
+                             airtime_mean_at_threshold_s=float(np.interp(a, lv, [v["sender_airtime_mean_s"] for v in s])) if a == a else float("nan"), wrong=sum(v["wrong_accepted"] for v in s), false_confirms=sum(v["false_confirms"] for v in s),
+                             shares=" ".join(f"{x:g}:{v['confirmed']:.2f}" for x, v in zip(lv, s)), runs_a_level=RUNS))
         save(f"compare_{part}", rows, t, seeds="300000.. (steady, fading), 400000.. (parts)")
         show(rows)

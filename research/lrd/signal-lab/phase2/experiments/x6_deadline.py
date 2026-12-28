@@ -26,24 +26,25 @@ def guess(k, ms, d, p):
     return base + U.db(q.mode.nsym / p.mode.nsym) + 2.5 * max(0, r - max(r0, .5)) / .3
 
 
+def look(part):
+    plan = {(k, ms, d): p for k, ms, d, p in PARTS[part] if p is not None}
+    runner = lambda todo: Q.sweep([((key, x), plan[key], E.World(x)) for key, x in todo], RUNS)          # noqa: E731
+    r = Q.bracket({key: guess(*key, p) for key, p in plan.items()}, runner, RUNS, (-.8, 0., .8, 1.8), share=lambda v: E.summary(v)["confirmed"])
+    return {key: {x: E.summary(v) for x, v in h.items()} for key, h in r.items()}
+
+
 if __name__ == "__main__":
     for part in sys.argv[1:] or list(PARTS):
-        t, rows, points = time.time(), [], []
+        t, rows, have = time.time(), [], look(part)
         for k, ms, d, p in PARTS[part]:
             if p is None:
                 rows.append(dict(information_bits=k, tones=ms, deadline_s=d, possible="no: the message does not fit"))
                 continue
-            c = guess(k, ms, d, p)
-            points += [((k, ms, d, round(c + o, 1)), p, E.World(round(c + o, 1))) for o in (-.8, 0., .8, 1.8)]
-        res = Q.sweep(points, RUNS)
-        for k, ms, d, p in PARTS[part]:
-            if p is None:
-                continue
-            lv = sorted(q[3] for q in res if q[:3] == (k, ms, d))
-            s = [E.summary(res[k, ms, d, c]) for c in lv]
-            a, lo, hi = Q.curve(lv, [v["confirmed"] for v in s], RUNS)
-            rows.append(dict(information_bits=k, tones=ms, deadline_s=d, possible="yes", burst_s=p.mode.airtime, answer_s=p.answer_s, ends_at_s=p.slot_s, confirmed_90_dbhz=a, lo=lo, hi=hi, shares=" ".join(f"{c:g}:{v['confirmed']:.2f}" for c, v in zip(lv, s)),
-                             wrong=sum(v["wrong_accepted"] for v in s), false_confirms=sum(v["false_confirms"] for v in s), runs_a_level=RUNS))
+            h = have[k, ms, d]
+            lv = sorted(h)
+            a, lo, hi = Q.curve(lv, [h[x]["confirmed"] for x in lv], RUNS)
+            rows.append(dict(information_bits=k, tones=ms, deadline_s=d, possible="yes", burst_s=p.mode.airtime, answer_s=p.answer_s, ends_at_s=p.slot_s, confirmed_90_dbhz=a, lo=lo, hi=hi, shares=" ".join(f"{x:g}:{h[x]['confirmed']:.2f}" for x in lv),
+                             wrong=sum(h[x]["wrong_accepted"] for x in lv), false_confirms=sum(h[x]["false_confirms"] for x in lv), runs_a_level=RUNS))
         for r in rows:
             ref = [q.get("confirmed_90_dbhz", np.nan) for q in rows if q["information_bits"] == r["information_bits"] and q["deadline_s"] == 30 and q.get("confirmed_90_dbhz") == q.get("confirmed_90_dbhz")]
             if r["possible"] == "yes" and ref:

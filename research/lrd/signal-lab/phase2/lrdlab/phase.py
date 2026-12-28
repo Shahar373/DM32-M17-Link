@@ -113,10 +113,10 @@ def steps(f, fs=FS8, around=.0015, gap=.0006, apart=.0045, thr=.6):
     return np.array(out), np.array(at)
 
 
-def scale(f, fs=FS8, seconds=.12, s=np.arange(.88, 1.1201, .01)):
+def scale(f, fs=FS8, seconds=.12, s=np.arange(.88, 1.1201, .01), ref=0.):
     """Factor on the frequency samples at which tones of `seconds` hold together best -> (best factor, curve in dB over the noise)."""
-    p = 2 * np.pi * turn(f, fs)
-    v = np.array([line(np.exp(1j * a * p), seconds, fs)[0] for a in s])
+    p, q = 2 * np.pi * turn(f, fs), 2 * np.pi * turn(np.broadcast_to(ref, f.shape), fs)
+    v = np.array([line(np.exp(1j * (a * p - q)), seconds, fs)[0] for a in s])
     i = int(np.clip(v.argmax(), 1, s.size - 2))
     y0, y1, y2 = v[i - 1:i + 2]
     d = .5 * (y0 - y2) / min(y0 - 2 * y1 + y2, -1e-12)
@@ -128,26 +128,26 @@ def rebuild(x, counts=5.8, gain=1.):
     return np.exp(2j * np.pi * turn(hertz(x, counts) * gain))
 
 
-def carrier(f, fs=FS8):
-    """Everything a steady tone in the samples can tell. f: Hz, one contiguous stretch. -> dict; found is False when no steady tone is there.
+def carrier(f, fs=FS8, ref=0.):
+    """Everything a steady tone in the samples can tell. f: Hz, one contiguous stretch. ref: a known modulation in Hz, taken off after scaling. -> dict; found is False when no steady tone is there.
     deficit_db: what 120 ms gain less than they should over 15 ms, at the best scale; near 0 = phase intact."""
-    if f.size < 8 * fs:
-        return dict(found=False, why="shorter than 8 s")
-    u = np.exp(2j * np.pi * turn(f, fs))
+    if f.size < 4.5 * fs:
+        return dict(found=False, why="shorter than 4.5 s")
+    u = np.exp(2j * np.pi * turn(f - ref, fs))
     f0, spread, agree = follow(u, fs)
     r = line(u, .25, fs)[0]
-    if agree < .5 or r < 14:
+    if (agree < .5 or r < 14) and np.ndim(ref) == 0:
         return dict(found=False, why="no steady tone", agree=agree, line=float(r))
-    g, curve, s = scale(f, fs)
+    g, curve, s = scale(f, fs, ref=ref)
     if not s[0] + .015 < g < s[-1] - .015:
         g_ok = False
         g = 1.
     else:
         g_ok = bool(curve.max() - curve[[0, -1]].max() > .25)
-    v = np.exp(2j * np.pi * turn(f * g, fs))
+    v = np.exp(2j * np.pi * turn(f * g - ref, fs))
     f1, spread, agree = follow(v, fs)
-    if not np.isfinite(spread):
-        return dict(found=False, why="tone lost after rescaling", agree=agree, line=float(r))
+    if not np.isfinite(spread) or agree < .5 or line(v, .25, fs)[0] < 14:
+        return dict(found=False, why="no steady tone at any scale after rescaling", agree=agree, line=float(r))
     e, d = growth(v, fs=fs, f0=f1)
     e1, d1 = growth(u, fs=fs, f0=f0)
     n, half = v.size // 2, []

@@ -1,29 +1,50 @@
 # SPDX-License-Identifier: MIT
-"""LRD-CAPTURE-V1: capture.json + capture.raw. Reads, checks and writes; never repairs, scales or resamples anything on its own.
+"""LRD-CAPTURE-V1: a folder with capture.json + capture.raw. LRD-S1 owns the format; this is an independent reader and writer of its SPEC.md at
+commit 3accdc3b9ddf9dd413f2d864cfa3db5a7ec9dc2d, with S1's fault codes (E_, W_). Findings of the laboratory's own begin with L_.
 
-Written from the task's description of the contract; LRD-S1 owns the authoritative text (docs/CAPTURE_FORMAT.md says what was assumed). A value that is
-missing or null is UNKNOWN and stays so. Where samples are missing, the stretch before and the stretch after are separate signals: segments()."""
+Nothing is repaired, scaled or resampled. null is UNKNOWN and stays so. A gap cuts the recording: phase is never carried across, see segments()."""
 from __future__ import annotations
 
 import dataclasses
-import datetime
 import hashlib
 import json
+import math
+import re
 from pathlib import Path
 
 import numpy as np
 
 SCHEMA = "lrd-capture-v1"
-FIELDS = ("capture_id", "device_type", "device_revision", "firmware_commit", "sample_domain", "sample_rate_hz", "sample_format", "channel_count", "sample_count", "center_frequency_hz",
-          "capture_start_utc", "duration_seconds", "dropped_samples", "overrun_count", "discontinuities", "afc_state", "channel_filter", "gain_calibration", "measurement_source", "raw_sha256")
-MUST = ("sample_domain", "sample_rate_hz", "sample_format", "channel_count", "sample_count", "raw_sha256", "measurement_source")          # without these the bytes have no meaning
-FORMATS = {"s16le": "<i2", "s16be": ">i2"}
-NOTHING = (None, "", "unknown", "UNKNOWN", "null")
+NOMINAL = dict(status="nominal", hz_per_count=.171, uncertainty_percent=10, polarity=None)          # S1: a DM32 without its own measurement
+NO_AFC, NO_FILTER = dict(state="unknown", register=None, pull_range_hz=None), dict(state="unknown", register=None, half_bandwidth_hz=None, weak_signal_half_bandwidth_hz=None)
+NO_GAIN = dict(status="unknown", hz_per_count=None, uncertainty_percent=None, polarity=None)
+
+whole = lambda least: lambda v: type(v) is int and v >= least                                      # noqa: E731
+number = lambda v: type(v) in (int, float) and math.isfinite(v)                                    # noqa: E731
+above0 = lambda v: number(v) and v > 0                                                             # noqa: E731
+from0 = lambda v: number(v) and v >= 0                                                             # noqa: E731
+text = lambda v: isinstance(v, str) and v != ""                                                    # noqa: E731
+one_of = lambda *a: lambda v: any(v is x or (isinstance(v, str) and v == x) for x in a)            # noqa: E731
+like = lambda p: lambda v: isinstance(v, str) and re.fullmatch(p, v, re.ASCII) is not None         # noqa: E731
+null_or = lambda f: lambda v: v is None or f(v)                                                    # noqa: E731
+group = lambda **k: lambda v: isinstance(v, dict) and v.keys() == k.keys() and all(f(v[n]) for n, f in k.items())      # noqa: E731
+
+REASONS = ("overrun", "transport", "source_restart", "multiple", "unknown")
+_gain = group(status=one_of("exact", "measured", "nominal", "unknown"), hz_per_count=null_or(above0), uncertainty_percent=null_or(from0), polarity=one_of("positive_is_higher", "positive_is_lower", None))
+_gap = group(sample_index=whole(0), missing_samples=null_or(whole(1)), reason=one_of(*REASONS))
+FIELDS = dict(
+    schema_version=one_of(SCHEMA), capture_id=like(r"[A-Za-z0-9._-]{1,64}"), device_type=text, device_revision=null_or(text), firmware_commit=null_or(like(r"[0-9a-f]{7,40}")), sample_domain=one_of("fm_discriminator"),
+    sample_rate_hz=above0, sample_format=one_of("s16le"), channel_count=lambda v: type(v) is int and v == 1, sample_count=whole(1), center_frequency_hz=null_or(whole(1)),
+    capture_start_utc=null_or(like(r"\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?Z")), duration_seconds=above0, dropped_samples=null_or(whole(0)), overrun_count=null_or(whole(0)),
+    discontinuities=lambda v: isinstance(v, list) and all(map(_gap, v)), afc_state=group(state=one_of("on", "off", "unknown", "not_applicable"), register=null_or(text), pull_range_hz=null_or(from0)),
+    channel_filter=group(state=one_of("known", "unknown", "not_applicable"), register=null_or(text), half_bandwidth_hz=null_or(above0), weak_signal_half_bandwidth_hz=null_or(above0)),
+    gain_calibration=lambda v: _gain(v) and (v["status"] == "unknown") == (v["hz_per_count"] is None), measurement_source=one_of("synthetic", "host_test", "hardware"), raw_sha256=like(r"[0-9a-f]{64}"))
+UNKNOWN_IF = dict(afc_state="state", channel_filter="state", gain_calibration="status")
 
 
 @dataclasses.dataclass
 class Issue:
-    level: str                                               # error: the capture is not usable as it is; warning: usable with care; note
+    level: str                                               # error: rejected | warning: usable with care | note
     code: str
     text: str
 
@@ -34,22 +55,31 @@ class Capture:
     meta: dict
     issues: list
     path: str = ""
-    gaps: list = dataclasses.field(default_factory=list)     # (index of the first sample after the gap, missing samples or None)
+    gaps: list = dataclasses.field(default_factory=list)     # (first sample after the gap, missing samples or None, reason)
 
     @property
     def ok(self):
         return not any(i.level == "error" for i in self.issues)
 
     @property
+    def codes(self):
+        return [i.code for i in self.issues]
+
+    @property
     def rate(self):
         r = self.meta.get("sample_rate_hz")
-        return float(r) if isinstance(r, (int, float)) and r > 0 else None
+        return float(r) if above0(r) else None
 
     @property
     def label(self):
-        """SYNTHETIC, HARDWARE (as the file says; nobody can check that from the samples) or UNKNOWN."""
-        s = str(self.meta.get("measurement_source") or "").lower()
-        return "SYNTHETIC" if any(w in s for w in ("synth", "simul", "generated", "host")) else "HARDWARE" if any(w in s for w in ("hardware", "radio", "physical", "dm32", "bench", "measure")) else "UNKNOWN"
+        """What the file says about itself; the samples cannot prove it."""
+        return {"synthetic": "SYNTHETIC", "host_test": "HOST TEST", "hardware": "HARDWARE"}.get(self.meta.get("measurement_source"), "UNKNOWN")
+
+    @property
+    def counts(self):
+        """Counts per Hz as the file gives them, with the sign of the polarity; None when unknown."""
+        g = self.meta.get("gain_calibration")
+        return 1 / g["hz_per_count"] * (-1 if g["polarity"] == "positive_is_lower" else 1) if isinstance(g, dict) and above0(g.get("hz_per_count")) else None
 
     def segments(self, least=1):
         """[(first, last + 1)]: stretches without a gap, at least `least` samples long."""
@@ -60,167 +90,122 @@ class Capture:
         s = self.segments()
         return max(s, key=lambda v: v[1] - v[0]) if s else (0, 0)
 
-
-def known(meta, key):
-    v = meta.get(key)
-    return None if isinstance(v, (str, type(None))) and v in NOTHING else v
-
-
-def _gaps(v, n, out):
-    """The contract leaves the form of a record open: a number, {"at_sample", "missing_samples"} or a pair. S1's names win once published."""
-    g = []
-    for d in v if isinstance(v, list) else []:
-        try:
-            if isinstance(d, dict):
-                at = next(d[k] for k in ("at_sample", "sample_index", "index", "sample", "start_sample", "offset") if d.get(k) is not None)
-                k = next((d[k] for k in ("missing_samples", "missing", "dropped_samples", "dropped", "count", "gap_samples", "length") if d.get(k) is not None), None)
-            elif isinstance(d, (list, tuple)):
-                at, k = d[0], d[1] if len(d) > 1 else None
-            else:
-                at, k = d, None
-            at, k = int(at), None if k is None else int(k)
-        except (StopIteration, TypeError, ValueError, IndexError):
-            out.append(Issue("error", "gap-record", f"discontinuity record not understood: {json.dumps(d)[:80]}"))
-            continue
-        if not 0 <= at <= n or (k is not None and k < 0):
-            out.append(Issue("error", "gap-record", f"discontinuity at sample {at} is outside the recording of {n} samples"))
-            continue
-        g.append((at, k))
-    return sorted(g)
+    def time_of(self, i):
+        """Sample periods from the first sample, lost ones counted; None after a gap of unknown length."""
+        k = [g[1] for g in self.gaps if g[0] <= i]
+        return None if None in k else i + sum(k)
 
 
 def swapped_bytes(x):
-    """Bits of disorder in the high byte minus that in the low byte. Signals leave the high byte orderly; when bytes are swapped it is the other way round."""
-    if x.size < 2000:
-        return None
-    b = x.astype("<i2").view(np.uint8).reshape(-1, 2)
+    """Do neighbouring samples fit together better with the two bytes exchanged? -> (mean step / mean size as read, the same exchanged)"""
+    def jump(v):
+        v = v.astype(float)
+        return float(np.abs(np.diff(v)).mean() / (np.abs(v - np.median(v)).mean() + 1e-9))
+    return jump(x), jump(x.byteswap())
 
-    def h(v):
-        p = np.bincount(v, minlength=256) / v.size
-        return float(-(p[p > 0] * np.log2(p[p > 0])).sum())
 
-    def jump(v):                                             # neighbours differ little in a band-limited signal
-        d = np.abs(np.diff(v.astype(np.int64)))
-        return float(d.mean() / (np.abs(v.astype(np.int64) - int(np.median(v))).mean() + 1e-9))
-    return dict(high=h(b[:, 1]), low=h(b[:, 0]), jump=jump(x), jump_swapped=jump(x.byteswap()))
+def check(meta, data):
+    """The contract's checks, in its order. -> [Issue]"""
+    out = []
+    bad = lambda c, t: out.append(Issue("error", c, t))      # noqa: E731
+    if not isinstance(meta, dict):
+        bad("E_SCHEMA", "capture.json does not hold an object")
+        return out
+    for k in FIELDS:
+        if k not in meta:
+            bad("E_SCHEMA", f"{k} is missing")
+        elif not FIELDS[k](meta[k]):
+            bad("E_SCHEMA", f"{k} is {json.dumps(meta[k], ensure_ascii=False)[:80]}: not allowed by the contract")
+    for k in meta.keys() - FIELDS.keys() - {"extensions"}:
+        bad("E_SCHEMA", f"{k} is not a field of the contract (extras belong under extensions)")
+    if not isinstance(meta.get("extensions", {}), dict):
+        bad("E_SCHEMA", "extensions is not an object")
+    if out:
+        return out
+    n, g = meta["sample_count"], meta["discontinuities"]
+    if len(data) != 2 * n:
+        bad("E_SIZE", f"capture.raw has {len(data)} bytes, {n} samples need {2 * n}" + (": cut short" if len(data) < 2 * n else ""))
+    if hashlib.sha256(data).hexdigest() != meta["raw_sha256"]:
+        bad("E_SHA", "the SHA-256 of capture.raw is not the one in capture.json: this is not the recording the metadata describes")
+    if abs(meta["duration_seconds"] - n / meta["sample_rate_hz"]) > 1.5e-6:
+        bad("E_DURATION", f"duration_seconds {meta['duration_seconds']}, but {n} samples are {n / meta['sample_rate_hz']:.6f} s")
+    at = [d["sample_index"] for d in g]
+    for i in at:
+        if not 1 <= i < n:
+            bad("E_GAP_RANGE", f"a gap at sample {i} does not lie inside the recording of {n} samples")
+    if any(b <= a for a, b in zip(at, at[1:])):
+        bad("E_GAP_ORDER", "the gaps are not in rising order")
+    lost = [d["missing_samples"] for d in g]
+    if meta["dropped_samples"] != (None if None in lost else sum(lost)):
+        bad("E_GAP_SUM", f"dropped_samples is {meta['dropped_samples']}, the gaps add up to {None if None in lost else sum(lost)}")
+    if meta["measurement_source"] == "hardware" and (meta["firmware_commit"] is None or meta["device_revision"] is None):
+        out.append(Issue("warning", "W_HARDWARE_UNKNOWN", "a hardware capture without firmware commit or device revision"))
+    if meta["overrun_count"] and not g:
+        out.append(Issue("warning", "W_OVERRUN_NO_GAP", f"{meta['overrun_count']} overrun(s) counted, but no gap says where: phase results from this file cannot be trusted"))
+    return out
 
 
 def read(path, limit_s=None):
-    """capture.json, capture.raw, or the folder that holds them -> Capture. Problems are listed, never hidden; only files that cannot be read raise."""
-    p, out = Path(path), []
-    if p.is_dir():
-        j = sorted(p.glob("*.json"))
-        p = next((q for q in j if q.name == "capture.json"), j[0] if j else p / "capture.json")
-    if p.suffix == ".raw":
-        p = p.with_suffix(".json")
-    if not p.exists():
-        raise FileNotFoundError(f"{p}: no metadata file. A bare .raw has no rate, format or origin and is not guessed at")
+    """The folder, or one of its two files -> Capture. Faults are listed in .issues; a capture with an error is rejected (.ok is False) but still described."""
+    p = Path(path)
+    d = p.parent if p.name in ("capture.json", "capture.raw") or p.is_file() else p
+    fail = lambda c, t: Capture(np.zeros(0, np.int16), {}, [Issue("error", c, t)], str(d))          # noqa: E731
     try:
-        meta = json.loads(p.read_text("utf-8-sig"), parse_constant=lambda c: None)
-        if not isinstance(meta, dict):
-            raise ValueError("not an object")
-    except ValueError as e:
-        return Capture(np.zeros(0, np.int16), {}, [Issue("error", "metadata", f"{p.name} is not valid JSON: {e}")], str(p))
-    err = lambda c, t: out.append(Issue("error", c, t))                    # noqa: E731
-    warn = lambda c, t: out.append(Issue("warning", c, t))                 # noqa: E731
-    raw = p.with_suffix(".raw")
-    name = known(meta, "raw_file")
-    if name:
-        if Path(str(name)).name != name:
-            err("path", "raw_file must be a bare file name in the same folder")
-        else:
-            raw = p.with_name(name)
-    if known(meta, "schema_version") != SCHEMA:
-        (err if known(meta, "schema_version") else warn)("schema", f"schema_version is {meta.get('schema_version')!r}, expected {SCHEMA!r}")
-    for k in MUST:
-        if known(meta, k) is None:
-            err("missing-field", f"{k} is missing: the samples cannot be interpreted without it")
-    lost = [k for k in FIELDS if k not in MUST and known(meta, k) is None]
-    if lost:
-        out.append(Issue("note", "unknown", "unknown, and kept unknown: " + ", ".join(lost)))
-    fmt = known(meta, "sample_format")
-    if fmt is not None and fmt not in FORMATS:
-        err("sample-format", f"sample_format {fmt!r} is not one of {sorted(FORMATS)}")
-    if known(meta, "sample_domain") not in (None, "fm_discriminator"):
-        err("sample-domain", f"sample_domain {meta['sample_domain']!r}: this reader takes fm_discriminator (IQ recordings go through the IQ import)")
-    ch = known(meta, "channel_count")
-    if ch is not None and ch != 1:
-        err("channels", f"channel_count is {ch!r}; a discriminator capture has 1")
-    rate = known(meta, "sample_rate_hz")
-    if rate is not None and (isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 1000 <= rate <= 1e6):
-        err("sample-rate", f"sample_rate_hz {rate!r} is not a usable rate")
-        rate = None
-    elif rate not in (None, 8000):
-        warn("sample-rate", f"sample_rate_hz is {rate}, not 8000: analyses that rest on the DM32's audio response are left out")
-    if not raw.exists():
-        err("raw-missing", f"{raw.name} is missing")
-        return Capture(np.zeros(0, np.int16), meta, out, str(p))
-    data = raw.read_bytes()
-    if len(data) % 2:
-        err("truncated", f"{raw.name} has an odd number of bytes ({len(data)}): cut off in the middle of a sample")
-    x = np.frombuffer(data[:len(data) // 2 * 2], FORMATS.get(fmt, "<i2")).astype(np.int16)
-    want = known(meta, "raw_sha256")
-    got = hashlib.sha256(data).hexdigest()
-    if want is not None and str(want).lower() != got:
-        err("hash", f"SHA-256 differs: file {got[:16]}..., metadata {str(want)[:16]}...: this is not the recording the metadata describes")
-    n = known(meta, "sample_count")
-    if n is not None and (isinstance(n, bool) or not isinstance(n, int) or n != x.size):
-        err("sample-count", f"metadata says {n!r} samples, the file holds {x.size}" + (": cut short" if isinstance(n, int) and n > x.size else ""))
-    if not x.size:
-        err("empty", "no samples")
-        return Capture(x, meta, out, str(p))
-    d = known(meta, "duration_seconds")
-    miss = known(meta, "dropped_samples")
-    gaps = _gaps(known(meta, "discontinuities"), x.size, out)
-    if known(meta, "discontinuities") is not None and not isinstance(meta["discontinuities"], list):
-        err("gap-record", "discontinuities must be a list")
-    if rate and isinstance(d, (int, float)):
-        a, b = x.size / rate, (x.size + (miss if isinstance(miss, int) else 0)) / rate
-        if min(abs(d - a), abs(d - b)) > max(.05, .002 * a):
-            warn("duration", f"duration_seconds {d} does not fit {x.size} samples at {rate:g}/s ({a:.3f} s)")
-    if isinstance(miss, int) and miss > 0 and not gaps:
-        err("gap-place", f"{miss} samples were dropped but no discontinuity says where: the phase cannot be followed across an unknown place")
-    s = [g[1] for g in gaps]
-    if gaps and None not in s and isinstance(miss, int) and sum(s) != miss:
-        warn("gap-sum", f"dropped_samples is {miss}, the discontinuities add up to {sum(s)}")
-    o = known(meta, "overrun_count")
-    if isinstance(o, int) and o > 0 and not gaps:
-        err("gap-place", f"overrun_count is {o} but no discontinuity says where")
-    if gaps:
-        out.append(Issue("note", "gaps", f"{len(gaps)} gap(s): analysed as {len(gaps) + 1} separate stretches"))
-    t = known(meta, "capture_start_utc")
-    if t is not None:
-        try:
-            u = datetime.datetime.fromisoformat(str(t).replace("Z", "+00:00"))
-            if u.tzinfo is None:
-                warn("time", "capture_start_utc has no time zone")
-        except ValueError:
-            warn("time", f"capture_start_utc {t!r} is not an ISO 8601 time")
-    w = swapped_bytes(x)
-    if w and w["high"] > w["low"] + .3 and w["jump_swapped"] < .8 * w["jump"]:
-        err("byte-order", f"the bytes look swapped (disorder: high byte {w['high']:.1f} bits, low byte {w['low']:.1f}; neighbours fit together better the other way round)")
+        data, s = (d / "capture.raw").read_bytes(), (d / "capture.json").read_text("utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        return fail("E_FILES", f"capture.json and capture.raw are both needed: {e}")
+    try:
+        meta = json.loads(s)
+    except (json.JSONDecodeError, RecursionError) as e:
+        return fail("E_JSON", f"capture.json: {e}")
+    out = check(meta, data)
+    x = np.frombuffer(data[:len(data) // 2 * 2], "<i2").astype(np.int16)
+    if not isinstance(meta, dict):
+        return Capture(x, {}, out, str(d))
+    g = []
+    if not any(i.code in ("E_SCHEMA", "E_GAP_RANGE") for i in out):
+        g = sorted((v["sample_index"], v["missing_samples"], v["reason"]) for v in meta["discontinuities"])
+    c = Capture(x, meta, out, str(d), g)
+    if x.size > 2000:
+        a, b = swapped_bytes(x)
+        if b < .8 * a:
+            out.append(Issue("error", "L_BYTES_SWAPPED", f"neighbouring samples fit together better with their bytes exchanged ({b:.2f} against {a:.2f}): probably big-endian data under a little-endian label"))
     if x.size > 1000 and x.min() == x.max():
-        err("constant", "every sample has the same value")
-    if limit_s and rate and x.size > limit_s * rate:
-        x = x[:int(limit_s * rate)]
-        gaps = [g for g in gaps if g[0] < x.size]
-        out.append(Issue("note", "shortened", f"only the first {limit_s:g} s are analysed"))
-    return Capture(x, meta, out, str(p), gaps)
+        out.append(Issue("error", "L_CONSTANT", "every sample has the same value"))
+    if c.ok:
+        u = [k for k in FIELDS if meta[k] is None or (k in UNKNOWN_IF and meta[k][UNKNOWN_IF[k]] == "unknown")]
+        if u:
+            out.append(Issue("note", "L_UNKNOWN", "unknown, and kept unknown: " + ", ".join(u)))
+        if g:
+            out.append(Issue("note", "L_GAPS", f"{len(g)} gap(s): analysed as {len(g) + 1} separate stretches"))
+        if meta["sample_rate_hz"] != 8000:
+            out.append(Issue("warning", "L_RATE", f"{meta['sample_rate_hz']} samples a second, not 8000: what rests on the DM32's audio response is left out"))
+        if limit_s and x.size > limit_s * c.rate:
+            c.x = x[:int(limit_s * c.rate)]
+            c.gaps = [v for v in g if v[0] < c.x.size]
+            out.append(Issue("note", "L_SHORTENED", f"only the first {limit_s:g} s are analysed"))
+    return c
 
 
-def write(folder, x, name="capture", gaps=(), **meta):
-    """Samples + metadata -> folder/name.json, .raw. Counts, duration and hash are computed; what is not given is written as null."""
-    d = Path(folder)
-    d.mkdir(parents=True, exist_ok=True)
-    x = np.asarray(x)
+def write(folder, x, capture_id=None, gaps=(), **meta):
+    """int16 samples + metadata -> folder. Counts, duration, sums and hash are computed; what is not given is written as unknown."""
+    d, x = Path(folder), np.asarray(x)
     if x.dtype != np.int16:
         raise TypeError("int16 samples only: scaling is the caller's decision")
     b = x.astype("<i2").tobytes()
-    m = {"schema_version": SCHEMA, **{k: None for k in FIELDS}, "sample_domain": "fm_discriminator", "sample_rate_hz": 8000, "sample_format": "s16le", "channel_count": 1}
-    lost = [g[1] for g in gaps]
-    m.update(dropped_samples=0 if not lost else None if None in lost else sum(lost), overrun_count=len(lost), discontinuities=[{"at_sample": int(a), "missing_samples": k} for a, k in gaps])
+    g = [dict(sample_index=int(v[0]), missing_samples=v[1], reason=v[2] if len(v) > 2 else "unknown") for v in gaps]
+    lost = [v["missing_samples"] for v in g]
+    rate = meta.get("sample_rate_hz", 8000)
+    m = dict(schema_version=SCHEMA, capture_id=capture_id or d.name, device_type="synthetic", device_revision=None, firmware_commit=None, sample_domain="fm_discriminator", sample_rate_hz=rate, sample_format="s16le", channel_count=1,
+             sample_count=int(x.size), center_frequency_hz=None, capture_start_utc=None, duration_seconds=round(x.size / rate, 6), dropped_samples=None if None in lost else sum(lost), overrun_count=None, discontinuities=g,
+             afc_state=dict(NO_AFC), channel_filter=dict(NO_FILTER), gain_calibration=dict(NO_GAIN), measurement_source="synthetic", raw_sha256=hashlib.sha256(b).hexdigest())
+    if meta.keys() - m.keys() - {"extensions"}:
+        raise ValueError(f"not in the contract: {sorted(meta.keys() - m.keys())}")
     m.update(meta)
-    m.update(sample_count=int(x.size), duration_seconds=round(x.size / m["sample_rate_hz"], 6), raw_sha256=hashlib.sha256(b).hexdigest())
-    (d / f"{name}.raw").write_bytes(b)
-    (d / f"{name}.json").write_text(json.dumps(m, indent=1, ensure_ascii=False) + "\n", "utf-8")
-    return d / f"{name}.json"
+    e = [i.text for i in check(m, b) if i.level == "error"]
+    if e:
+        raise ValueError(f"not a valid capture: {e}")
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "capture.raw").write_bytes(b)
+    (d / "capture.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", "utf-8", newline="\n")
+    return d

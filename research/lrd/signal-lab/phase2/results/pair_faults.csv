@@ -1,0 +1,10 @@
+kind,dm32_cn0_dbhz,sdr_better_by_db,fault,other,runs,matched,inverted,start_error_rms_ms,clock_error_rms_ppm,carrier_error_rms_hz,phase_judged,deficit_db,deficit_sd,scale,cn0_estimate,height,refusal
+signal,30,10,none,{},6,6,0,0.070529,5.0747,1.0663,6,-0.032069,0.036438,1.0015,28.704,12110,
+signal,30,10,stops at 300 kHz,{},6,6,0,0.45991,34.823,1.7007,6,2.5475,0.18686,1.0028,28.274,12297,
+signal,30,10,stops at 100 kHz,{},6,6,0,0.45977,37.097,2.7959,2,6.0866,0.23807,nan,nan,11000,
+signal,30,10,stops at 50 kHz,{},6,6,0,1.4773,92.78,5.2911,1,9.3168,0,nan,nan,8984.7,
+signal,30,10,gain +6 %,{},6,6,0,0.46743,28.456,2.5302,3,1.4531,0.1174,nan,nan,12305,
+signal,30,10,high-pass 0.1 Hz,{},6,6,0,0.74437,40.787,14.701,0,nan,nan,nan,nan,11665,
+signal,30,10,high-pass 1 Hz,{},6,6,0,1.7785,99.602,24.648,0,nan,nan,nan,nan,7449.5,
+signal,26,10,stops at 300 kHz,{},6,6,0,0.24761,17.141,1.3304,6,2.38,0.20171,1.0036,23.81,69659,
+signal,26,10,stops at 100 kHz,{},6,6,0,1.2525,81.229,5.4191,2,5.0302,0.083844,nan,nan,57830,

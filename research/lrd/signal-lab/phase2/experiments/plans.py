@@ -79,3 +79,26 @@ def curve(levels, share, n, target=.9):
     r = np.random.default_rng(1)
     b = [fit(r.binomial(n, np.clip(k / n, .5 / n, 1 - .5 / n))) for _ in range(60)]
     return float(fit(k)), float(np.percentile(b, 5)), float(np.percentile(b, 95))
+
+
+def bracket(specs, runner, n, off=(-1.6, -.8, 0., .8, 1.8), rounds=4, share=lambda v: v):
+    """Levels until the 90 % point of every spec lies between two of them. specs: {key: first guess dB-Hz}. runner([(key, level)]) -> {(key, level): results of n runs}.
+    share: results -> the share that counts. -> {key: {level: results}}"""
+    have = {k: {} for k in specs}
+    for i in range(rounds):
+        todo = []
+        for k, c in specs.items():
+            h = have[k]
+            if not h:
+                todo += [(k, round(c + o, 1)) for o in off]
+                continue
+            s = {x: share(v) for x, v in h.items()}
+            if min(s.values()) > .8:
+                todo += [(k, round(min(h) - o, 1)) for o in (1., 2., 3.)]
+            elif max(s.values()) < .93:
+                todo += [(k, round(max(h) + o, 1)) for o in (1., 2., 4.)]
+        if not todo:
+            break
+        for (k, x), v in runner(todo).items():
+            have[k][x] = v
+    return {k: dict(sorted(h.items())) for k, h in have.items()}

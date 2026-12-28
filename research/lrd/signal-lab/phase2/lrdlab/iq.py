@@ -233,7 +233,7 @@ def raw(path, start=0., seconds=None, order=None):
     fc = m.get("center_frequency_hz")
     if fc is None:
         iss.append(Issue("warning", "center", "the sidecar does not say the center frequency"))
-    gaps = [(d["at_sample"] - int(start * rate), d.get("missing_samples")) for d in m.get("discontinuities") or []]
+    gaps = [(d["sample_index"] - int(start * rate), d.get("missing_samples")) for d in m.get("discontinuities") or []]          # as in LRD-CAPTURE-V1
     s = {k: v for k, v in m.items() if any(w in k.lower() for w in SETTINGS)}
     return Iq(z, float(rate), fc, f"raw {f}", iss, m, s, _label(str(m.get("measurement_source"))), m.get("capture_start_utc"), [g for g in gaps if 0 < g[0] < z.size], c, str(p), total)
 
@@ -257,6 +257,10 @@ def check(q: Iq):
         add("error", "empty", "no samples")
         return
     v = q.z[:4_000_000]
+    if not np.isfinite(v).all() or np.abs(v).max() > 1e6:                     # reported by the reader, or nonsense: float data in the wrong byte order
+        if np.isfinite(v).all():
+            add("error", "level", f"values up to {np.abs(v).max():.3g} of full scale: wrong format or byte order")
+        return
     p = float(np.mean(np.abs(v) ** 2)) + 1e-30
     if q.clipped:
         s = q.clipped / (2 * q.z.size)
@@ -275,9 +279,9 @@ def check(q: Iq):
     if abs(float((i * r).mean())) > .98 * np.sqrt(a * b):
         add("error", "one-channel", "both channels carry the same signal: this is an audio recording, not IQ")
     if q.kind.endswith(("cs16le", "cs16be")) or "i16" in q.kind or "16 bit" in q.kind:
-        from .capture import swapped_bytes
-        w = swapped_bytes(np.round(v[:200000].real * 32768).clip(-32768, 32767).astype(np.int16))
-        if w and w["high"] > w["low"] + .3 and w["high"] > 7.5 and w["low"] < 7:
+        b = np.round(v[:200000].real * 32768).clip(-32768, 32767).astype("<i2").view(np.uint8).reshape(-1, 2)
+        lo, hi = (float(-(k[k > 0] * np.log2(k[k > 0])).sum()) for k in (np.bincount(b[:, i], minlength=256) / len(b) for i in (0, 1)))
+        if hi > lo + .3 and hi > 7.5 and lo < 7:              # the high byte of real samples is the orderly one
             add("error", "byte-order", "the bytes look swapped")
 
 
