@@ -4,7 +4,7 @@
 Session 8, 2026-12-28. **Reviewed: `116966c2502db0ef5e29912b642e62514fdc4609`**, all changes since candidate 3, `bc210b37b2465fcbeb29774a0993a89e472ce5f1`, which [part 2](CANDIDATE_3_REVIEW_2.md) covers.
 Labels: HOST, SIMULATION, SYNTHETIC, BUILD, SOURCE. **HARDWARE: none.** No radio, port, Pi, Telegram or transmission was used, and no product code was changed. Evidence: `evidence/candidate4/`.
 
-Also reviewed, after my first message to Session 7: **`3f6d8c5f629c254423667e9c4e14ab1621e66d0c`**, the correction of S8-77. It is not a freeze yet.
+Also reviewed, after my first message to Session 7: **`3f6d8c5f629c254423667e9c4e14ab1621e66d0c`**, the correction of S8-77, and **`8c9f3b19876c923b6bb53b94187bd99f8d1db5ca`**, the correction of S8-80. Neither is a freeze yet.
 
 ## Result
 
@@ -14,7 +14,8 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 
 - **S8-74 is closed in the radio.** In 36,000 random streams with random cuts, 18,000 with each image, the radio never said "sent" for a stream of its own number that the other radio did not hear whole.
 - **S8-75 is closed. Of S8-76, points 1, 3, 4 and 5 are closed, point 2 in part.**
-- Still open and new: [S8-78](#s8-78) and [S8-79](#s8-79), both P3. Neither stops the candidate.
+- **[S8-80](#s8-80), P2, older than FP3.1:** Studio's Conversations says "sent" of a text that was cut on the air, and of several texts sent at once only the first goes out. Closed at `8c9f3b19`.
+- Also open and new: [S8-78](#s8-78) and [S8-79](#s8-79), both P3. Neither stops the candidate.
 - No P0, no P1. The nine verdicts do not change.
 - **Not yet seen by me for the second freeze:** its commit, its CI and its two-hour run.
 
@@ -56,7 +57,7 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 - **Impact:** a person is told that a message was sent which nobody could hear. It errs to the wrong side, unlike S8-74.
 - **Correction, `3f6d8c5f`:** a result counts only if `stream_id` moved by exactly one since the status asked just before the stream. The same for text packets with `packet_id`, and after a stop.
 - **State: closed.** 40 of 40 cases with a lost start are now `DELIVERY_UNKNOWN`, the permission ends and the text is held; two whole messages stay `TRANSMITTED` with the permission; both images. The new joint tests lose the start of the second message and of the second part, and pass here with both images, 17 of 17 each. For a packet the comparison starts from a status that is asked under the transmit lease, so "exactly one" is safe there too.
-- **Left, P3:** two wrong changes stay green in the new tests: a packet's number that moved by more than one, and a burst that counts after a stop although the number stands. The SDK's own Messenger, which Studio uses directly, still judges a packet by the count of bursts alone; older than FP3.1, and it takes a lost packet and a burst of the radio's own at the same moment.
+- **Left, P3:** two wrong changes stay green in the new tests: a packet's number that moved by more than one, and a burst that counts after a stop although the number stands. The SDK's own Messenger is [S8-80](#s8-80).
 - **Blocks:** `116966c2` as the final candidate, not `3f6d8c5f`. **Checked:** S8. `stream_result/`.
 
 ### S8-78
@@ -78,6 +79,21 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 3. **S4, tests.** No test notices when old **reports** (`rc23_reports`) are removed by age after all, or when trimming a full database takes or counts the **positions** from before the switches, or when a silent radio in an HD LIVE call counts as explained (S8-76.5). The product is right in all.
 
 **Blocks:** no. **Checked:** S8.
+
+### S8-80
+
+**P2, older than FP3.1. The SDK's Messenger takes the moment a text goes on the air for its end.** `host/sdk/python/m17link/messenger.py`, `_pump`; used by Studio's Conversations. The gateway has its own judgement in `hostmsg.py`. Session 7 suspected a wrong attribution and asked; what I found on the radio's own code is different.
+
+- **A cut text is "sent".** The operator inhibits or cancels within 0.2 s of key-up: `SENT` in 16 of 16, and in 12 the other radio heard nothing. The radio's status says "ended it" or "aborted", and nobody reads it.
+- **Of several texts sent at once, only the first goes out.** "Send selected" with two or three: the next one is written while the first is still on the air, and the radio refuses it. They are shown as failed, with a reason that does not fit.
+- **Not found:** a "sent" that belongs to somebody else. The operator's own call, the radio's own receipt and its own text do not move the counters that the Messenger reads. A lost packet is `FAILED`, rightly.
+- **Correction:** where the status has `packet_id`, wait for the end of exactly this packet and take its result; give it as long as the radio may wait for the channel. **Tried here in a local throw-away change:** 16 of 16 cut texts are `FAILED`, two of two and three of three go out, both images; 46 Messenger tests pass.
+- **Regression tests:** a cut text, two texts at once, a lost packet, an older image that does not report the end. The gateway passes through this code too, so its suites have to run again.
+- **State: closed at `8c9f3b19876c923b6bb53b94187bd99f8d1db5ca`** (S4). It goes further than my trial: a status without `packet_id` is never "sent", and a number that moved by more than one ends as unknown. My cases there, both images: 16 of 16 cut texts are `FAILED`, two and three at once all go out, lost packets are `FAILED`. In 1120 cuts at every step of a text (inhibit, cancel, abort, disarm, PTT, channel change, stalled modem) the radio never said "sent" for a text that the other radio did not hear.
+- **The rest that Session 4 leaves, accepted:** an older image that never reports the end is believed when it took over exactly this packet and counted a burst. The installed FP3 (`5ea1b0d`) and all FP3.1 images report the end.
+- **Its joint test was not stable:** `test_studio_messenger.py`, a text cut after 0.2 s, failed here with both images. The text is so short that it is over by then, and "sent" is right. Session 7 has to use a longer text before the freeze.
+- **Left, P3, tests:** four wrong changes stay green: a queued packet without a counted burst is sent, "sent with gaps" is not sent, "no result yet" is an end, and no extra time for a packet that waits.
+- **Blocks:** no. **Checked:** S8, SIMULATION, both images. `sdk/`.
 
 ## State of the earlier findings
 
@@ -118,6 +134,8 @@ On `116966c2`, Python 3.11, HOST and SIMULATION.
 | `tests/tools`, `fp31_studio`, `fp31_updater` | 175, 206, 329 passed, with libEGL added; without it one test of each fails on this computer |
 
 On `3f6d8c5f`: `test_break_in_gateway.py` with both images, `test_fp31_s4_s8_77.py`, and my own cases. Session 7 states 1515 for `gateway/tests`; not repeated by me.
+
+On `8c9f3b19`: `gateway/tests` 1519 passed, 1 failed for the missing installed SDK as before; `tests/sdk` 578, `tests/gateway` 108, `tests/fp31_studio` 206, `tests/fp31` 105 passed; `tests/preview` 184 passed and 8 skipped; `test_break_in_gateway.py` 17 with each image; `test_studio_messenger.py` of `beab092c` 8 of 9 with each image, see S8-80.
 
 **Wrong changes, one at a time, with a green control:**
 

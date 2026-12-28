@@ -78,3 +78,18 @@ caught   stream: the number does not wrap | 1 failed, 9 passed in 57.57s
 GREEN    packet: any other number is ours | 10 passed in 48.25s
 caught   packet: a burst counts though the number stands | 1 failed, 9 passed in 43.11s
 GREEN    after a stop: a burst counts though the number stands | 10 passed in 48.10s
+## mut80.py, 8c9f3b19
+GREEN    control | ['92 passed, 488 deselected in 72.15s (0:01:12)']
+caught   any number is ours | ['2 failed, 90 passed, 488 deselected in 67.96s (0:01:07)']
+caught   an unmoved number is ours | ['7 failed, 85 passed, 488 deselected in 67.59s (0:01:07)']
+caught   queued is sent though the firmware reports the end | ['1 failed, 91 passed, 488 deselected in 67.98s (0:01:07)']
+GREEN    queued is sent without a counted burst | ['92 passed, 488 deselected in 68.12s (0:01:08)']
+caught   a cut one is sent | ['1 failed, 91 passed, 488 deselected in 68.76s (0:01:08)']
+caught   a taken back one is sent | ['1 failed, 91 passed, 488 deselected in 68.12s (0:01:08)']
+GREEN    gaps are not sent | ['92 passed, 488 deselected in 68.18s (0:01:08)']
+GREEN    none is an end | ['92 passed, 488 deselected in 68.28s (0:01:08)']
+caught   no fresh status before it | ['1 failed, 91 passed, 488 deselected in 68.39s (0:01:08)']
+GREEN    a waiting one gets no more time | ['92 passed, 488 deselected in 68.25s (0:01:08)']
+caught   no time-out | ['11 failed, 81 passed, 488 deselected in 67.60s (0:01:07)']
+GREEN    gateway: a refusal is not looked at | ['108 passed, 1 warning in 110.55s (0:01:50)']
+the last one is caught by gateway/tests: test_a_packet_that_was_refused_because_the_question_got_lost_is_tried_again
