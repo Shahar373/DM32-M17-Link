@@ -44,6 +44,7 @@ Two stations run the service that the firmware would run. The time is counted fr
 <!-- end -->
 
 * **"Unknown" is what the sender reads when the answer is lost.** The message may be there. It is never called failed, and never confirmed without the answer to this very message.
+* **A position gains nothing beyond 15 to 20 s.** There the answer, 144 tones, is what fails first: about one exchange in twenty at these levels ends with a delivered message and "unknown".
 * "Ordinary first" means: 2.9 s for the ordinary message and its receipt, then the 27 s format. It ends within 30 s.
 * Pauses are gaps in the carrier in which the operator's key could be looked at. The receiver is not told. **Whether the radio can do it is open.**
 
