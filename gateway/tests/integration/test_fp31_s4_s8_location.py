@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 import time
 
 import pytest
 from fastapi.testclient import TestClient
+from m17link_vgw import locbackup
 from m17link_vgw.api import create_app
 from m17link_vgw.core.gateway import Gateway
 from m17link_vgw.radio.base import RxFrame
@@ -82,3 +84,26 @@ def test_s8_64_nothing_new_leaves_after_consent_was_taken_back(make_cfg, taken_b
     asyncio.run(gw.live.reconcile())
     assert len(sent) == 1, sent
     gw.db.close()
+
+
+def test_s8_66_an_exported_backup_leaves_out_the_stations_that_said_no(make_cfg, tmp_path):
+    gw, app = build(make_cfg, telegram={"enabled": False})
+    other = "4X1NNN"
+    with TestClient(app):
+        on(gw, "store_history", "export_coordinates")
+        for i, s in enumerate((FIELD, other)):
+            gw.location.ingest(RxFrame("location", s, "@ALL", location={"lat": LAT + i, "lon": LON, "fix_time": time.time()},
+                                       rx_time=time.time(), simulated=True))
+        assert gw.rc23.ingest(frame(d1(1, LAT, LON), src=FIELD))["accepted"]
+        gw.stations.update(FIELD, {"allow_location": False})
+
+        def read(**kw):
+            about = locbackup.write(gw.cfg, gw.db, str(tmp_path / "b.sqlite3"), **kw)
+            with sqlite3.connect(tmp_path / "b.sqlite3") as db:
+                points = {r[0] for r in db.execute("SELECT station_id FROM positions")}
+                reports = db.execute("SELECT fields, raw FROM rc23_reports WHERE src=?", (FIELD,)).fetchall()
+            return about, points, any(raw or "32.43" in fields for fields, raw in reports)
+        about, points, report = read(include_positions=True)
+        assert about["stations_left_out"] == [FIELD] and about["points_left_out"] >= 1 and points == {other} and not report
+        about, points, report = read(whole=True)                  # the computer's own copy: a rollback loses nothing
+        assert "stations_left_out" not in about and points == {FIELD, other} and report
