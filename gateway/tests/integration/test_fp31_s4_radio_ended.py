@@ -4,6 +4,7 @@ stops, the role goes back, and the Gateway does not ask for the permission again
 host software would hand it over; the firmware and SDK side is S3's."""
 from __future__ import annotations
 
+import asyncio
 import time
 
 import pytest
@@ -67,3 +68,33 @@ def test_nothing_goes_out_before_the_gateway_has_disarmed(rig):  # noqa: F811
         state = lambda: c.get(f"/api/v1/messages/{m['id']}").json()           # the delay above holds back its return too
         wait_until(lambda: state()["state"] == "QUEUED", what="taken back, never sent", timeout=15)
         assert state()["held"], state()
+
+
+@pytest.mark.parametrize("role", [False, True], ids=["without-the-role", "with-the-role"])
+def test_hd_live_ended_by_the_operator_and_the_radio_still_armed(rig, role):  # noqa: F811
+    """S8-62: a radio that does not take the permission back itself keeps saying "armed" after its operator broke in."""
+    from m17link import kiss as K
+    gw, app = rig()
+    with TestClient(app) as c:
+        ready(gw, c)
+        v = gw.backend.hdvoice
+        wait_until(lambda: v.ask() and not v.state_problem() and not time.sleep(.2), what="V_INFO armed", timeout=15)
+        if role:
+            gw.backend.adapter.info.capabilities |= K.CAP_ROLE_AUTO
+        asyncio.run_coroutine_threadsafe(gw.backend._hd_open("4X1ABC"), gw.backend._loop).result(10)
+        v._tx(v.host.call, "aborted", "local_ptt", 3, 0)
+        time.sleep(1.5)
+        assert gw.gate.armed == role
+
+
+def test_hd_live_given_up_by_the_gateway_itself_keeps_the_permission(rig):  # noqa: F811
+    gw, app = rig()
+    with TestClient(app) as c:
+        ready(gw, c)
+        v = gw.backend.hdvoice
+        wait_until(lambda: v.ask() and not v.state_problem() and not time.sleep(.2), what="V_INFO armed", timeout=15)
+        asyncio.run_coroutine_threadsafe(gw.backend._hd_open("4X1ABC"), gw.backend._loop).result(10)
+        v.close(abort=True)
+        wait_until(lambda: not v.sending, what="the call over", timeout=15)
+        time.sleep(1.0)
+        assert v.result()["state"] == "aborted" and gw.gate.armed, v.result()
