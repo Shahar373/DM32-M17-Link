@@ -217,7 +217,8 @@ def test_fp3_full_is_fp3_base_plus_hd_and_the_data_only_receiver():
     HD be sent is in no other profile"""
     base, full = _vars("m17link-fp3-base"), _vars(FP3_FULL)
     assert sorted(set(full) - set(base)) == ["CONFIG_M17LINK_DATAONLY=y", "CONFIG_M17LINK_HD_DATA=y", "CONFIG_M17LINK_HD_RX=y",
-                                             "CONFIG_M17LINK_HD_SELF=y", "CONFIG_M17LINK_HD_SERIAL=y", "CONFIG_M17LINK_HD_TX=y", "M17LINK_PROFILE=m17link-fp3-full"]
+                                             "CONFIG_M17LINK_HD_SELF=y", "CONFIG_M17LINK_HD_SERIAL=y", "CONFIG_M17LINK_HD_TX=y",
+                                             "CONFIG_M17LINK_STREAM_END=y", "M17LINK_PROFILE=m17link-fp3-full"]     # the last switch: S8-74
     assert sorted(set(base) - set(full)) == ["CONFIG_M17LINK_DATAONLY=n", "M17LINK_PROFILE=m17link-fp3-base"]
     for p in _profiles():
         if p not in (FP3_FULL, *FP31):

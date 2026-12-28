@@ -45,3 +45,24 @@ The real gateway process against the whole radio's own code, once with each imag
 **One difference between the images, as designed:** when the radio's own time limit or its operator's *inhibit* ends a call, `dedicated` keeps the permission, because it reports for itself, and a text that waited may follow once the radio allows sending again. With `fp3-full` the gateway ends the permission. Neither repeats the call that was cut.
 
 In the radio alone, S3's `tests/fp3/test_stream_end.py`: whole, taken back, refused, starved, too long, cut at the last frame.
+S3's four mutations of the new rule are noticed in both images, and the 24 others in `dedicated`.
+
+**S7's check of S3's change before the merge** (`27d6167d`, `db68b74a`): read line by line; only one switch moves, to the line of `fp3-full`; S7's own build has the bytes S3 states; `fp3-base`, `preview-reliable` and `hd-ref` are byte for byte as before (the other frozen images: in CI); no limit, floor or test was lowered.
+S3's old doubt, a new stream cancelled by the end of the old one, is closed by reading the source: the radio task outranks the host task and does not wait in between. **Not shown by a test with two real tasks.**
+
+## Firmware
+
+| Profile | Flash, of 901,120 | RAM, of 211,456 | Since candidate 3 |
+|---|---|---|---|
+| `m17link-fp3-full` | 764,240 (84.81 %) | 177,280 (83.84 %) | S8-74: +88 / 0. **1,712 bytes left** under the 85 % line |
+| `m17link-dedicated` | 689,124 (76.47 %) | 170,744 (80.75 %) | S8-74: +88 / +8 |
+| `m17link-engineering` | 714,160 (79.25 %) | 172,240 (81.45 %) | S8-74: +88 / +8 |
+| `m17link-fp3-base` | 710,828 (78.88 %) | 173,320 (81.97 %) | same program |
+
+Free stack is the same as in candidate 3 for every task. SHA-256 of the frozen source: with the runs.
+
+## What stands between this and a radio
+
+Unchanged, each needs the owner, none was started: **ST-02** on the owner's radio, **HW-G2** (DTR and RTS on the real cable), **fresh backups** of both radios and a rehearsed way back, **S8-37** (one real installation on the Pi). First installation: **NO-GO**.
+
+Open on purpose: S8-02 and 04 (D-1), S8-05 (order in [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md)), S8-10's digest, S8-12 and 13 (writing the codeplug, which stays disabled). Known limits: [candidate 3's](CANDIDATE_3.md#known-limits).
