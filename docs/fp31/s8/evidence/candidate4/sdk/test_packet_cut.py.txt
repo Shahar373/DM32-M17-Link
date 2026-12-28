@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. A computer's text is cut at every single step of its transmission, without a clock on the wall: does the radio ever
+say "sent" (1) for one that the other radio did not hear? For tests/fp3."""
+import pytest, two
+from m17link import kiss, vdata as V
+from test_two_radios import A, B, Port, bearer, pair  # noqa: F401
+HOW = {"inhibit": lambda p, x: x.inhibit(1), "cancel": lambda p, x: x.host_cancel(), "abort": lambda p, x: p.control(kiss.OP_ABORT), "disarm": lambda p, x: p.control(kiss.OP_TX_DISARM),
+       "ptt": lambda p, x: x.ptt(1), "channel": lambda p, x: x.channel(1), "modem": lambda p, x: x.modem_stalls(1)}
+
+@pytest.mark.parametrize("n", [16, 80])
+@pytest.mark.parametrize("how", HOW)
+def test_cut(pair, how, n):
+    rows = []
+    for k in range(0, 40):
+        a, x, y = pair()
+        p = Port(a, x); p.arm(); p.ask(kiss.OP_GET_STATUS)
+        lsf = bearer.make_lsf(B, A, stream=False, data_type=1, can=0)
+        p.write(kiss.encode(kiss.PORT_FULL, kiss.CMD_DATA, kiss.full_packet(lsf, bytes([5]) + b"t" * n + b"\0")))
+        a.run(3, lambda: x.on)
+        assert x.on
+        for _ in range(k): a.run(two.STEP)
+        on = x.on
+        HOW[how](p, x)
+        a.run(.5)
+        if how == "ptt": x.ptt(0)
+        a.run(3)
+        s = p.status()
+        rows.append((k, on, s["packet_result_code"], len(y.box(0))))
+    bad = [r for r in rows if r[2] in (1, 2) and not r[3]]
+    print("\nCUTS", how, n, "FALSE SENT" if bad else "ok", bad, "| result by step", "".join(str(r[2]) for r in rows), "| heard", "".join(str(r[3]) for r in rows), "| on", "".join(str(int(r[1])) for r in rows))

@@ -1,0 +1,24 @@
+# S8. Wrong changes in the correction of S8-80, one at a time. mut80.py CHECKOUT (a throw-away checkout of 8c9f3b19); M17LINK_LIB set
+import subprocess, sys
+from pathlib import Path
+R = Path(sys.argv[1]); M = "host/sdk/python/m17link/messenger.py"; H = "gateway/m17link_gateway/hostmsg.py"
+C = [("control", M, "", ""),
+ ("any number is ours", M, "K.seq_advanced(before, pid) == 1", "K.seq_advanced(before, pid) >= 1"),
+ ("an unmoved number is ours", M, "K.seq_advanced(before, pid) == 1", "K.seq_advanced(before, pid) <= 1"),
+ ("queued is sent though the firmware reports the end", M, 'if int(st.get("valid") or 0) & 0x40 or not', "if not"),
+ ("queued is sent without a counted burst", M, 'int(st.get("valid") or 0) & 0x40 or not (st.get("tx_bursts", 0) - base.get("tx_bursts", 0)) & 0xFFFFFFFF', 'int(st.get("valid") or 0) & 0x40'),
+ ("a cut one is sent", M, "if code in (K.RESULT_SENT, K.RESULT_SENT_ZERO_FILL):", "if code in (K.RESULT_SENT, K.RESULT_SENT_ZERO_FILL, K.RESULT_RADIO_ENDED):"),
+ ("a taken back one is sent", M, "if code in (K.RESULT_SENT, K.RESULT_SENT_ZERO_FILL):", "if code in (K.RESULT_SENT, K.RESULT_SENT_ZERO_FILL, K.RESULT_ABORTED):"),
+ ("gaps are not sent", M, "if code in (K.RESULT_SENT, K.RESULT_SENT_ZERO_FILL):", "if code in (K.RESULT_SENT,):"),
+ ("none is an end", M, "        if code == K.RESULT_NONE:\n            return \"\"\n", ""),
+ ("no fresh status before it", M, "        self.radio = self._client.get_status()\n        self._inflight_base", "        self._inflight_base"),
+ ("a waiting one gets no more time", M, 'waits = self.WAITS_S if st.get("packet_result_code") == 8 and self._packet_own(st, base) else 0.0', "waits = 0.0"),
+ ("no time-out", M, "self._inflight_air + waits + 5.0", "self._inflight_air + waits + 5e9"),
+ ("gateway: a refusal is not looked at", H, "if own and code == 6:", "if False:")]
+for name, f, a, b in C:
+    p = R / f; s = p.read_text()
+    if a: assert s.count(a) == 1, (name, s.count(a)); p.write_text(s.replace(a, b))
+    try:
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *(["tests/gateway"] if f == H else ["tests/sdk", "-k", "messenger or shared or packet"])], cwd=R, capture_output=True, text=True)
+        print("caught  " if r.returncode == 1 else "GREEN   " if r.returncode == 0 else "ERROR   ", name, "|", [l for l in r.stdout.splitlines() if "passed" in l or "failed" in l][-1:], flush=True)
+    finally: p.write_text(s)

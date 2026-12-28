@@ -11,6 +11,8 @@ Radio A: handheld, data flash `852018`. Radio B: vehicle base, `ef4018`, on the 
 
 **For candidate 4, `116966c2`, and its correction `3f6d8c5f`:** the same order and verdicts, see [CANDIDATE_4_REVIEW](CANDIDATE_4_REVIEW.md#nine-verdicts). S8-74 is closed and no longer stands before step 7. `116966c2` itself is rejected for S8-77; use the freeze that holds the correction, after its CI and two-hour run. Keep the image of source `5ea1b0d` with its hash: it is the way back, and an `fp3-full` built from the new source is not.
 
+**Session 7's `docs/fp31/HARDWARE_ORDER.md`** (`5ca82c05`) puts the electrical check of the cable, my step 4, before the inspection. **I agree:** it is the safer order, because every later step opens that cable. The verdicts and conditions below stay.
+
 ## Order
 
 | Step | What | Verdict | Before it |
