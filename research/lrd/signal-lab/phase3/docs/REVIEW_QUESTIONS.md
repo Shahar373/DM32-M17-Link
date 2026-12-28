@@ -71,7 +71,30 @@ Frame by frame, from the call graph of the linked image (`integration/stack_path
 
 ## 5. How long a transaction should be
 
-TODO
+Time runs from the operator's key to the confirmation. Everything counts: front, data, 550 ms, answer, decoding.
+
+| Content | Recommended | Burst | Ordinary try first | Latest confirmation seen |
+|---|---:|---:|---:|---:|
+| **Text** (448 bits) | **30 s in all** | 1040 tones, 23.4 s ("27 s" format) | yes, 2.9 s | TEXT |
+| **GPS position** (96 bits) | **18 s in all** | 440 tones, 11.4 s ("15 s" format) | yes, 2.9 s | 14.8 s + 2.9 s |
+| **Telemetry, short** (96 bits) | **18 s in all**, the same burst as a position | 440 tones | yes | as above |
+| **Telemetry, long** (176 bits) | **23 s in all** | 690 tones, 16.4 s ("20 s" format) | yes, 2.9 s | 19.9 s + 2.9 s |
+
+Why these:
+
+* **Text.** From 20 to 25 s the threshold improves by 0.6 dB, from 25 to 27 s by 0.3, from 27 to 30 s by another 0.3. The last three seconds buy more when the ordinary message is tried in them: most messages then need no burst at all. That plan has the threshold of the 27 s burst.
+* **Position.** 10 to 15 s gains 0.8 dB. Beyond 15 s nothing that can be measured: the answer, always 144 tones, fails first. A longer burst is only a longer time on the air.
+* **Telemetry with 176 bits.** 15 to 20 s gains 0.4 dB. In 96 bits it is as good as a position and shorter; use that whenever the values fit.
+* **Three bursts, no more:** 440, 690 and 1040 tones. The 1190-tone burst stays in the tables as the reference for comparisons and is not recommended for production.
+* **The deadline of 30 s is kept by the transaction's clock**, not by the sum of the parts: a burst that would not fit with its answer is not begun.
+* No position or telemetry was simulated with the ordinary try in front. The two parts were measured one by one; the sums in the table are sums.
+
+Moving, 90 % confirmed, dB-Hz:
+
+<!-- table transactions_fading -->
+<!-- end -->
+
+These times assume that the transmitter may send without a pause for 11 to 24 s. **Heat, duty cycle and the key's reading during a burst are not known.** Pauses of 100 ms every 2.5 s cost 0.1 dB in the simulation.
 
 ## 6. False messages and false confirmations
 

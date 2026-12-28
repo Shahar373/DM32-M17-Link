@@ -18,6 +18,8 @@ A reference prototype, not a patch to merge. Written against `integration/field-
 
 No heap, no floating point, no 64-bit arithmetic in the sample path, no static state outside the service.
 
+**Review order and what is ready for it:** [REVIEW_QUESTIONS, part 7](REVIEW_QUESTIONS.md#7-what-s7-can-review-now). **Proposed build:** `k9-tight-static` of `trial.py` (`DEPTH=48`, `PACK=1`, `LRD_STATIC`).
+
 ## Where it hooks in
 
 | Place | What | Watch out |
@@ -25,10 +27,10 @@ No heap, no floating point, no 64-bit arithmetic in the sample path, no static s
 | `drivers/modem/hrc7000/hrc7000_air.c`, `rx_samples()` right after the ordinary modem | `lrd_svc_samples(samples, 256, gap_half, sample_time)` | in a `noinline` function of its own, or the `dmr` stack loses 12 of its 20 usable bytes |
 | the transmitter's supply of dibits | `lrd_svc_tx(buffer, 132)` while `lrd_svc_busy() == 2` | fewer than asked for means: the burst ends here |
 | the receiver's close | `lrd_svc_closed()` | or LRD can never give its memory back when no samples come |
-| `radio` task's poll | `lrd_svc_poll(now_ms)` | at least every 60 ms, or the answer comes late. After each: `lrd_svc_take()` until it says no |
+| `radio` task's poll | `lrd_svc_poll(now_ms)` | at least every 60 ms, or the answer comes late. After each: `lrd_svc_take()` until it says no. From the task's main loop, not from `radio_m17_poll`: there only 4 B of stack are between LRD and the task's deepest chain |
 | the ordinary receiver | `lrd_svc_heard_normally(pair, number, bits, nbits)` | the message packed exactly as its sender would pack it for LRD, or its repeat is shown twice |
 | the ordinary sender | `lrd_svc_normal_over(now, number, confirmed, on_air)` | |
-| `m17link_apps/m17l_pool.h` | one more owner, `M17L_POOL_LRD` | then HD DATA is refused while LRD listens |
+| `m17link_apps/m17l_pool.h` | one more owner, `M17L_POOL_LRD` | only if the memory is lent, and then HD DATA is refused while LRD listens. The proposed build has 3.3 KB of its own and leaves the pool alone |
 | build | `CONFIG_M17LINK_LRD`, off everywhere | |
 
 ## What the firmware must guarantee
@@ -45,7 +47,7 @@ No heap, no floating point, no 64-bit arithmetic in the sample path, no static s
 | Question | Answer | Basis |
 |---|---|---|
 | Cost of pauses in which the key is looked at | see the table: 100 ms every 5 s next to nothing, every 1.5 s about 0.3 dB. The receiver needs not know about them | SIMULATION. **That the radio can switch to its receiver or read the key in such a pause is not shown.** S1 or S7 must |
-| K = 7 with the code that is there | possible, see the comparison: FP3.1's own function in two blocks loses 0.8 dB. A K = 7 decoder inside LRD loses 0.2 dB and saves 1.2 KB only when LRD owns its memory | SIMULATION, BUILD |
+| K = 7 with the code that is there | possible, see the comparison: FP3.1's own function in two blocks loses 0.8 dB. A K = 7 decoder inside LRD loses about 0.2 dB and saves decoding time, but no RAM against the proposed K = 9 | SIMULATION, BUILD |
 | RAM with everything | [RESOURCES](RESOURCES.md) | BUILD |
 | Finder and modem under 30 % | 18 to 24 % | ESTIMATE |
 | Does an LRD burst disturb ordinary M17? | no packet lost, nothing heard that was not sent | SIMULATION with FP3.1's own modem code; M17 packets, not HD |

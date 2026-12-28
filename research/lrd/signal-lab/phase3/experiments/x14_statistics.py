@@ -101,11 +101,15 @@ def summary(t0):
         put("taken for a burst", f"{q['on_the_air']}, {float(q['cn0_dbhz']):.0f} dB-Hz" if q["on_the_air"] != "noise" else "noise", round(float(q["openings_per_hour"]) * float(q["hours"])), float(q["hours"]), "hour")
     put("false message", "all of these, 16 pairs known", sum(int(q["accepted_of_16_pairs"]) for q in f), sum(float(q["hours"]) for q in f), "hour", f"{sum(int(q['decoded']) for q in f)} words came to the checksum")
     put("false message", "noise alone, 16 pairs known", f[0]["accepted_of_16_pairs"], float(f[0]["hours"]), "hour")
-    t = [q for n in ("text", "short", "pauses", "strong", "fading") for q in rd(f"transactions_{n}")]
+    t = [q for n in ("text", "short", "pauses", "strong", "fading", "fading_more") for q in rd(f"transactions_{n}")]
+    # A false confirmation can only be told where no answer was on the air: the message had not arrived. A message can only be shown twice where the ordinary try came first
+    came = lambda q: sum(round(float(v.split(":")[1]) * int(q["runs"])) for v in q["shares"].split()) + int(q["delivered_not_confirmed"])          # noqa: E731
+    silent = sum(int(q["exchanges"]) - came(q) for q in t)
+    both = [q for q in t if "ordinary first" in q["plan"]]
     n = sum(int(q["exchanges"]) for q in t)
     put("false message", "a wrong text in a whole exchange", sum(int(q["wrong"]) for q in t), n, "exchange")
-    put("false message", "a message shown twice", sum(int(q["shown_twice"]) for q in t), n, "exchange")
-    put("false answer", "a confirmation in a whole exchange without an answer on the air", sum(int(q["false_confirmed"]) for q in t), n, "exchange")
+    put("false message", "a message shown twice", sum(int(q["shown_twice"]) for q in both), sum(int(q["exchanges"]) for q in both), "exchange", "only those that try the ordinary way first")
+    put("false answer", "a confirmation although the message had not arrived", sum(int(q["false_confirmed"]) for q in t), silent, "exchange", "only those in which no answer was on the air")
     a = [q for q in rd("statistics_answers") if float(q["evidence_nats"]) > 23]
     for q in a:
         put("false answer", q["what"], q["reached"], int(q["windows"]), "window")

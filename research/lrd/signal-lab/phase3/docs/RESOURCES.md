@@ -26,9 +26,10 @@ For FP3.1-S7. The same numbers for programs: [`results/resources.json`](../resul
 
 * Everything is in it: receiver, sender, both codecs, text model, positions, transaction, the service, its two hooks. About 200 B of the RAM belong to the trial's own caller and go away. Not in it: the user interface, the switching of the transmitter, a place for received messages beyond the last one.
 * The reference is the same tree without LRD, built the same way: 688,836 B flash and 170,736 B RAM. S7's official 689,036 B includes the version text, which a copy of the tree does not have.
-* K = 7 saves 140 B of flash, and no RAM when the memory is lent. It saves about 1.2 KB when the memory is LRD's own.
+* **Proposed: K = 9 with 48 rows and soft values packed to four bits before decoding, in memory of its own.** It needs no more RAM than K = 7 does, keeps most of K = 9's gain, and never touches HD DATA's block.
+* K = 7 saves 140 to 370 B of flash and three quarters of the decoding time. It saves no RAM against the proposed layout.
 
-**The 8,993 B up to the 85 % line are not LRD's to spend.** They are all the project has left for everything. With lent memory LRD takes about 6 % of them, with its own more than half.
+**The 8,993 B up to the 85 % line are not LRD's to spend.** They are all the project has left for everything. With lent memory LRD takes about 6 % of them, the proposed layout 43 %, the first layout with its own memory 56 %. Whether LRD may have 3.9 KB for good is S7's and the owner's decision.
 
 ## Working memory, state by state (BUILD)
 
@@ -58,7 +59,7 @@ The sender's 144 B stand beside the receiver, because an answer is prepared whil
 | answer | 0.5 to 3.5 s after an own burst | everything above |
 | message and tag | from the end of decoding to the end of the next one, at least 9 s later | nothing: outside the shared part |
 
-**Lending.** `m17l_pool` (7,912 B) belongs to HD DATA's receiver only while a program uses it. The trial claims it with one more owner number. The rule that follows: **LRD or HD DATA reception, never both.** Text and positions over ordinary M17Link do not use the pool. S7 must decide who gives way.
+**Lending, the other way.** `m17l_pool` (7,912 B) belongs to HD DATA from the moment an M17 session opens with HD DATA wanted until it is not wanted any more. The first trial claims it with one more owner number. The rule that follows: **LRD or HD DATA reception, never both.** With 3.3 KB of its own LRD does not need that rule; who holds what and when is in [REVIEW_QUESTIONS](REVIEW_QUESTIONS.md#2-memory-for-hd-data-and-lrd-side-by-side).
 
 Existing buffers nobody needs to double: the text while it is typed (the compose window's) and the list of received messages. Text is packed straight from UTF-8 into the burst and read back a character at a time, 28 B of state.
 
@@ -104,7 +105,8 @@ Blocks of 256 samples, one every 32 ms, 5.38 million cycles. "Load" is LRD's par
 ## Stacks (BUILD)
 
 * **`dmr` task:** 696 B were free, 696 B are free. The receiver needs 224 B below the hook, less than the ordinary modem's deepest call in the same place. That holds only because the hook is a function of its own (`noinline`): written straight into `rx_samples()` it cost 12 of the 20 usable bytes.
-* **`radio` task:** 816 B were free, 816 B are free. LRD's deepest call there is 456 B, less than what the task already does.
+* **`radio` task:** 816 B were free, 816 B are free, but only just: LRD's deepest chain ends 4 B above the task's own, because the trial calls it from a deep place. The product should call it from the task's main loop.
+* Every chain, frame by frame: [REVIEW_QUESTIONS](REVIEW_QUESTIONS.md#4-the-stack-and-s1s-20-bytes).
 * No task's worst case changed in any variant. S7's floors hold.
 * **Interrupts:** LRD runs in none.
 

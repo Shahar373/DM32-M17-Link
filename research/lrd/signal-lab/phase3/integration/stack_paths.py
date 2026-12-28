@@ -117,7 +117,7 @@ def main():
             if task == "dmr":
                 poll = next(t for t in an.reachable(title) if name(t) == "hrc7000_air_poll")
                 out.append("called by hrc7000_air_poll: bytes needed below it")
-                for c in sorted({c for c, _ in an.calls(poll)}, key=lambda c: -an.depth(c)[0]):
+                for c in sorted({c for c, _ in an.calls(poll)}, key=lambda c: (-an.depth(c)[0], name(c))):
                     out.append(f"  {an.depth(c)[0]:5d}  {name(c)}")
                 out.append("")
         (P3 / f"results/stack/{v}.paths.txt").write_text("\n".join(out))
