@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sqlite3
 import time
 from pathlib import Path
@@ -11,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from m17link import location_policy
 from m17link_vgw import locbackup
 from m17link_vgw.api import create_app
 from m17link_vgw.core.gateway import Gateway
@@ -259,4 +261,14 @@ def test_s8_67_an_emptied_position_is_overwritten_however_sqlite_was_built(make_
     gw.db.execute("UPDATE tg_outbox SET body='' WHERE id='x'")
     gw.db.checkpoint()
     assert mark.encode() not in files()
+    gw.db.close()
+
+
+def test_a_policy_file_nested_too_deep_does_not_stop_the_start(make_cfg):
+    cfg = make_cfg("deep", gateway={"callsign": GW}, location={"sharing_enabled": True})
+    os.makedirs(cfg.gateway.data_dir, exist_ok=True)
+    Path(cfg.gateway.data_dir, location_policy.FILE).write_text("[" * 100000)
+    gw = Gateway(cfg)
+    p = gw.location_policy
+    assert not (p.local_display or p.store_history or p.external_sharing or p.export_coordinates)
     gw.db.close()
