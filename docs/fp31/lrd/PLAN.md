@@ -9,7 +9,7 @@ S7, 2026-12-28. The research sessions are always written **LRD-S1, LRD-S2, LRD-S
 |---|---|---|
 | Hardware study, laboratory image, its host tool: `research/lrd/hardware/` | **LRD-S1** | S3 |
 | Waveform, codes, reference receiver, text model: `research/lrd/signal-lab/` | **LRD-S2** | LRD-S1 |
-| Independent review of both: `research/lrd/review/` | **LRD-S3** | nobody writes there but it |
+| Independent review of both: `research/lrd/independent-review/` | **LRD-S3** | nobody writes there but it |
 | Port of the receiver and burst into the firmware, session in the RF arbiter, memory, timing, host interface | **S3** | LRD-S1, LRD-S2 as reference |
 | Refusing or accepting images by capability, laboratory image kept out | **S1** | S3 |
 | Settings, capability display, diagnostics in Studio | **S2** | S3 |
@@ -70,7 +70,7 @@ A stage starts only when the gates before it have passed. Numbers are S7's propo
 | LR-R3 | RAM: the parts nobody counted | H | pool sharing; full count in G3; the line stays |
 | LR-R4 | Processor time never measured | H | G3 on a radio |
 | LR-R5 | The finder or an altered register disturbs M17 or HD | H | no register change while only listening; side-by-side regression |
-| LR-R6 | The laboratory image is taken for a product, or the way back fails | H | LR-1; G1 |
+| LR-R6 | The laboratory image is taken for a product, or the way back fails | H | the image names itself; G1 |
 | LR-R7 | Two studies, two waveforms: a port of the wrong one | M | G0 |
 | LR-R8 | One try in 30 s: "not confirmed" will be common at the edge | M | say it plainly in the interface; `DELIVERY_UNKNOWN` |
 | LR-R9 | Unseen collisions; 25 s of a busy channel | M | own channel; no beacons at first |
@@ -82,7 +82,7 @@ A stage starts only when the gates before it have passed. Numbers are S7's propo
 
 ## Tasks
 
-**Now, for the research sessions.** LRD-S1: LR-1 to LR-4 of [LAB_PROFILE](LAB_PROFILE.md); compare stack figures. LRD-S2: cost of pauses in the burst; the same code with K = 7; add what is not counted to the RAM table. LRD-S3: G0, and folder `research/lrd/review/`.
+**Now, for the research sessions.** LRD-S1: LR-3 and LR-4 of [LAB_PROFILE](LAB_PROFILE.md); LR-1 and LR-2 are closed. LRD-S2: cost of pauses in the burst; the same code with K = 7; add what is not counted to the RAM table. LRD-S3: G0, and folder `research/lrd/independent-review/`.
 
 **After the FP3.1 release, for its sessions.** None is a release task.
 

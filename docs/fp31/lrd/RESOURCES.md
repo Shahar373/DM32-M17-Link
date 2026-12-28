@@ -20,7 +20,6 @@ So "about 9 KB" is still right for the dedicated profile. Below the line there a
 
 **Stacks**, bytes free in the worst static case, dedicated: start 680, host 1,256, input 396, radio 816, ui 1,148, audio 1,620, **dmr 696**, **dmrrf 436**, gps 1,004, timer 532, idle 120, interrupts 1,496.
 `dmr`, which runs the modem, is 20 B above its project floor (676): a finder there must use static memory only. An FEC decoder needs another task's time, or a task of its own with 1 to 2 KB of stack, which no research figure counts.
-LRD-S1's page has other figures for `dmr` (512) and `radio` (1,064); S7 could not reproduce them with these images.
 
 **Heap:** 32 KB inside the RAM figure; 6,776 B free once at rest on radio B (owner's report). No low-water mark. LRD must not allocate.
 

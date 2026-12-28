@@ -354,7 +354,7 @@
   },
   {
    "owner": "LRD-S3",
-   "glob": "research/lrd/review/**"
+   "glob": "research/lrd/independent-review/**"
   },
   {
    "owner": "S7",

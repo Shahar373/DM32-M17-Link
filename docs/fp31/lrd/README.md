@@ -2,7 +2,9 @@
 # Long Range Data (LRD): readiness of the FP3.1 architecture
 
 S7, 2026-12-28. **An assessment, not a feature.** No code, contract, profile or gate of FP3.1 changes, and FP3.1 waits for nothing here.
-Read for it, not merged: LRD-S1 `dd8d7de1` (phase 1) and `06f0e5a2` (phase 2, the laboratory image), LRD-S2 `493fc9fb`. LRD-S3 has published nothing yet.
+Read for it, not merged: LRD-S1 `dd8d7de1` (phase 1) and `4bd7113a` (phase 2, the laboratory image), LRD-S2 `493fc9fb`. LRD-S3 `d581fd5f` (`claude/exciting-tesla-qj1unt`).
+
+**LRD-S3's decision, 2026-12-28:** modem in a product: no go. Into FP3.1: no go. The gain is real in simulation and rests on one unmeasured property of the receiver chip; measure that first, receive only, with the owner's consent. LRD-L should become an equal candidate.
 Evidence labels: BUILD (images built by S7), SOURCE (read in the pinned firmware tree), SIMULATION, ESTIMATED. **HARDWARE: none.**
 
 | Page | |

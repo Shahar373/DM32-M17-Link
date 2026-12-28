@@ -131,7 +131,7 @@ def test_every_tracked_file_has_one_owner():
     ("research/m17link-hd-voice-data/README.md", "S7"),
     ("research/lrd/hardware/README.md", "LRD-S1"),
     ("research/lrd/signal-lab/README.md", "LRD-S2"),
-    ("research/lrd/review/README.md", "LRD-S3"),
+    ("research/lrd/independent-review/README.md", "LRD-S3"),
     ("docs/fp31/lrd/README.md", "S7"),
     ("tools/fp3-kit/candidate.json", "S7"),
     ("docs/fp31/s3/notes.md", "S3"),
