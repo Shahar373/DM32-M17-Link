@@ -16,8 +16,8 @@ New in this look:
 | | | What it means | State |
 |---|---|---|---|
 | **[S8-74](evidence/s8-findings/S8-74/README.md)** | P2 | a complete voice message is reported as "delivery unknown"; with the daily image the gateway loses its permission after each one, and what waits is held; more than about 10 s never goes out whole. Safe side | correction ready on S3's branch, not merged. **To be in before any image is written to a radio** |
-| [S8-75](s8/CANDIDATE_3_REVIEW_2.md#s8-75) | P3 | `dedicated`: a short key at the very end of a call is not remembered, waiting texts go out | with S4 |
-| [S8-76](s8/CANDIDATE_3_REVIEW_2.md#s8-76) | P3 | five small remainders | two corrected after this source, three with S4 |
+| [S8-75](s8/CANDIDATE_3_REVIEW_2.md#s8-75) | P3 | `dedicated`: a short key at the very end of a call is not remembered, waiting texts go out | corrected after this source |
+| [S8-76](s8/CANDIDATE_3_REVIEW_2.md#s8-76) | P3 | five small remainders | corrected after this source |
 
 Before it, `66282144` was candidate 3's source. Session 8 found S8-62 to S8-73 in it ([part 1](s8/CANDIDATE_3_REVIEW.md)); its runs are not counted for this source ([its report](https://github.com/Shahar373/DM32-M17-Link/blob/5f45b0c074f10207e3423eac32c9168d48238257/docs/fp31/CANDIDATE_3.md)).
 

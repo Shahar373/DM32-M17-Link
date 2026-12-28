@@ -2,7 +2,7 @@
 # State of the six sessions
 
 2026-12-27. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-The current candidate is `bc210b37`, the sixth freeze: [CANDIDATE_3](CANDIDATE_3.md). Its CI and long runs passed, and **Session 8 accepts it as a host candidate** with S8-74 (P2) named as open ([review](s8/CANDIDATE_3_REVIEW_2.md)). S3 has the correction ready; S4 has S8-75 and three points of S8-76. A corrected source needs a new freeze. It has reviewed candidate 2, `08b38923`, and several corrections; the state of its findings (S8-01 to S8-76, with gaps): [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
+The current candidate is `bc210b37`, the sixth freeze: [CANDIDATE_3](CANDIDATE_3.md). Its CI and long runs passed, and **Session 8 accepts it as a host candidate** with S8-74 (P2) named as open ([review](s8/CANDIDATE_3_REVIEW_2.md)). S3 has its correction ready (not merged: the owner decides about the daily image); S8-75 and S8-76 are corrected on the branch. A corrected source needs a new freeze. It has reviewed candidate 2, `08b38923`, and several corrections; the state of its findings (S8-01 to S8-76, with gaps): [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md).
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
