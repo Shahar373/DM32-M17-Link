@@ -11,7 +11,7 @@ About `docs/fp31/lrd/PLAN.md` at `b39083d` on `integration/field-preview-3.1`, r
 | G2, to add | the same 0 and 500 Hz off tune; registers 0x73, 0x7E, 0x4B; both RF set-ups if the two radios differ |
 | G2, scale | 5 % is right for 30 ms tones; 60 ms need 2 % |
 | **G3** | Agree. Count the 1.5 to 2.5 KB for text and exchange beside the receiver's 6.5 to 7.5 KB |
-| **G4** numbers | 50 messages a level: 45 of 50 means 79 to 97 % (95 %). Enough for "within 3 dB", not for "90 %" at one level; fit a curve through all five. No false confirmation in 250 only shows less than 1.2 %; the design bound carries that claim. Add Hz per step and drift of the sender, measured first |
+| **G4** numbers | 50 messages a level: 45 of 50 means 78 to 97 % (95 %). Enough for "within 3 dB", not for "90 %" at one level; fit a curve through all five. No false confirmation in 250 only shows less than 1.2 %; the design bound carries that claim. Add Hz per step and drift of the sender, measured first |
 | G4, 30 s | must be counted from "send", not from the first tone (F-06) |
 | **G5** numbers | 24 h without a false message shows less than one in 8 h. "99 % recognised" needs 299 bursts without a miss, or more with some |
 | **G6** | Agree, and quote the gain against FP3.1 at equal time and against S5's robust mode (F-08) |
