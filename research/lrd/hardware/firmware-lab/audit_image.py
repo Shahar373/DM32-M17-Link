@@ -16,7 +16,7 @@ hrc7000_tx_tail fd6818_fm_tx_prepare fd6818_fm_tx_cal drive_set pa_select pa_ram
 key_tx m17hd_tx_frame radio_m17_packet_tx_prepare m17l_kiss_decoder_feed hrc_gps_init spi_nor_program spi_nor_erase_sector
 debuglink_cmd_chip_reg debuglink_cmd_mem dl_mem_cmd""".split()
 ALSO_ABSENT = ["stub_entry_request"]     # the jump to code in RAM: no FP3.1 radio profile links it either
-PRESENT = "lrdlock_pin lrdlock_rf lrdcap_commit lrdlab_cmd lrdlab_allows".split()
+PRESENT = "lrdlock_pin lrdlock_rf lrdcap_commit lrdlab_cmd lrdlab_allows lrdmark_draw".split()
 DAC, GPIOB = 0x140F, 0x1410             # the upper halves of the two blocks' addresses
 
 

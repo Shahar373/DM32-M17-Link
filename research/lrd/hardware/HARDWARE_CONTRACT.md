@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Hardware contract for LRD-S2
 
-**Revision 1.1, 2026-12-28.** No value of 1.0 (`dd8d7de`) changed; the section "New in 1.1" adds to them. From source, upstream bench figures, images built here and a path model. **No radio was touched.** Machine-readable: [hardware_contract.json](hardware_contract.json).
+**Revision 1.2, 2026-12-28.** 1.2 corrects one figure: the modem task has 696 bytes of stack left, not 512, and FP3.1 keeps a floor of 676, so a detector there must use static memory. 1.1: No value of 1.0 (`dd8d7de`) changed; the section "New in 1.1" adds to them. From source, upstream bench figures, images built here and a path model. **No radio was touched.** Machine-readable: [hardware_contract.json](hardware_contract.json).
 
 ## New in 1.1
 

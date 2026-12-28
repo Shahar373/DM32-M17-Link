@@ -25,10 +25,15 @@ FD6818 -> converter -> HR_C7000 receive memory -> interrupt -> ring, 159 blocks 
 | `firmware-lab/src/lab/lrdcap.*` | the ring: numbers, times, losses. No register, no RTOS |
 | `lrdlock.*` | the locks: PA select pins, the RF chip's state word, the data flash |
 | `lrdwire.*` | the bytes of the command |
+| `lrdmark.*` | the mark on the display and in the version answer |
 | `lrdlab.*` | the command itself, the list of allowed requests, time-outs |
 | `hooks.patch` | the lines in FP3.1's files, all behind `CONFIG_M17LINK_LRD_LAB` |
 | `PROFILE`, `build_lab.sh`, `audit_image.py` | what is on and off, the build, the checks of the finished image |
 | `lab-host/lrdhost.py` | capture tool; `lab-host/simradio.py`: the simulated radio, running the firmware's own code |
+
+## It says what it is
+
+Every screen has a red strip over its bottom rows, "LRD LAB - RX ONLY", drawn after everything else and with its two colors kept in the panel's palette (`lrdmark.c`; a host test draws it over a screen with too many colors). The version answer has the line `lab=lrd-rx-only`, and the capture tool works with no radio that lacks it.
 
 ## The command
 

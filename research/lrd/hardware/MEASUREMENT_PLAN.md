@@ -2,7 +2,7 @@
 # Measurement plan, by the equipment there is
 
 **Nothing here has been done.** It replaces the order of [BENCH_VALIDATION_PLAN](BENCH_VALIDATION_PLAN.md), which assumed a load and 100 dB of attenuators; that plan's steps keep their numbers and wait in B and C.
-Every step needs the owner's decision to put the laboratory image on one radio. The other stays on FP3.1.
+Every step needs the owner's decision to put the laboratory image on one radio, named, and the image by its hash. The other stays on FP3.1. **Before that:** a fresh backup of that radio and a rehearsed way back to FP3.1 (HW-G2), and the decision table below agreed with LRD-S3 before anything is recorded (`docs/fp31/lrd/LAB_PROFILE.md`).
 
 ## A. One DM-32UV, receiving only, no signal
 

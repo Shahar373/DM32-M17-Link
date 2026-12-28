@@ -374,7 +374,10 @@ def capture(lab: Lab, *, mode: str, seconds: float | None = None, baud: int = 11
     at this rate. continuous: as long as asked, only at a rate that carries it."""
     if mode not in ("quiet", "window", "continuous"):
         raise ValueError(mode)
-    version, info = lab.version(), lab.info()
+    version = lab.version()
+    if version.get("lab") != "lrd-rx-only":
+        raise LabError("this radio does not carry the laboratory image")
+    info = lab.info()
     if hz is not None:
         lab.tune(hz)
         info = lab.info()
@@ -472,7 +475,7 @@ class RealPort:
         sys.path.insert(0, sdk)
         import serial
         from m17link.lease import hold_port
-        self._hold = hold_port(name, "diagnostics", "LRD receive-only capture")
+        self._hold = hold_port(name, "diagnostics", "lrd-lab")
         self._hold.__enter__()
         try:
             s = serial.Serial(None, 115200, timeout=0, write_timeout=2.0, rtscts=False, dsrdtr=False, **({} if sys.platform == "win32" else {"exclusive": True}))

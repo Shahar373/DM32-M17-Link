@@ -16,7 +16,7 @@
 
 So a slow mode belongs in the dedicated profile. `fp3-full` has no room for one.
 
-**Task stacks** (measured by the tree's static `stack-check`, bytes left in the worst case, full / dedicated): `dmr`, which runs the soft modem, 512 / 512 of 2,048; `dmrrf` 436 / 436; `radio` 968 / 1,064;
+**Task stacks** (measured by the tree's static `stack-check`, bytes left in the worst case, full / dedicated): `dmr`, which runs the soft modem, **696 / 696** of 2,048; `dmrrf` 436 / 436; `radio` **712 / 816** (corrected 2026-12-28 after S7's comparison and a new build here; this page first said 512 and 968 / 1,064, which could not be reproduced);
 `ui` 636 / 1,148; `host` 1,252 / 1,256; `gps` 988 / 1,004; `audio` 1,620 / 1,620; interrupts 1,496 / 1,496 of 2,048. The checker counts functions it cannot follow as 64 B each, and it is not a run-time figure.
 A detector may add at most a few hundred bytes to `dmr`; its buffers must be static.
 

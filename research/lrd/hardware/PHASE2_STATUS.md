@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # LRD-S1 phase 2: where it stands
 
-Image: 306,180 bytes flash (34.0 %), 123,400 RAM (58.4 %), sha256 `6c4f9675…b41d5138d4a` with the build script's fixed time.
+Image: 306,352 bytes flash (34.0 %), 123,400 RAM (58.4 %), sha256 `e2cb7560…5216d02dfd` with the build script's fixed time.
 
 A receive-only laboratory image of FP3.1's firmware that records the raw discriminator, and the computer's side of it. **Compiled, host-tested and simulated. Never on a radio: no flash, no port, no RF.**
 
@@ -11,7 +11,7 @@ A receive-only laboratory image of FP3.1's firmware that records the raw discrim
 | FP3.1 studied and built | `8daa4ddb5f11aec2df8e5ce5aa0d7b622db7b9f8` |
 | RadioFoundry | `56417e3ea1660122d5911e94bd4f761efbc46b74`, unchanged |
 | Capture format for S2 | **LRD-CAPTURE-V1 at `9ca490a409c4340c389b1aff5f7f0a1a90da23c2`** |
-| Hardware contract | revision 1.1 |
+| Hardware contract | revision 1.2 |
 
 | Page | Answers |
 |---|---|
@@ -44,7 +44,7 @@ A receive-only laboratory image of FP3.1's firmware that records the raw discrim
 4. The receive copy runs without end on a DMR channel with no signal, as it does for M17.
 5. The AFC bit in 0x73 does what the public notes say on this chip.
 6. Both radios' RF set-up, A or B, is unknown; the image reads it out.
-7. The radio's loader takes the image as it takes FP3.1's. It was not put in a flashable package.
+7. The radio's loader takes the image as it takes FP3.1's. It was not put in a flashable package, and the updater does not know it.
 
 ## Tests
 
@@ -52,7 +52,7 @@ A receive-only laboratory image of FP3.1's firmware that records the raw discrim
 OPENBLAS_NUM_THREADS=1 python3 -m pytest -q research/lrd/hardware/tests
 ```
 
-96 tests: 52 of the capture and the locks, 33 of the file format, 11 of phase 1. In the patched firmware tree also RadioFoundry's own HR_C7000 and FD6818 tests (13,416 checks and two suites) and the tap's (159 checks); `build_lab.sh ... check` runs them.
+97 tests: 53 of the capture and the locks, 33 of the file format, 11 of phase 1. In the patched firmware tree also RadioFoundry's own HR_C7000 and FD6818 tests (13,416 checks and two suites) the tap's (159 checks) and the display mark's; `build_lab.sh ... check` runs them.
 
 | Asked for | Where |
 |---|---|

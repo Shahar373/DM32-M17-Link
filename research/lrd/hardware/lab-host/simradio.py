@@ -24,7 +24,7 @@ def build(folder) -> Path:
     so = folder / "liblrdlab.so"
     subprocess.run(["cc", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror", "-Wshadow", "-shared", "-fPIC", "-Wl,-Bsymbolic", f"-I{inc}",
                     f"-I{LAB / 'tests'}", "-DCONFIG_M17LINK_LRD_LAB=1", "-DCONFIG_M17LINK_RX_ONLY=1", "-DCONFIG_M17LINK_NO_TX_PATH=1", "-o", str(so),
-                    *map(str, sorted((LAB / "src" / "lab").glob("*.c"))), str(LAB / "tests" / "host_stub.c")], check=True)
+                    *(str(f) for f in sorted((LAB / "src" / "lab").glob("*.c")) if f.name != "lrdmark.c"), str(LAB / "tests" / "host_stub.c")], check=True)
     return so
 
 

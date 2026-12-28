@@ -103,21 +103,32 @@ index d4d58e7..5aedd4b 100644
  #define M17LINK_RF_OFF			(CONFIG_M17LINK_RX_ONLY || CONFIG_M17LINK_RF_LOCK)
  // ... and the modem is never told to transmit
 diff --git a/core/debuglink/debuglink.c b/core/debuglink/debuglink.c
-index 1c1e105..f7a8b6e 100644
+index 1c1e105..97190d8 100644
 --- a/core/debuglink/debuglink.c
 +++ b/core/debuglink/debuglink.c
-@@ -15,6 +15,10 @@
+@@ -15,6 +15,11 @@
  #include "debuglink/dl_chip.h"
  #include "debuglink/dl_shot.h"
  #include "debuglink/dlog.h"
 +#if CONFIG_M17LINK_LRD_LAB
 +#include "lab/lrdlab.h"
++#include "lab/lrdmark.h"
 +#include "lab/lrdwire.h"
 +#endif
  #include "hostlink/build_info.h"
  #include "hostlink/hostlink.h"
  #if CONFIG_WATCHDOG
-@@ -825,6 +829,14 @@ static size_t serve(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out,
+@@ -246,6 +251,9 @@ static size_t cmd_version(uint8_t *out, size_t cap)
+ 	}
+ 	// last: a long list that doesn't fit drops only itself (a host then treats the build as unknown). dl_text, not
+ 	// dl_text_kv_str: that cuts a value at 39 characters, and a cut off= list would read as complete
++#if CONFIG_M17LINK_LRD_LAB
++	dl_text(&t, "lab=%s\n", LRDMARK_NAME);	// overlay 9000: not a normal radio
++#endif
+ 	dl_text(&t, "start=%s\n", build_start_now());
+ 	dl_text(&t, "preset=%s\n", build_preset);
+ 	dl_text(&t, "off=%s\n", build_off);	// may be empty: present, it says the build is known in full
+@@ -825,6 +833,14 @@ static size_t serve(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out,
  {
  	uint32_t frame_ms = hal_millis();
  
@@ -132,7 +143,7 @@ index 1c1e105..f7a8b6e 100644
  	switch (cmd) {
  	case DL_CMD_LINK_HOLD: {
  		uint32_t watch_s = (len == 3) ? ((uint32_t)req[1] | ((uint32_t)req[2] << 8)) : 0u;
-@@ -904,8 +916,10 @@ static size_t serve(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out,
+@@ -904,8 +920,10 @@ static size_t serve(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out,
  		return debuglink_cmd_t3(req, len, out, cap);
  	case DL_CMD_CPKV:
  		return debuglink_cmd_cpkv(req, len, out, cap);
@@ -143,7 +154,7 @@ index 1c1e105..f7a8b6e 100644
  	case DL_CMD_HWOPT:
  		return debuglink_cmd_hwopt(req, len, out, cap);
  	case DL_CMD_SATELLITE:
-@@ -984,6 +998,9 @@ static size_t side_feed(const uint8_t *buf, size_t len, uint32_t now_ms)
+@@ -984,6 +1002,9 @@ static size_t side_feed(const uint8_t *buf, size_t len, uint32_t now_ms)
  	reply_gen++;		// the over-the-air transport's last reply in reply[] may go
  #endif
  	size_t took = dl_parser_feed(&parser, buf, len, now_ms, handle, write_out, reply);
@@ -179,6 +190,77 @@ index 4984ce4..517f408 100644
  
  		while (more) {
  			size_t n = port->read(buf, sizeof(buf));
+diff --git a/core/ui/gfx.c b/core/ui/gfx.c
+index 395c98c..9abcccf 100644
+--- a/core/ui/gfx.c
++++ b/core/ui/gfx.c
+@@ -3,6 +3,9 @@
+ // Frame buffer drawing: primitives, text, icons, and a flush that sends only the rows whose content changed
+ #include <string.h>
+ #include "gfx.h"
++#if CONFIG_M17LINK_LRD_LAB
++#include "lab/lrdmark.h"
++#endif
+ #include "cjk_font.h"
+ #if CONFIG_M17LINK_HEBREW
+ #include "m17h_text.h"
+@@ -50,6 +53,12 @@ static void pal_reset(color_t c)
+ 	pal[0] = c;
+ 	pal_n = 1;
+ 	pal_used = 1;
++#if CONFIG_M17LINK_LRD_LAB
++	pal[1] = LRDMARK_RED;	// overlay 9000: kept for the mark, however colorful the screen
++	pal[2] = LRDMARK_WHITE;
++	pal_n = 3;
++	pal_used = 7;
++#endif
+ 	last_index = 0xFFu;
+ }
+ 
+diff --git a/core/ui/ui.c b/core/ui/ui.c
+index e459a27..9b8d068 100644
+--- a/core/ui/ui.c
++++ b/core/ui/ui.c
+@@ -24,6 +24,9 @@
+ #if CONFIG_WATCHDOG
+ #include "app/watchdog.h"
+ #endif
++#if CONFIG_M17LINK_LRD_LAB
++#include "lab/lrdmark.h"
++#endif
+ 
+ #ifndef RFOUNDRY_RELEASE
+ #define RFOUNDRY_RELEASE ""
+@@ -174,6 +177,9 @@ static void ui_task(void *arg)
+ 		// the release name when this is one (v26.11), else the commit
+ 		gfx_frame_begin();
+ 		ui_draw_splash(board.name, RFOUNDRY_RELEASE[0] != '\0' ? RFOUNDRY_RELEASE : RFOUNDRY_GIT, line1, line2);
++#if CONFIG_M17LINK_LRD_LAB
++		lrdmark_draw();	// overlay 9000: on every screen what this image is
++#endif
+ 		gfx_flush();
+ 	}
+ 	ui_app_init();
+@@ -244,6 +250,9 @@ static void ui_task(void *arg)
+ 			last_draw = now;
+ 			gfx_frame_begin();
+ 			ui_app_draw();
++#if CONFIG_M17LINK_LRD_LAB
++			lrdmark_draw();
++#endif
+ 			gfx_flush();
+ 		} else if (!have_fb) {
+ 			dirty = false;
+@@ -259,6 +268,9 @@ void ui_boot_splash(void)
+ 	ui_layout_init();
+ 	gfx_frame_begin();
+ 	ui_draw_splash(board.name, RFOUNDRY_RELEASE[0] != '\0' ? RFOUNDRY_RELEASE : RFOUNDRY_GIT, "", "");
++#if CONFIG_M17LINK_LRD_LAB
++	lrdmark_draw();
++#endif
+ 	gfx_flush();
+ }
+ 
 diff --git a/drivers/modem/hrc7000/hrc7000_air.c b/drivers/modem/hrc7000/hrc7000_air.c
 index b9ebb7d..ead1f46 100644
 --- a/drivers/modem/hrc7000/hrc7000_air.c

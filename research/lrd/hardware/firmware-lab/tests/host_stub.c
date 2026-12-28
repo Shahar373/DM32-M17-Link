@@ -80,7 +80,7 @@ void sim_request(uint8_t cmd, uint8_t seq, const uint8_t *req, uint16_t len)
 	} else if (cmd == DL_CMD_LRD) {
 		n = lrdlab_cmd(seq, req, len, out, DL_REPLY_MAX);
 	} else if (cmd == DL_CMD_VERSION) {
-		static const char v[] = "\0proto=1\ngit=56417e3e-dirty\nboard=dm32\npreset=sim\n";
+		static const char v[] = "\0proto=1\ngit=56417e3e-dirty\nboard=dm32\nlab=lrd-rx-only\npreset=sim\n";
 		memcpy(out, v, n = sizeof(v) - 1u);
 	} else {
 		out[0] = DL_ST_OK;

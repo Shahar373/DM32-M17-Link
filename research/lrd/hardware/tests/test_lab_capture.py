@@ -382,6 +382,14 @@ def test_only_these_requests_are_answered(lib):
     assert radio.locks() == [0, 0, 0]
 
 
+def test_only_an_image_that_names_itself(lib, monkeypatch):
+    lab = Lab(simradio.SimRadio(counter, lib=lib))
+    assert lab.version()["lab"] == re.search(r'LRDMARK_NAME\s+"(.+)"', (LAB / "src" / "lab" / "lrdmark.h").read_text()).group(1)
+    monkeypatch.setattr(Lab, "version", lambda self: {"git": "56417e3e"})
+    with pytest.raises(LabError, match="laboratory image"):
+        lrdhost.capture(lab, mode="quiet", seconds=1, source="host_test", capture_id="t")
+
+
 def test_no_capture_when_the_transmitter_does_not_look_off(lib):
     for addr, v in ((0x14100000, 1 << 3), (0x14100000, 1 << 23), (0x140F000C, 1), (0x11000560, 1), (0x14100004, 0)):
         radio = simradio.SimRadio(counter, lib=lib)

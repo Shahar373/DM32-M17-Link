@@ -61,6 +61,9 @@ if [ "$check" = 1 ]; then
 	cc -std=gnu11 -Wall -Wextra -Werror -Itests/host -Ihal -Icore -Idrivers -Idrivers/modem/hrc7000 -DCONFIG_M17LINK_LRD_LAB=1 -DCONFIG_M17LINK_RX_ONLY=1 -DCONFIG_M17LINK_NO_TX_PATH=1 \
 		-DCONFIG_P25=1 -o "$D/air_tap_test" "$HERE/tests/air_tap_test.c" drivers/modem/hrc7000/hrc7000_air.c drivers/modem/hrc7000/hrc7000.c core/lab/lrdcap.c
 	"$D/air_tap_test"
+	cc -std=gnu11 -Wall -Wextra -Werror -Ihal -Icore -DCONFIG_M17LINK_LRD_LAB=1 -DGFX_INDEXED=1 -DGFX_FB_BYTES=38400u -DGFX_MAX_ROWS=320u \
+		-o "$D/mark_test" "$HERE/tests/mark_test.c" core/lab/lrdmark.c core/ui/gfx.c core/ui/fonts.c
+	"$D/mark_test" "$D/mark.ppm"
 	# shellcheck disable=SC2086
 	"${TC}csky-elf-gcc" -std=gnu11 -fsyntax-only -Ihal -Icore -Idrivers -Iplatform/hrc7000 -Iboards/dm32 -DCONFIG_M17LINK_LRD_LAB=1 -DCONFIG_M17LINK_RX_ONLY=1 \
 		-DCONFIG_M17LINK_NO_TX_PATH=1 "$HERE/tests/proto_check.c" && echo "protocol numbers: as in the real headers"

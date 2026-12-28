@@ -1,6 +1,7 @@
 {
   "schema": "lrd-hardware-contract/1",
-  "revision": "1.1",
+  "revision": "1.2",
+  "changes_in_1_2": ["spare_stack_of_the_modem_task_bytes corrected from 512 to 696, with FP3.1's floor of 676; nothing else"],
   "date": "2026-12-28",
   "replaces": "1.0 (dd8d7de12448d2567f8f840e7c2c1bd8887952f3); no value of 1.0 changed, fields were added",
   "answers": "LRD-S2 results at 493fc9fbe1342775b853105449c04e4c92858271",
@@ -111,7 +112,7 @@
     "class": "UPSTREAM_BENCH", "note": "8.5 % measured upstream with P25; the suggested and prototype figures are ESTIMATE (instructions counted, 1.2 to 2 cycles each)"
   },
   "detector_prototype": {"value": {"flash_bytes": 1770, "ram_bytes": {"4 spectra a symbol": 6652, "2 spectra": 3932}, "stack_bytes_under": 150}, "class": "BUILD", "evidence": "native/lrdet.c compiled for the C-SKY core"},
-  "spare_stack_of_the_modem_task_bytes": {"value": 512, "class": "BUILD", "note": "static analysis"},
+  "spare_stack_of_the_modem_task_bytes": {"value": 696, "class": "BUILD", "note": "static analysis; corrected in 1.2, was 512. FP3.1 keeps a floor of 676 for this task (docs/fp31/lrd/RESOURCES.md): plan with 20 bytes"},
   "tx_lead_of_bare_carrier_ms": {"value": 45, "class": "UPSTREAM_BENCH", "evidence": "modem-hrc7000.md 10.2", "consequence": "a sync detector hits on it: a later, clearly better hit must replace the first, and only a checked header may open a message"},
   "feasible_modulations": [
     {"name": "4-FSK 4800/s (M17, HD)", "class": "UPSTREAM_BENCH", "lrd_class": "SUPPORTED_BY_EVIDENCE"},
