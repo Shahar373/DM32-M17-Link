@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. S8-62, orders that joint_probe.py does not have: the key near the end of the call, in the gap between two parts of a long
+message, during a packet. Same settings as joint_probe.py."""
+import sys
+from pathlib import Path
+want, sys.argv = sys.argv[1:], [sys.argv[0], "none"]
+src2 = (Path(__file__).resolve().parent / "joint_probe.py").read_text().split("CASES = {")[0]
+exec(compile(src2, "joint_probe", "exec"))
+
+
+def timed(gw, radio, seconds, press_after, hold_for):
+    """Key down ``press_after`` after the call began, up again ``hold_for`` later, whatever the call does meanwhile."""
+    armed(gw, radio)
+    v = voice_message(gw, seconds)
+    on_the_air(gw, radio, v)
+    text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+    time.sleep(press_after)
+    c0, asked, on = radio.get("tx_calls"), radio.asked, radio.x.on
+    radio.grounded = True
+    time.sleep(hold_for)
+    c1, on1 = radio.get("tx_calls"), radio.x.on
+    radio.grounded = False
+    r = after(gw, radio, text, c0, asked)
+    return dict(r, on_at_press=bool(on), on_at_release=bool(on1), calls=(c0, c1, radio.get("tx_calls")), voice=voice(gw, v)["state"], error=voice(gw, v)["error"][:140])
+
+
+def gap(gw, radio, seconds, delay, hold_for):
+    """Key down ``delay`` after the first part of a long message has left the air."""
+    armed(gw, radio)
+    v = voice_message(gw, seconds)
+    on_the_air(gw, radio, v)
+    text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+    rig.wait(lambda: not radio.x.on, "the first part ends", 90)
+    time.sleep(delay)
+    c0, asked, on = radio.get("tx_calls"), radio.asked, radio.x.on
+    radio.grounded = True
+    time.sleep(hold_for)
+    radio.grounded = False
+    r = after(gw, radio, text, c0, asked, 25)
+    return dict(r, on_at_press=bool(on), calls=(c0, radio.get("tx_calls")), voice=voice(gw, v)["state"], error=voice(gw, v)["error"][:140])
+
+
+def packets(gw, radio, press_after, hold_for, n=4):
+    armed(gw, radio)
+    c = radio.get("tx_calls"), radio.get("tx_packets") if False else 0
+    seen, prev = [], False
+    t = [gw.call("POST", "/messages", {"station": rig.FIELD, "text": f"text {i} " + "x" * 60})[1] for i in range(n)]
+    rig.wait(lambda: radio.x.on, "the first text is on the air", 30)
+    time.sleep(press_after)
+    on, asked = radio.x.on, radio.asked
+    radio.grounded = True
+    time.sleep(hold_for)
+    radio.grounded = False
+    t0, prev, overs = time.monotonic(), radio.x.on, 0
+    while time.monotonic() - t0 < 25:
+        o = radio.x.on
+        overs += o and not prev
+        prev = o
+        time.sleep(.01)
+    st = gw.get("/status")["radio"]["tx"]
+    return dict(on_at_press=bool(on), overs_after_release=overs, gateway_armed=st["armed"], radio_armed=radio.armed, asked_again=radio.asked - asked,
+                texts=[(m["state"], bool(m["held"]), (m.get("error") or "")[:60]) for m in (gw.get(f"/messages/{x['id']}") for x in t)])
+
+
+C = {}
+for p in (3.5, 4.5, 5.0, 5.3, 5.6, 5.9, 6.1, 6.3, 6.5, 6.8):
+    for h in (.3, .8):
+        C[f"end_{p}_{h}"] = lambda g, r, p=p, h=h: timed(g, r, 6, p, h)
+for d in (0, .1, .2, .4, .7):
+    C[f"gap_{d}"] = lambda g, r, d=d: gap(g, r, float(os.environ.get("S8_LONG", 40)), d, .6)
+for p, h in ((0, .3), (0, .8), (.2, .5), (0, 1.5), (0, 3)):
+    C[f"packet_{p}_{h}"] = lambda g, r, p=p, h=h: packets(g, r, p, h)
+for name in want or C:
+    with tempfile.TemporaryDirectory(dir=os.environ.get("S8_TMP")) as d:
+        gw, radio, cable = make(Path(d))
+        try:
+            print("fp3-full" if FULL else "dedicated", name, json.dumps(C[name](gw, radio)), flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(name, "ERROR", type(e).__name__, str(e)[:300], flush=True)
+        finally:
+            gw.stop()
+            cable.close()
