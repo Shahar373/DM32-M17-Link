@@ -19,15 +19,22 @@ Corrections only. No new feature, no new contract revision (6), no new setting.
 | [S8-74](evidence/s8-findings/S8-74/README.md) | P2 | the radio says "sent" for a computer's M17 stream that went out to its last frame, and only for that ([STREAM_END](s3/STREAM_END.md)). In `fp3-full` and what derives from it: `dedicated`, `engineering`, `dedicated-gate` | S3 |
 | [S8-75](s8/CANDIDATE_3_REVIEW_2.md#s8-75) | P3 | gateway: with no result at all from the radio the permission ends with every radio, `dedicated` too | S4 |
 | [S8-76](s8/CANDIDATE_3_REVIEW_2.md#s8-76) | P3 | five small remainders | S4, S7 |
+| **S8-77** | P2 | gateway: the radio's answer counts only for the stream, or text packet, for which its number moved by exactly one. Before, a stream whose start the radio had missed took the "sent" of the one before | S4 |
 | S4-23 | test | `test_search_and_conversations` sent while the simulated call before it was still on the air; seen on arm64 | S4 |
 
 **`m17link-fp3-full` is no longer the same program as in candidates 1 to 3.** The way back is the image that is installed on the radios now (`5ea1b0d`), not what this profile builds today. `m17link-fp3-base` and every other profile outside the four build the same bytes as before.
 
 **Not in it:** D-1, writing the codeplug, S5's research, and everything of Long Range Data. No LRD firmware or modem code is on this branch; only [its plan](lrd/README.md), as documents.
 
+## Freezes that were rejected
+
+| Source | Rejected because | Kind |
+|---|---|---|
+| `116966c2` | Session 8, during its review: **S8-77**. A voice message, or the second part of a long one, that never went on the air was "sent", the permission stayed and waiting texts went out; 4 of 4 again by S7, with both images. All ten workflows had passed: no test cut the start of a *second* stream. The gateway's fault is older; it could not show while the radio never said "sent" | product, S4 |
+
 ## Proof of S8-74
 
-The real gateway process against the whole radio's own code, once with each image: `tests/fp31_timing/test_break_in_gateway.py`, 15 cases, HOST and SIMULATION. The order is that of the owner's request.
+The real gateway process against the whole radio's own code, once with each image: `tests/fp31_timing/test_break_in_gateway.py`, 17 cases, HOST and SIMULATION. The order is that of the owner's request.
 
 | | Asked for | Shown by |
 |---|---|---|
@@ -38,6 +45,7 @@ The real gateway process against the whole radio's own code, once with each imag
 | 5 | cable, starvation | cable pulled, the program stopped for a second, the program killed and started again: "delivery unknown" |
 | 6 | cancel and time-out | "stop" and "inhibit" on the page, inhibit at the radio, the radio's time limit: "delivery unknown" |
 | 7 | nothing by itself | in every case of 4 to 6 the gateway never asks for the permission; a call that was cut is not repeated, also not after a restart |
+| – | S8-77 | the start of a second message, or of a long one's second part, is lost: "delivery unknown", permission ended, texts held, no third part. Fails without the correction |
 | 8 | HD voice | a recorded message as HD LIVE is sent whole, the permission stays. The codec is a stand-in in this test: its licence is open. The radio's own HD tests are unchanged |
 | 9 | both profiles | every case above with both |
 | 10 | S8-62 | its cases are unchanged and pass |
@@ -64,5 +72,7 @@ Free stack is the same as in candidate 3 for every task. SHA-256 of the frozen s
 ## What stands between this and a radio
 
 Unchanged, each needs the owner, none was started: **ST-02** on the owner's radio, **HW-G2** (DTR and RTS on the real cable), **fresh backups** of both radios and a rehearsed way back, **S8-37** (one real installation on the Pi). First installation: **NO-GO**.
+
+Open, small, not in the gateway: the SDK's own messenger, which Studio uses directly, takes a text as sent when the radio has counted any burst since, without looking at the packet's number (S4, found with S8-77; older than FP3.1).
 
 Open on purpose: S8-02 and 04 (D-1), S8-05 (order in [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md)), S8-10's digest, S8-12 and 13 (writing the codeplug, which stays disabled). Known limits: [candidate 3's](CANDIDATE_3.md#known-limits).
