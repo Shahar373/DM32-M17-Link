@@ -19,6 +19,7 @@ from __future__ import annotations
 import inspect
 import time
 
+from m17link import kiss as K
 from m17link import vdata as V
 from m17link.bearer import decode_callsign, encode_callsign, make_lsf, packet_air_time
 from m17link.messenger import OUTBOX_MAX, VD_RAW, Messenger, MessengerError, State
@@ -192,7 +193,8 @@ class HostMessenger(Messenger):
             return super()._pump(now)
         pid, code = st.get("packet_id"), st.get("packet_result_code")
         aired = st.get("tx_bursts", 0) > base.get("tx_bursts", 0)
-        own = pid is not None and pid != base.get("packet_id")
+        # ours only when the radio's packet number moved by exactly one: otherwise the result it shows is another packet's (S8-77)
+        own = pid is not None and base.get("packet_id") is not None and K.seq_advanced(base["packet_id"], pid) == 1
         final = bool(int(st.get("valid") or 0) & self.V_PACKET_END)
         if own and code == 3 and final and not aired:
             m.never_aired = "taken_back"
@@ -205,6 +207,11 @@ class HostMessenger(Messenger):
             if self.handed_packet and self.handed_packet["t0"] == self._inflight_t0:
                 self.handed_packet["ended"] = True
             return super()._pump(now)
+        if pid is not None and not own:
+            # not taken yet, or not at all. A burst counted meanwhile is not this packet's: nothing of the status is believed
+            if now - self._inflight_t0 > self._inflight_air + 5.0:
+                return self._fail(m, "the radio did not report the transmission")
+            return
         if not aired and not own:
             return super()._pump(now)                       # the radio has not looked at it yet
         if self.handed_packet is None or self.handed_packet["local"] != m.local or self.handed_packet["t0"] != self._inflight_t0:
