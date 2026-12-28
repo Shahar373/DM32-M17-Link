@@ -101,7 +101,7 @@ Session 8 has reviewed the first corrections at `545f104f` ([report](s8/CORRECTI
 | [S8-69](s8/CANDIDATE_3_REVIEW.md#s8-69) | P3 | The repair for S7-7 erases foreign data | S7 | use of the store | corrected `8c498231`: every byte of a torn header has to be explained. What cannot be told apart is a part of exactly this header, in a blank area |
 | [S8-70](s8/CANDIDATE_3_REVIEW.md#s8-70) | P3 | RF lab: order of two logs; repeated messages set the clock wrong | S6, by S7 | field conclusions | corrected `0a3c733e` |
 | [S8-71](s8/CANDIDATE_3_REVIEW.md#s8-71) | P3 | Station Map: a passing read error is kept; an endless view | S6, by S7 | – | corrected `bd19be27` |
-| [S8-72](s8/CANDIDATE_3_REVIEW.md#s8-72) | P3 | Corrections that no test holds | S2, S4, S7 | – | S2 `7b6ce3e5`, lab and map `0a3c733e`, `bd19be27`, `d360716b`; the gateway's part `4be47f81` |
+| [S8-72](s8/CANDIDATE_3_REVIEW.md#s8-72) | P3 | Corrections that no test holds | S2, S4, S7 | – | S2 `7b6ce3e5`, lab and map `0a3c733e`, `bd19be27`, `d360716b`; the gateway's part `4be47f81`. S7 ran Session 8's surviving changes again, each against the new tests with a green control: all are caught now, except "one slowed chat delays the others to the next pass" (S8-53), which Session 8 itself calls only a delay |
 | [S8-73](s8/CANDIDATE_3_REVIEW.md#s8-73) | P3 | The report said that nothing failed at `7bc02edc` | S7 | – | corrected: `ef147bf6` and the report |
 
 1. S7 reproduces it on `08b38923`, unchanged, and writes down the output. "Not reproduced" goes back to Session 8; it is not a closure.

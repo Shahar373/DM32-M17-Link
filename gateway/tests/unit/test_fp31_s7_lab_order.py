@@ -6,7 +6,7 @@ import pytest
 from m17link.telemetry import labexport, labstats
 from m17link.telemetry import measure as M
 from m17link.telemetry import reconcile as R
-from test_fp31_s6_clocks import CALLS, HEARD, att, msg, run
+from test_fp31_s6_clocks import CALLS, HEARD, T, att, messages, msg, run
 
 
 def call(i, src, ok=60, tx=None, frames=True, span=100, **kw):
@@ -50,11 +50,19 @@ def test_tries_in_the_same_second_still_say_something():
     assert abs(run(extra)[0]["offset_s"] - 40) < 1
 
 
-def test_a_minority_that_agrees_sets_no_clock():
-    extra = [r for n, d in enumerate((1.0, 2.0, 9.0, 10.0, 11.0, 40.0, 60.0))
-             for r in (att(f"m{n}", 500 + 40 * n, "message", f"k{n}"), msg(n, 500 + 40 * n + d, f"k{n}"))]
-    assert R.estimate_clocks([r for r in CALLS + extra if r.type == "attempt"],
-                             [r for r in HEARD + extra if r.type != "attempt"])["B|b-log"]["basis"] == "insufficient"
+def test_a_minority_that_agrees_sets_no_clock_and_blames_none():
+    """Three of seven agree on 10 s, two came earlier: seven different delays, not a clock that stepped."""
+    clock, credited = run(messages(1.0, 2.0, 9.0, 10.0, 11.0, 40.0, 60.0))
+    assert clock["basis"] == "insufficient" and not clock["suspect"] and credited == [1, 3, 5]
+
+
+@pytest.mark.parametrize("delay, outcome", [(0.3, R.NOT_RECEIVED), (-40.0, R.UNKNOWN)], ids=["clock-in-order", "clock-suspect"])
+def test_a_log_whose_clock_is_suspect_proves_no_loss(delay, outcome):
+    """"Nothing heard while the log ran" counts only when it is known when the log ran."""
+    log = [M.Record(event_id=n, experiment_id="e", type="marker", utc=T + t, observer="B", source="b-log", category="SYNTHETIC", note=n)
+           for n, t in ((R.LOG_START, -100), (R.LOG_STOP, 2000))]
+    out = R.reconcile(CALLS + messages(delay) + log)
+    assert {x.outcome for x in out["transmissions"] if x.traffic == "voice"} == {outcome}
 
 
 def test_a_track_of_real_and_made_up_points_says_so():
