@@ -44,6 +44,10 @@
 #define STEPS 80                        // trellis steps a call: a decoding is spread over blocks, so it needs no task of its own
 #endif
 
+#ifndef PACK
+#define PACK 0                          // 1: before decoding the soft values are brought down to four bits, in place, and the decoder takes the room: no state needs more than the search
+#endif
+
 #define TONE_N 80                       // samples a tone inside the receiver, 4 kHz
 #define FFT_N 128
 #define BINS (2 * (SPAN_HZ * FFT_N / 4000) + 1)
@@ -122,10 +126,17 @@ typedef struct {
 	union {
 		lrd_finder_t f;
 		lrd_answer_t a;
+#if PACK
+		union {
+			struct { int8_t soft[RATE * KMAX]; union { lrd_tracker_t t; } u; };
+			struct { uint8_t four[(RATE * KMAX + 1) / 2]; lrd_decoder_t dec; };
+		} r;
+#else
 		struct {
 			int8_t soft[RATE * KMAX];
 			union { lrd_tracker_t t; lrd_decoder_t d; } u;
 		} r;
+#endif
 	} u;
 	int8_t tag[LRD_TAG][4];         // evidence of the tag's tones, both copies, quarter nats. This and the bits outlive the union: they are the result
 	uint8_t bits[(KMAX + 7) / 8];

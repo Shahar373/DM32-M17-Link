@@ -49,6 +49,18 @@ def test_strong_bursts_are_placed():
         assert len(result(rx, e)) == 1
 
 
+def test_tight():
+    """Soft values brought down to four bits in place: no state is larger than the search, and the bits are the same"""
+    s = lambda v, i: B.lib(v).lrd_sizes(i)                                                                          # noqa: E731
+    assert s("k9-tight", 11) == s("k9-tight", 1) and s("k9-tight", 0) < s("k9-48", 0) - 600
+    for f in (0, 1, 3):
+        for cn0 in (24., 40., 100.):
+            x, info, _ = burst(40 + f, cn0, f)
+            rx = B.Rx(FORMATS, "k9-tight")
+            got = result(rx, rx.feed(x))
+            assert len(got) == 1 and (got[0] == info).all(), (f, cn0)
+
+
 def test_viterbi():
     """Decoder alone: the same soft values, the same bits as Python's tail-biting decoder, but for a message or two at a level where one in five fails"""
     m, r = mode(1190, 448), np.random.default_rng(1)
@@ -167,7 +179,7 @@ def test_message_number():
 
 
 @pytest.mark.skipif(not os.environ.get("CSKY_BIN"), reason="CSKY_BIN: the radio's compiler (firmware/scripts/fetch_toolchain.sh)")
-@pytest.mark.parametrize("variant, opt", [("k9", "-Os"), ("k9", "-O2"), ("k7", "-Os")])
+@pytest.mark.parametrize("variant, opt", [("k9", "-Os"), ("k9", "-O2"), ("k7", "-Os"), ("k9-tight", "-Os")])
 def test_compiled_for_the_radio(variant, opt):
     """The code that the radio's compiler made gives the same events, bits and tags as the host's"""
     import x8_cost as Z

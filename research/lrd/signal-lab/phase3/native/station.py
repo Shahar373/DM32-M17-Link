@@ -38,9 +38,9 @@ def library(formats=FORMATS, variant="k9"):
 
 
 class Station:
-    def __init__(self, peers, formats=FORMATS, ms=0):
+    def __init__(self, peers, formats=FORMATS, ms=0, variant="k9"):
         with tempfile.NamedTemporaryFile(suffix=".so", delete=False) as t:
-            shutil.copy(library(formats), t.name)
+            shutil.copy(library(formats, variant), t.name)
         self.l = C.CDLL(t.name)
         os.unlink(t.name)
         for f in ("lrd_svc_on", "lrd_svc_send", "lrd_svc_take", "lrd_svc_heard_normally"):

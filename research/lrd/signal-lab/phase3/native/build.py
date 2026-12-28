@@ -23,7 +23,9 @@ REPS, FS = 96, 8000
 CODES = {(9, 3): fec.K9_3, (9, 2): fec.K9, (7, 3): fec.K7_3, (7, 2): fec.K7}
 VARIANTS = {                                            # name -> macros. "k9" is the candidate, the others are what it is compared with
     "k9": {}, "k9-deep": dict(DEPTH=96, BLOCK=32), "k9-48": dict(DEPTH=48, BLOCK=8), "k9-half": dict(RATE=2), "k9-half-48": dict(RATE=2, DEPTH=48, BLOCK=8),
-    "k7": dict(CONS=7), "k7-48": dict(CONS=7, DEPTH=48, BLOCK=8), "k7-half": dict(CONS=7, RATE=2, DEPTH=48, BLOCK=8)}
+    "k7": dict(CONS=7), "k7-48": dict(CONS=7, DEPTH=48, BLOCK=8), "k7-half": dict(CONS=7, RATE=2, DEPTH=48, BLOCK=8),
+    "k9-tight": dict(DEPTH=48, BLOCK=8, PACK=1),        # its decoder fits into the finder's room: the whole receiver is as large as the search
+    "k9-tight-700": dict(DEPTH=48, BLOCK=8, PACK=1, SPAN_HZ=700), "k9-tight-450": dict(DEPTH=48, BLOCK=8, PACK=1, SPAN_HZ=450)}
 
 
 def code_of(variant):

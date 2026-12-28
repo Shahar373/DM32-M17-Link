@@ -41,6 +41,9 @@
 #endif
 #define FLOOR 48                        // LISTEN: sums start here, quarter nats. Below 12 nats under zero nothing is kept
 #define WRAP (8 * CONS)
+#ifndef FULL
+#define FULL 3u                         // PACK: 7 / FULL times the mean size of a soft value is the largest of four bits
+#endif
 
 unsigned lrd_sizes(int what)
 {
@@ -552,9 +555,40 @@ static __attribute__((noinline)) void trellis(lrd_decoder_t *v, const int8_t *l,
 	}
 }
 
+#if PACK
+#define DECODER(d) (&(d)->u.r.dec)
+// Four bits, 7 at 2.3 times the mean size (tried: 1.2 to 7). In place: value i goes to byte i / 2
+static __attribute__((noinline)) void pack(lrd_t *d)
+{
+	const unsigned n = (unsigned)RATE * d->par->format[d->fmt].k;
+	const int8_t *s = d->u.r.soft;
+	uint32_t sum = 0;
+	for (unsigned i = 0; i < n; i++)
+		sum += (uint32_t)(s[i] < 0 ? -s[i] : s[i]);
+	const uint32_t k = sum < n ? FULL << 16 : ((FULL * n) << 12) / sum << 4;       // 16 fractional bits
+	for (unsigned i = 0; i < n; i++) {
+		const int x = s[i];
+		uint32_t v = ((uint32_t)(x < 0 ? -x : x) * k + 32768) >> 16;
+		if (v > 7) v = 7;
+		const unsigned q = (x < 0 ? 0u - v : v) & 15;
+		uint8_t *o = &d->u.r.four[i / 2];
+		*o = (uint8_t)(i & 1 ? *o | q << 4 : q);
+	}
+}
+#else
+#define DECODER(d) (&(d)->u.r.u.d)
+#endif
+
 static __attribute__((noinline)) int decode(lrd_t *d)   // some steps of it. -> 1 when done
 {
-	lrd_decoder_t *v = &d->u.r.u.d;
+	lrd_decoder_t *v = DECODER(d);
+#if PACK
+	if (d->sym) {                           // the first call
+		pack(d);
+		memset(v, 0, sizeof *v);
+		d->sym = 0;
+	}
+#endif
 	const unsigned T = d->par->format[d->fmt].k, N = T + 2 * WRAP;
 	if (v->at == 0) {
 		memset(d->bits, 0, sizeof d->bits);
@@ -564,7 +598,14 @@ static __attribute__((noinline)) int decode(lrd_t *d)   // some steps of it. -> 
 	}
 	for (unsigned c = 0; c < STEPS && v->at < N; c++) {
 		const unsigned k = v->at++, r = k % (CONS - 1);
-		trellis(v, d->u.r.soft + RATE * ((k + T - WRAP % T) % T), r, v->path[k % DEPTH]);
+#if PACK
+		int8_t l[RATE];
+		for (unsigned j = 0, i = RATE * ((k + T - WRAP % T) % T); j < RATE; j++, i++)
+			l[j] = (int8_t)((int8_t)(d->u.r.four[i / 2] << (i & 1 ? 0 : 4)) >> 4);
+#else
+		const int8_t *l = d->u.r.soft + RATE * ((k + T - WRAP % T) % T);
+#endif
+		trellis(v, l, r, v->path[k % DEPTH]);
 		const int settle = k + 1 >= DEPTH && (k + 1 - DEPTH) % BLOCK == 0, over = k + 1 == N;
 		if (!settle && !over)
 			continue;
@@ -634,7 +675,9 @@ static __attribute__((noinline)) int due(lrd_t *d)
 		ev = back > RING ? track(d, 0, 0) : track(d, (d->at - back) & (RING - 1), d->fresh >= back + TAPS / 2);
 		if (ev == 1000) {
 			d->state = LRD_DECODE;
-			memset(&d->u.r.u.d, 0, sizeof d->u.r.u.d);
+#if !PACK
+			memset(DECODER(d), 0, sizeof(lrd_decoder_t));
+#endif
 			ev = LRD_NOTHING;
 		} else if (ev == LRD_DROPPED)
 			fresh_start(d, LRD_SEARCH);

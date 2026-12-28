@@ -138,9 +138,16 @@ def _translate(dis):
 
 
 @functools.cache
-def machine(variant="k9", order=1, opt="-Os"):
+def machine(variant="k9", order=1, opt="-Os", extra=None):
+    """extra: (folder, C files in it) to be linked in as well"""
     o = objects(variant, order, opt, (*B.SRC, "target.c"))
-    d, elf = o[0].parent, o[0].parent / "all.elf"
+    d = o[0].parent
+    if extra:
+        d = extra[0]
+        for f in extra[1]:
+            subprocess.run([tool("gcc"), *FLAGS, "-w", opt, f"-I{d}", "-c", "-o", str(d / f"{f[:-2]}.o"), str(d / f)], check=True)
+            o.append(d / f"{f[:-2]}.o")
+    elf = d / "all.elf"
     so = d / f"machine-{hashlib.sha256(open(__file__, 'rb').read()).hexdigest()[:8]}.so"
     if not elf.exists():
         subprocess.run([tool("gcc"), *FLAGS[:4], "-nostartfiles", "--specs=nosys.specs", "-Wl,-Ttext=0x1000", "-Wl,-e,lrd_block", "-o", str(elf), *map(str, o), "-lgcc", "-lc", "-lgcc"], check=True)
@@ -184,8 +191,8 @@ class Radio:
     """One processor with the receiver in it."""
     STACK, HEAP = 0x3f0000, 0x100000
 
-    def __init__(self, formats, variant="k9", order=1, opt="-Os", hp_hz=0.):
-        so, self.sym, self.funcs, image, base = machine(variant, order, opt)
+    def __init__(self, formats, variant="k9", order=1, opt="-Os", hp_hz=0., extra=None):
+        so, self.sym, self.funcs, image, base = machine(variant, order, opt, extra)
         import shutil
         import tempfile
         with tempfile.NamedTemporaryFile(suffix=".so", delete=False) as t:                      # a copy of its own: every machine has its own memory

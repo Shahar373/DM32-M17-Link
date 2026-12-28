@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Whole transactions between two stations that run integration/lrd_svc.c: (ordinary try) - burst - blind reception - decoding a block at a time - answer - recognition.
 One fading path for everything, each receiver with its own noise. SIMULATION; the ordinary try is phase 1's model of FP3.1's HD DATA (fp31.py), two frames' worth of tries in 2.9 s.
-x5_transactions.py text | short | pauses | fading | strong [runs] -> transactions_<part>.csv"""
+x5_transactions.py text | short | pauses | fading | fading_more | strong [runs] -> transactions_<part>.csv"""
 import sys
 import time
 
@@ -112,5 +112,7 @@ if __name__ == "__main__":
         part([k for k in PLANS if "every" in k], [(0., 0.)], near, n, what, t0)
     elif what == "fading":
         part(["text 30 s", "text 30 s, ordinary first", "position 15 s"], [(1., 5.), (10., 2.5), (36., 4.5)], (-4., -2., 0., 2.5, 6.), n, what, t0)
+    elif what == "fading_more":
+        part(["text 27 s", "position 20 s", "telemetry 15 s", "telemetry 20 s"], [(1., 5.), (36., 4.5)], (-4., -2., 0., 2.5, 6.), n, what, t0)
     else:
         part(["text 30 s, ordinary first", "position 15 s"], [(0., 0.), (36., 0.)], (6., 14., 24., 34., 50.), n, what, t0)

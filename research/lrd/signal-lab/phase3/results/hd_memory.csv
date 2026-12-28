@@ -1,0 +1,10 @@
+part,what,used_while,bytes
+rx,receiver of one object at a time,HD DATA is on,564
+s,scratch of its decoder,a frame is decoded,48
+work,its Viterbi decoder,a frame is decoded,2736
+ring,frames on their way to a computer,a program on the computer listens,1560
+burst,a burst that a computer prepares,a program on the computer sends,2953
+rest,"flags, counters, alignment",HD DATA is on,47
+whole,m17hd_data_t in m17l_pool,from the opening of an M17 session with HD DATA wanted until it is not wanted any more,7908
+pool,m17l_pool,"always there, one owner",7912
+session,m17hd_session_t in the vocoder's block,an M17 channel is open with HD on,3308

@@ -13,7 +13,7 @@ from scipy.special import i0e
 
 SHA = "65a1c43be753d1ff9fbc35ad237a298e229f4158"                       # integration/field-preview-3.1, read only
 TREE = "firmware/rf_tree/core/m17hd/"
-VARIANTS = ("k9-deep", "k9", "k9-48", "k9-half", "k9-half-48", "k7", "k7-48", "k7-half", "firmware K7, two blocks")
+VARIANTS = ("k9-deep", "k9", "k9-48", "k9-tight", "k9-half", "k9-half-48", "k7", "k7-48", "k7-half", "firmware K7, two blocks")
 N = 1190
 
 

@@ -43,16 +43,16 @@ def table(g):
     T[g.__name__] = g
 
 
-CODE = {"k9": "K = 9, 1/3, 64 rows (**chosen**)", "k9-deep": "K = 9, 1/3, 96 rows", "k9-48": "K = 9, 1/3, 48 rows", "k9-half": "K = 9, 1/2, 64 rows", "k9-half-48": "K = 9, 1/2, 48 rows", "k7": "K = 7, 1/3, tail-biting, 64 rows", "k7-48": "K = 7, 1/3, tail-biting, 48 rows",
+CODE = {"k9": "K = 9, 1/3, 64 rows (**chosen**)", "k9-deep": "K = 9, 1/3, 96 rows", "k9-48": "K = 9, 1/3, 48 rows", "k9-tight": "K = 9, 1/3, 48 rows, four-bit soft values", "k9-half": "K = 9, 1/2, 64 rows", "k9-half-48": "K = 9, 1/2, 48 rows", "k7": "K = 7, 1/3, tail-biting, 64 rows", "k7-48": "K = 7, 1/3, tail-biting, 48 rows",
         "k7-half": "K = 7, 1/2, tail-biting (FP3.1's polynomials)", "firmware K7, two blocks": "FP3.1's own decoder, unchanged, two blocks", "python": "Python reference, K = 9, 1/3"}
 
 
 @table
 def sense():
     r, c = {q["receiver"]: q for q in read("sense")}, {q["code"]: q for q in read("codes")}
-    return md(["Receiver", "whole burst decoded, 90 %", "95 % interval", "found, 90 %", "code alone, against the chosen one"], [
+    return md(["Receiver", "whole burst decoded, 90 %", "90 % interval", "found, 90 %", "code alone, against the chosen one"], [
         [CODE[k], f(r[k]["decoded90_dbhz"]) if k in r else "–", f"{f(r[k]['lo'])}–{f(r[k]['hi'])}" if k in r else "–", f(r[k]["found90_dbhz"]) if k in r else "–", f(c[k]["against_k9_db"], 2, True) + " dB" if k in c else "–"]
-        for k in ("python", "k9", "k9-deep", "k9-48", "k9-half", "k9-half-48", "k7", "k7-48", "k7-half", "firmware K7, two blocks")])
+        for k in ("python", "k9", "k9-deep", "k9-48", "k9-tight", "k9-half", "k9-half-48", "k7", "k7-48", "k7-half", "firmware K7, two blocks")])
 
 
 @table
@@ -139,6 +139,91 @@ def hardware():
     return md(["The radio", "50 symbols/s decoded, 90 %", "cost", "lead over LRD-L (30.3)"], rows)
 
 
+@table
+def saturation_tones():
+    r = {}
+    for q in read("saturation_tones"):
+        r.setdefault((q["waveform"], q["level"]), {})[q["model"]] = q
+    rows = []
+    for (w, l), q in r.items():
+        x = q["stop, exact"]
+        rows.append([w, f"{f(x['cn0_dbhz'])} ({f(x['es_n0_db'])} dB a tone)", f(q["no stop"]["loss_against_iq_db"]), *(f(q[m]["loss_by_stop_db"], 1, True) for m in ("stop, 768 kHz", "stop, 1.5 MHz", "stop, 3 MHz", "stop, 6 MHz")), f"**{f(x['loss_by_stop_db'], 1, True)}** ({f(x['lo'])} to {f(x['hi'])})", f(x["loss_against_iq_db"])])
+    return md(["Tones", "C/N0, dB-Hz", "no stop, against IQ", "the stop alone, simulated at 768 kHz", "1.5 MHz", "3 MHz", "6 MHz", "exact (95 %)", "all, against IQ"], rows)
+
+
+@table
+def saturation_messages():
+    return md(["Whole bursts, 90 % decoded", "receiver", "detector", "dB-Hz (90 % interval)", "cost of the stop"], [[q["waveform"], q["receiver"], q["model"], f"{f(q['decoded90_dbhz'])} ({f(q['lo'])}–{f(q['hi'])})", "–" if q["model"] == "no stop" else f(q["cost_db"], 1, True) + " dB"] for q in read("saturation_messages")])
+
+
+@table
+def hd_memory():
+    return md(["HD DATA", "what", "in use while", "bytes"], [[f"`{q['part']}`", q["what"], q["used_while"], f(q["bytes"], 0)] for q in read("hd_memory")])
+
+
+def rest(q):
+    return q["receiver_bytes"] - max(q["finder"], q["answer"], q["soft"] + q["tracker"], *([] if q["variant"] == "k9-tight" else [q["soft"] + q["decoder"]]), *([q["soft"] / 2 + q["decoder"]] if q["variant"] == "k9-tight" else []))
+
+
+@table
+def lifetimes():
+    s = {q["variant"]: q for q in read("sizes") if q["opt"] == "-Os"}
+    k, t, k7 = s["k9"], read("detector_sizes")[0], s["k7"]
+    rows = [["always: filters, ring, position, tag, decoded bits", "from switching LRD on to switching it off", *(f(rest(q), 0) for q in (k, t, k7))],
+            ["finder", "searching: until the closing word is recognised, then copied out (12 bytes) and overwritten at once", *(f(q["finder"], 0) for q in (k, t, k7))],
+            ["soft values + tracker", "receiving: 9.4 s (96 bits), 14.4 s (176) or 21.4 s (448, 1040 tones)", *(f(q["soft"] + q["tracker"], 0) for q in (k, t, k7))],
+            ["soft values + decoder", "decoding: 4 to 9 blocks, 0.13 to 0.29 s", f(k["soft"] + k["decoder"], 0), f(t["soft"] / 2 + t["decoder"], 0), f(k7["soft"] + k7["decoder"], 0)],
+            ["answer search", "after an own burst: 3.5 s", *(f(q["answer"], 0) for q in (k, t, k7))],
+            ["sender or the tones of an answer", "while either goes out; stands beside the receiver", "144", "144", "144"],
+            ["**most at one time**", "", *(f"**{f(q['receiver_bytes'] + 144, 0)}**" for q in (k, t, k7))]]
+    return md(["LRD", "alive", "K = 9, 64 rows", "K = 9, four-bit (proposed)", "K = 7"], rows)
+
+
+@table
+def detector():
+    c = {q["code"]: q for q in read("codes")}
+    x = {q["variant"]: q for q in read("detector_false")}
+    n = {"k9": "K = 9, 64 rows", "k9-48": "K = 9, 48 rows", "k9-tight": "**K = 9, 48 rows, four-bit (proposed)**", "k7": "K = 7", "k9-tight-700": "the same, ±700 Hz", "k9-tight-450": "the same, ±450 Hz"}
+    return md(["Receiver", "looks for carriers", "search alone", "receiver, whole", "whole burst, 90 %", "against K = 9 (95 %)", "code alone", "noise opens it"], [
+        [n[q["variant"]], f"±{q['span_hz']:.0f} Hz", f(q["finder"], 0) + " B", f(q["receiver"], 0) + " B", f(q["decoded90_dbhz"]), "–" if q["variant"] == "k9" else f"{f(q['against_k9_db'], 2, True)} ({f(q['lo'], 2, True)} to {f(q['hi'], 2, True)})",
+         f(c[q["variant"]]["against_k9_db"], 2, True) + " dB" if q["variant"] in c else "as above", f"{x[q['variant']]['openings']:.0f} times in {x[q['variant']]['hours']:.0f} h" if q["variant"] in x else "–"] for q in read("detector_sense")])
+
+
+@table
+def detector_cost():
+    return md(["Block of 32 ms, compiled for the radio", "same results as on the computer", "instructions, worst", "load, worst (ESTIMATE)", "stack"], [[q["what"], q["identical"], f(q["instructions_max"], 0), f"{q['load_max_low_pct']:.1f}–{q['load_max_high_pct']:.1f} %", f"{q['stack']:.0f} B"] for q in read("detector_cost")])
+
+
+@table
+def stack_paths():
+    n = {"none": "without LRD", "k9-shared": "with LRD, lent memory", "k9-tight-static": "with LRD, own memory, four-bit"}
+    return md(["Image", "task", "chain", "bytes", "free after port and margin", "over the floor of 676"], [[n[q["variant"]], f"`{q['task']}`", q["chain"], f(q["bytes"], 0), f(q["free"], 0), f(q["above_floor"], 0)] for q in read("stack_paths")])
+
+
+def big(v):
+    return "0" if not v else f"{v:.2g}" if v >= .001 else f"{v / 10 ** math.floor(math.log10(v)):.1f} × 10^{math.floor(math.log10(v))}"
+
+
+@table
+def statistics():
+    return md(["Kind", "case", "events", "in", "95 % interval"], [[q["group"], q["what"] + (f" ({q['note']})" if q["note"] else ""), f(q["events"], 0), f"{q['out_of']:,.0f} {q['unit']}s" if q["unit"] != "hour" else f"{q['out_of']:g} h", (f"under {big(q['hi'])}" if not q["events"] else f"{big(q['lo'])} to {big(q['hi'])}") + (" an hour" if q["unit"] == "hour" else f" a{'n' if q['unit'][0] == 'e' else ''} {q['unit']}")] for q in read("statistics")])
+
+
+@table
+def statistics_words():
+    return md(["Words given to the checksum", "bits", "words", "accepted by one of 65,536 pairs", "expected at 2^-24 a pair", "one word, 8 pairs known (95 %)"], [[q["what"], f(q["bits"], 0), f(q["words"], 0), f(q["accepted_by_one_of_65536"], 0), f(q["expected"], 0), f"{big(q['a_word_with_8_peers'])} (up to {big(q['a_word_with_8_peers_hi'])})"] for q in read("statistics_words")])
+
+
+@table
+def statistics_answers():
+    r = {}
+    for q in read("statistics_answers"):
+        r.setdefault(q["what"], []).append(q)
+    v = [q["evidence_nats"] for q in next(iter(r.values()))]
+    rows = [[f"{k}, {q[0]['windows']:,.0f} windows", *(big(x["share"]) if x["reached"] else f"0 (under {big(x['hi'])})" for x in q)] for k, q in r.items()]
+    return md(["Share of windows whose evidence ever reached", *(f"{x:g} nats" for x in v[:-1]), f"**{v[-1]:g} (believed)**"], rows + [["bound: 1704 e^-x", *(big(q["bound"]) for q in next(iter(r.values())))]])
+
+
 def trial():
     t = {q["variant"]: q for q in json.loads((RES / "trial.json").read_text())}
     return t, t["none"]
@@ -150,7 +235,7 @@ SIZE = {"FLASH": 901120, "RAM": 211456}
 @table
 def build():
     t, z = trial()
-    n = {"k9-shared": "**K = 9, memory lent by the HD DATA pool**", "k9-static": "K = 9, memory of its own", "k7-shared": "K = 7, lent", "k7-static": "K = 7, own", "k9-48-static": "K = 9 with 48 rows, own", "k9-half-static": "K = 9 rate 1/2, own", "k9-text2-shared": "K = 9, lent, larger text model", "k9-O2-shared": "K = 9, lent, receiver at -O2"}
+    n = {"k9-shared": "**K = 9, memory lent by the HD DATA pool**", "k9-static": "K = 9, memory of its own", "k7-shared": "K = 7, lent", "k7-static": "K = 7, own", "k9-48-static": "K = 9 with 48 rows, own", "k9-tight-static": "**K = 9, 48 rows, four-bit soft values, own: proposed**", "k9-half-static": "K = 9 rate 1/2, own", "k9-text2-shared": "K = 9, lent, larger text model", "k9-O2-shared": "K = 9, lent, receiver at -O2"}
     lim = limits()
     return md(["Added to `m17link-dedicated`", "flash", "static RAM", "flash left to the 85 % line", "RAM left to the 85 % line", "every task's stack floor"], [
         [n[k], f"{q['FLASH'] - z['FLASH']:+,} B", f"{q['RAM'] - z['RAM']:+,} B", f"{lim['FLASH'] - q['FLASH']:,} B", f"{lim['RAM'] - q['RAM']:,} B", "kept, no task changed" if q["stack_check"] and q["free"] == z["free"] else "kept" if q["stack_check"] else "**broken**"] for k, q in t.items() if k != "none"])

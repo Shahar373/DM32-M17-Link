@@ -71,6 +71,20 @@ def test_delivered_and_confirmed(k, normal):
     assert a.notes[0][0] < 30000
 
 
+def test_tight_receiver():
+    """The receiver that needs no more room than its search, in the same service"""
+    r = np.random.default_rng(17)
+    a, b = Station([PAIR], variant="k9-tight"), Station([111, PAIR], variant="k9-tight")
+    for k in (72, 424, 152):
+        info = r.integers(0, 2, k).astype(np.uint8)
+        msg = 32 + int("".join(map(str, info[3:8])), 2)
+        talk(r, a, b, msg, info)
+        assert [q[1:4] for q in b.notes] == [(0, msg, DELIVERED)] and (np.unpackbits(np.frombuffer(b.notes[0][4], np.uint8))[:k] == info).all()
+        assert [q[1:4] for q in a.notes] == [(1, msg, CONFIRMED)]
+        a.notes.clear()
+        b.notes.clear()
+
+
 def test_answer_lost_then_repeated():
     """No answer: unknown, never "failed". The repeat is answered again and shown once"""
     r = np.random.default_rng(1)

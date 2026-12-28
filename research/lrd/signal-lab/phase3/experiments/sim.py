@@ -31,6 +31,20 @@ def nsym(seconds):
     return int((seconds - .1 - DECODE_S - TURN_S - NOTICE_S) / .02 + 1e-9) // 2 * 2 - OVER
 
 
+def point(levels, share, n, target=.9):
+    """plans.curve() without its range, the same fit: for a caller that draws the runs again by itself. (The range of curve() is the 5th to the 95th percentile: a 90 % interval)"""
+    from scipy.optimize import minimize
+    x, k = np.asarray(levels, float), np.round(np.asarray(share) * n)
+    if k.max() < target * n or k.min() > target * n:
+        return float("nan")
+
+    def cost(v):
+        z = np.clip((x - v[0]) * np.exp(v[1]), -40, 40)
+        return float(np.sum(n * np.logaddexp(0, z) - k * z)) + .02 * (v[1] - 1) ** 2
+    v = min((minimize(cost, (c, 1.), method="Nelder-Mead") for c in (x.mean(), x.min(), x.max())), key=lambda r: r.fun).x
+    return float(v[0] + np.log(target / (1 - target)) / np.exp(v[1]))
+
+
 # rows of the table are phase 1's closing words for 96, 176, 288, 448, 576 bits. Three are used: they differ in 8, 7 and 5 of 8 tones
 SHORT, MIDDLE, MAIN = (nsym(15.), 96), (nsym(20.), 176), (nsym(30.), 448)
 FORMATS = [SHORT, MIDDLE, (0, 0), MAIN]

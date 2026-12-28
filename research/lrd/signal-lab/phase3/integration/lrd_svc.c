@@ -57,14 +57,18 @@ static struct {
 	uint8_t want;                   // LRD_ACT_*
 } s;
 
+// Between the tasks. PUT: everything written before it is there when the other task sees it; volatile alone does not keep the compiler from moving the rest
+#define PUT(x, v) __atomic_store_n(&(x), (v), __ATOMIC_RELEASE)
+#define GET(x) __atomic_load_n(&(x), __ATOMIC_ACQUIRE)
+
 static bool leaving(void) { return !s.m || s.gone || s.ask == ASK_OFF; }
 
 bool lrd_svc_on(bool on, uint32_t now)
 {
 	if (on && s.m) {
 		if (leaving()) {                // it was about to go: stay
-			s.ask = ASK_SEARCH;
-			s.gone = 0;
+			PUT(s.ask, ASK_SEARCH);
+			PUT(s.gone, 0);
 		}
 		return true;
 	}
@@ -78,21 +82,21 @@ bool lrd_svc_on(bool on, uint32_t now)
 #endif
 		lrd_open(&m->rx, &PAR);
 		lrd_link_init(&s.link);
-		s.ask = s.said = s.out = s.want = s.late = 0;
+		s.ask = s.said = s.out = s.want = s.late = 0;               // nobody looks before s.m is set
 		s.gone = 0;
-		s.m = m;
+		PUT(s.m, m);
 		return true;
 	}
 	if (!s.m)
 		return true;
 	if (!leaving()) {
 		lrd_svc_cancel(now);            // whatever runs gets its end first
-		s.ask = ASK_OFF;
+		PUT(s.ask, ASK_OFF);
 	}
 	if (!s.gone && s.flows)                 // the modem's task lets go first; without samples it is not in here
 		return false;
-	lrd_mem_t *m = s.m;
-	s.m = 0;
+	lrd_mem_t *m = GET(s.m);
+	PUT(s.m, 0);
 #if defined(LRD_STATIC) || defined(LRD_HOST)
 	memset(m, 0, sizeof *m);
 #else
@@ -113,12 +117,12 @@ void lrd_svc_peers(const uint32_t *pair, unsigned n)
 void lrd_svc_samples(const int16_t *x, unsigned n, bool gap, uint32_t t_us)
 {
 	s.flows = 1;
-	lrd_mem_t *m = s.m;
-	const uint8_t ask = s.ask;
+	lrd_mem_t *m = GET(s.m);
+	const uint8_t ask = GET(s.ask);
 	if (!m || s.gone)
 		return;
 	if (ask == ASK_OFF) {
-		s.gone = 1;
+		PUT(s.gone, 1);
 		return;
 	}
 	if (ask) {
@@ -128,17 +132,17 @@ void lrd_svc_samples(const int16_t *x, unsigned n, bool gap, uint32_t t_us)
 			const uint32_t late = t_us - s.over_ms * 1000u;
 			lrd_wait(&m->rx, m->o.answer, SKIP_ANSWER - (late < 400000 ? late / 125 : 0));
 		}
-		s.ask = 0;
+		PUT(s.ask, 0);
 	} else if (gap) {
 		int32_t us = (int32_t)(t_us - s.t_next);
 		int ev = lrd_gap(&m->rx, us < 0 || us > 4000000 ? -1 : (us + 62) / 125);
 		if (ev >= LRD_DONE)
-			s.said = (uint8_t)ev;
+			PUT(s.said, (uint8_t)ev);
 	}
 	s.t_next = t_us + n * 125u;
 	const int ev = lrd_block(&m->rx, x, n);
 	if (ev >= LRD_DONE)
-		s.said = (uint8_t)ev;           // a message is read by the radio task within the 5 s that the next one takes at least
+		PUT(s.said, (uint8_t)ev);           // a message is read by the radio task within the 5 s that the next one takes at least
 }
 
 void lrd_svc_closed(void) { s.flows = 0; }
@@ -146,7 +150,7 @@ void lrd_svc_closed(void) { s.flows = 0; }
 int lrd_svc_tx(uint8_t *dibits, unsigned n)
 {
 	static const uint8_t FOUR[4] = { 0xFF, 0xAA, 0x00, 0x55 };      // dibits 3 2 0 1: -3 -1 +1 +3, lowest tone first
-	lrd_mem_t *m = s.m;
+	lrd_mem_t *m = GET(s.m);
 	s.taken = 1;                            // before `out` is read: who cancels writes `out` and then reads this
 	memset(dibits, 0, n / 4);
 	if (!m || (s.out != OUT_BURST && s.out != OUT_ANSWER))
@@ -155,7 +159,7 @@ int lrd_svc_tx(uint8_t *dibits, unsigned n)
 		if (!s.left) {
 			int t = s.out == OUT_BURST ? lrd_tx_tone(&m->o.tx) : s.tone_at < LRD_ANSWER ? m->o.answer[s.tone_at++] : -1;
 			if (t < 0) {
-				s.out = OUT_OVER;
+				PUT(s.out, OUT_OVER);
 				return (int)(4 * i);
 			}
 			s.tone = (uint8_t)t;
@@ -171,7 +175,7 @@ int lrd_svc_tx(uint8_t *dibits, unsigned n)
 
 static void act(int a, uint32_t now)
 {
-	lrd_mem_t *m = s.m;
+	lrd_mem_t *m = GET(s.m);
 	if (a == LRD_ACT_NONE || !m)
 		return;
 	s.want = (uint8_t)a;
@@ -180,11 +184,11 @@ static void act(int a, uint32_t now)
 		s.left = 0;
 		s.out_ms = now;
 		s.taken = 0;
-		s.out = OUT_BURST;
+		PUT(s.out, OUT_BURST);
 	} else if (a == LRD_ACT_RESTORE) {
-		s.out = OUT_NONE;
+		PUT(s.out, OUT_NONE);
 		s.want = 0;
-		s.ask = ASK_SEARCH;
+		PUT(s.ask, ASK_SEARCH);
 		if (s.link.result) {
 			s.mine.pair = s.kept_pair;
 			s.mine.msg = s.kept_msg;
@@ -233,7 +237,7 @@ void lrd_svc_normal_over(uint32_t now, uint8_t msg, bool confirmed, bool on_air)
 
 void lrd_svc_cancel(uint32_t now)
 {
-	s.out = OUT_NONE;                       // the tones stop with the next chunk
+	PUT(s.out, OUT_NONE);                       // the tones stop with the next chunk
 	if (s.taken && s.link.state == LL_KEYED)
 		s.link.on_air = 1;
 	act(lrd_link_cancel(&s.link, now), now);
@@ -264,7 +268,7 @@ static void message(lrd_mem_t *m, uint32_t now)
 			s.want = LRD_ACT_ANSWER;
 			// decoding took a block for every STEPS bits, and the burst ended somewhere within the block before
 			s.out_ms = now + ANSWER_AT - 26 - 32 * ((k + 16 * CONS + STEPS - 1) / STEPS);
-			s.out = OUT_DUE;
+			PUT(s.out, OUT_DUE);
 		}
 		return;
 	}
@@ -272,14 +276,14 @@ static void message(lrd_mem_t *m, uint32_t now)
 
 void lrd_svc_poll(uint32_t now)
 {
-	lrd_mem_t *m = s.m;
+	lrd_mem_t *m = GET(s.m);
 	if (leaving())
 		return;
-	const uint8_t ev = s.said;
+	const uint8_t ev = GET(s.said);
 	if (ev == LRD_DONE && s.has_got)
 		s.late = 1;                     // the last message was not taken yet. This one waits where it is; the next burst takes 9 s at least
 	else if (ev) {
-		s.said = 0;
+		PUT(s.said, 0);
 		if (ev == LRD_DONE) {
 			message(m, now);
 			s.late = 0;
@@ -287,15 +291,15 @@ void lrd_svc_poll(uint32_t now)
 			act(lrd_link_event(&s.link, now, ev), now);
 	}
 	if (s.out == OUT_DUE && (int32_t)(now - s.out_ms) >= 0)
-		s.out = OUT_ANSWER;
+		PUT(s.out, OUT_ANSWER);
 	if (s.out == OUT_OVER) {
-		s.out = OUT_NONE;
+		PUT(s.out, OUT_NONE);
 		const int a = lrd_link_burst_over(&s.link, now, true);
 		if (s.link.state == LL_WAIT) {
 			lrd_sequence("answer ", s.kept_pair, s.kept_msg, 1, m->o.answer, LRD_ANSWER);
 			s.want = LRD_ACT_NONE;
 			s.over_ms = now;
-			s.ask = ASK_LISTEN;
+			PUT(s.ask, ASK_LISTEN);
 		}
 		act(a, now);
 	} else if (s.out > OUT_DUE && now - s.out_ms > 28000) {

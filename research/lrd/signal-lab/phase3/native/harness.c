@@ -55,6 +55,35 @@ int h_text(const uint8_t *b, int nbits, int32_t *out, int most)
 	return c < 0 ? -1 : t.plain ? 10000 + n : n;
 }
 int h_alive(const lrd_t *d) { return d->u.r.u.t.alive; }
+// For the statistics of false events. The checksum is XORed with the pair, so any word is accepted by exactly one pair number: which?
+uint32_t h_accepted_by(const uint8_t *b, unsigned k) { return lrd_crc(b, k - LRD_CRC) ^ lrd_get(b, k - LRD_CRC, LRD_CRC); }
+uint32_t h_random_words(uint64_t seed, uint32_t n, unsigned k, uint32_t below)  // of n random words, how many have a pair number under `below`
+{
+	uint32_t hit = 0;
+	uint64_t x = seed * 0x9E3779B97F4A7C15u | 1;
+	uint8_t b[72];
+	for (uint32_t i = 0; i < n; i++) {
+		for (unsigned j = 0; j < sizeof b; j += 8) {
+			x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+			const uint64_t y = x * 0x2545F4914F6CDD1Du;
+			memcpy(b + j, &y, 8);
+		}
+		hit += h_accepted_by(b, k) < below;
+	}
+	return hit;
+}
+// A window of the answer search: the highest sum it ever reached, quarter nats over its floor, and its event
+int h_answer_top(lrd_t *d, const int16_t *x, uint32_t n, int *event)
+{
+	int top = -1000;
+	*event = 0;
+	for (uint32_t i = 0; i + 256 <= n; i += 256) {
+		const int ev = lrd_block(d, x + i, 256);
+		if (ev) { *event = ev; break; }
+		if (d->u.a.top > top) top = d->u.a.top;
+	}
+	return top;
+}
 void h_viterbi(const int8_t *soft, int k, uint8_t *out)
 {
 	lrd_par_t p = { .formats = 1, .format = { { 1190, (uint16_t)k } } };
@@ -63,6 +92,7 @@ void h_viterbi(const int8_t *soft, int k, uint8_t *out)
 	lrd_open(&d, &p);
 	d.state = LRD_DECODE;
 	memcpy(d.u.r.soft, soft, (size_t)(RATE * k));
+	d.sym = 1;
 	while (lrd_block(&d, x, 1) != LRD_DONE) {}
 	memcpy(out, d.bits, sizeof d.bits);
 }
