@@ -10,20 +10,21 @@ Sections 1 to 8 are the package of candidate 2, which was reviewed. For candidat
 
 | | |
 |---|---|
-| Source | `66282144106323de48a1e575117f48908619d67c`. Review exactly this commit |
-| Against | `08b389239e9d8e097c8372f0bfbeaf17540edb17`: `git diff 08b38923 66282144`; the products without documents and tests: `git diff 08b38923 66282144 -- . ':!docs' ':!tests' ':!gateway/tests'` |
+| Source | `bc210b37b2465fcbeb29774a0993a89e472ce5f1`. Review exactly this commit |
+| **New since your review** | `git diff 66282144 bc210b37`; the products alone: `git diff 66282144 bc210b37 -- . ':!docs' ':!tests' ':!gateway/tests' ':!.github'` |
+| Against candidate 2 | `08b389239e9d8e097c8372f0bfbeaf17540edb17`: `git diff 08b38923 bc210b37`; the products without documents and tests: `git diff 08b38923 bc210b37 -- . ':!docs' ':!tests' ':!gateway/tests'` |
 | Report, limits, rejected freezes | [CANDIDATE_3](CANDIDATE_3.md) |
 | Allowed changes, findings line by line, checklist | [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md) |
-| Runs and digests | [VALIDATION](VALIDATION.md#the-third-candidate-66282144), originals in [evidence/66282144](evidence/README.md) |
+| Runs and digests | [VALIDATION](VALIDATION.md#the-third-candidate-bc210b37), originals in [evidence/bc210b37](evidence/README.md) |
 | Before and after of each finding | [evidence/s8-findings](evidence/s8-findings/), [evidence/s8-22](evidence/s8-22/README.md) |
 
-Asked of Session 8:
+Asked of Session 8 now:
 
-1. **The findings that only S7 has closed:** S8-01, 03, 07, 11, 14, 15, 16, 21, 22, 24 to 29, 32 to 36, 38, 53 to 56, 61.
-2. **S8-22, and most of all S6's half of it** (`6bdb6981`): S7 wrote it, S7 tested it, and nobody else has read it. Find a view, a file, a log or a backup that shows or keeps a coordinate against its switch; or a switch that deletes.
-3. **S8-01 with both halves:** an order of events in which the computer keeps its permission after the operator's key. Known as not covered: a packet, an HD DATA burst.
-4. **S7's own test changes** `8ca22736` and `66282144`: is a weaker check in them? The location search now ignores the seconds of a time. The break-in test lets a person send again once, only after a named refusal with nothing on the air.
-5. **S7-7** (`7bc02edc`): can someone else's data be taken for a torn header of ours, and be erased?
+1. **S8-62 to S8-73**, corrected and seen only by S7 and the owners. Most of all S8-62 (`8559bd0d`): an order of events in which waiting texts still go out after the operator's key, with `full` and with `dedicated`.
+2. **Locations again** (S8-22, 63 to 67; `621b7e89` to `f93fc201`). One case is known and not corrected: events still in memory can reach a reconnecting page after a station has said no. S4 says that a filter for one station is not small. Does it stop this candidate?
+3. **What S7 wrote for S6** (`0a3c733e`, `bd19be27`, `d360716b`) and its own store correction (`8c498231`): nobody else has read them. Can foreign data still be erased?
+4. **S7's test and CI changes** (`7c1c7d85`, `c22156cb`, `ef147bf6`, the pause test of the SDR, and `bc210b37`): is a weaker check in them? `composite` was red and hidden in seven runs; S7 had reported "all green". Is another job hidden like that? Known: `integration` in `datavoice`, green here.
+5. The findings that only S7 had closed before your review, as far as you have not looked: S8-03, 07, 11, 14, 15, 16, 21, 24 to 29, 32 to 36, 38, 53 to 56, 61.
 6. Is D-1, or any CPS writer, in it?
 
 **S7 does not answer these for Session 8.** What S7 already doubts: the cause of S7-9 in CI is likely, not proven.

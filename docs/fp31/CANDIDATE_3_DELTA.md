@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Candidate 3: what may change, and the checklist
 
-S7, 2026-12-27. **Candidate 3 is `66282144106323de48a1e575117f48908619d67c`: [report](CANDIDATE_3.md).** Candidate 2 stays as it is: `08b389239e9d8e097c8372f0bfbeaf17540edb17`, with its [report](CANDIDATE_2.md) and [evidence](evidence/README.md).
+S7, 2026-12-28. **Candidate 3 is `bc210b37b2465fcbeb29774a0993a89e472ce5f1`: [report](CANDIDATE_3.md).** The marks of the checklists below are for this source; an earlier one, `66282144`, had them too and was corrected after Session 8's review. Candidate 2 stays as it is: `08b389239e9d8e097c8372f0bfbeaf17540edb17`, with its [report](CANDIDATE_2.md) and [evidence](evidence/README.md).
 
 ## Allowed in
 
@@ -138,6 +138,7 @@ Lessons of candidate 2 are in **bold**: three tries were rejected.
 - [x] 30 minutes: `gateway,lease,apps,storage,sdr,firmware`, new and clean, with the expected hashes
 - [x] Two hours, `gateway`, if a gateway or lease file changed; `apps` if maps or home changed; `sdr` if the receiver changed. Otherwise candidate 2's run is quoted as **candidate 2's**. Two hours need the coordinator's approval
 - [x] **The numbers read in the artifact, not only the colour of the job**: heartbeats, sessions, sent by itself = 0, gaps = 0, nothing left unchecked
+- [x] **Every job read, not only every workflow** (new; `composite` was red and hidden in seven runs)
 - [x] Red runs classified and kept apart; a red run is never read again as a pass
 - [x] The artifacts kept in [evidence](evidence/README.md) with GitHub's digests
 - [x] Report, review package, coordination, status; what is not verified is said

@@ -170,7 +170,25 @@ The original artifacts are kept in [evidence/08b38923](evidence/README.md); GitH
 
 `firmware` and `independent-builds` were skipped by plan in the two-hour run: they are in the other one.
 
-### The third candidate `66282144`
+### The third candidate `bc210b37`
+
+`bc210b37b2465fcbeb29774a0993a89e472ce5f1`, 2026-12-28, the sixth freeze. New runs; every verdict was read in its artifact, whose digest was compared with GitHub's. The original artifacts: [evidence/bc210b37](evidence/README.md).
+
+| Run | Job, conclusion | Artifact | Measured |
+|---|---|---|---|
+| **2 h** [52211576340](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52211576340) | `gateway` 161456566985 success | `fp31-gateway` 18022831084, `sha256:6cc8f1f41dfe87eda7efa0d8bfe3f4bb763ca1983972c82b55d3f90b4aa24899` | vehicle 7,201 s, 28 of 28, none unchecked: 102 heartbeats at an interval of 2 min, 9 sessions longer than it, none missing, none outside a session; two kills and one stop, nothing sent by itself; 156 transmissions, 3 failed because the test injects 3. Load 7,204 s: healthy 0.71 s after the kill, 200 waiting texts all held, 0 sent, 59,274 events without a gap, at most 108 transmissions in an hour (limit 120), +2.1 MB/h. **Locations** 7,202 s: 1,072 phases, all 16 combinations, 2,264 changes of a switch, 89 kills, 12,864 answers, **0 wrong**; 6,888 points stored; the 10 old points unchanged |
+| same | `apps` 161456566987 success | `fp31-apps` 18021183817, `sha256:d170174e1ca614f1a96992b0741b2b831976baa06e89e9e6d13a17d667605180` | 120.01 min; gateway 0.3, map 0.0, home 0.1 MB/h; at most 3 more open files; no failed probe |
+| same | `sdr` 161456566931 success | `fp31-sdr` 18016138601, `sha256:fc2295e5d7dcde405f70fd6862dcb842ea53119da2d717ef2e8964fa4240d1ef` | 7,200 s of **signal**, not in real time; 3,411 of 3,411 texts, 593 of 593 voice, no false decode, no damaged text accepted |
+| **30 min** [52205670357](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52205670357) | `gateway` 161438204380 success | `fp31-gateway` 18015534638, `sha256:20ccb74e309053f9d606810073d545a051db0938c50a8965586ab13fb2ab659e` | vehicle 1,801 s, 28 of 28: 44 heartbeats, none missing; two kills and one stop, nothing sent by itself. Load 1,803 s: healthy 0.81 s after the kill, 78 waiting texts all held, 0 sent, 15,614 events without a gap, +3.5 MB/h. **Locations** 1,804 s: 272 phases, all 16 combinations, 561 changes of a switch, 22 kills, 3,264 answers, **0 wrong** |
+| same | `apps` 161438204419 success | `fp31-apps` 18015369849, `sha256:8b8f2e9beb24d86ebbfc7482631eb8a8939d592d543b2662f0cc2fed16663489` | 30.01 min; gateway 0.4, map 4.6, home 0.8 MB/h; at most 3 more open files; no failed probe |
+| same | `lease` 161438204412 success | `fp31-lease` 18015746125, `sha256:248a16d7d1d5230f0fb456fb09595c3067ca7750803578cdb5f28516f98e3569` | 6 rounds, none skipped |
+| same | `sdr` 161438204354 success | `fp31-sdr` 18014262706, `sha256:963102d38d6ffa9b0a29bd13ed6edda176e83e0b84ce1f87e7f6f98a362b7805` | 1,800 s of signal; 839 of 839 texts, 154 of 154 voice, no false decode, no damaged text accepted |
+| same | `storage` 161438204374 success | `fp31-storage` 18013909503, `sha256:2c4b187895dc4a1312c7e351ac9bf1a4b647397598928aaabbdaacb83c9b423e` | all campaigns, seeds 18 and 25, and the tests under ASan |
+| same | 8 firmware jobs and `independent-builds` 161443527447 success | `fp31-firmware-…`, reports only | below |
+
+`firmware` and `independent-builds` were skipped by plan in the two-hour run: they are in the other one.
+
+### Candidate 3 before the review, `66282144`
 
 `66282144106323de48a1e575117f48908619d67c`, 2026-12-27. New runs; every verdict was read in its artifact. The original artifacts: [evidence/66282144](evidence/README.md).
 
@@ -199,10 +217,14 @@ BUILD VERIFIED. Each line: two CI runners, two fresh trees on each, so four equa
 | **candidate `4f96ed84`** | `m17link-fp3-full` | 764,152 | `bcaa3297d708da344687f635c8017142a08282dd1a7bd8963e3b35f9aafac4c1`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
 | **candidate `4f96ed84`** | `m17link-dedicated` | 688,756 | `9fd097ec53233dbd3ad5599597e2f7c7162408e5acdaf9653a30733c5dda2daa`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
 | **candidate `4f96ed84`** | `m17link-engineering` | 713,796 | `a40c70589982f2a85753407ba23916f9d9660a6cfa64c13edf9897123262d075`, equal to S7's own two builds | [51793380200](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51793380200) |
-| **candidate 3 `66282144`** | `m17link-fp3-full` | 764,152 | `3fcdfd5453da406bd2b0539162fcedc387c197d981772bf14354b44bcdcd5eee`, equal to S7's own two builds | [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) |
-| **candidate 3 `66282144`** | `m17link-dedicated` | 689,036 | `ae20002982203d6f067cbdced4254c83acd8bfaa5c0a1c144133d059b83065e8`, equal to S7's own two builds | [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) |
-| **candidate 3 `66282144`** | `m17link-engineering` | 714,072 | `77b17341f725449195b378f4458d2833827bcc4f64c30d7bb600715b878e1acf`, equal to S7's own two builds | [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) |
-| **candidate 3 `66282144`** | `m17link-fp3-base` | 710,828 | `4b14b8a26ba4d5679b5889c01d94d00af7771bf85089861c8c2ff002cd73b7df`, equal to S7's own two builds | [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) |
+| **candidate 3 `bc210b37`** | `m17link-fp3-full` | 764,152 | `398d376096c71bad08fa127fb6df3d52d19c026500582e1163283bdba66a6404`, equal to S7's own two builds | [52205670357](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52205670357) |
+| **candidate 3 `bc210b37`** | `m17link-dedicated` | 689,036 | `24274f23459ea25f6639780d9f1ef156e0e757c4468dfec7ef5935c9d6a60a3b`, equal to S7's own two builds | [52205670357](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52205670357) |
+| **candidate 3 `bc210b37`** | `m17link-engineering` | 714,072 | `7d69a4fb47d4dd01c232825d9f27431c47cdbda1363d5d408a267ade3d3c4064`, equal to S7's own two builds | [52205670357](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52205670357) |
+| **candidate 3 `bc210b37`** | `m17link-fp3-base` | 710,828 | `71f031eab8c41c2caf628b2202dfe16bc407de6f80d538d1fb5dd8f3acdea81b`, equal to S7's own two builds | [52205670357](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52205670357) |
+| `66282144`, before the review | `m17link-fp3-full` | 764,152 | `3fcdfd5453da406bd2b0539162fcedc387c197d981772bf14354b44bcdcd5eee`, equal to S7's own two builds | [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) |
+| `66282144`, before the review | `m17link-dedicated` | 689,036 | `ae20002982203d6f067cbdced4254c83acd8bfaa5c0a1c144133d059b83065e8`, equal to S7's own two builds | [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) |
+| `66282144`, before the review | `m17link-engineering` | 714,072 | `77b17341f725449195b378f4458d2833827bcc4f64c30d7bb600715b878e1acf`, equal to S7's own two builds | [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) |
+| `66282144`, before the review | `m17link-fp3-base` | 710,828 | `4b14b8a26ba4d5679b5889c01d94d00af7771bf85089861c8c2ff002cd73b7df`, equal to S7's own two builds | [52162511192](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162511192) |
 | **candidate 2 `08b38923`** | `m17link-fp3-full` | 764,152 | `2fd1f116dd0fb9130ee0465a056937162d4ddfeb21905e4eff33dfdbb45b2bce`, equal to S7's own two builds | [51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487) |
 | **candidate 2 `08b38923`** | `m17link-dedicated` | 688,940 | `455085ed453713be2c25518b231dfce5a17a30d5ccdc12f84ba404999ea5a2d5`, equal to S7's own two builds | [51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487) |
 | **candidate 2 `08b38923`** | `m17link-engineering` | 713,976 | `1e2df7acd818107e48b5e8a32ebdccabcc025a38bd754b2580193af257b1e8de`, equal to S7's own two builds | [51859754487](https://github.com/Shahar373/DM32-M17-Link/actions/runs/51859754487) |
