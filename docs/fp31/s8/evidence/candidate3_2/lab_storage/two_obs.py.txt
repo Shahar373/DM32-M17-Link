@@ -1,0 +1,10 @@
+"""S8-70 again. SYNTHETIC. One attempt written in two logs whose clocks differ (the gateway's and a hand-written plan): is the message still an anchor?"""
+import sys; sys.path.insert(0,sys.argv[1]+"/host/sdk/python")
+from m17link.telemetry import measure as M, reconcile as R
+T=1.7e9
+def att(i,t,o="A",src="a-log"): return M.Record(event_id=f"{src}{i}",experiment_id="e",type="attempt",utc=T+t,observer=o,link=M.A_TO_B,source=src,category="HARDWARE",traffic="message",tx_id=f"m{i}")
+def msg(i,t): return M.Record(event_id=f"b{i}",experiment_id="e",type="message",utc=T+t,observer="B",link=M.A_TO_B,source="b-log",category="HARDWARE",tx_id=f"m{i}",delivery=M.Delivery(f"m{i}","RECEIVED",None))
+for gap in (0,0.5,5):
+    rs=[]
+    for i in range(6): rs+=[att(i,60*i),msg(i,60*i+40.3)]+([att(i,60*i+gap,src="a2-log")] if gap else [])
+    c=R.reconcile(rs)["clocks"].get("B|b-log"); print("second log of the sender",gap,"s off:",c and (c["basis"],c["offset_s"]))

@@ -68,7 +68,7 @@ All five were reproduced and sent to Session 7 for the coordinator during the re
 [FINDINGS](FINDINGS.md) · [FIRMWARE](FIRMWARE_REVIEW.md) · [UPDATER](UPDATER_REVIEW.md) · [SERIAL OWNERSHIP](SERIAL_OWNERSHIP_REVIEW.md) · [D-1](D1_DECISION.md) · [CPS](CPS_REVIEW.md) · [GATEWAY AND MAPS](GATEWAY_MAPS_REVIEW.md) ·
 [VALIDATION](VALIDATION_REVIEW.md) · [HARDWARE READINESS](HARDWARE_READINESS.md) · [evidence](evidence/README.md)
 
-**Latest: [CANDIDATE_3_REVIEW](CANDIDATE_3_REVIEW.md) of `66282144`, with the nine verdicts as they stand.**
+**Latest: [CANDIDATE_3_REVIEW_2](CANDIDATE_3_REVIEW_2.md) of `bc210b37`, with the nine verdicts as they stand.** Before it: [CANDIDATE_3_REVIEW](CANDIDATE_3_REVIEW.md) of `66282144`.
 After this report: [CORRECTIONS_REVIEW](CORRECTIONS_REVIEW.md) of `545f104f` and [part 2](CORRECTIONS_REVIEW_2.md), the updater at `9b35bd87`. This page and FINDINGS stay as they were for `08b38923`.
 
 ## How it was done
@@ -77,6 +77,7 @@ First the code, then the documents. The lead reviewed firmware, role, receipts, 
 again. Findings seen by the area reviewer only are marked so.
 
 Two suspicions of mine were wrong and were dropped: that CI skips the automatic-role suite, and that `continue-on-error` hides a mandatory job.
+**Correction, 2026-12-28:** the second suspicion was right. The job `composite` of `system-integration` was red and hidden that way, for seven runs by Session 7's count.
 
 ## Not checked
 

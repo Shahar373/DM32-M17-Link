@@ -1,0 +1,10 @@
+"""S8-74 delta: a point with a time in the far future sets the border of retention."""
+import time,tempfile
+from lib import *
+P=(32.4321,35.1234); F="4X1XYZ"; real=time.time; D=86400
+for ahead in (0,3650):
+    d=tempfile.mkdtemp(); g,_=mk(d); g.db.execute("delete from kv where key like 'location.%'")
+    g.db.insert("positions",{"station_id":F,"lat":P[0],"lon":P[1],"rx_time":real()+D*ahead-60,"source":"v1","out_of_order":0,"dedup_key":"old","simulated":1}); g.db.close()
+    g,_=mk(d); g.set_location_switch("store_history",True,"op")
+    for i in range(5): g.db.insert("positions",{"station_id":F,"lat":P[0],"lon":P[1],"rx_time":real()+D*i+5,"source":"v1","out_of_order":0,"dedup_key":f"n{i}","simulated":1})
+    print("one old point",ahead,"days ahead: 5 new points; removed 400 days later:",g.retention(now=real()+400*D)["positions"],"left",g.db.scalar("select count(*) from positions")); g.db.close()

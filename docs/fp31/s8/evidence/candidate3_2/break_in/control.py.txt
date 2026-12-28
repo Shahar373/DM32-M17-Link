@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. The control of probe2.py: nobody touches the key. A voice message, then texts; the permission has to stay."""
+import sys
+from pathlib import Path
+sys.argv = [sys.argv[0], "none"]
+exec(compile((Path(__file__).resolve().parent / "probe2.py").read_text().split("C = {}")[0], "probe2", "exec"))
+for k in range(int(os.environ.get("S8_N", 3))):
+    with tempfile.TemporaryDirectory(dir=os.environ.get("S8_TMP")) as d:
+        gw, radio, cable = make(Path(d))
+        try:
+            armed(gw, radio)
+            v = voice_message(gw, 6)
+            on_the_air(gw, radio, v)
+            t = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+            time.sleep(16)
+            print("fp3-full" if FULL else "dedicated", "no key", radio.get("tx_calls"), radio.armed, gw.get("/status")["radio"]["tx"]["armed"], voice(gw, v)["state"], voice(gw, v)["error"][:150], gw.get(f"/messages/{t['id']}")["state"], flush=True)
+        finally:
+            gw.stop()
+            cable.close()

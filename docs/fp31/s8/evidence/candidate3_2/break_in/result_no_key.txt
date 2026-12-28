@@ -1,0 +1,57 @@
+# S8, SIMULATION. S8-74: nobody touches the key
+## eos.py: fp3-full, bc210b37
+n=25 (1.0 s) lead=3: on 0.06 off 1.2 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 25, 'of', 25, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+n=50 (2.0 s) lead=3: on 0.06 off 2.22 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 50, 'of', 50, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=100 (4.0 s) lead=3: on 0.06 off 4.26 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 100, 'of', 100, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=150 (6.0 s) lead=3: on 0.06 off 6.24 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=200 (8.0 s) lead=3: on 0.06 off 8.22 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 200, 'of', 200, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=240 (9.6 s) lead=3: on 0.06 off 9.84 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 240, 'of', 240, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=150 (6.0 s) lead=5: on 0.06 off 6.18 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+n=150 (6.0 s) lead=8: on 0.06 off 6.18 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+## eos.py: dedicated, bc210b37
+n=25 (1.0 s) lead=3: on 0.06 off 1.2 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 25, 'of', 25, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+n=50 (2.0 s) lead=3: on 0.06 off 2.22 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 50, 'of', 50, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=100 (4.0 s) lead=3: on 0.06 off 4.26 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 100, 'of', 100, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=150 (6.0 s) lead=3: on 0.06 off 6.24 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=200 (8.0 s) lead=3: on 0.06 off 8.22 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 200, 'of', 200, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=240 (9.6 s) lead=3: on 0.06 off 9.84 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 240, 'of', 240, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=150 (6.0 s) lead=5: on 0.06 off 6.18 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+n=150 (6.0 s) lead=8: on 0.06 off 6.18 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+## eos.py: fp3-full, candidate 2
+n=25 (1.0 s) lead=3: on 0.06 off 1.2 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 25, 'of', 25, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+n=50 (2.0 s) lead=3: on 0.06 off 2.22 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 50, 'of', 50, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=100 (4.0 s) lead=3: on 0.06 off 4.26 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 100, 'of', 100, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=150 (6.0 s) lead=3: on 0.06 off 6.24 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=200 (8.0 s) lead=3: on 0.06 off 8.22 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 200, 'of', 200, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=240 (9.6 s) lead=3: on 0.06 off 9.84 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 240, 'of', 240, 'queued', 0, 'ended_well', 0, 'zero filled', 1)
+n=150 (6.0 s) lead=5: on 0.06 off 6.18 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+n=150 (6.0 s) lead=8: on 0.06 off 6.18 result: 'the radio ended it before the EOS frame' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 0, 'zero filled', 0)
+## eos.py: fp3-full with a local throw-away change that remembers the good end
+n=25 (1.0 s) lead=3: on 0.06 off 1.2 result: 'sent (aired to its EOS frame)' armed True ('at end: frames written', 25, 'of', 25, 'queued', 0, 'ended_well', 1, 'zero filled', 0)
+n=50 (2.0 s) lead=3: on 0.06 off 2.22 result: 'sent with zero-filled frames' armed True ('at end: frames written', 50, 'of', 50, 'queued', 0, 'ended_well', 1, 'zero filled', 1)
+n=100 (4.0 s) lead=3: on 0.06 off 4.26 result: 'sent with zero-filled frames' armed True ('at end: frames written', 100, 'of', 100, 'queued', 0, 'ended_well', 1, 'zero filled', 1)
+n=150 (6.0 s) lead=3: on 0.06 off 6.24 result: 'sent with zero-filled frames' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 1, 'zero filled', 1)
+n=200 (8.0 s) lead=3: on 0.06 off 8.22 result: 'sent with zero-filled frames' armed True ('at end: frames written', 200, 'of', 200, 'queued', 0, 'ended_well', 1, 'zero filled', 1)
+n=240 (9.6 s) lead=3: on 0.06 off 9.84 result: 'sent with zero-filled frames' armed True ('at end: frames written', 240, 'of', 240, 'queued', 0, 'ended_well', 1, 'zero filled', 1)
+n=150 (6.0 s) lead=5: on 0.06 off 6.18 result: 'sent (aired to its EOS frame)' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 1, 'zero filled', 0)
+n=150 (6.0 s) lead=8: on 0.06 off 6.18 result: 'sent (aired to its EOS frame)' armed True ('at end: frames written', 150, 'of', 150, 'queued', 0, 'ended_well', 1, 'zero filled', 0)
+## control.py, a message of 6 s through the gateway: calls on the air, radio armed, gateway armed, state, error, the text behind it
+fp3-full no key 1 False False DELIVERY_UNKNOWN outcome unknown, part or all may have been transmitted: segment 1/1 failed (the radio ended it before the EOS frame); 0 segment(s) aired; the message  QUEUED
+fp3-full no key 1 False False DELIVERY_UNKNOWN outcome unknown, part or all may have been transmitted: segment 1/1 failed (the radio ended it before the EOS frame); 0 segment(s) aired; the message  QUEUED
+fp3-full no key 1 False False DELIVERY_UNKNOWN outcome unknown, part or all may have been transmitted: segment 1/1 failed (the radio ended it before the EOS frame); 0 segment(s) aired; the message  QUEUED
+dedicated no key 2 True True DELIVERY_UNKNOWN outcome unknown, part or all may have been transmitted: segment 1/1 failed (the radio ended it before the EOS frame); 0 segment(s) aired; the message  ACKNOWLEDGED
+dedicated no key 2 True True DELIVERY_UNKNOWN outcome unknown, part or all may have been transmitted: segment 1/1 failed (the radio ended it before the EOS frame); 0 segment(s) aired; the message  ACKNOWLEDGED
+dedicated no key 2 True True DELIVERY_UNKNOWN outcome unknown, part or all may have been transmitted: segment 1/1 failed (the radio ended it before the EOS frame); 0 segment(s) aired; the message  ACKNOWLEDGED
+# with the local change:
+fp3-full no key 2 True True TRANSMITTED  ACKNOWLEDGED
+fp3-full no key 2 True True TRANSMITTED  ACKNOWLEDGED
+fp3-full no key 2 True True TRANSMITTED  ACKNOWLEDGED
+## control20.py, 20 s, three parts
+fp3-full no key 1 False False DELIVERY_UNKNOWN outcome unknown, part or all may have been transmitted: segment 1/3 failed (the radio ended it before the EOS frame); 0 segment(s) aired; the message  QUEUED
+dedicated no key 2 True True DELIVERY_UNKNOWN outcome unknown, part or all may have been transmitted: segment 1/3 failed (the radio ended it before the EOS frame); 0 segment(s) aired; the message  ACKNOWLEDGED
+fp3-full with the local change no key 4 True True TRANSMITTED  ACKNOWLEDGED
+## hd_control.py
+fp3-full HD LIVE, no key {"gateway_armed": true, "radio_armed": true, "text": "ACKNOWLEDGED", "browser": [["state", "asking"], ["state", "on_air"], ["end", "released"]]}
+fp3-full HD LIVE, no key {"gateway_armed": true, "radio_armed": true, "text": "ACKNOWLEDGED", "browser": [["state", "asking"], ["state", "on_air"], ["end", "released"]]}
+dedicated HD LIVE, no key {"gateway_armed": true, "radio_armed": true, "text": "ACKNOWLEDGED", "browser": [["state", "asking"], ["state", "on_air"], ["end", "released"]]}
+dedicated HD LIVE, no key {"gateway_armed": true, "radio_armed": true, "text": "ACKNOWLEDGED", "browser": [["state", "asking"], ["state", "on_air"], ["end", "released"]]}

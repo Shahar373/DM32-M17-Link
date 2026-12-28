@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. A whole radio alone, simulated time: a computer's voice stream of N frames with exact timing, nobody at the key.
+What does the radio say about its end?"""
+import sys
+import two
+from m17link import kiss as K
+from m17link.bearer import make_lsf
+def run(n, lead, late=0.0):
+    x, y = two.Radio("N0GATE"), two.Radio("N0FLD")
+    air = two.Air(x, y)
+    for r in (x, y): r.mode(two.STANDARD); r.receipts(1, 1)
+    air.run(1)
+    dec, seq = K.Decoder(), [0]
+    def ask(op, args=b""):
+        seq[0] = seq[0] % 255 + 1; x.write(K.Control(op, seq[0], args).frame())
+        for _ in range(10):
+            air.run(two.STEP)
+            for f in dec.feed(x.read()):
+                c = K.Control.parse(f.payload) if f.cmd == K.CMD_SETHARDWARE else None
+                if c and c.opcode & 0x7F == op: return c.args
+    ask(K.OP_GET_INFO)
+    ask(K.OP_TX_ARM_REQUEST); x.key(0); x.host_accept(1); air.run(.5)
+    st = K.parse_status(ask(K.OP_GET_STATUS)); assert st["armed"], st
+    lsf = make_lsf("N0FLD", "N0GATE", stream=True, data_type=2)
+    fr = list(K.stream_frames(lsf, [bytes(16)] * n))
+    enc = lambda p: K.encode(K.PORT_STREAM, 0, p)
+    x.write(enc(lsf)); t0, i, on, off, log = air.t, 0, None, None, []
+    while air.t - t0 < n * .04 + 4:
+        while i < len(fr) and (i < lead or air.t - t0 >= (i - lead + 1) * .04 + late): x.write(enc(fr[i])); i += 1
+        air.run(two.STEP); x.read()
+        o = bool(x.on)
+        if o and on is None: on = air.t - t0
+        if on is not None and not o and off is None:
+            off = air.t - t0
+            log.append(("at end: frames written", i, "of", len(fr), "queued", x.L.radio_m17_host_stream_queued(), "ended_well", x.L.radio_m17_host_stream_ended_well() & 1, "zero filled", x.L.radio_m17_host_stream_underruns()))
+    st = K.parse_status(ask(K.OP_GET_STATUS))
+    print(f"n={n} ({n*.04:.1f} s) lead={lead}: on {on and round(on,2)} off {off and round(off,2)} result: {st['stream_result']!r} armed {st['armed']}", *log, flush=True)
+for n in (25, 50, 100, 150, 200, 240): run(n, 3)
+run(150, 5); run(150, 8)

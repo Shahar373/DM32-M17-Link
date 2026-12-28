@@ -1,0 +1,103 @@
+# S8, SYNTHETIC, bc210b37. lab_new.py, clk.py, mbt_cache.py, maps_hang.py: evidence/candidate3/lab_storage
+## lab_new.py
+26 radio only (0.6, 30, 0)
+26 +SDR (0.6, 30, 0)
+26 +sender's own log (0.6, 30, 0)
+26 +relay observer 'C' RAISES observer 'C' / link 'a_to_b'
+26 second log of B, no tx_id (gateway + radio log) (0.6, 60, 0)
+26 second log of B, same tx_id (0.6, 30, 0)
+26 second log WITHOUT counts comes first, same tx_id (0.6, 30, 0)  other order (0.6, 30, 0)
+26 second log all better, first (0.6, 30, 0) | other order (0.6, 30, 0)
+26 wrong direction only None
+26 link unknown None RAISES observer 'B' / link None 'unknown' (0.6, 30, 0) '' RAISES observer 'B' / link '' 
+26 service with the two logs, same tx_id: {'p': 0.6, 'lo': 0.415973, 'hi': 0.759558, 'n': 3000, 'k': 1800, 'n_effective': 30.0, 'transmissions': 30, 'without_count': 0, 'max_consecutive_loss': 0}
+   report: {'p': 0.6, 'lo': 0.415973, 'hi': 0.759558, 'n': 3000, 'k': 1800, 'n_effective': 30.0, 'transmissions': 30, 'without_count': 0, 'max_consecutive_loss': 0}
+OBSERVERS ('A', 'B', 'SDR') LINKS ('a_to_b', 'b_to_a', 'unknown')
+## clk.py
+5 prompt, clock exact                          basis=estimated off=0.3 unc=1.0 suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 5, 'undeclared': 0, 'received': 5, 'not_received': 0, 'unknown': 0, 'acknowledge
+clock +40 s                                    basis=estimated off=40.3 unc=1.0 suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 5, 'undeclared': 0, 'received': 5, 'not_received': 0, 'unknown': 0, 'acknowledg
+clock -40 s                                    basis=estimated off=-39.7 unc=1.0 suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 5, 'undeclared': 0, 'received': 5, 'not_received': 0, 'unknown': 0, 'acknowled
+clock +2 s                                     basis=estimated off=2.3 unc=1.0 suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 5, 'undeclared': 0, 'received': 5, 'not_received': 0, 'unknown': 0, 'acknowledge
+clock +15 s (half period)                      basis=estimated off=15.3 unc=1.0 suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 5, 'undeclared': 0, 'received': 5, 'not_received': 0, 'unknown': 0, 'acknowledg
+drift 100 ppm, 11 msgs over 20 min             basis=estimated off=0.302 unc=1.0 suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 10, 'undeclared': 0, 'received': 10, 'not_received': 0, 'unknown': 0, 'acknowl
+drift 5000 ppm                                 basis=estimated off=0.376 unc=1.0 suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 10, 'undeclared': 0, 'received': 10, 'not_received': 0, 'unknown': 0, 'acknowl
+no message at all, clock +30                   basis=unverified off=None unc=None suspect=None right=0/20 WRONG=20 counts={'a_to_b': {'voice': {'sent_declared': 40, 'undeclared': 0, 'received': 20, 'not_received': 0, 'unknown': 20, 'acknowl
+no message, clock ok                           basis=unverified off=None unc=None suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'voice': {'sent_declared': 40, 'undeclared': 0, 'received': 20, 'not_received': 0, 'unknown': 20, 'acknowl
+one late 30                                    basis=insufficient off=None unc=None suspect=False right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 1, 'undeclared': 0, 'received': 1, 'not_received': 0, 'unknown': 0, 'ackno
+two late 30                                    basis=insufficient off=None unc=None suspect=True right=0/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 2, 'undeclared': 0, 'received': 2, 'not_received': 0, 'unknown': 0, 'acknowl
+three late 30 s (same retry timer)             basis=estimated off=30.2 unc=1.0 suspect=None right=0/20 WRONG=20 counts={'a_to_b': {'message': {'sent_declared': 3, 'undeclared': 0, 'received': 3, 'not_received': 0, 'unknown': 0, 'acknowledg
+4 prompt 1 late                                basis=estimated off=0.3 unc=1.0 suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 5, 'undeclared': 0, 'received': 5, 'not_received': 0, 'unknown': 0, 'acknowledge
+3 prompt 3 late                                basis=insufficient off=None unc=None suspect=True right=0/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 6, 'undeclared': 0, 'received': 6, 'not_received': 0, 'unknown': 0, 'acknowl
+3 prompt 4 late                                basis=insufficient off=None unc=None suspect=True right=0/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 7, 'undeclared': 0, 'received': 7, 'not_received': 0, 'unknown': 0, 'acknowl
+3 prompt, 1 early (clock step)                 basis=insufficient off=None unc=None suspect=True right=0/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 4, 'undeclared': 0, 'received': 4, 'not_received': 0, 'unknown': 0, 'acknowl
+clock +30, 2 of 2                              basis=insufficient off=None unc=None suspect=True right=0/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 2, 'undeclared': 0, 'received': 2, 'not_received': 0, 'unknown': 0, 'acknowl
+clock +30, one msg                             basis=insufficient off=None unc=None suspect=False right=0/20 WRONG=20 counts={'a_to_b': {'message': {'sent_declared': 1, 'undeclared': 0, 'received': 1, 'not_received': 0, 'unknown': 0, 'ackno
+resends logged 3x, heard at first try          basis=unverified off=None unc=None suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 5, 'undeclared': 0, 'received': 5, 'not_received': 0, 'unknown': 0, 'acknowle
+resends logged 3x, heard at third try          basis=unverified off=None unc=None suspect=None right=20/20 WRONG=0 counts={'a_to_b': {'message': {'sent_declared': 5, 'undeclared': 0, 'received': 5, 'not_received': 0, 'unknown': 0, 'acknowle
+--- correlate (SDR)
+none                                   {'offset_s': None, 'offset_basis': 'insufficient', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 0, 'unmatched_sdr': 0, 'unmatched_radio': 0} pairs 0 []
+no match                               {'offset_s': None, 'offset_basis': 'insufficient', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 0, 'unmatched_sdr': 2, 'unmatched_radio': 2} pairs 0 []
+no sdr                                 {'offset_s': None, 'offset_basis': 'insufficient', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 0, 'unmatched_sdr': 0, 'unmatched_radio': 2} pairs 0 []
+one pair 1.9 off                       {'offset_s': None, 'offset_basis': 'insufficient', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 0, 'unmatched_sdr': 0, 'unmatched_radio': 0} pairs 1 [{'radio': 'r0', 'sdr': 's0', 'res
+3 agree .3                             {'offset_s': -0.3, 'offset_basis': 'estimated', 'offset_estimated': True, 'uncertainty_s': 0.25, 'ambiguous': 0, 'unmatched_sdr': 0, 'unmatched_radio': 0} pairs 3 [{'radio': 'r0', 'sdr': 's0', 'residua
+2 agree                                {'offset_s': None, 'offset_basis': 'insufficient', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 0, 'unmatched_sdr': 0, 'unmatched_radio': 0} pairs 2 [{'radio': 'r0', 'sdr': 's0', 'res
+two equal clusters                     {'offset_s': None, 'offset_basis': 'insufficient', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 0, 'unmatched_sdr': 0, 'unmatched_radio': 0} pairs 6 [{'radio': 'r0', 'sdr': 's0', 'res
+all 40 s off                           {'offset_s': None, 'offset_basis': 'insufficient', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 0, 'unmatched_sdr': 4, 'unmatched_radio': 4} pairs 0 []
+period 3 s, true offset 3              {'offset_s': 0.0, 'offset_basis': 'estimated', 'offset_estimated': True, 'uncertainty_s': 0.25, 'ambiguous': 0, 'unmatched_sdr': 1, 'unmatched_radio': 1} pairs 4 [{'radio': 'r0', 'sdr': 's1', 'residual
+declared                               {'offset_s': -5.0, 'offset_basis': 'declared', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 0, 'unmatched_sdr': 0, 'unmatched_radio': 0} pairs 2 [{'radio': 'r0', 'sdr': 's0', 'residua
+near two bursts                        {'offset_s': None, 'offset_basis': 'insufficient', 'offset_estimated': False, 'uncertainty_s': None, 'ambiguous': 1, 'unmatched_sdr': 2, 'unmatched_radio': 1} pairs 0 []
+## mbt_cache.py
+control: file not readable       (False, 'cannot read: OperationalError: unable to open database file')
+after chmod 644                  (True, 'no attribution stated') | registry says available: [True]
+same, cache cleared (control)    (True, 'no attribution stated')
+## maps_hang.py
+control: ordinary view 12288 bytes -> 1
+endless view 8192 bytes -> 1
+## giant.py
+file 24576 bytes; answer after 20.0 s: NONE in 20 s
+## two_obs.py, new
+second log of the sender 0 s off: ('estimated', 40.3)
+second log of the sender 0.5 s off: ('estimated', 39.8)
+second log of the sender 5 s off: ('unverified', None)
+## two_obs.py, candidate 2
+second log of the sender 0 s off: ('estimated', 40.3)
+second log of the sender 0.5 s off: ('estimated', 39.8)
+second log of the sender 5 s off: ('estimated', 35.3)
+## two.c
+one cut  cutA=op0(prefix)   -> refused 0 of 2000 (first seed 0)
+one cut  cutA=op1(prefix)   -> refused 0 of 2000 (first seed 0)
+one cut  cutA=op2(prefix)   -> refused 0 of 2000 (first seed 0)
+one cut  cutA=op3(prefix)   -> refused 0 of 2000 (first seed 0)
+one cut  cutA=op0(scatter)   -> refused 0 of 2000 (first seed 0)
+one cut  cutA=op1(scatter)   -> refused 0 of 2000 (first seed 0)
+one cut  cutA=op2(scatter)   -> refused 0 of 2000 (first seed 0)
+one cut  cutA=op3(scatter)   -> refused 0 of 2000 (first seed 0)
+two cuts cutA=op0(prefix) cutB=op0 -> refused 0 of 1986 (first seed 0)
+two cuts cutA=op0(prefix) cutB=op1 -> refused 0 of 1986 (first seed 0)
+two cuts cutA=op0(prefix) cutB=op2 -> refused 0 of 1986 (first seed 0)
+two cuts cutA=op1(prefix) cutB=op0 -> refused 0 of 1988 (first seed 0)
+two cuts cutA=op1(prefix) cutB=op1 -> refused 0 of 1988 (first seed 0)
+two cuts cutA=op1(prefix) cutB=op2 -> refused 0 of 1988 (first seed 0)
+two cuts cutA=op0(scatter) cutB=op0 -> refused 0 of 2000 (first seed 0)
+two cuts cutA=op0(scatter) cutB=op1 -> refused 0 of 2000 (first seed 0)
+two cuts cutA=op0(scatter) cutB=op2 -> refused 0 of 2000 (first seed 0)
+two cuts cutA=op1(scatter) cutB=op0 -> refused 0 of 2000 (first seed 0)
+two cuts cutA=op1(scatter) cutB=op1 -> refused 0 of 2000 (first seed 0)
+two cuts cutA=op1(scatter) cutB=op2 -> refused 0 of 2000 (first seed 0)
+## mine.c
+8 FF, 8 bytes of text, rest FF                             pu= 4 mount=foreign data in the area     erases=0 flash untouched
+text at 8..15 and 20..23                                   pu= 4 mount=foreign data in the area     erases=0 flash untouched
+text at 20..23 only                                        pu= 4 mount=foreign data in the area     erases=0 flash untouched
+text at 24..31, pu 4                                       pu= 4 mount=foreign data in the area     erases=0 flash untouched
+text at 24..31, pu 16 (header padded to 32)                pu=16 mount=foreign data in the area     erases=0 flash untouched
+one bit cleared in byte 1 (0x7F & 0x37 kept)               pu= 4 mount=ok                           erases=1 *** FLASH CHANGED
+magic only                                                 pu= 4 mount=foreign data in the area     erases=0 flash untouched
+16 zero... 8 zero bytes at 8                               pu= 4 mount=foreign data in the area     erases=0 flash untouched
+same, in sector 2                                          pu= 4 mount=foreign data in the area     erases=0 flash untouched
+valid header of format 3                                   pu= 4 mount=newer format                 erases=0 flash untouched
+format 3 header, one CRC bit flipped                       pu= 4 mount=foreign data in the area     erases=0 flash untouched
+format 2 header, one CRC bit flipped                       pu= 4 mount=foreign data in the area     erases=0 flash untouched
+own complete header, each bit flipped: recovered 116, foreign 76
+cuts: runs 102000 torn 295447 refused 0 (put 0, format 0) bad 0
+## campaign: powercut --count 300, seeds 575 993 1426 1516 1726 1798 pass; seeds 1 to 4000:
+seeds 1..4000: failures 0

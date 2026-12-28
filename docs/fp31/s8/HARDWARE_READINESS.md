@@ -7,6 +7,8 @@ Radio A: handheld, data flash `852018`. Radio B: vehicle base, `ef4018`, on the 
 
 **For candidate 3, `66282144`:** the order and the verdicts below stay. The software reasons named in steps 5 to 7 are closed, see [CANDIDATE_3_REVIEW](CANDIDATE_3_REVIEW.md#nine-verdicts). New: S8-62 before a computer transmits with the daily image.
 
+**For the corrected source, `bc210b37`:** the same order and verdicts, see [part 2](CANDIDATE_3_REVIEW_2.md#nine-verdicts). S8-62 is closed. New: correct [S8-74](CANDIDATE_3_REVIEW_2.md#s8-74) before step 7, or the radio is written twice; no voice message through the gateway before that.
+
 ## Order
 
 | Step | What | Verdict | Before it |
