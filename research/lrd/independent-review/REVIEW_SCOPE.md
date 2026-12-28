@@ -41,6 +41,7 @@ The findings are about the pinned commits; what phase 2 changes is in the annexe
 | [VALIDATION_PLAN.md](VALIDATION_PLAN.md) | the smallest measurements that decide |
 | [INDEPENDENT_EXPERIMENTS.md](INDEPENDENT_EXPERIMENTS.md) | every script, its seeds, its result, how to run it |
 | [HANDOFF.md](HANDOFF.md) | session hand-off |
+| [GATE_REVIEW.md](GATE_REVIEW.md) | comments on the gates S7 proposed |
 
 ## Not done
 
