@@ -197,3 +197,15 @@ async def test_an_expiry_without_a_call_of_ours_stays_as_it_was(make_cfg):
         import asyncio
         await asyncio.sleep(1.5)
         assert r.gw.gate.armed
+
+
+async def test_nothing_is_written_on_a_status_older_than_the_unclean_end(make_cfg):
+    """S8-72: until the radio has answered again, its last "armed" says nothing about now."""
+    async with Rig(make_cfg, "older", tx_enabled=True, add_caps=K.CAP_ROLE_AUTO) as r:
+        assert r.gw.arm_tx("test").allowed
+        await wait_for(lambda: r.be.armed_effective()[0], timeout=20, what="radio armed")
+        with r.be._lock:                                     # no new status can arrive meanwhile
+            r.be._ended_unclean("a test")
+            ok, why = r.be.armed_effective()
+            assert not ok and "did not end cleanly" in why
+        await wait_for(lambda: r.be.armed_effective()[0], timeout=20, what="the next status")

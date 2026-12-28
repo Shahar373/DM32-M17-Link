@@ -402,17 +402,20 @@ class TelegramService:
             if not rows:
                 self.enqueue(chat, "text", "עוד לא נשמעה אף תחנה.")
                 return
-            out, about = [], []
+            out, about, placed = [], [], False
             for r in rows[:20]:
                 p = r["position"]
                 age = f"לפני {int(time.time() - r['last_seen'])} שניות" if r["last_seen"] else "אף פעם"
                 shared = self._shares_location(r["station_id"], chat)
                 about += [("location", r["station_id"])] if shared else []
                 distance = f"{p['distance_m'] / 1000:.1f} km" if p and p.get("distance_m") else ""
+                placed = placed or bool(shared and distance)
                 pos = "לא משותף" if not shared else he.POSITION.get(r["status"], r["status"]) + (
                     f", {ltr(distance)}" if distance else "")
                 out.append(f"{ltr(r['callsign'])}: נשמעה {age}; מיקום {pos}")
-            self.enqueue(chat, "text", "\n".join(out), about=about)
+            oid = self.enqueue(chat, "text", "\n".join(out), about=about)
+            if oid and placed:                  # a distance says where a station is: kept no longer than a position (rule 9)
+                self.db.kv_set(f"tgpos:{oid}", True)
         elif cmd == "/location":
             await self._cmd_location(chat, arg)
         elif cmd == "/map":
@@ -689,9 +692,13 @@ class TelegramService:
                 self.bus.publish("log", {"level": "error", "kind": "telegram", "message": repr(e)})
 
     def _empty_done_positions(self) -> None:
-        """A position waits on disk only until it was sent, refused or given up (C13 rule 3)."""
-        self.db.execute("UPDATE tg_outbox SET body='' WHERE kind='location' AND body<>'' AND state NOT IN (?,?)",
-                        (QUEUED, SENDING))
+        """A position waits on disk only until it was sent, refused or given up (C13 rule 3); with storing off, so does
+        a text that told a distance (rule 9)."""
+        stored = self.gw.location_policy.store_history
+        done = "UPDATE tg_outbox SET body='' WHERE body<>'' AND state NOT IN (?,?) AND (kind='location'" + \
+               ("" if stored else " OR ('tgpos:' || id) IN (SELECT key FROM kv)") + ")"
+        if self.db.execute(done, (QUEUED, SENDING)).rowcount and not stored:
+            self.db.checkpoint()                 # or the old bytes stay in the database's files until much later
 
     async def flush(self, limit: int = 20) -> int:
         now = time.time()

@@ -277,9 +277,13 @@ class Rc23Receiver:
 
     def alert_list(self) -> dict:
         self.tick()
+        def shows(station: str) -> bool:                      # a distance is between the field station and the gateway
+            return self.gw.location.shows_stored(station) and not (self.field and not self.gw.location.shows_stored(self.field))
         return {"schema": "m17link.telemetry.alerts.v1", "enabled": self.gw.cfg.telemetry.alerts_enabled,
                 "sink": "mock (local only; nothing is sent)", "suppressed": self.alerts.suppressed,
-                "alerts": [{"kind": a.kind, "station": a.station, "time": a.time, "detail": a.detail}
+                "alerts": [{"kind": a.kind, "station": a.station, "time": a.time,
+                            "detail": a.detail if shows(a.station) else
+                            {k: x for k, x in a.detail.items() if k not in ("distance_m", "latitude", "longitude")}}
                            for a in self.sink.alerts[-200:]],
                 "note": "stale_position means no report was received; it is not a confirmed disconnection"}
 
@@ -296,8 +300,12 @@ class Rc23Receiver:
         if kind:
             q, a = q + " AND kind=?", a + [kind]
         rows = self.gw.db.all(q + " ORDER BY rx_time DESC, id DESC LIMIT ?", (*a, max(1, min(limit, 5000))))
+        shows = self.gw.location.shows_stored(sid)            # rule 8: what was stored of a station that says no
         for r in rows:
             r["fields"] = json.loads(r["fields"])
+            if not shows and r["kind"].lower() in ("d1", "v1"):
+                r["fields"] |= {"lat": None, "lon": None, "position_withheld": True}
+                r["raw"] = ""                                 # the coordinates are in it
         return rows
 
     def stats(self) -> dict:

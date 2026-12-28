@@ -316,7 +316,8 @@ def create_app(gw) -> FastAPI:
                 c.execute("INSERT OR IGNORE INTO callsign_mappings (callsign, channel, ref, created_at) VALUES "
                           "(?, 'telegram', ?, ?)", (cs, str(body.telegram_user), _now()))
         core.db.audit(f"api:{u['name']}", "contact.save", cs, body.model_dump())
-        return core.db.one("SELECT * FROM contacts WHERE callsign = ?", (cs,))
+        row = next(r for r in contacts(u)["items"] if r["callsign"] == cs)      # as the GET: the display switch holds
+        return row
 
     @app.get("/api/v1/link/{callsign}", tags=["radio"])
     def link(callsign: str, u: dict = Depends(viewer)):

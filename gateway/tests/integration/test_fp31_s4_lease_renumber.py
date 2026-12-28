@@ -73,6 +73,21 @@ async def test_an_unclear_case_stays_as_it_was(make_cfg, tmp_path):
         other.release()
 
 
+async def test_the_lease_does_not_follow_while_the_old_lock_is_held(make_cfg, tmp_path):
+    """The holder is seen at the old number before the watcher has noticed it (S8-72): asked in that moment."""
+    async with Linked(make_cfg, tmp_path) as r:
+        lease = r.gw.lease
+        await lease.release("updater", "u", by="a")
+        holder = DeviceLock(r.dir, "ttyUSB0", "m17link-updater").acquire()
+        r.replug(1)
+        assert lease.state != "held"                           # not observed yet: only the lock itself can say
+        lease._follow_the_port()
+        assert lease.snapshot()["key"] == "ttyUSB0"
+        holder.release()
+        lease._follow_the_port()
+        assert lease.snapshot()["key"] == "ttyUSB1"            # the check above could fail
+
+
 async def test_a_lease_nobody_claimed_does_not_resume_on_another_number(make_cfg, tmp_path):
     async with Linked(make_cfg, tmp_path) as r:
         lease = r.gw.lease
