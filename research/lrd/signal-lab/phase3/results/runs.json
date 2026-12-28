@@ -41,7 +41,7 @@
   "command": "python experiments/x7_gaps.py 100",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 11,
-  "seconds": 384,
+  "seconds": 320,
   "seeds": "0..99"
  },
  "hardware": {
