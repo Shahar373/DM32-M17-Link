@@ -57,7 +57,7 @@ def sensitivity():
         f.subplots_adjust(.09, .17, .98, .82)
         draw(ax, "iq", *get("exchange_sdr", plan="LRD-M 60 ms, 1 try", information_bits=k))
         draw(ax, "M", *get("final_text" if k > 96 else "final_position", plan="LRD-M radio, 60 ms", information_bits=k))
-        draw(ax, "L", *get("exchange_linear", plan="LRD-L, 1 try", information_bits=k, rayleigh_doppler_hz=0.))
+        draw(ax, "L", *get("final_fallback", plan="LRD-L, 1 try", information_bits=k, rayleigh_doppler_hz=0.))
         today(ax, msg, 0.)
         shape(ax)
         ax.set_ylabel("messages confirmed")
@@ -68,13 +68,13 @@ def sensitivity():
 
 def fading():
     f, axs = plt.subplots(1, 3, figsize=(12, 4.4), sharey=True)
-    f.subplots_adjust(.06, .18, .99, .78, wspace=.08)
+    f.subplots_adjust(.06, .17, .99, .74, wspace=.08)
     for ax, d, t, src, plan in zip(axs, (0., 1., 10.), ("Steady", "Rayleigh, 1 Hz (walking)", "Rayleigh, 10 Hz (slow vehicle)"), ("final_text", "final_fading", "final_fading"), ("60 ms", "60 ms", "30 ms")):
         draw(ax, "M", *get(src, plan=f"LRD-M radio, {plan}", information_bits=448, rayleigh_doppler_hz=d))
-        draw(ax, "L", *get("exchange_linear", plan="LRD-L, 1 try", information_bits=448, rayleigh_doppler_hz=d))
+        draw(ax, "L", *get("exchange_linear" if d == 1 else "final_fallback", plan="LRD-L, 1 try", information_bits=448, rayleigh_doppler_hz=d))
         today(ax, "100 Hebrew characters, UTF-8", d)
         shape(ax, 15, 60)
-        ax.set_title(f"{t}; LRD-M with {plan} tones", fontsize=10)
+        ax.set_title(f"{t}\nLRD-M tones: {plan}", fontsize=10)
     axs[0].set_ylabel("messages confirmed")
     f.suptitle("100 Hebrew characters confirmed within 30 s, by channel", x=.02, y=.985, ha="left", fontsize=12, weight="bold")
     f.legend(*axs[0].get_legend_handles_labels(), ncols=4, loc="upper left", bbox_to_anchor=(.02, .94), fontsize=9)
@@ -82,9 +82,9 @@ def fading():
 
 
 def attribution():
-    r = [x for x in load("attribution") if x["task"] == "100 Hebrew characters"]
+    r = [x for x in load("attribution") if x["task"] == "100 Hebrew characters" and "aside" not in x["step"]]
     f, ax = plt.subplots(figsize=(11, 4.4))
-    f.subplots_adjust(.46, .16, .97, .9)
+    f.subplots_adjust(.5, .16, .97, .9)
     y = np.arange(len(r))[::-1]
     v = [x["cn0_90_confirmed"] for x in r]
     bound = ["BOUND" in x["evidence"] for x in r]
@@ -110,22 +110,19 @@ def airtime():
             v = sorted((r["cn0_dbhz"], r["sender_airtime_mean_s"]) for r in Y if (r["message"], r["tries"], r["rayleigh_doppler_hz"]) == (w, tt, 0.))
             pts.append((k, np.interp(c, *zip(*v)), c, lab))
     for r in T:
-        if r["source"] in ("final_text", "final_position", "final_other_sizes") or (r["source"] in ("exchange_linear",) and r["rayleigh_doppler_hz"] == 0):
+        if r["source"] in ("final_text", "final_position", "final_other_sizes") or (r["source"] == "final_fallback" and r["rayleigh_doppler_hz"] == 0):
             q = [x for x in load(r["source"]) if x["plan"] == r["plan"] and x["information_bits"] == r["information_bits"] and x["rayleigh_doppler_hz"] == 0]
             a = np.interp(r["cn0_90"], [x["cn0_dbhz"] for x in q], [x["sender_airtime_mean_s"] for x in q])
             pts.append(("L" if "LRD-L" in r["plan"] else "M", a, r["cn0_90"], f"{int(r['information_bits'])} bits" + (", 30 ms" if "30 ms" in r["plan"] else "") + (", 2 tries" if "2 tries" in r["plan"] else "")))
-    used = []
     for k, x, y, lab in sorted(pts, key=lambda p: p[2]):
         ax.plot(x, y, "o", ms=9, color=COL[k], mec="white", mew=1.5, label=NAME[k] if NAME[k] not in [h.get_label() for h in ax.get_lines()] else "_")
-        ly = y
-        while any(abs(ly - u) < 1.1 and abs(x - w) < 4 for u, w in used):
-            ly += .3
-        used.append((ly, x))
-        ax.annotate(lab, (x, y), (x - .5, ly), ha="right", va="center", fontsize=8, color=INK)
-    ax.set(xlabel="time the sender transmits per message, s (energy = this x transmitter power)", ylabel="C/N0 for 90 % confirmed, dB-Hz", xlim=(-2, 29), ylim=(14, 48))
+        if k != "M" or lab in ("96 bits", "288 bits", "576 bits, 30 ms"):                      # the rest of LRD-M lies between these
+            lift = {"text": .5, "position": -.5}.get(lab, 0)
+            ax.annotate({"96 bits": "96 bits (position)", "448 bits": "448 bits (100 characters)"}.get(lab, lab), (x, y), (x + (-.5 if "2 tries" in lab else .5), y + lift), ha="right" if "2 tries" in lab else "left", va="center", fontsize=8.5, color=INK)
+    ax.set(xlabel="time the sender transmits per message, s (energy = this x transmitter power)", ylabel="C/N0 for 90 % confirmed, dB-Hz", xlim=(-1, 34), ylim=(14, 48))
     f.suptitle("Airtime against reach, steady signal", x=.02, y=.985, ha="left", fontsize=12, weight="bold")
     ax.legend(ncols=2, loc="lower left", bbox_to_anchor=(-.02, 1.0), fontsize=9)
-    done(f, "airtime", "Simulation. All points meet the 30 s deadline with the answer. Mean airtime at the level shown.")
+    done(f, "airtime", "Simulation. All points meet the 30 s deadline with the answer. Mean airtime at the level shown. LRD-M: 60 ms tones unless named.")
 
 
 def waveforms():

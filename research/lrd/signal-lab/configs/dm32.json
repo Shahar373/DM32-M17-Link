@@ -1,5 +1,5 @@
 {
-  "contract": {"revision": "preliminary-1", "commit": "a57193017b408a79c26838ceb8b25a88ac1d8250", "path": "research/lrd/hardware/hardware_contract.json"},
+  "contract": {"revision": "1.0", "commit": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3", "path": "research/lrd/hardware/hardware_contract.json"},
   "half_hz": 3750.0,
   "half_hz_options": [1700, 2000, 2500, 3000, 3750, 4000, 4250, 4500],
   "counts_per_hz": 5.8,

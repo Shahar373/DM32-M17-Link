@@ -3,7 +3,9 @@
 """Today's link on the same task and the same 30 s: 100 Hebrew characters and a position, confirmed. FP3.1 HD DATA at its strongest rate, (1) as it is: three
 tries, (2) stubborn: missing frames sent again until 30 s are over, which is the fair comparison of equal time, (3) both with the message compressed as
 LRD does. And (4) a bound: today's waveform with every copy of 26 s added up perfectly, timing given (information of its soft bits; no such receiver exists).
-Fast model src/lrd/fp31.py (it flatters FP3.1 in fast fading, see fp31_check.csv). -> results/yardstick.csv, results/yardstick_bound.csv"""
+Fast model src/lrd/fp31.py (it flatters FP3.1 in fast fading, see fp31_check.csv). And (5) as many seconds on the air as LRD-M, without the
+deadline: equal energy. usage: e11_yardstick.py [airtime: only (5)] -> results/yardstick.csv, results/yardstick_airtime.csv, results/yardstick_bound.csv"""
+import sys
 import time
 import numpy as np
 from common import run, save
@@ -44,7 +46,24 @@ def weak(a):
     return c, *[(q.mean(), (q ** 2).mean()) for q in (-s * w[:, 0], m * w[:, 1])]
 
 
+def same_energy(a):
+    """As much time on the air as LRD-M's burst, the 30 s deadline given up (each try also waits for its answer): steady signal only."""
+    what, c = a
+    r, v = np.random.default_rng([7, len(what), int(c * 10)]), np.full(60000, c)
+    x = np.array([fp31.exchange(v, v, SIZES[what], r, tries=9999, deadline=290., max_air=25.3) for _ in range(400)])
+    y = np.isfinite(x[:, 1])
+    return dict(message=what, cn0_dbhz=c, runs=len(x), confirmed=y.mean(), sender_airtime_mean_s=x[:, 2].mean(), seconds_median=float(np.median(x[y, 1])) if y.any() else np.nan)
+
+
 if __name__ == "__main__":
+    t = time.time()
+    rows = run(same_energy, [(w, float(c)) for w in list(SIZES)[:3:2] for c in np.arange(41, 45, .25)])
+    save("yardstick_airtime", rows, t)
+    for w in dict.fromkeys(r["message"] for r in rows):
+        v = [r for r in rows if r["message"] == w]
+        print(w, "25.3 s on the air, no deadline:", *[f"{int(100 * p)}%: {U.threshold([r['cn0_dbhz'] for r in v], [r['confirmed'] for r in v], p):.1f}" for p in (.5, .9, .95, .99)])
+    if "airtime" in sys.argv:
+        raise SystemExit
     t = time.time()
     J = [(w, k, d, float(c)) for w in SIZES for k in (3, 99) for d in (0., 1., 10.) for c in np.arange(40, 49, .5 if not d else 1.) if True] + [(w, k, d, float(c)) for w in SIZES for k in (3, 99) for d in (1., 10.) for c in range(49, 66)]
     rows = run(curve, J, 4)

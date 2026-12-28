@@ -73,3 +73,18 @@ def test_dither_follows_the_wanted_frequency():
 def test_four_tone_burst_needs_only_the_four_levels():
     lv = np.repeat(np.array([-3., 1., 3., -1.]), 144)
     assert set(lv) <= {-3., -1., 1., 3.} and R.occupied(R.chip_tx(np.tile(lv, 20), 100.)) < 400
+
+
+def test_a_discriminator_that_saturates_ruins_remodulation_and_one_that_does_not_is_harmless():
+    """Clicks are full turns: cut at 192 kHz sampling they lose part of the turn. Without a cut in reach the oversampled path equals the plain one."""
+    r, T, tones = np.random.default_rng(5), .03, np.array([-100, -100 / 3, 100 / 3, 100.])
+    k = r.integers(0, 4, 400)
+    z = R.Channel(27.).apply(R.ideal_tx(tones[k], T), r, .1, .1)
+    err = [np.mean(D.energies(R.remod(R.dm32(z, dataclasses.replace(R.Dm32(), limit_hz=h))), .1, 0., tones, T, k.size).argmax(1) != k) for h in (0., 1e9, 20e3)]
+    assert err[0] < .02 and abs(err[1] - err[0]) < .01 and err[2] > .3
+
+
+def test_a_wrong_scale_reaches_the_linear_receiver_too():
+    x = np.full(400, 580, np.int16)
+    a, b = (R.linear(x, dataclasses.replace(R.Dm32(), gain_err=g))[200] for g in (0., .05))
+    assert abs(b / a - 1.05) < 1e-9

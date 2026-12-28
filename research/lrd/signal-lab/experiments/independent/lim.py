@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 import numpy as np, scipy.special as sp, json
 from lib import *
 f=np.linspace(-6000,6000,24001); S=step(f,3750,300)**2; S/=np.trapezoid(S,f)

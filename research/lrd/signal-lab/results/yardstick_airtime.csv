@@ -1,0 +1,33 @@
+message,cn0_dbhz,runs,confirmed,sender_airtime_mean_s,seconds_median
+"100 Hebrew characters, UTF-8",41,400,0,25.2,nan
+"100 Hebrew characters, UTF-8",41.25,400,0,25.2,nan
+"100 Hebrew characters, UTF-8",41.5,400,0,25.2,nan
+"100 Hebrew characters, UTF-8",41.75,400,0,25.197,nan
+"100 Hebrew characters, UTF-8",42,400,0,25.186,nan
+"100 Hebrew characters, UTF-8",42.25,400,0,25.146,nan
+"100 Hebrew characters, UTF-8",42.5,400,0,25.101,nan
+"100 Hebrew characters, UTF-8",42.75,400,0.005,25.11,95.47
+"100 Hebrew characters, UTF-8",43,400,0.425,22.564,78.76
+"100 Hebrew characters, UTF-8",43.25,400,0.96,13.913,53.53
+"100 Hebrew characters, UTF-8",43.5,400,1,7.4119,27.42
+"100 Hebrew characters, UTF-8",43.75,400,1,4.302,15.68
+"100 Hebrew characters, UTF-8",44,400,1,2.6476,9.12
+"100 Hebrew characters, UTF-8",44.25,400,1,1.9713,6.3
+"100 Hebrew characters, UTF-8",44.5,400,1,1.5191,4.34
+"100 Hebrew characters, UTF-8",44.75,400,1,1.2382,3.82
+"position, FP3.1 body",41,400,0,25.2,nan
+"position, FP3.1 body",41.25,400,0,25.2,nan
+"position, FP3.1 body",41.5,400,0,25.2,nan
+"position, FP3.1 body",41.75,400,0,25.2,nan
+"position, FP3.1 body",42,400,0,25.202,nan
+"position, FP3.1 body",42.25,400,0,25.205,nan
+"position, FP3.1 body",42.5,400,0.0425,24.737,96.8
+"position, FP3.1 body",42.75,400,0.435,21.236,94.29
+"position, FP3.1 body",43,400,0.955,10.746,50.62
+"position, FP3.1 body",43.25,400,1,5.4702,28.06
+"position, FP3.1 body",43.5,400,1,2.8754,13.5
+"position, FP3.1 body",43.75,400,1,1.5858,7.42
+"position, FP3.1 body",44,400,1,0.9951,4.44
+"position, FP3.1 body",44.25,400,1,0.6855,2.52
+"position, FP3.1 body",44.5,400,1,0.5883,2.48
+"position, FP3.1 body",44.75,400,1,0.4088,1.5

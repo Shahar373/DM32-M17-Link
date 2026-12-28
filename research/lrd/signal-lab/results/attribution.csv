@@ -1,15 +1,17 @@
-task,step,cn0_90_confirmed,better_than_fp31_as_is,better_than_fp31_equal_time,evidence
-100 Hebrew characters,"FP3.1 as it is, three tries",45.399,0,-1.5095,"HARDWARE-CONSTRAINED SIMULATION, fast model"
-100 Hebrew characters,+ 30 s of repeats of missing frames,43.89,1.5095,0,"HARDWARE-CONSTRAINED SIMULATION, fast model"
-100 Hebrew characters,+ compression,43.73,1.6695,0.15998,"HARDWARE-CONSTRAINED SIMULATION, fast model"
-100 Hebrew characters,"+ all copies added perfectly, timing given (no such receiver)",27.675,17.724,16.215,THEORETICAL BOUND on simulated soft bits
-100 Hebrew characters,LRD-L: spread two-level FSK on the frequency samples,30.191,15.208,13.699,REALISTIC SIMULATION
-100 Hebrew characters,"LRD-M: narrow tones on the re-modulated samples, radio-sized receiver",20.341,25.058,23.548,HARDWARE-CONSTRAINED SIMULATION
-100 Hebrew characters,the same burst into an IQ receiver (both ends),19.224,26.175,24.665,IDEAL SIMULATION
-position,"FP3.1 as it is, three tries",44.975,0,-1.4434,"HARDWARE-CONSTRAINED SIMULATION, fast model"
-position,+ 30 s of repeats of missing frames,43.531,1.4434,0,"HARDWARE-CONSTRAINED SIMULATION, fast model"
-position,+ compression,43.496,1.4791,0.035731,"HARDWARE-CONSTRAINED SIMULATION, fast model"
-position,"+ all copies added perfectly, timing given (no such receiver)",26,18.975,17.531,THEORETICAL BOUND on simulated soft bits
-position,LRD-L: spread two-level FSK on the frequency samples,28.375,16.599,15.156,REALISTIC SIMULATION
-position,"LRD-M: narrow tones on the re-modulated samples, radio-sized receiver",16.865,28.109,26.666,HARDWARE-CONSTRAINED SIMULATION
-position,the same burst into an IQ receiver (both ends),15.382,29.593,28.149,IDEAL SIMULATION
+task,step,cn0_90_confirmed,better_than_fp31_as_is,better_than_fp31_equal_time,better_than_fp31_equal_airtime,evidence
+100 Hebrew characters,"FP3.1 as it is, three tries",45.399,0,-1.5095,-2.1773,"HARDWARE-CONSTRAINED SIMULATION, fast model"
+100 Hebrew characters,+ 30 s of repeats of missing frames,43.89,1.5095,0,-0.66774,"HARDWARE-CONSTRAINED SIMULATION, fast model"
+100 Hebrew characters,"(aside) 25 s on the air, deadline given up: equal energy",43.222,2.1773,0.66774,0,"HARDWARE-CONSTRAINED SIMULATION, fast model"
+100 Hebrew characters,+ compression,43.73,1.6695,0.15998,-0.50777,"HARDWARE-CONSTRAINED SIMULATION, fast model"
+100 Hebrew characters,"+ all copies added perfectly, timing given (no such receiver)",27.675,17.724,16.215,15.547,THEORETICAL BOUND on simulated soft bits
+100 Hebrew characters,LRD-L: spread two-level FSK on the frequency samples,30.253,15.146,13.636,12.969,HARDWARE-CONSTRAINED SIMULATION
+100 Hebrew characters,"LRD-M: narrow tones on the re-modulated samples, radio-sized receiver",20.341,25.058,23.548,22.881,HARDWARE-CONSTRAINED SIMULATION
+100 Hebrew characters,the same burst into an IQ receiver (both ends),19.249,26.15,24.64,23.972,IDEAL SIMULATION
+position,"FP3.1 as it is, three tries",44.975,0,-1.4434,-2.0011,"HARDWARE-CONSTRAINED SIMULATION, fast model"
+position,+ 30 s of repeats of missing frames,43.531,1.4434,0,-0.55771,"HARDWARE-CONSTRAINED SIMULATION, fast model"
+position,"(aside) 25 s on the air, deadline given up: equal energy",42.974,2.0011,0.55771,0,"HARDWARE-CONSTRAINED SIMULATION, fast model"
+position,+ compression,43.496,1.4791,0.035731,-0.52198,"HARDWARE-CONSTRAINED SIMULATION, fast model"
+position,"+ all copies added perfectly, timing given (no such receiver)",26,18.975,17.531,16.974,THEORETICAL BOUND on simulated soft bits
+position,LRD-L: spread two-level FSK on the frequency samples,28.141,16.833,15.39,14.832,HARDWARE-CONSTRAINED SIMULATION
+position,"LRD-M: narrow tones on the re-modulated samples, radio-sized receiver",16.865,28.109,26.666,26.108,HARDWARE-CONSTRAINED SIMULATION
+position,the same burst into an IQ receiver (both ends),15.382,29.593,28.149,27.592,IDEAL SIMULATION

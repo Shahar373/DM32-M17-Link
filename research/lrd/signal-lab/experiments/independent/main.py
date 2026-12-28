@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from lib import *
 import sys,json,time
 def recv(m,tal,f0):

@@ -1,42 +1,49 @@
 {
  "attribution": {
   "command": "python experiments/e14_summary.py",
-  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
-  "rows": 14,
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 16,
   "seconds": null
  },
  "bursts_doppler": {
-  "command": "python experiments/e6_bursts.py doppler",
+  "command": "python experiments/e6_bursts.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 40,
-  "seconds": 207,
+  "seconds": 154,
   "seeds": "0..31"
  },
  "bursts_gps": {
-  "command": "python experiments/e6_bursts.py gps",
+  "command": "python experiments/e6_bursts.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 55,
-  "seconds": 530,
+  "seconds": 334,
   "seeds": "0..47"
  },
  "bursts_text": {
-  "command": "python experiments/e6_bursts.py text",
+  "command": "python experiments/e6_bursts.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 45,
-  "seconds": 299,
+  "seconds": 284,
   "seeds": "0..47"
  },
  "candidates": {
   "command": "python experiments/e14_summary.py",
-  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 8,
   "seconds": null
+ },
+ "click_limit": {
+  "command": "python experiments/e15_click_limit.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 40,
+  "seconds": 112,
+  "seeds": "0..7"
  },
  "codes": {
   "command": "python experiments/e4_codes.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 105,
-  "seconds": 347,
+  "seconds": 339,
   "seeds": "0..2"
  },
  "dm32_path": {
@@ -46,18 +53,25 @@
   "seconds": 114,
   "seed": 3
  },
+ "exchange_extremes": {
+  "command": "python experiments/e8_exchange.py extremes",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 13,
+  "seconds": 101,
+  "seeds": "0..47"
+ },
  "exchange_fading": {
   "command": "python experiments/e8_exchange.py fading",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 54,
-  "seconds": 698,
+  "seconds": 354,
   "seeds": "0..47"
  },
  "exchange_gps": {
   "command": "python experiments/e8_exchange.py gps",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 20,
-  "seconds": 255,
+  "seconds": 118,
   "seeds": "0..47"
  },
  "exchange_linear": {
@@ -71,28 +85,41 @@
   "command": "python experiments/e8_exchange.py sdr",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 20,
-  "seconds": 114,
+  "seconds": 112,
   "seeds": "0..47"
  },
  "exchange_text": {
   "command": "python experiments/e8_exchange.py text",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 18,
-  "seconds": 214,
+  "seconds": 121,
   "seeds": "0..47"
  },
  "exchange_uneven": {
   "command": "python experiments/e8_exchange.py uneven",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 16,
-  "seconds": 103,
+  "seconds": 100,
   "seeds": "0..47"
+ },
+ "fallback_width": {
+  "command": "python experiments/e16_fallback_width.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 72,
+  "seconds": 115,
+  "seeds": "0..31"
+ },
+ "false": {
+  "command": "python experiments/e9_false.py",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 15,
+  "seconds": 185
  },
  "families": {
   "command": "python experiments/e13_analysis.py",
-  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 14,
-  "seconds": 4,
+  "seconds": 2,
   "seeds": "0..299"
  },
  "final_fading": {
@@ -100,6 +127,13 @@
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 12,
   "seconds": 315,
+  "seeds": "100000..100099"
+ },
+ "final_fallback": {
+  "command": "python experiments/e12_final.py fallback",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 11,
+  "seconds": 63,
   "seeds": "100000..100099"
  },
  "final_other_sizes": {
@@ -122,6 +156,13 @@
   "rows": 9,
   "seconds": 819,
   "seeds": "100000..100199"
+ },
+ "final_vehicle": {
+  "command": "python experiments/e12_final.py vehicle",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 13,
+  "seconds": 142,
+  "seeds": "100000..100099"
  },
  "fp31_check": {
   "command": "python experiments/e7_fp31_curves.py",
@@ -170,8 +211,8 @@
   "seeds": "0..9"
  },
  "resources": {
-  "command": "python experiments/e13_analysis.py resources",
-  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "command": "python experiments/e13_analysis.py",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 16,
   "seconds": null
  },
@@ -179,20 +220,34 @@
   "command": "python experiments/e10_stress.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 38,
-  "seconds": 203,
+  "seconds": 204,
+  "seeds": "0..39"
+ },
+ "stress_contract": {
+  "command": "python experiments/e10_stress.py contract",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 45,
+  "seconds": 229,
+  "seeds": "0..39"
+ },
+ "stress_fallback": {
+  "command": "python experiments/e10_stress.py fallback",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 40,
+  "seconds": 183,
   "seeds": "0..39"
  },
  "stress_radio": {
   "command": "python experiments/e10_stress.py",
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
-  "rows": 44,
-  "seconds": 218,
+  "rows": 46,
+  "seconds": 330,
   "seeds": "0..39"
  },
  "thresholds": {
   "command": "python experiments/e14_summary.py",
-  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
-  "rows": 65,
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 76,
   "seconds": null
  },
  "waveforms": {
@@ -207,6 +262,12 @@
   "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
   "rows": 560,
   "seconds": 815
+ },
+ "yardstick_airtime": {
+  "command": "python experiments/e11_yardstick.py airtime",
+  "contract": "a57193017b408a79c26838ceb8b25a88ac1d8250",
+  "rows": 32,
+  "seconds": 16
  },
  "yardstick_bound": {
   "command": "python experiments/e11_yardstick.py",

@@ -9,7 +9,7 @@ sender     |<------------ burst, 24 to 26 s ------------>|            |  listens
 receiver      finds, follows, collects soft values        | decode 0.3 | key-up 0.25 | answer |
 ```
 
-* **One try fills the 30 s.** Two tries of half the length need 0.7 to 1.2 dB more, because each repeats the front and leaves room for an answer. They pay only
+* **One try fills the 30 s.** Two tries of half the length need 0.8 to 1.2 dB more, because each repeats the front and leaves room for an answer. They pay only
   when the signal is stronger: then the first try is enough and the sender knows after 15 s.
 * Three facts, never mixed: *delivered* (the receiver has it), *confirmed* (the sender heard the answer), *not confirmed* (the sender does not know).
 * The receiver remembers pair and number: a repeat is answered again and shown once.
@@ -50,16 +50,16 @@ sequence with a likelihood ratio; the probability of a false confirmation is at 
 ## LRD-L, the fallback
 
 ±2 kHz two-level chips, 1200 per second. Every coded bit is a balanced word of 20 chips, sent upright or inverted (448 bits); front 1536 chips, tags 2 x 512, answer 3072.
-Detected on the frequency samples as they are, clicks clipped at ±3.5 kHz. It needs no response at 0 Hz, no exact scale and no search for the carrier.
+Detected on the frequency samples as they are, clicks clipped at ±3.5 kHz. If the ±1.7 kHz filter may act: ±1.4 kHz chips (0.7 dB less with the wide filter). It needs no response at 0 Hz, no exact scale and no search for the carrier.
 
 ## Choosing the mode
 
 1. FP3.1 while the last level heard from the peer is above about 47 dB-Hz: seconds instead of half a minute.
 2. LRD-M in two tries (30 ms tones) at 23 dB-Hz or more, when the level is known and fresh.
-3. LRD-M in one try otherwise: 60 ms tones on foot or standing, 30 ms in a vehicle.
-4. LRD-L where LRD-M is known not to work on the hardware.
+3. LRD-M in one try otherwise: 30 ms tones as the rule, 60 ms tones when standing still with a radio known to be stable (positions gain 3 dB).
+4. LRD-L in a fast vehicle (above roughly 50 km/h on UHF), where LRD-M stops at 77 %, and wherever LRD-M is known not to work on the hardware.
 
-By hand: *normal*, *long range*, *long range, moving*. The receiver needs no setting inside one tone length; listening for both lengths at once needs trimmed radios (memory).
+By hand: *normal*, *long range*, *long range, standing*, *long range, driving*. The receiver needs no setting inside one tone length; listening for both lengths at once needs trimmed radios (memory).
 
 ## Payload
 

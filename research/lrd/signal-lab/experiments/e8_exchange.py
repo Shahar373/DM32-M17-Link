@@ -82,4 +82,4 @@ if __name__ == "__main__":
                              burst_s=m.airtime, answer_s=p.answer_s, **E.summary(acc[i])))
         save(f"exchange_{name}" + (f"_from{first}" if first else ""), rows, t, seeds=f"{first}..{first + count - 1}")
         for r in rows:
-            print(f"{r['plan']:22} k{r['information_bits']} {r['receiver']:6} {r['cn0_dbhz']:.0f} dB-Hz fd {r['rayleigh_doppler_hz']:.0f} back {r['back_db']:+.0f}: confirmed {r['confirmed']:.2f} [{r['confirmed_lo95']:.2f} {r['confirmed_hi95']:.2f}] delivered {r['delivered']:.2f} found {r['first_try_found']:.2f} wrong {r['wrong_accepted']} false {r['false_confirms']} median {r['latency_median_s']:.1f}", flush=True)
+            print(f"{r['plan']:22} k{r['information_bits']} {r['receiver']:6} {r['cn0_dbhz']:.0f} dB-Hz fd {r['rayleigh_doppler_hz']:g} back {r['back_db']:+.0f}: confirmed {r['confirmed']:.2f} [{r['confirmed_lo95']:.2f} {r['confirmed_hi95']:.2f}] delivered {r['delivered']:.2f} found {r['first_try_found']:.2f} wrong {r['wrong_accepted']} false {r['false_confirms']} median {r['latency_median_s']:.1f}", flush=True)

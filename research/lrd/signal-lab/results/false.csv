@@ -1,0 +1,16 @@
+on_the_air,receiver,formats,hours,openings_per_hour,accepted,accepted_per_hour_upper95,highest_score,false_answers,answer_tests
+noise,remod,9,1,4,0,3,16.75,0,60
+noise,iq,9,1,7,0,3,20,0,60
+noise,linear,1,1,1,0,3,6.4396,0,60
+FP3.1 4FSK,remod,9,0.4,2.5,0,7.5,16,0,24
+FP3.1 4FSK,iq,9,0.4,5,0,7.5,18,0,24
+FP3.1 4FSK,linear,1,0.4,30,0,7.5,6.8563,0,24
+FM voice-like,remod,9,0.4,5,0,7.5,17,0,24
+FM voice-like,iq,9,0.4,5,0,7.5,16.5,0,24
+FM voice-like,linear,1,0.4,0,0,7.5,0,0,24
+drifting carrier,remod,9,0.4,5,0,7.5,17.25,0,24
+drifting carrier,iq,9,0.4,5,0,7.5,16.5,0,24
+drifting carrier,linear,1,0.4,0,0,7.5,0,0,24
+other people's LRD,remod,9,0.4,202.5,0,7.5,63.75,0,24
+other people's LRD,iq,9,0.4,205,0,7.5,63.75,0,24
+other people's LRD,linear,1,0.4,5,0,7.5,6.6623,0,24

@@ -4,7 +4,8 @@
 |---|---|---|
 | Start of this branch, FP3.1 candidate 3 | `63b778430b5f973439c99ead19f364fd7c6b3b62` | nothing outside `research/lrd/signal-lab/` differs from it |
 | Earlier study (S5: adaptive link; HD voice and data) | `da3c59d` | read only, extracted with `git archive`, not merged |
-| S1 hardware contract, preliminary-1 | `a57193017b408a79c26838ceb8b25a88ac1d8250` | read only, not merged |
+| S1 hardware contract, revision 1.0 | `dd8d7de12448d2567f8f840e7c2c1bd8887952f3` | read only, not merged |
+| the same, preliminary-1 | `a57193017b408a79c26838ceb8b25a88ac1d8250` | most runs were made under it; the numbers the simulation uses are the same in both |
 
 ## Are our dB the same dB?
 

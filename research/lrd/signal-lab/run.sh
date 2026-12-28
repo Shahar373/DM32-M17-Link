@@ -16,8 +16,8 @@ case "${1:-help}" in
     rm -rf _work/s5; mkdir -p _work/s5
     git -C "$(git rev-parse --show-toplevel)" archive da3c59d research/fp31-adaptive-link research/m17link-hd-voice-data core | tar x -C _work/s5
     (cd _work/s5/research/fp31-adaptive-link && cp results/blind_messages.csv ../want.csv && "$OLDPWD/$V/bin/python" bench/blind.py messages && diff ../want.csv results/blind_messages.csv && echo "identical") ;;
-  full) # about 75 min on 4 cores
-    for e in e0_reference e1_waveforms e2_orders e3_payload e4_codes e5_dm32_path e6_bursts e7_fp31_curves e8_exchange e9_false e10_stress e11_yardstick e12_final e13_analysis e14_summary plots; do echo "== $e"; py experiments/$e.py; done ;;
+  full) # about 90 min on 4 cores
+    for e in e0_reference e1_waveforms e2_orders e3_payload e4_codes e5_dm32_path e6_bursts e7_fp31_curves e8_exchange e9_false e10_stress e11_yardstick e12_final e15_click_limit e16_fallback_width e13_analysis e14_summary plots; do echo "== $e"; py experiments/$e.py; done ;;
   summary) py experiments/e13_analysis.py; py experiments/e14_summary.py ;;
   plots) py experiments/plots.py ;;
   *) sed -n 3,4p "$0" ;;

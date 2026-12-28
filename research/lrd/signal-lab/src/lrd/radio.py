@@ -6,7 +6,7 @@
            "remod"  integrate the frequency samples to a phase and form exp(j phase): a hard-limited copy of the IF, narrow-band filters work on it
            "linear" the frequency samples themselves (a real signal), as FP3.1's modem uses them
 
-DM32 numbers: LRD-S1 hardware contract preliminary-1 (configs/dm32.json has the revision and commit)."""
+DM32 numbers: LRD-S1 hardware contract 1.0 (configs/dm32.json has the revision and commit)."""
 from __future__ import annotations
 
 import dataclasses
@@ -135,6 +135,7 @@ class Dm32:
     hp: float = 0.
     clip: int = 32767
     gain_err: float = 0.
+    limit_hz: float = 0.            # the discriminator's own range, each side: clicks are cut there before the audio filter (0 = none)
     afc_hz: float = 0.              # corner of a first-order loop that pulls the mean frequency to the centre (0 = off)
 
 
@@ -162,7 +163,13 @@ def dm32(z, rx=Dm32(), phase=0.):
     """Complex baseband at FS -> what the firmware reads: int16 at 8 kHz."""
     h = _if(rx.half_hz, rx.shape)
     z = signal.oaconvolve(z, h, "same") if rx.shape == "fir" else signal.sosfilt(h, z)
-    d = signal.oaconvolve(disc(z), _audio(), "same")
+    if rx.limit_hz:                                                               # a click is much shorter than 1/FS: cut it at 192 kHz
+        u = signal.resample_poly(z, 8, 1)
+        d = np.r_[0., np.angle(u[1:] * np.conj(u[:-1])) * 8 * FS / (2 * np.pi)]
+        d = signal.resample_poly(np.clip(d, -rx.limit_hz, rx.limit_hz), 1, 8)
+    else:
+        d = disc(z)
+    d = signal.oaconvolve(d, _audio(), "same")
     if rx.afc_hz:                                                                 # first-order pulling = a high-pass on the mean frequency
         b, a = signal.butter(1, rx.afc_hz, "high", fs=FS)
         d = signal.lfilter(b, a, d)
@@ -194,7 +201,7 @@ def remod(x, rx=Dm32(), scale=1., undo_hp=0.):
 
 def linear(x, rx=Dm32()):
     """Frequency samples in Hz."""
-    return np.convolve(np.asarray(x, float) / rx.counts, equaliser(), "same")
+    return np.convolve(np.asarray(x, float) / rx.counts * (1 + rx.gain_err), equaliser(), "same")
 
 
 def front(z, model, rng=None, rx=Dm32()):

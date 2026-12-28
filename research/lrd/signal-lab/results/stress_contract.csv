@@ -1,0 +1,46 @@
+case,mode,cn0_dbhz,trials,decoded,lo95,hi95,wrong
+nothing,text15,25,40,1,0.91238,1,0
+nothing,text30,23.5,40,1,0.91238,1,0
+nothing,text60,22.5,40,1,0.91238,1,0
+high-pass 0.1 Hz nobody knows of,text15,25,40,1,0.91238,1,0
+high-pass 0.1 Hz nobody knows of,text30,23.5,40,1,0.91238,1,0
+high-pass 0.1 Hz nobody knows of,text60,22.5,40,0.55,0.39829,0.69295,0
+high-pass 0.3 Hz nobody knows of,text15,25,40,0.925,0.80136,0.97416,0
+high-pass 0.3 Hz nobody knows of,text30,23.5,40,0.05,0.013821,0.16504,0
+high-pass 0.3 Hz nobody knows of,text60,22.5,40,0,0,0.087622,0
+high-pass 1 Hz nobody knows of,text15,25,40,0,0,0.087622,0
+high-pass 1 Hz nobody knows of,text30,23.5,40,0,0,0.087622,0
+high-pass 1 Hz nobody knows of,text60,22.5,40,0,0,0.087622,0
+"high-pass 0.3 Hz, undone",text15,25,40,1,0.91238,1,0
+"high-pass 0.3 Hz, undone",text30,23.5,40,1,0.91238,1,0
+"high-pass 0.3 Hz, undone",text60,22.5,40,1,0.91238,1,0
+"high-pass 0.3 Hz, undone with a corner 10 % off",text15,25,40,1,0.91238,1,0
+"high-pass 0.3 Hz, undone with a corner 10 % off",text30,23.5,40,1,0.91238,1,0
+"high-pass 0.3 Hz, undone with a corner 10 % off",text60,22.5,40,1,0.91238,1,0
+"high-pass 1 Hz, undone",text15,25,40,1,0.91238,1,0
+"high-pass 1 Hz, undone",text30,23.5,40,1,0.91238,1,0
+"high-pass 1 Hz, undone",text60,22.5,40,1,0.91238,1,0
+"high-pass 1 Hz, undone with a corner 10 % off",text15,25,40,1,0.91238,1,0
+"high-pass 1 Hz, undone with a corner 10 % off",text30,23.5,40,1,0.91238,1,0
+"high-pass 1 Hz, undone with a corner 10 % off",text60,22.5,40,1,0.91238,1,0
+"high-pass 5 Hz, undone",text15,25,40,1,0.91238,1,0
+"high-pass 5 Hz, undone",text30,23.5,40,1,0.91238,1,0
+"high-pass 5 Hz, undone",text60,22.5,40,1,0.91238,1,0
+"high-pass 5 Hz, undone with a corner 10 % off",text15,25,40,1,0.91238,1,0
+"high-pass 5 Hz, undone with a corner 10 % off",text30,23.5,40,1,0.91238,1,0
+"high-pass 5 Hz, undone with a corner 10 % off",text60,22.5,40,0.025,0.0044268,0.12881,0
+"AFC, first order, 0.3 Hz",text15,25,40,0.85,0.70928,0.92939,0
+"AFC, first order, 0.3 Hz",text30,23.5,40,0.05,0.013821,0.16504,0
+"AFC, first order, 0.3 Hz",text60,22.5,40,0,0,0.087622,0
+45 ms of bare carrier first,text15,25,40,1,0.91238,1,0
+45 ms of bare carrier first,text30,23.5,40,1,0.91238,1,0
+45 ms of bare carrier first,text60,22.5,40,1,0.91238,1,0
+clock 20 ppm,text15,25,40,1,0.91238,1,0
+clock 20 ppm,text30,23.5,40,1,0.91238,1,0
+clock 20 ppm,text60,22.5,40,1,0.91238,1,0
+gain 5 % off,text15,25,40,1,0.91238,1,0
+gain 5 % off,text30,23.5,40,1,0.91238,1,0
+gain 5 % off,text60,22.5,40,0.15,0.070612,0.29072,0
+drift 6 Hz/s,text15,25,40,1,0.91238,1,0
+drift 6 Hz/s,text30,23.5,40,0.725,0.57165,0.83892,0
+drift 6 Hz/s,text60,22.5,40,0.125,0.054595,0.26112,0

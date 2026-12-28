@@ -10,17 +10,17 @@ channel filter +-5000 Hz,text60,22.5,40,1,0.91238,1,0
 soft filter 3.75 kHz,text30,23.5,40,1,0.91238,1,0
 soft filter 3.75 kHz,text60,22.5,40,1,0.91238,1,0
 receiver believes a gain -5% off,text30,23.5,40,1,0.91238,1,0
-receiver believes a gain -5% off,text60,22.5,40,0.025,0.0044268,0.12881,0
+receiver believes a gain -5% off,text60,22.5,40,0,0,0.087622,0
 receiver believes a gain -2% off,text30,23.5,40,1,0.91238,1,0
 receiver believes a gain -2% off,text60,22.5,40,1,0.91238,1,0
 receiver believes a gain +2% off,text30,23.5,40,1,0.91238,1,0
 receiver believes a gain +2% off,text60,22.5,40,1,0.91238,1,0
 receiver believes a gain +5% off,text30,23.5,40,1,0.91238,1,0
-receiver believes a gain +5% off,text60,22.5,40,0.075,0.025836,0.19864,0
+receiver believes a gain +5% off,text60,22.5,40,0.1,0.03958,0.23052,0
 high-pass 0.02 Hz nobody knows of,text30,23.5,40,1,0.91238,1,0
 high-pass 0.02 Hz nobody knows of,text60,22.5,40,1,0.91238,1,0
-high-pass 0.1 Hz nobody knows of,text30,23.5,40,0.975,0.87119,0.99557,0
-high-pass 0.1 Hz nobody knows of,text60,22.5,40,0.425,0.28509,0.57805,0
+high-pass 0.1 Hz nobody knows of,text30,23.5,40,1,0.91238,1,0
+high-pass 0.1 Hz nobody knows of,text60,22.5,40,0.625,0.47032,0.75777,0
 high-pass 0.5 Hz nobody knows of,text30,23.5,40,0,0,0.087622,0
 high-pass 0.5 Hz nobody knows of,text60,22.5,40,0,0,0.087622,0
 high-pass 5.0 Hz nobody knows of,text30,23.5,40,0,0,0.087622,0
@@ -28,17 +28,19 @@ high-pass 5.0 Hz nobody knows of,text60,22.5,40,0,0,0.087622,0
 "AFC, first order, 0.02 Hz",text30,23.5,40,1,0.91238,1,0
 "AFC, first order, 0.02 Hz",text60,22.5,40,1,0.91238,1,0
 "AFC, first order, 0.1 Hz",text30,23.5,40,0.975,0.87119,0.99557,0
-"AFC, first order, 0.1 Hz",text60,22.5,40,0.325,0.20085,0.47982,0
+"AFC, first order, 0.1 Hz",text60,22.5,40,0.65,0.49506,0.77865,0
 "AFC, first order, 0.5 Hz",text30,23.5,40,0,0,0.087622,0
 "AFC, first order, 0.5 Hz",text60,22.5,40,0,0,0.087622,0
 audio level x 1.4,text30,23.5,40,1,0.91238,1,0
 audio level x 1.4,text60,22.5,40,1,0.91238,1,0
 audio level x 2,text30,23.5,40,0,0,0.087622,0
 audio level x 2,text60,22.5,40,0,0,0.087622,0
-drift 3 Hz/s,text30,23.5,40,0.8,0.65243,0.895,0
-drift 3 Hz/s,text60,22.5,40,0,0,0.087622,0
-drift 6 Hz/s,text30,23.5,40,0,0,0.087622,0
-drift 6 Hz/s,text60,22.5,40,0,0,0.087622,0
+drift 3 Hz/s,text30,23.5,40,1,0.91238,1,0
+drift 3 Hz/s,text60,22.5,40,1,0.91238,1,0
+drift 6 Hz/s,text30,23.5,40,0.75,0.59806,0.85813,0
+drift 6 Hz/s,text60,22.5,40,0.175,0.087454,0.3195,0
+drift 10 Hz/s,text30,23.5,40,0,0,0.087622,0
+drift 10 Hz/s,text60,22.5,40,0,0,0.087622,0
 offset 1000 Hz,text30,23.5,40,1,0.91238,1,0
 offset 1000 Hz,text60,22.5,40,1,0.91238,1,0
 clock 30 ppm,text30,23.5,40,1,0.91238,1,0

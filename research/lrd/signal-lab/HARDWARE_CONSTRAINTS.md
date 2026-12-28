@@ -1,7 +1,7 @@
 # Hardware constraints used
 
-Source, read only: branch `research/lrd-hardware-phy`, commit `a57193017b408a79c26838ceb8b25a88ac1d8250`,
-`research/lrd/hardware/HARDWARE_CONTRACT.md` and `hardware_contract.json`, revision **preliminary-1**. The numbers used are copied to
+Source, read only: branch `research/lrd-hardware-phy`, commit `dd8d7de12448d2567f8f840e7c2c1bd8887952f3`,
+`research/lrd/hardware/HARDWARE_CONTRACT.md` and `hardware_contract.json`, revision **1.0**. (Most runs were made under preliminary-1, `a571930`; the values the model reads did not change.) The numbers used are copied to
 [`configs/dm32.json`](configs/dm32.json), which every run reads; `results/runs.json` stores the commit with each result.
 
 | Item | Contract | In the model |
@@ -11,6 +11,9 @@ Source, read only: branch `research/lrd-hardware-phy`, commit `a57193017b408a79c
 | Scale | 5.7 to 6.0 counts/Hz | 5.8 |
 | Channel filter | 1.7 to 4.5 kHz each side, today 3.75 | 3.75 kHz, steep; others as sensitivity |
 | Transmit | four frequencies ±D, ±D/3 per 1/4800 s, D from 100 Hz, one D per transmission | the same, with the pulse of today's modem |
+| Held frequency | droop below 0.2 % in 300 ms (sender); 45 ms of bare carrier first | ideal hold; the bare carrier as a test case |
+| AFC of the receiver | **not switched off** in either RF set-up; effect unknown | none; tested as a sensitivity |
+| Weak-signal filter | ±1.7 kHz, when it acts is unknown | tested as a sensitivity |
 | Offset, clock | ±1 kHz (±200 Hz trimmed), 10 ppm | drawn at random in these ranges |
 | Free in `m17link-dedicated` | 9.0 KB RAM, 76.9 KB flash (under the 85 % gate) | budget below |
 | Free in `m17link-fp3-full` | 2.4 KB RAM, 1.8 KB flash | nothing proposed here fits |
@@ -33,6 +36,6 @@ word (a search with stored spectra needs 50 KB), a convolutional code instead of
 | Class | Meaning | Who |
 |---|---|---|
 | H1 | works with what the contract says today | LRD-L |
-| H2 | needs facts the contract calls unknown, no new hardware | LRD-M (A1, A2, A4, A6) |
+| H2 | needs facts the contract calls unknown, no new hardware | LRD-M (A1, A2, A4). The contract's own word for 25 symbols/s and faster is "plausible, requires bench test"; 60 ms tones (16.7/s) lie below that |
 | H3 | needs a transmitter trick outside the contract (dithered dibits) | 8 or more tones, chirps |
 | H4 | not on a DM32 receiver; for an SDR or Raspberry Pi | IQ reception of LRD-M, smoothing over the whole burst |

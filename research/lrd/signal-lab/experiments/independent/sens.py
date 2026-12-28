@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from lib import *
 import sys,json,time
 W5=lambda fd:fd

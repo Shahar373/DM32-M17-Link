@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from lib import *
 import json,time
 rng=np.random.default_rng(1); R={}

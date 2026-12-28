@@ -1,30 +1,30 @@
 case,mode,cn0_dbhz,trials,decoded,lo95,hi95,wrong
-4FSK next channel (12.5 kHz) +20 dB,text30,23.5,40,1,0.91238,1,0
-4FSK next channel (12.5 kHz) +20 dB,text60,22.5,40,1,0.91238,1,0
 4FSK next channel (12.5 kHz) +35 dB,text30,23.5,40,1,0.91238,1,0
 4FSK next channel (12.5 kHz) +35 dB,text60,22.5,40,1,0.91238,1,0
 4FSK next channel (12.5 kHz) +50 dB,text30,23.5,40,1,0.91238,1,0
 4FSK next channel (12.5 kHz) +50 dB,text60,22.5,40,1,0.91238,1,0
-4FSK same channel -10 dB,text30,23.5,40,1,0.91238,1,0
-4FSK same channel -10 dB,text60,22.5,40,1,0.91238,1,0
-4FSK same channel -6 dB,text30,23.5,40,1,0.91238,1,0
-4FSK same channel -6 dB,text60,22.5,40,1,0.91238,1,0
-4FSK same channel -3 dB,text30,23.5,40,1,0.91238,1,0
-4FSK same channel -3 dB,text60,22.5,40,1,0.91238,1,0
-4FSK same channel +0 dB,text30,23.5,40,1,0.91238,1,0
-4FSK same channel +0 dB,text60,22.5,40,1,0.91238,1,0
-carrier 700 Hz away -10 dB,text30,23.5,40,1,0.91238,1,0
-carrier 700 Hz away -10 dB,text60,22.5,40,1,0.91238,1,0
-carrier 700 Hz away -3 dB,text30,23.5,40,1,0.91238,1,0
-carrier 700 Hz away -3 dB,text60,22.5,40,1,0.91238,1,0
-carrier 700 Hz away +0 dB,text30,23.5,40,1,0.91238,1,0
-carrier 700 Hz away +0 dB,text60,22.5,40,1,0.91238,1,0
-carrier 700 Hz away +6 dB,text30,23.5,40,1,0.91238,1,0
-carrier 700 Hz away +6 dB,text60,22.5,40,1,0.91238,1,0
-carrier 2500 Hz away -3 dB,text30,23.5,40,1,0.91238,1,0
-carrier 2500 Hz away -3 dB,text60,22.5,40,1,0.91238,1,0
-carrier 2500 Hz away +6 dB,text30,23.5,40,1,0.91238,1,0
-carrier 2500 Hz away +6 dB,text60,22.5,40,1,0.91238,1,0
+4FSK next channel (12.5 kHz) +65 dB,text30,23.5,40,1,0.91238,1,0
+4FSK next channel (12.5 kHz) +65 dB,text60,22.5,40,1,0.91238,1,0
+4FSK same channel +10 dB,text30,23.5,40,1,0.91238,1,0
+4FSK same channel +10 dB,text60,22.5,40,1,0.91238,1,0
+4FSK same channel +15 dB,text30,23.5,40,0.05,0.013821,0.16504,0
+4FSK same channel +15 dB,text60,22.5,40,0.375,0.24223,0.52968,0
+4FSK same channel +20 dB,text30,23.5,40,0,0,0.087622,0
+4FSK same channel +20 dB,text60,22.5,40,0,0,0.087622,0
+4FSK same channel +25 dB,text30,23.5,40,0,0,0.087622,0
+4FSK same channel +25 dB,text60,22.5,40,0,0,0.087622,0
+carrier 700 Hz away +10 dB,text30,23.5,40,0.975,0.87119,0.99557,0
+carrier 700 Hz away +10 dB,text60,22.5,40,0.95,0.83496,0.98618,0
+carrier 700 Hz away +15 dB,text30,23.5,40,0.95,0.83496,0.98618,0
+carrier 700 Hz away +15 dB,text60,22.5,40,0.925,0.80136,0.97416,0
+carrier 700 Hz away +20 dB,text30,23.5,40,0.8,0.65243,0.895,0
+carrier 700 Hz away +20 dB,text60,22.5,40,0.85,0.70928,0.92939,0
+carrier 700 Hz away +25 dB,text30,23.5,40,0.175,0.087454,0.3195,0
+carrier 700 Hz away +25 dB,text60,22.5,40,0.45,0.30705,0.60171,0
+carrier 2500 Hz away +15 dB,text30,23.5,40,1,0.91238,1,0
+carrier 2500 Hz away +15 dB,text60,22.5,40,1,0.91238,1,0
+carrier 2500 Hz away +25 dB,text30,23.5,40,1,0.91238,1,0
+carrier 2500 Hz away +25 dB,text60,22.5,40,1,0.91238,1,0
 "ignition: 50 pulses/s of 0.2 ms, +20 dB",text30,23.5,40,1,0.91238,1,0
 "ignition: 50 pulses/s of 0.2 ms, +20 dB",text60,22.5,40,1,0.91238,1,0
 "clicks: 5/s of 5 ms, +20 dB",text30,23.5,40,1,0.91238,1,0
@@ -32,7 +32,7 @@ carrier 2500 Hz away +6 dB,text60,22.5,40,1,0.91238,1,0
 "bursts: 0.1/s of 2 s, +20 dB",text30,23.5,40,0.75,0.59806,0.85813,0
 "bursts: 0.1/s of 2 s, +20 dB",text60,22.5,40,0.6,0.44596,0.73652,0
 "bursts: 0.3/s of 1 s, +20 dB",text30,23.5,40,0.625,0.47032,0.75777,0
-"bursts: 0.3/s of 1 s, +20 dB",text60,22.5,40,0.325,0.20085,0.47982,0
+"bursts: 0.3/s of 1 s, +20 dB",text60,22.5,40,0.35,0.22135,0.50494,0
 "Rayleigh 1 Hz, two paths 50 us apart",text30,29.5,40,1,0.91238,1,0
 "Rayleigh 1 Hz, two paths 50 us apart",text60,28.5,40,1,0.91238,1,0
 "Rayleigh 10 Hz, two paths 50 us apart",text30,29.5,40,1,0.91238,1,0

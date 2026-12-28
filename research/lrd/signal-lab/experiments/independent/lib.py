@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Independent model: tone -> AWGN -> channel filter -> limiter/discriminator -> audio LPF -> 8k int16."""
 import numpy as np, scipy.fft as sf
 from math import comb

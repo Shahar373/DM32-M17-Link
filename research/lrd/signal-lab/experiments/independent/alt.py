@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 from lib import *
 import sys,json,time
 # better receivers from 8k samples: band-limited amplitude recovery (alternating projections), blind gain

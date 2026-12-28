@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # AC-coupling test, integration done spectrally (sens.py used a crude trapezoid integrator there, which itself costs ~0.45 dB)
 from lib import *
 import sys,json,time

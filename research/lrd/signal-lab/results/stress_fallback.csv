@@ -1,0 +1,41 @@
+case,mode,cn0_dbhz,trials,decoded,lo95,hi95,wrong
+nothing,448Lx1,33,40,1,0.91238,1,0
+channel filter +-1700 Hz,448Lx1,33,40,0.075,0.025836,0.19864,0
+channel filter +-3000 Hz,448Lx1,33,40,1,0.91238,1,0
+channel filter +-5000 Hz,448Lx1,33,40,1,0.91238,1,0
+soft filter 3.75 kHz,448Lx1,33,40,1,0.91238,1,0
+receiver believes a gain -5% off,448Lx1,33,40,1,0.91238,1,0
+receiver believes a gain -2% off,448Lx1,33,40,1,0.91238,1,0
+receiver believes a gain +2% off,448Lx1,33,40,1,0.91238,1,0
+receiver believes a gain +5% off,448Lx1,33,40,1,0.91238,1,0
+high-pass 0.02 Hz nobody knows of,448Lx1,33,40,1,0.91238,1,0
+high-pass 0.1 Hz nobody knows of,448Lx1,33,40,1,0.91238,1,0
+high-pass 0.5 Hz nobody knows of,448Lx1,33,40,1,0.91238,1,0
+high-pass 5.0 Hz nobody knows of,448Lx1,33,40,1,0.91238,1,0
+"AFC, first order, 0.02 Hz",448Lx1,33,40,1,0.91238,1,0
+"AFC, first order, 0.1 Hz",448Lx1,33,40,1,0.91238,1,0
+"AFC, first order, 0.5 Hz",448Lx1,33,40,1,0.91238,1,0
+audio level x 1.4,448Lx1,33,40,1,0.91238,1,0
+audio level x 2,448Lx1,33,40,1,0.91238,1,0
+drift 3 Hz/s,448Lx1,33,40,1,0.91238,1,0
+drift 6 Hz/s,448Lx1,33,40,1,0.91238,1,0
+drift 10 Hz/s,448Lx1,33,40,1,0.91238,1,0
+offset 1000 Hz,448Lx1,33,40,1,0.91238,1,0
+clock 30 ppm,448Lx1,33,40,0.05,0.013821,0.16504,0
+clock 15 ppm,448Lx1,33,40,1,0.91238,1,0
+clock 20 ppm,448Lx1,33,40,1,0.91238,1,0
+discriminator cuts at +-50 kHz,448Lx1,33,40,1,0.91238,1,0
+discriminator cuts at +-50 kHz,text30,23.5,40,0.95,0.83496,0.98618,0
+discriminator cuts at +-50 kHz,text60,22.5,40,0,0,0.087622,0
+discriminator cuts at +-20 kHz,448Lx1,33,40,1,0.91238,1,0
+discriminator cuts at +-20 kHz,text30,23.5,40,0,0,0.087622,0
+discriminator cuts at +-20 kHz,text60,22.5,40,0,0,0.087622,0
+discriminator cuts at +-12 kHz,448Lx1,33,40,1,0.91238,1,0
+discriminator cuts at +-12 kHz,text30,23.5,40,0,0,0.087622,0
+discriminator cuts at +-12 kHz,text60,22.5,40,0,0,0.087622,0
+discriminator cuts at +-5 kHz,448Lx1,33,40,1,0.91238,1,0
+discriminator cuts at +-5 kHz,text30,23.5,40,0,0,0.087622,0
+discriminator cuts at +-5 kHz,text60,22.5,40,0,0,0.087622,0
+discriminator cuts at +-3 kHz,448Lx1,33,40,1,0.91238,1,0
+discriminator cuts at +-3 kHz,text30,23.5,40,0,0,0.087622,0
+discriminator cuts at +-3 kHz,text60,22.5,40,0,0,0.087622,0

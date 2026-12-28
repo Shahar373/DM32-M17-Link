@@ -59,7 +59,7 @@ def mean_success(kind, cn0, doppler, seed=1, seconds=4000.):
     return float(p_right(kind, level(cn0 + U.db(g[:g.size // n * n].reshape(-1, n) + 1e-9))).mean())
 
 
-def exchange(ab, ba, size_bytes, r, tries=3, deadline=30., turn=.2, gap=.5):
+def exchange(ab, ba, size_bytes, r, tries=3, deadline=30., turn=.2, gap=.5, max_air=1e9):
     """ab, ba: levels there and back in 5 ms steps. -> delivered at, confirmed at (nan: not), airtime of the sender, tries used."""
     n = -(-(size_bytes + ENVELOPE) // BYTES)
     have, t, air, got = np.zeros(n, bool), 0., 0., np.nan
@@ -72,7 +72,7 @@ def exchange(ab, ba, size_bytes, r, tries=3, deadline=30., turn=.2, gap=.5):
     while k < tries:
         todo = np.flatnonzero(~have) if not have.all() else np.arange(1)            # everything there but the answer lost: one frame asks again
         long = .12 + todo.size * FRAME_S
-        if t + long + turn + .12 > deadline:
+        if t + long + turn + .12 > deadline or air + long > max_air:
             break
         k += 1
         if r.uniform() < p_right("header_x2", at(ab, t + .04, 2).mean()):
