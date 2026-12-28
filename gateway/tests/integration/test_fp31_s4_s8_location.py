@@ -288,3 +288,15 @@ def test_s8_76_a_point_from_a_clock_far_ahead_does_not_stop_the_removal_of_later
     assert gw.retention(now=time.time() + 400 * 86400)["positions"] == 5     # what is older than the switches stays
     assert [r["dedup_key"] for r in gw.db.all("SELECT dedup_key FROM positions")] == ["old"]
     gw.db.close()
+
+
+def test_s8_76_the_marks_of_answers_that_are_gone_are_removed(make_cfg):
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    gw.db.execute("INSERT INTO tg_outbox(id,chat_id,kind,body,state,created_at,updated_at) VALUES('new',1,'text','','SENT',?,?)",
+                  (time.time(), time.time()))
+    gw.db.execute("INSERT INTO tg_outbox(id,chat_id,kind,body,state,created_at,updated_at) VALUES('old',1,'text','','SENT',0,0)")
+    for i in ("new", "old", "never"):
+        gw.db.kv_set(f"tgpos:{i}", True)
+    gw.retention()
+    assert [r["key"] for r in gw.db.all("SELECT key FROM kv WHERE key LIKE 'tgpos:%'")] == ["tgpos:new"]
+    gw.db.close()
