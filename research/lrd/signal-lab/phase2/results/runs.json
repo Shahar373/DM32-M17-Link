@@ -1,0 +1,58 @@
+{
+ "carrier_faults": {
+  "command": "python experiments/x2_carrier.py faults",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 38,
+  "seconds": 222,
+  "seeds": "0..5"
+ },
+ "carrier_length": {
+  "command": "python experiments/x2_carrier.py level length",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 9,
+  "seconds": 60,
+  "seeds": "0..5"
+ },
+ "carrier_level": {
+  "command": "python experiments/x2_carrier.py level length",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 18,
+  "seconds": 123,
+  "seeds": "0..5"
+ },
+ "noise_only": {
+  "command": "python experiments/x3_noise_only.py",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 10,
+  "seconds": 87,
+  "seeds": "0..59"
+ },
+ "noise_only_power": {
+  "command": "python experiments/x3_noise_only.py",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 8,
+  "seconds": 87,
+  "seeds": "0..59"
+ },
+ "phase_converge": {
+  "command": "python experiments/x1_phase.py converge",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 42,
+  "seconds": 150,
+  "seeds": "0..13"
+ },
+ "phase_impair": {
+  "command": "python experiments/x1_phase.py impair",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 96,
+  "seconds": 192,
+  "seeds": "0..13"
+ },
+ "phase_receivers": {
+  "command": "python experiments/x1_phase.py receivers",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 24,
+  "seeds": "0..13"
+ }
+}

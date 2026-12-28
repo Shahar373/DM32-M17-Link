@@ -1,0 +1,9 @@
+stops_at_khz,everything_else,chance_to_order_a_pair_right,judged_on
+300,unknown as today,0.5,30+30 receivers
+300,known exactly,0.35889,30+30 receivers
+100,unknown as today,0.54333,30+30 receivers
+100,known exactly,1,30+30 receivers
+50,unknown as today,0.55222,30+30 receivers
+50,known exactly,1,30+30 receivers
+20,unknown as today,0.86667,30+30 receivers
+20,known exactly,1,30+30 receivers
