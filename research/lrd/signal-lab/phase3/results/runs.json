@@ -35,7 +35,7 @@
   "command": "python experiments/x6_false.py 30",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 8,
-  "seconds": 43
+  "seconds": 64
  },
  "gaps": {
   "command": "python experiments/x7_gaps.py 100",
@@ -58,10 +58,10 @@
   "seconds": 63
  },
  "ordinary": {
-  "command": "python experiments/x11_ordinary.py 6",
+  "command": "python experiments/x11_ordinary.py 120",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 7,
-  "seconds": 17
+  "seconds": 148
  },
  "parity": {
   "command": "python experiments/x9_parity.py",
