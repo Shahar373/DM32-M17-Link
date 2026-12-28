@@ -1,0 +1,197 @@
+{
+ "label": "SYNTHETIC, 12 s captures, 16-bit samples",
+ "rows": [
+  {
+   "detector": "sound",
+   "cn0_dbhz": 30.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.091,
+   "line_80ms": 0.089,
+   "width_hz": 0.12
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 30.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.069,
+   "line_80ms": 0.023,
+   "width_hz": 5.05
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 30.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.029,
+   "line_80ms": 0.011,
+   "width_hz": 4.42
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 30.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.008,
+   "line_80ms": 0.008,
+   "width_hz": -0.1
+  },
+  {
+   "detector": "sound",
+   "cn0_dbhz": 30.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.094,
+   "line_80ms": 0.091,
+   "width_hz": 0.15
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 30.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.07,
+   "line_80ms": 0.021,
+   "width_hz": 5.43
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 30.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.027,
+   "line_80ms": 0.008,
+   "width_hz": 5.34
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 30.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.008,
+   "line_80ms": 0.012,
+   "width_hz": -2.17
+  },
+  {
+   "detector": "sound",
+   "cn0_dbhz": 35.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.262,
+   "line_80ms": 0.261,
+   "width_hz": 0.0
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 35.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.205,
+   "line_80ms": 0.082,
+   "width_hz": 4.18
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 35.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.099,
+   "line_80ms": 0.033,
+   "width_hz": 5.06
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 35.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.019,
+   "line_80ms": 0.023,
+   "width_hz": -0.79
+  },
+  {
+   "detector": "sound",
+   "cn0_dbhz": 35.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.264,
+   "line_80ms": 0.24,
+   "width_hz": 0.43
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 35.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.201,
+   "line_80ms": 0.064,
+   "width_hz": 5.22
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 35.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.091,
+   "line_80ms": 0.027,
+   "width_hz": 5.49
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 35.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.018,
+   "line_80ms": 0.02,
+   "width_hz": -0.43
+  },
+  {
+   "detector": "sound",
+   "cn0_dbhz": 40.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.576,
+   "line_80ms": 0.577,
+   "width_hz": -0.01
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 40.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.51,
+   "line_80ms": 0.244,
+   "width_hz": 3.35
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 40.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.364,
+   "line_80ms": 0.073,
+   "width_hz": 7.33
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 40.0,
+   "drift_hz_per_s": 0.0,
+   "line_10ms": 0.163,
+   "line_80ms": 0.046,
+   "width_hz": 5.74
+  },
+  {
+   "detector": "sound",
+   "cn0_dbhz": 40.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.579,
+   "line_80ms": 0.533,
+   "width_hz": 0.38
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 40.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.524,
+   "line_80ms": 0.31,
+   "width_hz": 2.39
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 40.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.383,
+   "line_80ms": 0.116,
+   "width_hz": 5.44
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 40.0,
+   "drift_hz_per_s": 3.0,
+   "line_10ms": 0.173,
+   "line_80ms": 0.054,
+   "width_hz": 5.29
+  }
+ ]
+}

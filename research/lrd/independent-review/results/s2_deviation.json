@@ -1,0 +1,190 @@
+{
+ "label": "SYNTHETIC, S2's code at 493fc9f",
+ "seeds": "7300000..7300029",
+ "rows": [
+  {
+   "case": "text 60",
+   "cn0_dbhz": 20.5,
+   "changed": {
+    "sent_hz": 104.0
+   },
+   "runs": 30,
+   "confirmed": 0.6666666666666666,
+   "lo95": 0.488,
+   "hi95": 0.808,
+   "delivered": 0.6666666666666666,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 20.5,
+   "changed": {
+    "sent_hz": 108.0
+   },
+   "runs": 30,
+   "confirmed": 0.0,
+   "lo95": 0.0,
+   "hi95": 0.114,
+   "delivered": 0.0,
+   "found": 0.9666666666666667,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 20.5,
+   "changed": {
+    "sent_hz": 108.0,
+    "told": 1
+   },
+   "runs": 30,
+   "confirmed": 0.9333333333333333,
+   "lo95": 0.787,
+   "hi95": 0.982,
+   "delivered": 0.9333333333333333,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 22.0,
+   "changed": {
+    "sent_hz": 104.0
+   },
+   "runs": 30,
+   "confirmed": 1.0,
+   "lo95": 0.886,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 22.0,
+   "changed": {
+    "sent_hz": 108.0
+   },
+   "runs": 30,
+   "confirmed": 0.5666666666666667,
+   "lo95": 0.392,
+   "hi95": 0.726,
+   "delivered": 0.5666666666666667,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 22.0,
+   "changed": {
+    "sent_hz": 108.0,
+    "told": 1
+   },
+   "runs": 30,
+   "confirmed": 1.0,
+   "lo95": 0.886,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 21.0,
+   "changed": {
+    "sent_hz": 104.0
+   },
+   "runs": 30,
+   "confirmed": 0.9333333333333333,
+   "lo95": 0.787,
+   "hi95": 0.982,
+   "delivered": 0.9333333333333333,
+   "found": 0.9666666666666667,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 21.0,
+   "changed": {
+    "sent_hz": 108.0
+   },
+   "runs": 30,
+   "confirmed": 0.7,
+   "lo95": 0.521,
+   "hi95": 0.833,
+   "delivered": 0.7,
+   "found": 0.7666666666666667,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 21.0,
+   "changed": {
+    "sent_hz": 108.0,
+    "told": 1
+   },
+   "runs": 30,
+   "confirmed": 0.9666666666666667,
+   "lo95": 0.833,
+   "hi95": 0.994,
+   "delivered": 0.9666666666666667,
+   "found": 0.9666666666666667,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 22.0,
+   "changed": {
+    "sent_hz": 104.0
+   },
+   "runs": 30,
+   "confirmed": 1.0,
+   "lo95": 0.886,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 22.0,
+   "changed": {
+    "sent_hz": 108.0
+   },
+   "runs": 30,
+   "confirmed": 0.9666666666666667,
+   "lo95": 0.833,
+   "hi95": 0.994,
+   "delivered": 0.9666666666666667,
+   "found": 0.9666666666666667,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 22.0,
+   "changed": {
+    "sent_hz": 108.0,
+    "told": 1
+   },
+   "runs": 30,
+   "confirmed": 1.0,
+   "lo95": 0.886,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  }
+ ]
+}

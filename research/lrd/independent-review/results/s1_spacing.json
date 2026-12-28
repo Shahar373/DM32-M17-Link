@@ -1,0 +1,85 @@
+{
+ "label": "SYNTHETIC",
+ "rows": [
+  {
+   "rate": 80,
+   "dev_hz": 300.0,
+   "spacing_T": 2.5,
+   "cn0_dbhz": 26.0,
+   "ser_iq": 0.0962,
+   "ser_dm32": 0.1723,
+   "loss_iq_db": 0.04,
+   "loss_dm32_db": 1.38
+  },
+  {
+   "rate": 80,
+   "dev_hz": 300.0,
+   "spacing_T": 2.5,
+   "cn0_dbhz": 28.0,
+   "ser_iq": 0.0267,
+   "ser_dm32": 0.0702,
+   "loss_iq_db": 0.1,
+   "loss_dm32_db": 1.47
+  },
+  {
+   "rate": 80,
+   "dev_hz": 240.0,
+   "spacing_T": 2.0,
+   "cn0_dbhz": 26.0,
+   "ser_iq": 0.0922,
+   "ser_dm32": 0.1699,
+   "loss_iq_db": -0.04,
+   "loss_dm32_db": 1.34
+  },
+  {
+   "rate": 80,
+   "dev_hz": 240.0,
+   "spacing_T": 2.0,
+   "cn0_dbhz": 28.0,
+   "ser_iq": 0.0261,
+   "ser_dm32": 0.0648,
+   "loss_iq_db": 0.07,
+   "loss_dm32_db": 1.34
+  },
+  {
+   "rate": 80,
+   "dev_hz": 360.0,
+   "spacing_T": 3.0,
+   "cn0_dbhz": 26.0,
+   "ser_iq": 0.091,
+   "ser_dm32": 0.1692,
+   "loss_iq_db": -0.07,
+   "loss_dm32_db": 1.33
+  },
+  {
+   "rate": 80,
+   "dev_hz": 360.0,
+   "spacing_T": 3.0,
+   "cn0_dbhz": 28.0,
+   "ser_iq": 0.0236,
+   "ser_dm32": 0.0633,
+   "loss_iq_db": -0.04,
+   "loss_dm32_db": 1.3
+  },
+  {
+   "rate": 50,
+   "dev_hz": 300.0,
+   "spacing_T": 4.0,
+   "cn0_dbhz": 26.0,
+   "ser_iq": 0.0237,
+   "ser_dm32": 0.0616,
+   "loss_iq_db": 0.0,
+   "loss_dm32_db": 1.29
+  },
+  {
+   "rate": 50,
+   "dev_hz": 300.0,
+   "spacing_T": 4.0,
+   "cn0_dbhz": 28.0,
+   "ser_iq": 0.0029,
+   "ser_dm32": 0.0121,
+   "loss_iq_db": 0.11,
+   "loss_dm32_db": 1.29
+  }
+ ]
+}

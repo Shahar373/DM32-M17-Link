@@ -1,6 +1,6 @@
 """Drives S2's own unmodified code (exported tree given by LRD_S2) with fresh seeds and with conditions it was not run under.
 usage: LRD_S2=<tree>/research/lrd/signal-lab python scripts/probe_s2.py PART [runs] -> results/s2_<part>.json
-parts: repro (its final points) | causal (one burst buffer, first opening wins) | notch | detector | linear | deviation (what the modulation byte gives) | shorter | collision"""
+parts: repro (its final points) | causal (one burst buffer, first opening wins) | notch | detector | linear | deviation (what the modulation byte gives) | shorter | collision | strong"""
 import dataclasses, functools, json, os, pathlib, sys, time
 from concurrent.futures import ProcessPoolExecutor
 S2 = pathlib.Path(os.environ["LRD_S2"]); sys.path[:0] = [str(S2/"src"), str(S2/"experiments")]
@@ -56,6 +56,7 @@ def cases(part):
     if part == "linear": return [(E.linear_plan(448), "LRD-L text", c, {"disc": d}) for c, d in ((30., ["wrap", 1]), (31., ["wrap", 1]), (31., ["sin", 8]), (31., ["sin", 1]), (31., ["pll", 4, 1e4]))]
     if part == "deviation": return [(p, n, c, o) for p, n, c in ((*T6, 20.5), (*T6, 22.), (*T3, 21.), (*T3, 22.)) for o in ({"sent_hz": 104.}, {"sent_hz": 108.}, {"sent_hz": 108., "told": 1})]
     if part == "collision": return [(*T3, 26., {"other": [d, f, 3.]}) for d, f in ((-6., 0.), (0., 0.), (0., 400.), (10., 400.))]
+    if part == "strong": return [(p, n, c, {}) for c in (35., 50., 70., 95.) for p, n in (T6, T3, G3, (E.linear_plan(448), "LRD-L text"))]
     if part == "shorter": return [(shorter(p, s), n, c, {"less_s": s}) for p, n, c, s in ((*T6, 20.5, .72), (*T3, 21., .72), (*T3, 21., 6.), (*T3, 22., 6.), (*T3, 23., 6.))]
     raise SystemExit(__doc__)
 
