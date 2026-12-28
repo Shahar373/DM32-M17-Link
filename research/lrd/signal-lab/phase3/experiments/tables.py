@@ -235,7 +235,7 @@ def statistics_answers():
         r.setdefault(q["what"], []).append(q)
     v = [q["evidence_nats"] for q in next(iter(r.values()))]
     rows = [[f"{k}, {q[0]['windows']:,.0f} windows", *(big(x["share"]) if x["reached"] else f"0 (under {big(x['hi'])})" for x in q)] for k, q in r.items()]
-    return md(["Share of windows whose evidence ever reached", *(f"{x:g} nats" for x in v[:-1]), f"**{v[-1]:g} (believed)**"], rows + [["bound: 1704 e^-x", *(big(q["bound"]) for q in next(iter(r.values())))]])
+    return md(["Share of windows whose evidence ever reached", *(f"{x:g} nats" for x in v[:-1]), f"**{v[-1]:g} (believed)**"], rows + [["expected: 1704 tries, each e^-x", *(big(q["bound"]) for q in next(iter(r.values())))]])
 
 
 def trial():

@@ -1,0 +1,4 @@
+variant,hours,openings,busy_seconds_an_hour,taken_as_bursts
+k9-tight,10,29,6.0576,0
+k9-tight-700,10,26,5.3696,0
+k9-tight-450,10,13,2.7584,0

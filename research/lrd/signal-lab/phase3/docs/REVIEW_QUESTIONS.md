@@ -127,16 +127,39 @@ These times assume that the transmitter may send without a pause for 11 to 24 s.
 
 ## 6. False messages and false confirmations
 
-TODO
+**No false message and no false confirmation was seen in any experiment.** What that proves is only the upper end of an interval. Where nothing was seen, the table gives the one-sided 95 % bound; else the exact two-sided 95 % interval (Clopper-Pearson, Poisson for hours).
 
 <!-- table statistics -->
 <!-- end -->
 
+How to read it:
+
+* **"Taken for a burst" is not a false message.** The finder believed noise or another signal for a while and gave it up, or the checksum refused it. Nothing reaches the screen. The receiver is deaf for other bursts for that time.
+* **Two corrections to what was said before.** A false confirmation can only happen in an exchange in which no answer was on the air, a message can only be shown twice where the ordinary try comes first. Earlier texts counted all exchanges. The table counts only those that could have failed.
+* The rows for whole exchanges mix levels, plans and fading. They are a test of the program, not the chance of an error in one's own valley.
+
+### The checksum
+
+Zero in some hours says little about a chance of one in millions. So the checksum was given two hundred million wrong words directly, and each was tried against 65,536 pairs at once:
+
 <!-- table statistics_words -->
 <!-- end -->
 
+* **A wrong word passes for one known pair with 6.0 × 10^-8, as a 24-bit checksum should.** With 8 known pairs: once in 2.1 million wrong words. The wrong words that the decoder really makes from noise behave the same.
+* **How often a wrong word comes to the checksum** is the "taken for a burst" rate at most. One such word an hour, day and night, with 8 known pairs means one false message in about 240 years (calculated, not observed).
+* **A correctly received message for another pair can never pass:** the pair is part of the checksum, and the same bits with another pair always give another value. No statistics needed.
+* The pair number is **no authentication**. Whoever wants to can send a message that passes.
+
+### The answer
+
+An answer is believed when its evidence reaches 23.75 nats. No window ever came near. To see more than "zero in 160,000", the highest evidence of every window was kept and compared with what the design expects (24 places times 71 frequencies tried in each):
+
 <!-- table statistics_answers -->
 <!-- end -->
+
+* **Measured:** none in 160,416 windows. That proves under 1.9 × 10^-5 a window, no more.
+* **Extrapolated, not measured:** up to 16 nats the counts follow the expected line within about 40 %, noise lying slightly above it. If they go on like that, 23.75 nats mean about 10^-7 a window: one false confirmation in ten million messages that did not arrive.
+* The windows of noise share no sample. In the other three kinds neighbouring windows overlap by 12 %.
 
 ## 7. What S7 can review now
 

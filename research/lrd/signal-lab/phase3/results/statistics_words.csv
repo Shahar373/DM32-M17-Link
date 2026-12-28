@@ -1,0 +1,5 @@
+what,bits,words,accepted_by_one_of_65536,expected,a_pair,lo,hi,a_word_with_8_peers,a_word_with_8_peers_hi
+random words,96,100000000,390071,3.9062e+05,5.952e-08,5.9334e-08,5.9707e-08,4.7616e-07,4.7765e-07
+random words,448,100000000,391505,3.9062e+05,5.9739e-08,5.9552e-08,5.9926e-08,4.7791e-07,4.7941e-07
+the decoder's words from noise,96,200000,791,781.25,6.0349e-08,5.6223e-08,6.4696e-08,4.8279e-07,5.1756e-07
+the decoder's words from noise,448,200000,777,781.25,5.928e-08,5.5192e-08,6.359e-08,4.7424e-07,5.0872e-07
