@@ -57,6 +57,7 @@ therefore not carried through the firmware chain in CI.
 | G-14 | A newer push cancels a run that is still **waiting**. With seven branches and full queues most `ci` runs end as "cancelled" | few pushes; cancelled is not passed |
 | G-15 | Nothing checked every Python file against 3.11, the oldest version in use. S4's syntax error was found only because `gateway-ci` imports that file | **closed**: `tests/fp31/test_python311.py`, run with 3.11 in `memory-and-docs` |
 | G-16 | S6's lab screens (`tools/station_map/lab_screens.mjs`) run in no job. Run by hand on the merged tree: map, graphs, events, comparison and report pass; the research tab waits for S5's result files, which are not on this branch on purpose, so the script ends with an error there and the later screens were not run | open: S6 makes that tab optional in the script, then S7 adds it to the `browser` job |
+| G-17 | `composite` in `system-integration` built `develop` also for the integration branch, and could fail without a red workflow. It did, seven times | **closed:** on `integration/**` it builds the pushed commit and must pass. **Look at jobs, not at workflows:** the job `integration` in `datavoice` may still fail quietly; it tests two old branches |
 
 ## Runs of the integration branch
 

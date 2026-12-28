@@ -57,12 +57,14 @@ Now the page explains it and offers no file. The browser tests first check that 
 | `7bc02edc` | `ci` ([52150792576](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52150792576)): a receipt was read before the status that says "sent", which the product allows and the test did not. The path filters also started only one of ten workflows. **This line said "nothing failed" until Session 8 corrected it (S8-73)** | test; since then a freeze starts all workflows |
 | `ff78f93d` | `gateway-ci` ([52151757415](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52151757415)): a clock was taken for a coordinate. `ci` ([52151757400](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52151757400)): a call did not start | tests (S7-8, S7-9) |
 | `8ca22736` | `ci` ([52157550640](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52157550640)): the new test for S7-9 depended on the clock | test |
+| `5f45b0c0` | `gateway-ci` ([52198972624](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52198972624)): the job `sdr-modem` was stopped at its limit of 30 minutes, 62 % done, nothing failed; it usually needs 23 to 24. `composite` red as in every freeze before | infrastructure, and a workflow that tested the wrong tree. Limit now 45 minutes; on `integration/**` `composite` tests the pushed commit and must pass. No product file changed |
 
 Causes and evidence: [COORDINATION](COORDINATION.md). S7-9's cause in CI is **likely, not proven**. From `7bc02edc` to the candidate no product file changed. Their runs are not counted for it.
 
 ## CI
 
-Every workflow of the repository on exactly `66282144`, all green:
+Every workflow of the repository on exactly `66282144`. **This line said "all green" until 2026-12-28, and that was wrong:** inside `system-integration` the job `composite` had failed; it was allowed to, so the workflow showed green.
+It tested the product of `develop`, not this source: `develop` tells the Telegram user in other words that a text was acknowledged. The same suite on this source itself is a job of `ci` that must pass, and it did, 206 of 206. All other jobs are green:
 [`ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162507259),
 [`gateway-ci`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162507290) with the browser job,
 [`sdr-modem`](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52162507249),

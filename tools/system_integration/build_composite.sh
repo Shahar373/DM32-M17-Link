@@ -21,11 +21,13 @@ esac
 BRANCHES=${SI_BRANCHES:-$DEFAULT}
 git fetch -q origin develop $BRANCHES
 [ -e "$DIR" ] && git worktree remove --force "$DIR" 2>/dev/null || true
-git worktree add -q --detach "$DIR" origin/develop
+git worktree add -q --detach "$DIR" "${SI_BASE:-origin/develop}"        # SI_BASE: another commit to start from
 cd "$DIR"
-git config user.email composite@example.invalid; git config user.name composite
+# for these merges only: git config would change the whole repository, because a worktree shares its configuration
+export GIT_AUTHOR_NAME=composite GIT_AUTHOR_EMAIL=composite@example.invalid GIT_COMMITTER_NAME=composite GIT_COMMITTER_EMAIL=composite@example.invalid
 BASE=$(git rev-parse HEAD)
-J="{\"develop\":\"$BASE\""
+NAME=$([ -n "${SI_BASE:-}" ] && echo base || echo develop)
+J="{\"$NAME\":\"$BASE\""
 for b in $BRANCHES; do
   sha=$(git rev-parse "origin/$b")
   if git merge -q --no-ff -m "composite: $b" "origin/$b" >/dev/null 2>&1; then st=merged
@@ -40,4 +42,4 @@ for b in $BRANCHES; do
 done
 echo "$J,\"composite\":\"$(git rev-parse HEAD)\"}" > COMPOSITE_SHAS.json
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build build --target m17link_core >/dev/null
-echo "develop $BASE"; echo "composite $(git rev-parse HEAD)"; echo "export SI_TREE=$DIR"
+echo "$NAME $BASE"; echo "composite $(git rev-parse HEAD)"; echo "export SI_TREE=$DIR"
