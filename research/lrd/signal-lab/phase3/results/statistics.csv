@@ -1,0 +1,20 @@
+group,what,events,out_of,unit,rate,lo,hi,note
+taken for a burst,noise,56,20,hour,2.8,2.1151,3.636,
+taken for a burst,"M17-like, 60 dB-Hz",15,5,hour,3,1.6791,4.948,
+taken for a burst,"HD-like, 60 dB-Hz",10,5,hour,2,0.95908,3.6781,
+taken for a burst,"M17-like, 40 dB-Hz",7,5,hour,1.4,0.56287,2.8845,
+taken for a burst,"voice-like FM, 60 dB-Hz",1,5,hour,0.2,0.0050636,1.1143,
+taken for a burst,"drifting carrier, 40 dB-Hz",14,5,hour,2.8,1.5308,4.6979,
+taken for a burst,"tone FM, 50 dB-Hz",8,5,hour,1.6,0.69077,3.1526,
+taken for a burst,"other people's LRD, 30 dB-Hz",851,5,hour,170.2,158.96,182.03,
+false message,"all of these, 16 pairs known",0,55,hour,0,0,0.054468,767 words came to the checksum
+false message,"noise alone, 16 pairs known",0,20,hour,0,0,0.14979,
+false message,a wrong text in a whole exchange,0,20950,exchange,0,0,0.00014298,
+false message,a message shown twice,0,2850,exchange,0,0,0.0010506,only those that try the ordinary way first
+false answer,a confirmation although the message had not arrived,0,6114,exchange,0,0,0.00048986,only those in which no answer was on the air
+false answer,noise,0,40032,window,0,0,7.4831e-05,
+false answer,answers to other pairs,0,40128,window,0,0,7.4652e-05,
+false answer,answers to my other messages,0,40128,window,0,0,7.4652e-05,
+false answer,bursts of random tones,0,40128,window,0,0,7.4652e-05,
+false answer,all of the four,0,160416,window,0,0,1.8675e-05,
+false answer,traffic of false.csv,0,59400,window,0,0,5.0432e-05,

@@ -1,0 +1,12 @@
+own_burst,own_stronger_db,gap_s,runs,as_it_is,had_it_let_go
+during,-10,,100,0,0.12
+during,-3,,100,0,0.89
+during,0,,100,0,1
+during,3,,100,0,1
+during,6,,100,0,1
+during,10,,100,0,1
+during,20,,100,0.12,1
+behind,0,0,100,1,1
+behind,0,0.1,100,1,1
+behind,0,0.3,100,1,1
+behind,0,1,100,1,1

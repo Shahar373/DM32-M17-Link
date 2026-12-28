@@ -24,7 +24,7 @@ No heap, no floating point, no 64-bit arithmetic in the sample path, no static s
 
 | Place | What | Watch out |
 |---|---|---|
-| `drivers/modem/hrc7000/hrc7000_air.c`, `rx_samples()` right after the ordinary modem | `lrd_svc_samples(samples, 256, gap_half, sample_time)` | in a `noinline` function of its own, or the `dmr` stack loses 12 of its 20 usable bytes |
+| `drivers/modem/hrc7000/hrc7000_air.c`, `rx_samples()` right after the ordinary modem | `lrd_svc_samples(samples, 256, gap_half, sample_time)` | in a `noinline` function of its own: an earlier form without it took 12 of the 20 usable bytes of the `dmr` stack |
 | the transmitter's supply of dibits | `lrd_svc_tx(buffer, 132)` while `lrd_svc_busy() == 2` | fewer than asked for means: the burst ends here |
 | the receiver's close | `lrd_svc_closed()` | or LRD can never give its memory back when no samples come |
 | `radio` task's poll | `lrd_svc_poll(now_ms)` | at least every 60 ms, or the answer comes late. After each: `lrd_svc_take()` until it says no. From the task's main loop, not from `radio_m17_poll`: there only 4 B of stack are between LRD and the task's deepest chain |
@@ -49,9 +49,9 @@ No heap, no floating point, no 64-bit arithmetic in the sample path, no static s
 | Cost of pauses in which the key is looked at | see the table: 100 ms every 5 s next to nothing, every 1.5 s about 0.3 dB. The receiver needs not know about them | SIMULATION. **That the radio can switch to its receiver or read the key in such a pause is not shown.** S1 or S7 must |
 | K = 7 with the code that is there | possible, see the comparison: FP3.1's own function in two blocks loses 0.8 dB. A K = 7 decoder inside LRD loses about 0.2 dB and saves decoding time, but no RAM against the proposed K = 9 | SIMULATION, BUILD |
 | RAM with everything | [RESOURCES](RESOURCES.md) | BUILD |
-| Finder and modem under 30 % | 18 to 24 % | ESTIMATE |
+| Finder and modem under 30 % | 18 to 25 % on noise. With HD DATA coming in at the same time possibly more than 30 % | ESTIMATE |
 | Does an LRD burst disturb ordinary M17? | no packet lost, nothing heard that was not sent | SIMULATION with FP3.1's own modem code; M17 packets, not HD |
-| Deafness while another LRD burst is followed | up to 24 s; the ordinary modem goes on hearing | |
+| Deafness while another LRD burst is followed | up to 24 s; the ordinary modem goes on hearing. What it costs and a proposal: [EARLY_REJECTION](EARLY_REJECTION.md) | SIMULATION |
 | After a burst cut by its sender | free again after 1.4 to 4.2 s | SIMULATION |
 
 ## State names

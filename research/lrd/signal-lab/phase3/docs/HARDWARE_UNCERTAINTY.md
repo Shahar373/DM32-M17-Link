@@ -48,6 +48,11 @@ How to read it:
 
 * **The lead over LRD-L is what may be lost.** LRD-L's 30.3 dB-Hz is phase 2's figure for a wide detector; these faults leave it alone (phase 2, same model).
 * "Known" means: the corner was measured beforehand and the receiver undoes it. The prototype can (`hp` in `lrd_par_t`), corners up to 5 Hz. The service leaves it at 0, because nobody knows the corner.
+* **The two stops at 300 and 100 kHz were measured again, better**, on the same noise with and without the stop. These figures replace the two lines above:
+
+<!-- table saturation_paired -->
+<!-- end -->
+
 * 40 bursts a level and coarse steps: the figures are good to about half a dB, the worse ones to one or two.
 * "Constant 500 Hz" fails for some because it comes on top of a carrier error of up to 1 kHz. The finder searches about ±1.1 kHz in all.
 * "Drift 15 Hz/s" is beyond what the tracker follows. Oscillators in a radio are expected near 1 Hz/s; 5 is fine.
@@ -58,7 +63,7 @@ How to read it:
 | Case | What it means here | Judgement |
 |---|---|---|
 | Favourable | a digital detector that does not stop, or takes steps modulo one turn; samples wide; no high-pass | full sensitivity |
-| Moderate saturation | the detector stops at ±300 or ±100 kHz | 0.5 to 2 dB lost, most of the lead stays |
+| Moderate saturation | the detector stops at ±300 or ±100 kHz | about 1 to 2 dB lost, most of the lead stays |
 | Strong saturation | ±50 kHz: about 3.5 dB lost. ±20 kHz: the whole lead | still useful at the first, not at the second |
 | Unknown response near zero | high-pass, AFC that follows noise, not known beforehand | **the worst risk**: a corner of 0.1 Hz already takes most of the lead, 1 Hz more than all of it |
 | Known high-pass | the same corner, measured and undone | recovered in full up to 5 Hz. At 1 Hz an error of 10 % in the corner did no harm |
@@ -66,7 +71,7 @@ How to read it:
 | Drift | the carrier moves during the burst | 5 Hz a second costs nothing, 15 cannot be followed |
 | Filter setting | 1.7, 3 or 3.75 kHz | the signal is 0.7 kHz wide and may lie 1 kHz off: 3 kHz or more |
 
-**Do not assume "nearly as good as with IQ".** Phase 1 put the loss of a detector that stops at ±300 kHz near 1 dB; phase 2 found 3 to 4 dB in the energy of its longer and weaker tones, and 1.3 dB or more in whole messages. This waveform works at a higher level with shorter tones, where the detector makes fewer false turns, and loses less. That holds for this model of a detector. **Where the DM-32UV's stops, nobody knows.**
+**Do not assume "nearly as good as with IQ".** Phase 1 put the loss of a detector that stops at ±300 kHz near 1 dB; phase 2 found 3 to 4 dB in the energy of its longer and weaker tones, and 1.3 dB or more in whole messages. This waveform loses less because its tones are shorter: every false turn shifts the phase for good, and a short tone sees fewer of them ([step by step](REVIEW_QUESTIONS.md#1-saturation-at-300-khz-why-31-to-39-db-in-phase-2-and-about-05-db-in-phase-3)). That holds for this model of a detector. **Where the DM-32UV's stops, nobody knows.**
 
 ## When to fall back to LRD-L
 

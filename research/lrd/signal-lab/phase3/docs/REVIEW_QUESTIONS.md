@@ -1,11 +1,18 @@
 <!-- SPDX-License-Identifier: MIT -->
-# Before the integration review: seven questions
+# Before the integration review: open questions and their answers
 
 **SIMULATION, BUILD and COUNTED instructions. Nothing here was measured on a radio.** Levels are C/N0 in dB-Hz.
 
 ## 1. Saturation at ±300 kHz: why 3.1 to 3.9 dB in phase 2 and about 0.5 dB in phase 3
 
 **Both figures are right. They answer different questions about different tones.** Phase 2's is the whole loss of long, weak single tones against an ideal IQ receiver. Phase 3's is what the stop alone adds to the level at which whole coded messages of 20 ms tones get through.
+
+**The figure of phase 3 itself was too kind.** "About 0.5 dB" came from 40 bursts a level with different noise for every case. Measured on the same noise with and without the stop:
+
+<!-- table saturation_paired -->
+<!-- end -->
+
+This replaces the 0.4 dB in the older table of faults.
 
 One thing changed at a time, from phase 2's figure to phase 3's:
 
@@ -18,11 +25,11 @@ One thing changed at a time, from phase 2's figure to phase 3's:
 | **Symbol duration** | **The largest real effect.** Every false turn shifts the phase for good, so the phase walks at random: about 70 rad² a second at ±300 kHz, nearly the same at every level tried. Within a 20 ms tone that is 1.5 rad², within 30 ms 2.2, within 60 ms 4.4. The longer the tone, the more of its energy is lost |
 | **Sample rate of the simulation** | **It works the other way and does not explain the smaller figure.** At 768 kHz the stop is all but invisible (walk of 3 rad²/s instead of 70): phase 1's error. 1.5 MHz shows a good half, 3 MHz some 85 %, 6 MHz some 95 %. Phase 3 computes the stop exactly, which is the harshest of all |
 | **Front-end model** | The same detector, noise bandwidth, filter and rounding in both phases. Only the way the stop is computed changed, see the line above |
-| **Criterion** | 0.9 to 1.2 dB of phase 2's figure are not the stop's: every discriminator loses that against IQ, and phase 3's reference has lost it already. And a coded message feels less than a single tone: it works at 4 to 5 dB a tone, where tones are wrong anyway and the code averages over them |
+| **Criterion** | 0.9 to 1.2 dB of phase 2's figure are not the stop's: every discriminator loses that against IQ, and phase 3's reference has lost it already. And a coded message feels less than a single tone: it works at 4 to 5 dB a tone, where tones are wrong anyway and the code averages over them. For 20 ms tones this step is small |
 
 What follows:
 
-* **Do not carry 0.5 dB over to longer tones.** For LRD-M's 60 ms tones phase 2's warning stands unchanged. It is one more reason for 20 ms.
+* **Do not carry this figure over to longer tones.** For LRD-M's 60 ms tones phase 2's warning stands unchanged. It is one more reason for 20 ms.
 * All this is for ±300 kHz. Closer stops cost more: ±100 kHz 1.7 dB, ±50 kHz 3.4, ±20 kHz 7.9 ([table](HARDWARE_UNCERTAINTY.md#one-fault-at-a-time)). **Where the radio's detector stops is not known.**
 * Everything here is one model of a detector. No recording has confirmed it.
 
@@ -61,7 +68,7 @@ How: the search needs 2,732 B whatever follows. Receiving needs less. Only decod
 * The price is the "against K = 9" column: well under a tenth of a dB, and it is there whether HD DATA is on or off.
 * **A smaller detector does not pay.** For trimmed radios the search can look at ±450 Hz only and shrinks by 1,260 B, but the receiver behind it does not: soft values and decoder need 2,724 B. That memory would have to come from somewhere in the middle of a burst. The only place is HD DATA's block, held as long as HD DATA is on. The burst would be found and then lost.
 * A narrow search hears no better. It only costs less time.
-* **What is parallel and what is not:** memory and stack, yes, by compiler and linker. Hearing both: the LRD receiver runs behind the ordinary modem on the same samples and keeps nothing from it. Processor time: the estimate below, side by side with HD DATA's own decoder. **The load of both together has not been measured on a radio.** S7's gate for it stands.
+* **What is parallel and what is not:** memory and stack, yes, by compiler and linker. Hearing both: the LRD receiver runs behind the ordinary modem on the same samples and keeps nothing from it. Processor time is the open point, see below.
 * One radio has one transmitter and one frequency. While it sends, it hears neither.
 
 <!-- table detector -->
@@ -69,6 +76,29 @@ How: the search needs 2,732 B whatever follows. Receiving needs less. Only decod
 
 <!-- table detector_cost -->
 <!-- end -->
+
+### Is the small receiver as good as the one that all other pages measured?
+
+Transactions, fading, faults and false alarms were measured with 64 rows and unpacked soft values. The proposed layout went through the cases that could tell them apart, on the same samples:
+
+<!-- table tight_bursts -->
+<!-- end -->
+
+<!-- table tight_exchanges -->
+<!-- end -->
+
+Compiled for the radio's processor it gives the same results as on the computer, 40 stretches of 40.
+
+### Both at once: the processor
+
+<!-- table cpu_together -->
+<!-- end -->
+
+* LRD and HD DATA: **instructions counted** on the compiled code, cycles **estimated** between two bounds. The ordinary modem's 8.5 % is S1's estimate, on noise. While M17 or HD traffic comes in, the modem and the framer behind it do more than that. How much is not in this sum.
+* **No deadline is in danger by this estimate:** the worst block needs less than half of its 32 ms.
+* **S7's own limit is.** Finder and modem together should stay under 30 % in the busiest half. On noise the upper estimate keeps it. With HD DATA coming in at the same time it does not. The sum is pessimistic: worst block upon worst block at the slower bound. But nothing here proves that it is too pessimistic.
+* Not in the sum either: interrupts, display, GPS, USB, and memory that slows down when two users want it.
+* If a radio shows that it is too much: compile the search with `-O2` (a sixth less, 1.6 KB of flash), decode in smaller pieces (40 steps a block; it then takes twice as long), or let the search rest while HD DATA frames arrive. None of it is implemented except `-O2`.
 
 ## 4. The stack, and S1's 20 bytes
 
@@ -92,8 +122,8 @@ Frame by frame, from the call graph of the linked image (`integration/stack_path
 
 * **The two chains never stand on the stack together.** `hrc7000_air_poll` calls the modem, the modem returns, then it calls LRD. Only the first 140 B are common. LRD ends 764 B above the modem's deepest point.
 * **The 20 B are a limit for the common part and for the modem's own chain, not for LRD's branch.** LRD adds nothing to either. That is why 696 B are free before and after.
-* **It is easy to break.** With the hook compiled into its caller, the common part grows: TODO.
-* The counter of the compiled code saw 224 B below `lrd_svc_samples` at run time: 48 + 12 + 104 + 12 + 48. Both ways of looking give the same number.
+* **It depends on the compiler.** In an earlier form the hook, compiled into its caller, made the common frame 12 B larger: 12 of the 20 usable bytes gone. With the final code the same trial (`k9-inlined-hook`) changes nothing. The hook stays `noinline`, so that no later change decides this by accident, and `make stack-check` decides, not this page.
+* The counter of the compiled code saw 224 B from `lrd_block` downwards while it ran: 48 + 12 + 104 + 12 + 48. Both ways of looking give the same number.
 * **The decoder does not need a task of its own** (S7 had left 1 to 2 KB for one). It runs in the same place, 80 steps a block.
 * **`radio` task:** LRD's deepest chain there is 4 B short of the deepest that exists. It is called by the trial from `radio_m17_poll`, which itself is called from the scanner's depth. 200 B of it are the trial's own caller. The product's caller should be placed in the task's main loop; then a kilobyte is between them.
 * Static analysis is not a measurement. It counts pointers as the tool resolves them and functions without a call graph as 64 B. The stack marks on a radio decide.
@@ -104,7 +134,7 @@ Time runs from the operator's key to the confirmation. Everything counts: front,
 
 | Content | Recommended | Burst | Ordinary try first | Latest confirmation seen |
 |---|---:|---:|---:|---:|
-| **Text** (448 bits) | **30 s in all** | 1040 tones, 23.4 s ("27 s" format) | yes, 2.9 s | TEXT |
+| **Text** (448 bits) | **30 s in all** | 1040 tones, 23.4 s ("27 s" format) | yes, 2.9 s | 29.6 s |
 | **GPS position** (96 bits) | **18 s in all** | 440 tones, 11.4 s ("15 s" format) | yes, 2.9 s | 14.8 s + 2.9 s |
 | **Telemetry, short** (96 bits) | **18 s in all**, the same burst as a position | 440 tones | yes | as above |
 | **Telemetry, long** (176 bits) | **23 s in all** | 690 tones, 16.4 s ("20 s" format) | yes, 2.9 s | 19.9 s + 2.9 s |
@@ -113,12 +143,13 @@ Why these:
 
 * **Text.** From 20 to 25 s the threshold improves by 0.6 dB, from 25 to 27 s by 0.3, from 27 to 30 s by another 0.3. The last three seconds buy more when the ordinary message is tried in them: most messages then need no burst at all. That plan has the threshold of the 27 s burst.
 * **Position.** 10 to 15 s gains 0.8 dB. Beyond 15 s nothing that can be measured: the answer, always 144 tones, fails first. A longer burst is only a longer time on the air.
-* **Telemetry with 176 bits.** 15 to 20 s gains 0.4 dB. In 96 bits it is as good as a position and shorter; use that whenever the values fit.
+* On the move a position gains up to 0.9 dB at 1 Hz from 20 s, nothing at 36 Hz. Not enough to occupy the channel a third longer for every position.
+* **Telemetry with 176 bits.** 15 to 20 s gains 0.4 dB standing still and about 1 dB on the move. In 96 bits it is as good as a position and shorter; use that whenever the values fit.
 * **Three bursts, no more:** 440, 690 and 1040 tones. The 1190-tone burst stays in the tables as the reference for comparisons and is not recommended for production.
 * **The deadline of 30 s is kept by the transaction's clock**, not by the sum of the parts: a burst that would not fit with its answer is not begun.
 * No position or telemetry was simulated with the ordinary try in front. The two parts were measured one by one; the sums in the table are sums.
 
-Moving, 90 % confirmed, dB-Hz:
+Moving, 90 % confirmed, dB-Hz (– : not simulated):
 
 <!-- table transactions_fading -->
 <!-- end -->
@@ -180,3 +211,47 @@ An answer is believed when its evidence reaches 23.75 nats. No window ever came 
 | reading the key during a burst | no | open question to the hardware |
 
 A sensible order: `lrd_code`, `lrd_msg`, `lrd_link` first, they can be merged behind a switch without touching a hot file. Then `lrd_rx` with its hook, receive only. The service's sending half last, after S1 has shown that the phase survives the detector.
+
+## 8. Slow fading: why C lies behind Python
+
+At 1 Hz (walking) the first measurement put the C receiver 1.1 dB behind. The target is 0.5.
+
+<!-- table slow -->
+<!-- end -->
+
+* **The 1.1 dB were partly chance.** In slow fading the curve is flat near 90 %: two bursts in a hundred move the threshold by half a dB. Two independent runs together give the figure above.
+* **The rest is real, and the target is not shown to be met at 1 Hz.** Standing still, at 10 Hz and at 36 Hz it is.
+
+The same bursts through both receivers, 200 a level, and what became of each:
+
+<!-- table fades -->
+<!-- end -->
+
+* **Two limits in the finder explain it.** The C receiver decides while the burst is still coming in. In a deep fade it gives a burst up (19 % at 22 dB-Hz, 3 % at 24) that Python, with the whole recording before it, never gives up. And in a fade over the front it takes the closing word for seen a little too easily and starts at a wrong place.
+* Doubling the evidence for giving up and asking 12 nats of the closing word closes the gap as far as this test can see (its interval is half a dB either way), and changes nothing standing still. **The price:** after a burst that breaks off, the receiver is deaf for about 2 s longer.
+
+<!-- table fades_cut -->
+<!-- end -->
+
+**Not changed.** The receiver stays as it was measured everywhere else. The two numbers (`DROP`, `CLOSE` in `lrd_rx.c`) are a decision for the review; with them, false alarms and parity must be measured again.
+
+## 9. What is shown, and what is assumed
+
+| | Shown, and how | Assumed until a radio is measured |
+|---|---|---|
+| **Sensitivity** | thresholds of the compiled C code in dB-Hz: SIMULATION | that the radio's detector, filter and noise behave like the model. No dBm |
+| **Detector** | cost of a stop at any width, of high-pass, AFC, gain errors: SIMULATION | which of them the DM-32UV has. **This alone can take the whole lead over LRD-L** |
+| **Phase** | works with ±1 kHz, 1 Hz a second, 10 ppm, some phase noise: SIMULATION | that the oscillators of two real radios stay within that for 24 s |
+| **Samples** | gaps with a known length cost little: SIMULATION | that none is lost without a word while everything else runs |
+| **Transmitter** | the tones as 96 equal dibits each: HOST | that the chip sends them for 24 s with the right deviation; heat; duty cycle; how long keying takes |
+| **Key** | pauses in the carrier cost 0.1 to 0.2 dB: SIMULATION | that the key can be read in a pause, or while sending |
+| **Flash, RAM** | measured on the linked image: BUILD | nothing |
+| **Stack** | every chain from the linked image: BUILD | that the tool sees every call. Marks on a radio decide |
+| **Processor** | instructions counted: COUNTED; cycles between two bounds: ESTIMATE | wait states, interrupts, both receivers together. **S7's 30 % is open** |
+| **Same results as on the computer** | sample for sample, 40 stretches: HOST | nothing |
+| **Two tasks** | the service in one thread: HOST | its order of writing under the real scheduler |
+| **False messages, false answers** | counted, with intervals: SIMULATION | that real interference is no worse than the seven kinds tried |
+| **Beside M17** | 840 packets, none lost: SIMULATION with FP3.1's own modem | HD traffic between bursts; the real receiver after 24 s of its own transmission |
+| **Other people's bursts** | occupancy and collisions: SIMULATION | how many there will be, how far apart the carriers lie |
+
+**No line of this page is a hardware validation.**

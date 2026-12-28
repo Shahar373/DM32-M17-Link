@@ -31,6 +31,18 @@
   "rows": 16,
   "seconds": 63
  },
+ "detector_cost": {
+  "command": "python experiments/x13_detector.py cost",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 5,
+  "seconds": 35
+ },
+ "detector_sizes": {
+  "command": "python experiments/x13_detector.py cost",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 1,
+  "seconds": 35
+ },
  "false": {
   "command": "python experiments/x6_false.py 30",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
@@ -56,6 +68,20 @@
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 6,
   "seconds": 63
+ },
+ "occupancy": {
+  "command": "python experiments/x16_occupancy.py share",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 1,
+  "seconds": 56,
+  "seeds": "0..149, as x6_false.py"
+ },
+ "occupancy_collide": {
+  "command": "python experiments/x16_occupancy.py collide 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 11,
+  "seconds": 91,
+  "seeds": "0..99"
  },
  "ordinary": {
   "command": "python experiments/x11_ordinary.py 120",
@@ -90,12 +116,31 @@
   "rows": 6,
   "seconds": 63
  },
+ "statistics": {
+  "command": "python experiments/x14_statistics.py summary",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 19,
+  "seconds": 0
+ },
+ "statistics_slow": {
+  "command": "python experiments/x14_statistics.py slow",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 5,
+  "seconds": 7
+ },
  "strong": {
   "command": "python experiments/x3_channel.py strong 60",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 8,
   "seconds": 21,
   "seeds": "0..59"
+ },
+ "tight_bursts": {
+  "command": "python experiments/x17_tight.py bursts 4",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 19,
+  "seconds": 9,
+  "seeds": "0..3, the same samples for both"
  },
  "transactions_fading": {
   "command": "python experiments/x5_transactions.py fading 100",

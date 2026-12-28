@@ -1,0 +1,6 @@
+what,identical,instructions_max,load_max_low_pct,load_max_high_pct,stack
+"k9-tight, search",40 of 40,421972,9.0941,15.208,224
+"k9-tight, data",40 of 40,209942,4.3443,7.4489,220
+"k9-tight, decoding",40 of 40,496613,10.588,16.545,156
+"k9-tight, answer",40 of 40,367610,8.3052,13.601,184
+"HD DATA, one frame through its decoder (FP3.1's source)",–,477048,9.8368,15.925,128

@@ -150,7 +150,7 @@ def machine(variant="k9", order=1, opt="-Os", extra=None):
     elf = d / "all.elf"
     so = d / f"machine-{hashlib.sha256(open(__file__, 'rb').read()).hexdigest()[:8]}.so"
     if not elf.exists():
-        subprocess.run([tool("gcc"), *FLAGS[:4], "-nostartfiles", "--specs=nosys.specs", "-Wl,-Ttext=0x1000", "-Wl,-e,lrd_block", "-o", str(elf), *map(str, o), "-lgcc", "-lc", "-lgcc"], check=True)
+        subprocess.run([tool("gcc"), *FLAGS[:4], "-nostartfiles", "--specs=nosys.specs", "-Wl,-Ttext=0x1000", *(["-Wl,-Tbss=0x200000"] if extra else []), "-Wl,-e,lrd_block", "-o", str(elf), *map(str, o), "-lgcc", "-lc", "-lgcc"], check=True)        # the receiver itself has no static memory, other code may
     dis = subprocess.run([tool("objdump"), "-d", str(elf)], check=True, capture_output=True, text=True).stdout
     code, funcs = _translate(dis)
     if not so.exists():

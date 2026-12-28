@@ -1,0 +1,20 @@
+case,cn0_dbhz,runs,k9,k9_tight,only_k9,only_tight
+steady,20.7,4,0.25,0.25,1,1
+steady,21.3,4,1,1,0,0
+steady,21.9,4,0.75,0.75,0,0
+fading 1 Hz,24,4,0.75,0.75,0,0
+fading 1 Hz,27,4,0.75,0.75,0,0
+fading 10 Hz,22.5,4,0.75,0.75,0,0
+fading 10 Hz,23.5,4,1,1,0,0
+fading 36 Hz,23.5,4,0.25,0,1,0
+fading 36 Hz,25,4,1,1,0,0
+strong,40,4,1,1,0,0
+strong,60,4,1,1,0,0
+strong,80,4,1,1,0,0
+"strong, fading 36 Hz",60,4,1,1,0,0
+position format,20.7,4,0.75,0.75,0,0
+position format,21.3,4,1,1,0,0
+ten blocks lost,21.3,4,0.75,0.5,1,0
+ten blocks lost,40,4,1,1,0,0
+detector clips at 5.6 kHz,21.6,4,1,1,0,0
+detector clips at 5.6 kHz,60,4,1,1,0,0

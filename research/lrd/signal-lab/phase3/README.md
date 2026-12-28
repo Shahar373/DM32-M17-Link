@@ -13,7 +13,8 @@ Can the long-range waveform of phase 2 live in the DM-32UV's dedicated profile b
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | the smallest thing worth building, modes, screen |
 | [docs/INTEGRATION_HANDOFF.md](docs/INTEGRATION_HANDOFF.md) | for FP3.1-S7: files, hooks, promises, open points |
 | [windows-lab/README.md](windows-lab/README.md) | the analysis laboratory as one ZIP |
-| [docs/REVIEW_QUESTIONS.md](docs/REVIEW_QUESTIONS.md) | seven questions before the integration review: saturation, memory beside HD DATA, stack paths, durations, false messages |
+| [docs/REVIEW_QUESTIONS.md](docs/REVIEW_QUESTIONS.md) | before the integration review: saturation, memory and processor beside HD DATA, stack paths, durations, false messages, slow fading, what is shown and what is assumed |
+| [docs/EARLY_REJECTION.md](docs/EARLY_REJECTION.md) | what other people's bursts cost, and a proposal to let go of them early |
 | [STATUS.md](STATUS.md) | what is done, what is not |
 
 ## The waveform

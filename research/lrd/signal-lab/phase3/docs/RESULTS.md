@@ -26,6 +26,8 @@ The reference in Python is phase 2's "50 symbols/s, long": 1190 tones, 448 bits,
 
 The reference finds bursts from recordings held in memory with the whole front at once; the C receiver decides as it goes, in 8-bit samples and with sums of one byte.
 
+**At 1 Hz the C receiver lies behind Python by more than the 0.5 dB aimed at.** Where it comes from, and a better measurement of it: [REVIEW_QUESTIONS, part 8](REVIEW_QUESTIONS.md#8-slow-fading-why-c-lies-behind-python).
+
 <!-- table fading -->
 
 | Fading at 433.5 MHz | Python | C, K = 9 1/3 | C, 48 rows | C, K = 7 1/3 | C, K = 7 1/2 |
@@ -63,7 +65,7 @@ The result stands 0.28 s after the last tone, decoding included.
 
 The last column of the first table compares the codes alone, on equal soft values, thousands of messages a level. What they cost in the radio: [RESOURCES](RESOURCES.md).
 
-* **Chosen: K = 9, rate 1/3, tail-biting, 64 rows of memory.** More rows gain nothing that can be measured.
+* **Measured everywhere on these pages: K = 9, rate 1/3, tail-biting, 64 rows of memory.** More rows gain nothing that can be measured.
 * **Proposed for the radio: the same code with 48 rows and four-bit soft values.** 3,188 bytes instead of 4,364, as many as K = 7 needs, for about a tenth of a dB.
 * K = 7 costs a few tenths of a dB and saves three quarters of the decoding time, but no memory against that.
 * FP3.1's present decoder as it is, in two blocks, costs the most, because it must begin and end twice.
@@ -183,7 +185,7 @@ An early version lost one message in thirty at 60 dB-Hz: full sums at neighbouri
 
 <!-- end -->
 
-* "Other people's LRD": the front is the same for all, so the receiver follows the burst and then finds that the checksum belongs to another pair.
+* "Other people's LRD": the front is the same for all, so the receiver follows the burst and then finds that the checksum belongs to another pair. What that costs: [EARLY_REJECTION](EARLY_REJECTION.md).
 * A message is accepted with a 24-bit checksum tied to the pair. With 8 pairs, a random burst passes once in two million.
 
 ## Ordinary M17Link beside it

@@ -84,7 +84,7 @@ Blocks of 256 samples, one every 32 ms, 5.38 million cycles. "Load" is LRD's par
 <!-- end -->
 
 * **Deadline:** the worst block takes under 5 ms of its 32 by the upper estimate, ordinary modem and LRD together under 8 ms. Decoding is cut into pieces of 80 trellis steps so that it stays that way.
-* **S7's gate** (finder and M17 modem together under 30 % in the busiest half): the estimate is 18 to 24 %. The gate itself wants a measurement on a radio, and there is none.
+* **S7's gate** (finder and M17 modem together under 30 % in the busiest half): the estimate is 18 to 25 % on noise. **With HD DATA coming in at the same time it can be more than 30 %**: [REVIEW_QUESTIONS](REVIEW_QUESTIONS.md#both-at-once-the-processor). The gate itself wants a measurement on a radio, and there is none.
 * An answer is sent 550 ms after the burst; decoding needs 288 ms of that.
 
 <!-- table calls -->
@@ -104,7 +104,7 @@ Blocks of 256 samples, one every 32 ms, 5.38 million cycles. "Load" is LRD's par
 
 ## Stacks (BUILD)
 
-* **`dmr` task:** 696 B were free, 696 B are free. The receiver needs 224 B below the hook, less than the ordinary modem's deepest call in the same place. That holds only because the hook is a function of its own (`noinline`): written straight into `rx_samples()` it cost 12 of the 20 usable bytes.
+* **`dmr` task:** 696 B were free, 696 B are free. The receiver needs 224 B below the hook, less than the ordinary modem's deepest call in the same place. The hook is a function of its own (`noinline`): an earlier form compiled into `rx_samples()` cost 12 of the 20 usable bytes. The final code would not, but nobody should have to rely on it.
 * **`radio` task:** 816 B were free, 816 B are free, but only just: LRD's deepest chain ends 4 B above the task's own, because the trial calls it from a deep place. The product should call it from the task's main loop.
 * Every chain, frame by frame: [REVIEW_QUESTIONS](REVIEW_QUESTIONS.md#4-the-stack-and-s1s-20-bytes).
 * No task's worst case changed in any variant. S7's floors hold.

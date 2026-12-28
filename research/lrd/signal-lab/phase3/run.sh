@@ -18,7 +18,7 @@ case "${1:-help}" in
     for p in "text 150" "short 150" "pauses 150" "strong 60" "fading 100"; do x x5_transactions $p; done; x x7_gaps 100; x x6_false 30 ;;
   review) # the seven questions, about an hour and a half more
     x x12_saturation tones; x x12_saturation messages; x x13_detector sense 200; x x13_detector false 10; x x14_statistics words 200; x x14_statistics answers 160000
-    x x6_false 300; x x5_transactions fading_more 100; x x15_fades 200; x x14_statistics summary ;;
+    x x6_false 300; x x5_transactions fading_more 100; x x12_saturation paired 300; x x15_fades 200; x x16_occupancy share; x x16_occupancy collide 100; x x17_tight bursts 200; x x17_tight exchanges 150; x x14_statistics slow; x x14_statistics summary ;;
   cost) x x8_cost; x x13_detector cost ;;                                                                       # needs CSKY_BIN
   ordinary) x x11_ordinary 120 ;;                                                          # needs M17LINK_FW_TREE and M17LINK_FP31
   stacks) py integration/stack_paths.py "${@:2}"; py integration/hd_memory.py "${@:2:2}" ;;                 # --trial OUT of trial

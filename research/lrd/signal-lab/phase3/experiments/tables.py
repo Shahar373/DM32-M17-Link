@@ -43,14 +43,14 @@ def table(g):
     T[g.__name__] = g
 
 
-CODE = {"k9": "K = 9, 1/3, 64 rows (**chosen**)", "k9-deep": "K = 9, 1/3, 96 rows", "k9-48": "K = 9, 1/3, 48 rows", "k9-tight": "K = 9, 1/3, 48 rows, four-bit soft values", "k9-half": "K = 9, 1/2, 64 rows", "k9-half-48": "K = 9, 1/2, 48 rows", "k7": "K = 7, 1/3, tail-biting, 64 rows", "k7-48": "K = 7, 1/3, tail-biting, 48 rows",
+CODE = {"k9": "K = 9, 1/3, 64 rows (measured everywhere)", "k9-deep": "K = 9, 1/3, 96 rows", "k9-48": "K = 9, 1/3, 48 rows", "k9-tight": "K = 9, 1/3, 48 rows, four-bit soft values", "k9-half": "K = 9, 1/2, 64 rows", "k9-half-48": "K = 9, 1/2, 48 rows", "k7": "K = 7, 1/3, tail-biting, 64 rows", "k7-48": "K = 7, 1/3, tail-biting, 48 rows",
         "k7-half": "K = 7, 1/2, tail-biting (FP3.1's polynomials)", "firmware K7, two blocks": "FP3.1's own decoder, unchanged, two blocks", "python": "Python reference, K = 9, 1/3"}
 
 
 @table
 def sense():
     r, c = {q["receiver"]: q for q in read("sense")}, {q["code"]: q for q in read("codes")}
-    return md(["Receiver", "whole burst decoded, 90 %", "90 % interval", "found, 90 %", "code alone, against the chosen one"], [
+    return md(["Receiver", "whole burst decoded, 90 %", "90 % interval", "found, 90 %", "code alone, against the first row of C"], [
         [CODE[k], f(r[k]["decoded90_dbhz"]) if k in r else "–", f"{f(r[k]['lo'])}–{f(r[k]['hi'])}" if k in r else "–", f(r[k]["found90_dbhz"]) if k in r else "–", f(c[k]["against_k9_db"], 2, True) + " dB" if k in c else "–"]
         for k in ("python", "k9", "k9-deep", "k9-48", "k9-tight", "k9-half", "k9-half-48", "k7", "k7-48", "k7-half", "firmware K7, two blocks")])
 
@@ -84,9 +84,9 @@ def transactions():
 
 @table
 def transactions_fading():
-    r = {(q["plan"], q["doppler_hz"]): q for q in read("transactions_fading")}
+    r = {(q["plan"], q["doppler_hz"]): q for q in [*read("transactions_fading"), *read("transactions_fading_more")]}
     d = sorted({k[1] for k in r})
-    return md(["Confirmed, 90 %, dB-Hz", *(f"{x:.0f} Hz" for x in d)], [[p, *(f(r[p, x]["confirmed90_dbhz"]) + ("" if r[p, x]["confirmed90_dbhz"] == r[p, x]["confirmed90_dbhz"] else f" (best {pc(r[p, x]['best'])})") for x in d)] for p in dict.fromkeys(k[0] for k in r)])
+    return md(["Confirmed, 90 %, dB-Hz", *(f"{x:.0f} Hz" for x in d)], [[p, *((f(r[p, x]["confirmed90_dbhz"]) + ("" if r[p, x]["confirmed90_dbhz"] == r[p, x]["confirmed90_dbhz"] else f" (best {pc(r[p, x]['best'])})")) if (p, x) in r else "–" for x in d)] for p in dict.fromkeys(k[0] for k in r)])
 
 
 @table
@@ -168,6 +168,64 @@ def saturation_steps():
 @table
 def saturation_messages():
     return md(["Whole bursts, 90 % decoded", "receiver", "detector", "dB-Hz (90 % interval)", "cost of the stop"], [[q["waveform"], q["receiver"], q["model"], f"{f(q['decoded90_dbhz'])} ({f(q['lo'])}–{f(q['hi'])})", "–" if q["model"] == "no stop" else f(q["cost_db"], 1, True) + " dB"] for q in read("saturation_messages")])
+
+
+@table
+def saturation_paired():
+    return md(["C receiver, 50 symbols/s, the same noise with and without the stop", "90 % decoded, dB-Hz", "95 % interval", "cost of the stop, dB", "95 % interval"], [[("the detector stops at " if q["stop"] != "no stop" else "") + str(q["stop"]), f(q["decoded90_dbhz"], 2), f"{f(q['lo'], 2)}–{f(q['hi'], 2)}", *(["–", "–"] if q["stop"] == "no stop" else [f"**{f(q['cost_db'], 2, True)}**", f"{f(q['cost_lo'], 2, True)} to {f(q['cost_hi'], 2, True)}"])] for q in read("saturation_paired")])
+
+
+@table
+def fades():
+    r = {}
+    for q in read("fades"):
+        r.setdefault((q["doppler_hz"], q["receiver"]), []).append(q)
+    n = {"k9": "C, as built", "python": "Python"}
+    return md(["", "receiver", "90 %, dB-Hz", "against Python (95 %)", "decoded at the levels, %", "given up in a fade, %", "taken up at a wrong place, %", "not found, %"], [["1 Hz: 22, 24, 26, 28, 30 dB-Hz" if d else "steady: 20.7, 21.3, 21.9 dB-Hz", n.get(v, "C, " + str(v)), f(q[0]["decoded90_dbhz"]), "–" if v == "python" else f"{f(q[0]['against_python_db'], 2, True)} ({f(q[0]['lo'], 2, True)} to {f(q[0]['hi'], 2, True)})", *(" / ".join(f"{100 * x[k]:.0f}" for x in q) for k in ("decoded", "given_up", "wrong_place", "not_found"))] for (d, v), q in r.items()])
+
+
+@table
+def slow():
+    q = read("statistics_slow")
+    z = q[0]
+    return md(["Both runs at 1 Hz, 300 bursts a level", *(f"{x['cn0_dbhz']:g}" for x in q), "90 %, dB-Hz", "difference (95 %)"], [["C, as built", *(pc(x["c"]) for x in q), f(z["c90_dbhz"]), f"**{f(z['difference_db'], 1, True)} dB** ({f(z['lo'], 1, True)} to {f(z['hi'], 1, True)})"], ["Python", *(pc(x["python"]) for x in q), f(z["python90_dbhz"]), "–"]])
+
+
+@table
+def fades_cut():
+    n = {"k9": "as built", "both": "with both limits changed"}
+    return md(["A burst breaks off: receiver", "level, dB-Hz", "searches again after, median", "longest of 40"], [[n[q["receiver"]], f(q["cn0_dbhz"], 0), f(q["median_s"]) + " s", f(q["longest_s"]) + " s"] for q in read("fades_cut")])
+
+
+@table
+def occupancy():
+    q = read("occupancy")[0]
+    return md(["Of the time", "%"], [["a burst for somebody else is on the air", f(q["burst_on_the_air_percent"])], ["the receiver is busy", f(q["busy_percent"])], ["... while such a burst is on the air", f(q["busy_during_a_burst_percent"])], ["... while none is (answers, decoding, letting go)", f(q["busy_without_a_burst_percent"])]])
+
+
+@table
+def collide():
+    return md(["An own position message", "read by the receiver as it is", "had the receiver been free"], [[(f"begins during the other burst, {abs(q['own_stronger_db']):.0f} dB {'stronger' if q['own_stronger_db'] > 0 else 'weaker'}" if q["own_stronger_db"] else "begins during the other burst, equally strong") if q["own_burst"] == "during" else f"begins {q['gap_s']:g} s after its end", pc(q["as_it_is"]), pc(q["had_it_let_go"])] for q in read("occupancy_collide")])
+
+
+@table
+def cpu_together():
+    c = {q["what"].split(", ")[-1] if q["what"].startswith("k9") else "hd": q for q in read("detector_cost")}
+    m, k = 8.5, ("load_max_low_pct", "load_max_high_pct")
+    rng = lambda *v: f"{v[0]:.0f}–{v[1]:.0f} %"                                                          # noqa: E731
+    hd = [c["hd"][x] for x in k]
+    return md(["In one 32 ms block, worst case", "LRD", "ordinary modem (S1, on noise)", "HD DATA's decoder, one frame", "together", "of 32 ms"], [
+        [w, rng(*(c[s][x] for x in k)), "8.5 %", rng(*hd) if h else "–", f"**{rng(*(c[s][x] + m + h * y for x, y in zip(k, hd)))}**", f"up to {(c[s][k[1]] + m + h * hd[1]) * .32:.1f} ms"] for w, s, h in (("search", "search", 0), ("decoding a burst", "decoding", 0), ("search while HD DATA comes in", "search", 1), ("decoding while HD DATA comes in", "decoding", 1))])
+
+
+@table
+def tight_bursts():
+    return md(["Whole bursts, the same samples for both", "level, dB-Hz", "K = 9, 64 rows", "**proposed**", "only the first read it", "only the proposed one read it", "bursts"], [[q["case"], f(q["cn0_dbhz"]), pc(q["k9"], 1), pc(q["k9_tight"], 1), f(q["only_k9"], 0), f(q["only_tight"], 0), f(q["runs"], 0)] for q in read("tight_bursts")])
+
+
+@table
+def tight_exchanges():
+    return md(["Whole transactions, the proposed receiver at both ends", "", "confirmed, 90 % (90 % interval)", "20 dB above", "latest confirmation", "exchanges", "wrong text", "shown twice", "false confirmation"], [[q["plan"], "steady" if not q["doppler_hz"] else f"{q['doppler_hz']:.0f} Hz", f"{f(q['confirmed90_dbhz'])} ({f(q['lo'])}–{f(q['hi'])})", pc(float(q["shares"].split()[-1].split(":")[1])), f(q["latest_s"]) + " s", f(q["exchanges"], 0), f(q["wrong"], 0), f(q["shown_twice"], 0), f(q["false_confirmed"], 0)] for q in read("transactions_tight")])
 
 
 @table
@@ -288,6 +346,7 @@ def lab_costs():
     """For the laboratory's quick start (Hebrew): windows-lab/files/START_HERE_HE.html"""
     r = {q["case"]: q["decoded90_dbhz"] for q in read("hardware")}
     b = r["discriminator, no fault"]
+    r.update({f"stops at {q['stop']}": b + q["cost_db"] for q in read("saturation_paired") if q["stop"] != "no stop"})             # the better measurement
     say = {"stops at 300 kHz": "הגלאי נעצר ב-±300 קילוהרץ", "stops at 100 kHz": "הגלאי נעצר ב-±100 קילוהרץ", "stops at 50 kHz": "הגלאי נעצר ב-±50 קילוהרץ", "stops at 20 kHz": "הגלאי נעצר ב-±20 קילוהרץ", "high-pass 0.3 Hz": "סינון תדרים איטיים מ-0.3 הרץ, לא מבוטל", "high-pass 0.3 Hz, known": "אותו סינון, אחרי ביטול",
            "gain 2 % high": "הגבר שגוי ב-2 אחוז", "gain 10 % high": "הגבר שגוי ב-10 אחוז", "clips at 2.8 kHz": "הדגימות נחתכות ב-2.8 קילוהרץ"}
     return "\n".join(f"<tr><td>{v}</td><td>{f'כ-{max(0, r[k] - b):.1f}dB' if r[k] == r[k] else 'לא עובד: עוברים ל-LRD-L'}</td></tr>" for k, v in say.items())

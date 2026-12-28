@@ -3,6 +3,7 @@
 x14_statistics.py words [millions]   -> statistics_words.csv: the checksum on random words and on what the C decoder makes of noise. The checksum is XORed with the pair, so every word is
                                         accepted by exactly one of 2^24 pairs; counted is how often that pair is one of 65,536, 256 times rarer than which nothing needs to be simulated
 x14_statistics.py answers [windows]  -> statistics_answers.csv: the highest evidence reached in windows without my answer, against the bound N exp(-x) that sets the threshold
+x14_statistics.py slow               -> statistics_slow.csv: both runs at 1 Hz together (sense_fading.csv and fades.csv, different paths)
 x14_statistics.py summary            -> statistics.csv: every count of the phase 3 experiments with exact 95 % intervals. Reads results/*.csv, simulates nothing"""
 import ctypes as C
 import csv
@@ -101,7 +102,7 @@ def summary(t0):
         put("taken for a burst", f"{q['on_the_air']}, {float(q['cn0_dbhz']):.0f} dB-Hz" if q["on_the_air"] != "noise" else "noise", round(float(q["openings_per_hour"]) * float(q["hours"])), float(q["hours"]), "hour")
     put("false message", "all of these, 16 pairs known", sum(int(q["accepted_of_16_pairs"]) for q in f), sum(float(q["hours"]) for q in f), "hour", f"{sum(int(q['decoded']) for q in f)} words came to the checksum")
     put("false message", "noise alone, 16 pairs known", f[0]["accepted_of_16_pairs"], float(f[0]["hours"]), "hour")
-    t = [q for n in ("text", "short", "pauses", "strong", "fading", "fading_more") for q in rd(f"transactions_{n}")]
+    t = [q for n in ("text", "short", "pauses", "strong", "fading", "fading_more", "tight") for q in rd(f"transactions_{n}")]
     # A false confirmation can only be told where no answer was on the air: the message had not arrived. A message can only be shown twice where the ordinary try came first
     came = lambda q: sum(round(float(v.split(":")[1]) * int(q["runs"])) for v in q["shares"].split()) + int(q["delivered_not_confirmed"])          # noqa: E731
     silent = sum(int(q["exchanges"]) - came(q) for q in t)
@@ -119,6 +120,17 @@ def summary(t0):
     show(rows)
 
 
+def slow(t0):
+    from sim import point
+    rd = lambda n: list(csv.DictReader(open(P3 / f"results/{n}.csv", encoding="utf-8")))                                                  # noqa: E731
+    lv, p, n = (22., 24., 26., 28., 30.), {}, 300
+    for v in ("k9", "python"):
+        p[v] = np.array([sum(round(float(q["decoded"]) * int(q["runs"])) for f in ("sense_fading", "fades") for q in rd(f) if q["receiver"] == v and float(q["doppler_hz"]) == 1 and float(q["cn0_dbhz"]) == c) for c in lv]) / n
+    r = np.random.default_rng(1)
+    d = [point(lv, r.binomial(n, p["k9"]) / n, n) - point(lv, r.binomial(n, p["python"]) / n, n) for _ in range(1000)]
+    save("statistics_slow", [dict(cn0_dbhz=c, runs=n, c=a, python=b, c90_dbhz=point(lv, p["k9"], n), python90_dbhz=point(lv, p["python"], n), difference_db=point(lv, p["k9"], n) - point(lv, p["python"], n), lo=np.nanpercentile(d, 2.5), hi=np.nanpercentile(d, 97.5)) for c, a, b in zip(lv, p["k9"], p["python"])], t0)
+
+
 if __name__ == "__main__":
     what, n = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
-    {"words": lambda: words(n or 200, time.time()), "answers": lambda: answers(n or 200_000, time.time()), "summary": lambda: summary(time.time())}[what]()
+    {"words": lambda: words(n or 200, time.time()), "answers": lambda: answers(n or 200_000, time.time()), "slow": lambda: slow(time.time()), "summary": lambda: summary(time.time())}[what]()
