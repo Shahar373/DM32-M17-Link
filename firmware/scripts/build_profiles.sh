@@ -185,17 +185,17 @@ CONFIG_TFTP=n CONFIG_MDNS=n CONFIG_DMR_CONTROL_STATION=n CONFIG_DMR_UDP_COMPRESS
 	m17link-fp3-hd-lab) echo "$(vars m17link-fp3-hd-lab-ref | sed 's/M17LINK_PROFILE=m17link-fp3-hd-lab-ref/M17LINK_PROFILE=m17link-fp3-hd-lab/') CONFIG_M17LINK_HD_RX=y CONFIG_M17LINK_HD_DATA=y CONFIG_M17LINK_HD_SELF=y" ;;
 	# FP3 full (overlay 2200, docs/fp3/FULL.md): the RC1 evaluation candidate. FP3's base, DATA ONLY's receiver, and HD LIVE and HD DATA
 	# in both directions, the computer's bursts included. It TRANSMITS: the PTT, or a permission given on the radio's own keys. EXPERIMENTAL
-	m17link-fp3-full) echo "$(vars m17link-fp3-base | sed 's/M17LINK_PROFILE=m17link-fp3-base/M17LINK_PROFILE=m17link-fp3-full/; s/CONFIG_M17LINK_DATAONLY=n/CONFIG_M17LINK_DATAONLY=y/') CONFIG_M17LINK_HD_RX=y CONFIG_M17LINK_HD_DATA=y CONFIG_M17LINK_HD_SELF=y CONFIG_M17LINK_HD_TX=y CONFIG_M17LINK_HD_SERIAL=y" ;;
+	m17link-fp3-full) echo "$(vars m17link-fp3-base | sed 's/M17LINK_PROFILE=m17link-fp3-base/M17LINK_PROFILE=m17link-fp3-full/; s/CONFIG_M17LINK_DATAONLY=n/CONFIG_M17LINK_DATAONLY=y/') CONFIG_M17LINK_HD_RX=y CONFIG_M17LINK_HD_DATA=y CONFIG_M17LINK_HD_SELF=y CONFIG_M17LINK_HD_TX=y CONFIG_M17LINK_HD_SERIAL=y CONFIG_M17LINK_STREAM_END=y" ;;	# the last: overlay 3500, docs/fp31/s3/STREAM_END.md
 	# FP3.1 (overlay 3100, docs/fp31/s3/OPTIMIZATION.md): FP3 full in Hebrew alone, without what the vehicle link does not use: broadcast
 	# FM, signalling tones, the satellite page, the crash report sent over DMR (the crash record stays), the DMR data service
 	# except its emergency alarm, the Audio Test, the HD self-test and the debug link's memory writes. More stack for the UI task.
-	# m17link-engineering: the same plus the bench tools. EXPERIMENTAL, never on a radio; m17link-fp3-full stays as it is, the way back
+	# m17link-engineering: the same plus the bench tools. EXPERIMENTAL, never on a radio. The way back is the installed image (5ea1b0d), not what m17link-fp3-full builds now
 	m17link-dedicated) echo "$(vars m17link-engineering | sed 's/M17LINK_PROFILE=m17link-engineering/M17LINK_PROFILE=m17link-dedicated/; s/CONFIG_M17LINK_AUDIO_TEST=3/CONFIG_M17LINK_AUDIO_TEST=0/; s/CONFIG_M17LINK_AUDIO_TEST_POOL=8192/CONFIG_M17LINK_AUDIO_TEST_POOL=7912/; s/CONFIG_M17LINK_HD_SELF=y/CONFIG_M17LINK_HD_SELF=n/') CONFIG_GPS_SKY=n CONFIG_DEBUG_MEM=n" ;;
 	# FP3.1 write gate (overlay 3400, docs/fp31/s3/WRITE_GATE.md): dedicated, and a program on the cable changes the codeplug only after the
 	# operator allows it on the radio. PROTOTYPE for simulation and size: no production profile, never on a radio
 	m17link-dedicated-gate) echo "$(vars m17link-dedicated | sed 's/M17LINK_PROFILE=m17link-dedicated/M17LINK_PROFILE=m17link-dedicated-gate/') CONFIG_M17LINK_CPS_GATE=y" ;;
 	m17link-engineering) echo "$(vars m17link-fp3-full | sed 's/M17LINK_PROFILE=m17link-fp3-full/M17LINK_PROFILE=m17link-engineering/') CONFIG_LANG_DEFAULT_HE=y CONFIG_M17LINK_HEBREW_ONLY=y \
-CONFIG_BCAST_FM=n CONFIG_SIG_TONES=n CONFIG_CRASH_REPORT=n CONFIG_DMR_DATA_ALARM_ONLY=y CONFIG_M17LINK_UI_STACK_128=y CONFIG_M17LINK_NAV4=y CONFIG_M17LINK_ROLE_AUTO=y CONFIG_M17LINK_STREAM_END=y" ;;
+CONFIG_BCAST_FM=n CONFIG_SIG_TONES=n CONFIG_CRASH_REPORT=n CONFIG_DMR_DATA_ALARM_ONLY=y CONFIG_M17LINK_UI_STACK_128=y CONFIG_M17LINK_NAV4=y CONFIG_M17LINK_ROLE_AUTO=y" ;;
 	daily-no-kiss) echo "$DAILY" ;;                                      # the Daily set alone: the KISS path's cost
 	# Daily with APRS kept: keeps KISS over TCP (port 8001) and the APRS-IS gateway, which need the APRS engine
 	daily-aprs)    echo "$(echo "$DAILY" | sed 's/CONFIG_APRS=n/CONFIG_APRS=y/') CONFIG_M17LINK_KISS=y" ;;

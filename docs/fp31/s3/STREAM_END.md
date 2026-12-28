@@ -5,7 +5,7 @@ Evidence: SIMULATION (a whole radio, and S7's script with the real gateway proce
 
 **The fault.** Every stream that a computer sent whole was reported with result 7, "the radio ended it before the EOS frame". When a stream is over, the
 radio core cancels what is left of it, also after a good end. The host link task asks after that, and a cancelled stream is not a good one. The fault
-is in every image with overlay 0101, the installed FP3 too.
+was in every image with overlay 0101 and still is in the installed FP3 (`5ea1b0d`).
 
 **The correction** (overlay 3500, `CONFIG_M17LINK_STREAM_END`). The radio core keeps the answer before it lets the stream go.
 
@@ -15,17 +15,23 @@ is in every image with overlay 0101, the installed FP3 too.
 | "Not busy" never comes before the answer | it is written before `tx_clear()`, which ends "busy"; the other task asks "busy?" first |
 | Nothing is carried over | a new stream clears it first |
 
+**On in `m17link-fp3-full` and `m17link-dedicated` by the owner's decision of 2026-12-28.** `m17link-engineering` and the gate prototype derive from them.
+`m17link-fp3-base` was not named and stays as it was, like every other profile.
+
 | Image | Switch | Flash | RAM | Stack margins |
 |---|---|---:|---:|---|
 | `m17link-dedicated` | on | 689,124 (+88) | 170,744 (+8) | unchanged |
 | `m17link-engineering` | on | 714,160 (+88) | 172,240 (+8) | unchanged |
-| `m17link-dedicated-gate` (prototype) | on, from dedicated | 691,692 (+88) | 170,776 (+8) | unchanged |
-| `m17link-fp3-full` | **off** | 764,152 (0) | 177,280 (0) | unchanged |
+| `m17link-dedicated-gate` (prototype) | on | 691,692 (+88) | 170,776 (+8) | unchanged |
+| `m17link-fp3-full` | on | 764,240 (+88) | 177,280 (0) | unchanged |
 | `m17link-fp3-base` | **off** | 710,828 (0) | 173,320 (0) | unchanged |
 
-**What the switch would cost in the FP3 images** (built, not adopted): `m17link-fp3-full` +88 bytes of flash and no RAM, `m17link-fp3-base` +96 and none; the stack
-gate passes with the same margins. They would then no longer be the images that were compared byte for byte so far. With the switch, S7's script passes on
-`m17link-fp3-full` too: the voice message is `TRANSMITTED`, the permission stays, the waiting texts go out. **That is the owner's decision.**
+`m17link-fp3-full` keeps 1,712 bytes to its flash line (it had 1,800). With the switch, S7's script passes on it: the voice message is `TRANSMITTED`, the
+permission stays, the waiting texts go out.
+
+**The way back is a file, not this profile.** The image installed on the radios is source `5ea1b0d`, SHA-256
+`b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be`. `m17link-fp3-full` built from these sources is a different program now: keep that file.
+In `m17link-fp3-base` the switch would cost 96 bytes of flash and no RAM (built, not adopted).
 
 ## What a program sees with the switch on
 
@@ -42,11 +48,12 @@ gate passes with the same margins. They would then no longer be the images that 
 - **A key pressed after the last frame was handed over cuts nothing off.** The stream goes out whole and is "sent"; the operator's own call follows. A channel change waits too.
 - A cut that comes when the last frame is on its way out may still be reported as a cut although the other side heard everything. It errs to the safe side.
 
-Tests: `tests/fp3/test_stream_end.py`, four rules taken out one by one in `tests/fp3/mutate_receipts.py`.
+Tests: `tests/fp3/test_stream_end.py`, four rules taken out one by one in `tests/fp3/mutate_receipts.py`, in the radio of `m17link-dedicated` and of `m17link-fp3-full`.
 
 ## Doubts
 
-- **Older than this change:** between "not busy" and the radio core's cancel there are a few instructions. A new stream that began exactly there would be
-  cancelled by the end of the old one. It would be reported as not sent. The simulation runs on one thread and cannot show it.
+- **Closed, without a change (SOURCE):** between "not busy" and the radio core's cancel a new stream could be cancelled by the end of the old one. That
+  cannot happen: the radio task (priority 4) runs both steps in one go, and the host link task (3) that opens streams gets no turn between them, because a
+  computer's stream uses no speech encoder and the code between has no other wait. Who adds one there, or raises the host link's priority, opens it again.
 - The order between the two tasks is shown by the source and by one mutation, not by a test with two real tasks.
 - After a modem stall the radio refuses the next stream once, with and without this change (simulated stall).

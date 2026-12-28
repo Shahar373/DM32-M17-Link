@@ -2,7 +2,8 @@
 """Do the tests of test_role_radio.py and test_stream_end.py notice? SIMULATION. Each line takes one rule out of a copy of the prepared tree, builds the whole radio
 and runs the test of that rule, which has to fail. By hand, about 15 s a line:
 
-    M17LINK_FW_TREE=<tree> python tests/fp3/mutate_receipts.py"""
+    M17LINK_FW_TREE=<tree> python tests/fp3/mutate_receipts.py
+    RADIO_PROFILE=m17link-fp3-full ...      in that image: the four of a computer's stream, the only ones about code it has"""
 import os
 import shutil
 import subprocess
@@ -17,6 +18,7 @@ PORT, SM, UI = "core/m17link/m17link_port.c", "core/radio/radio_sm.c", "core/m17
 LIVE, RF, TNC = "core/m17hd/m17hd_live.inc", "core/m17link/m17link_rf.c", "core/m17link/m17_tnc.c"
 M17 = "core/radio/radio_m17.c"
 ROLE, DEVROLE = "core/m17link/m17link_autorole.c", "core/m17link/m17link_role.c"
+STREAM = ("a_complete_stream", "radio_refuses_after", "modem_that_stalls")
 CASES = [
     ("no receipt while the key is held", SM, "if (!sending && (sm->ptt || sm->air_tx", "if (0 && (sm->ptt || sm->air_tx", "after_the_time_out"),
     ("a held PTT does not use up its tries", MSGR, "    if (deferrable(why)) {                  /*", "    if (0) {                  /*", "waits_for_the_operators_key and 4-1"),
@@ -57,13 +59,17 @@ CASES = [
 
 
 def main():
-    env = dict(os.environ, RADIO_PROFILE="m17link-dedicated", RADIO_EXTRA="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192")
+    env, cases = dict(os.environ), CASES
+    if env.setdefault("RADIO_PROFILE", "m17link-dedicated") == "m17link-dedicated":
+        env["RADIO_EXTRA"] = "CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192"
+    else:
+        cases = [c for c in CASES if c[4] in STREAM]
     missed = 0
     with tempfile.TemporaryDirectory(dir=os.environ.get("M17LINK_MUTATE_DIR")) as d:
         tree = Path(d) / "pr"
         shutil.copytree(TREE, tree, symlinks=True, ignore=shutil.ignore_patterns(".git", "build"))
         env["M17LINK_FW_TREE"] = str(tree)
-        for name, file, old, new, test, *more in [("(nothing taken out)", MSGR, "", "", "receipt or time_out or standalone or gone or takes_over or attach_gives or operators_ptt or data_only or owns_the or never_attached or break_in or starve or older_permission or stream_end")] + CASES:
+        for name, file, old, new, test, *more in [("(nothing taken out)", MSGR, "", "", "receipt or time_out or standalone or gone or takes_over or attach_gives or operators_ptt or data_only or owns_the or never_attached or break_in or starve or older_permission or stream_end")] + cases:
             for f, a, b in [(file, old, new), *more] if old else []:
                 text = (tree / f).read_text(encoding="utf-8")
                 assert text.count(a) == 1, (name, a, text.count(a))

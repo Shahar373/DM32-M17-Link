@@ -102,7 +102,8 @@ be in the radio's ring. A host that must not start the next transmission early w
 `last_result` with a new `result_seq`. SENT means the radio aired every frame to the EOS frame; it does not confirm
 reception at the far end.
 
-**Known fault (S8-74):** every image up to FP3 reports 7 for a stream that went out whole; `m17link-dedicated` and `m17link-engineering` report 1 or 2
+**Known fault (S8-74):** every image before FP3.1, the installed FP3 (`5ea1b0d`) too, reports 7 for a stream that went out whole; FP3.1's `m17link-fp3-full`,
+`m17link-dedicated` and `m17link-engineering` report 1 or 2
 ([STREAM_END](../fp31/s3/STREAM_END.md)).
 
 Result ownership (S2-B, version 3): `last_result` and `result_seq` are shared by every transmission, and a stream

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """SIMULATION: what the radio says about the end of a computer's M17 stream (S8-74), in a whole radio with a second one that hears it. A stream
 that went out to its last frame is "sent"; one that was taken back, refused, starved, out of time or cut off is never that, also not when it
-happens at the last frame. Needs the image switch CONFIG_M17LINK_STREAM_END: m17link-dedicated and m17link-engineering have it.
+happens at the last frame. Needs the image switch CONFIG_M17LINK_STREAM_END: m17link-fp3-full has it, and what derives from it.
 
     M17LINK_RADIO_LIB=OUT/libradio.so python -m pytest tests/fp3/test_stream_end.py"""
 import ctypes

@@ -226,6 +226,12 @@ run on a radio. [docs/field-preview-2.1/FIRMWARE.md](../docs/field-preview-2.1/F
 `HD_DATA` and `HD_SELF` (overlay 2100): HD voice and HD DATA reception beside standard M17. **Never run on a radio, not for release; the IMBE review is open.**
 [HD_LAB](../docs/fp3/HD_LAB.md), sizes in [RESOURCES](../docs/fp3/RESOURCES.md)
 
+## m17link-fp3-full, m17link-dedicated, m17link-engineering (FP3.1)
+
+`m17link-fp3-full`: [FULL](../docs/fp3/FULL.md). The other two derive from it: [OPTIMIZATION](../docs/fp31/s3/OPTIMIZATION.md). All three have the corrected end of a
+computer's stream (`CONFIG_M17LINK_STREAM_END`, overlay 3500, [STREAM_END](../docs/fp31/s3/STREAM_END.md)), so `m17link-fp3-full` no longer builds the installed image:
+the way back is the file of source `5ea1b0d`.
+
 ## m17link-fp3-base (FP3 resource study, experimental)
 
 `m17link-preview-rc2-fp21` with four switches that save flash and RAM and take out no function: `CONFIG_M17LINK_SMALL_LIBC`, `HE_COMPACT`, `COLD_RAM`

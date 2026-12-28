@@ -7,7 +7,7 @@ Overlay `3100-m17link-fp31-dedicated.patch`; every switch is off by default.
 
 | Profile | Flash | RAM | UI stack free (floor) | For |
 |---|---|---|---|---|
-| `m17link-fp3-full` (installed, rollback) | 764,152 (84.80 %) | 177,280 (83.84 %) | 636 (608) | the way back; unchanged |
+| `m17link-fp3-full` (installed, rollback) | 764,152 (84.80 %) | 177,280 (83.84 %) | 636 (608) | the installed image, the way back |
 | `m17link-engineering` | 708,304 (78.60 %) | 172,088 (81.38 %) | 1,148 (1,116) | bench: Audio Test, HD self-test, satellite page, debug memory writes |
 | `m17link-dedicated` | 683,288 (75.83 %) | 170,592 (80.67 %) | 1,148 (1,116) | daily use |
 
@@ -82,7 +82,7 @@ A tree that carries the older overlays has to be reset first; the script says so
 ## Rollback and the preflight rule
 
 `m17link-fp3-full` built from the sources of `5ea1b0d` and from `a414c5fe` with the same time stamp is byte-identical. The way back is the
-installed image itself.
+installed image itself, **not a new build**: since S8-74 the profile has 88 bytes more ([STREAM_END](STREAM_END.md)).
 
 `clean_build.sh` runs RadioFoundry's preflight, which stops when features are missing. For the two FP3.1 profiles the missing set must be
 **exactly** Lean's network services and FM broadcast (`tools/fp3/check_fp31_preflight.py`). Anything more or less stops the build. The
