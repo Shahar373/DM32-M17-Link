@@ -71,11 +71,11 @@
   "seeds": "0..59"
  },
  "sense": {
-  "command": "python experiments/x1_sense.py steady 60",
+  "command": "python experiments/x1_sense.py steady 200",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 63,
-  "seconds": 153,
-  "seeds": "0..59, the same samples for every receiver of one code"
+  "seconds": 494,
+  "seeds": "0..199, the same samples for every receiver of one code"
  },
  "sense_fading": {
   "command": "python experiments/x1_sense.py fading 16",
