@@ -19,7 +19,7 @@ In the long run of [`false.csv`](RESULTS.md#what-it-takes-for-a-signal) the rece
 <!-- table collide -->
 <!-- end -->
 
-* **It is lost even if it is 10 dB stronger.** Had the receiver been free at that moment, it would have read it, even at the other's own level or 3 dB below: the tones are narrow and two radios seldom have the same carrier error. (That error was up to 900 Hz here. Radios trimmed to ±200 Hz lie closer together and would disturb each other more. Not simulated.)
+* **It is lost even if it is 10 dB stronger.** Had the receiver been free at that moment, it would have read it, even at the other's own level, and nearly always 3 dB below: the tones are narrow and two radios seldom have the same carrier error. (That error was up to 900 Hz here. Radios trimmed to ±200 Hz lie closer together and would disturb each other more. Not simulated.)
 * A burst that begins right behind the other one is not lost.
 * **The sender sees "not confirmed".** Nothing is reported as delivered that was not.
 

@@ -12,7 +12,7 @@
 <!-- table saturation_paired -->
 <!-- end -->
 
-This replaces the 0.4 dB in the older table of faults.
+So the figure to use is **0.7 dB**. It replaces the 0.4 dB in the older table of faults. The last steps of the next table come from a smaller run (60 bursts a level) and agree with it within their error.
 
 One thing changed at a time, from phase 2's figure to phase 3's:
 
@@ -25,12 +25,12 @@ One thing changed at a time, from phase 2's figure to phase 3's:
 | **Symbol duration** | **The largest real effect.** Every false turn shifts the phase for good, so the phase walks at random: about 70 rad² a second at ±300 kHz, nearly the same at every level tried. Within a 20 ms tone that is 1.5 rad², within 30 ms 2.2, within 60 ms 4.4. The longer the tone, the more of its energy is lost |
 | **Sample rate of the simulation** | **It works the other way and does not explain the smaller figure.** At 768 kHz the stop is all but invisible (walk of 3 rad²/s instead of 70): phase 1's error. 1.5 MHz shows a good half, 3 MHz some 85 %, 6 MHz some 95 %. Phase 3 computes the stop exactly, which is the harshest of all |
 | **Front-end model** | The same detector, noise bandwidth, filter and rounding in both phases. Only the way the stop is computed changed, see the line above |
-| **Criterion** | 0.9 to 1.2 dB of phase 2's figure are not the stop's: every discriminator loses that against IQ, and phase 3's reference has lost it already. And a coded message feels less than a single tone: it works at 4 to 5 dB a tone, where tones are wrong anyway and the code averages over them. For 20 ms tones this step is small |
+| **Criterion** | 0.9 to 1.2 dB of phase 2's figure are not the stop's: every discriminator loses that against IQ, and phase 3's reference has lost it already. And a coded message feels less than a single tone: it works at 4 to 5 dB a tone, where tones are wrong anyway and the code averages over them. For 20 ms tones this step is small, 0.1 to 0.2 dB |
 
 What follows:
 
 * **Do not carry this figure over to longer tones.** For LRD-M's 60 ms tones phase 2's warning stands unchanged. It is one more reason for 20 ms.
-* All this is for ±300 kHz. Closer stops cost more: ±100 kHz 1.7 dB, ±50 kHz 3.4, ±20 kHz 7.9 ([table](HARDWARE_UNCERTAINTY.md#one-fault-at-a-time)). **Where the radio's detector stops is not known.**
+* All this is for ±300 kHz. Closer stops cost more: ±100 kHz 1.9 dB, ±50 kHz 3.4, ±20 kHz 7.9 ([table](HARDWARE_UNCERTAINTY.md#one-fault-at-a-time)). **Where the radio's detector stops is not known.**
 * Everything here is one model of a detector. No recording has confirmed it.
 
 Every step, with its range:
@@ -227,7 +227,7 @@ The same bursts through both receivers, 200 a level, and what became of each:
 <!-- table fades -->
 <!-- end -->
 
-* **Two limits in the finder explain it.** The C receiver decides while the burst is still coming in. In a deep fade it gives a burst up (19 % at 22 dB-Hz, 3 % at 24) that Python, with the whole recording before it, never gives up. And in a fade over the front it takes the closing word for seen a little too easily and starts at a wrong place.
+* **Two limits in the finder explain most of it,** as far as 200 bursts a level can show. The C receiver decides while the burst is still coming in. In a deep fade it gives a burst up (19 % at 22 dB-Hz, 3 % at 24) that Python, with the whole recording before it, never gives up. And in a fade over the front it takes the closing word for seen a little too easily and starts at a wrong place.
 * Doubling the evidence for giving up and asking 12 nats of the closing word closes the gap as far as this test can see (its interval is half a dB either way), and changes nothing standing still. **The price:** after a burst that breaks off, the receiver is deaf for about 2 s longer.
 
 <!-- table fades_cut -->

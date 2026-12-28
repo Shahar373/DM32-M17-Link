@@ -268,7 +268,7 @@ def detector_cost():
 
 @table
 def stack_paths():
-    n = {"none": "without LRD", "k9-shared": "with LRD, lent memory", "k9-tight-static": "with LRD, own memory, four-bit"}
+    n = {"none": "without LRD", "k9-shared": "with LRD, lent memory", "k9-tight-static": "**preferred:** own memory, four-bit", "k9-inlined-hook": "lent, hook compiled into its caller"}
     return md(["Image", "task", "chain", "bytes", "free after port and margin", "over the floor of 676"], [[n[q["variant"]], f"`{q['task']}`", q["chain"], f(q["bytes"], 0), f(q["free"], 0), f(q["above_floor"], 0)] for q in read("stack_paths")])
 
 
@@ -307,7 +307,7 @@ SIZE = {"FLASH": 901120, "RAM": 211456}
 @table
 def build():
     t, z = trial()
-    n = {"k9-shared": "**K = 9, memory lent by the HD DATA pool**", "k9-static": "K = 9, memory of its own", "k7-shared": "K = 7, lent", "k7-static": "K = 7, own", "k9-48-static": "K = 9 with 48 rows, own", "k9-tight-static": "**K = 9, 48 rows, four-bit soft values, own: proposed**", "k9-half-static": "K = 9 rate 1/2, own", "k9-text2-shared": "K = 9, lent, larger text model", "k9-O2-shared": "K = 9, lent, receiver at -O2", "k9-inlined-hook": "**not to be done:** K = 9, lent, the hook inside its caller"}
+    n = {"k9-shared": "**K = 9, memory lent by the HD DATA pool**", "k9-static": "K = 9, memory of its own", "k7-shared": "K = 7, lent", "k7-static": "K = 7, own", "k9-48-static": "K = 9 with 48 rows, own", "k9-tight-static": "**K = 9, 48 rows, four-bit soft values, own: proposed**", "k9-half-static": "K = 9 rate 1/2, own", "k9-text2-shared": "K = 9, lent, larger text model", "k9-O2-shared": "K = 9, lent, receiver at -O2", "k9-inlined-hook": "K = 9, lent, the hook compiled into its caller (a trial)"}
     lim = limits()
     return md(["Added to `m17link-dedicated`", "flash", "static RAM", "flash left to the 85 % line", "RAM left to the 85 % line", "every task's stack floor"], [
         [n[k], f"{q['FLASH'] - z['FLASH']:+,} B", f"{q['RAM'] - z['RAM']:+,} B", f"{lim['FLASH'] - q['FLASH']:,} B", f"{lim['RAM'] - q['RAM']:,} B", "kept, no task changed" if q["stack_check"] and q["free"] == z["free"] else "kept" if q["stack_check"] else "**broken**"] for k, q in t.items() if k != "none"])

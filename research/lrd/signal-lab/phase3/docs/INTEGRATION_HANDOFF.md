@@ -15,7 +15,7 @@ A reference prototype, not a patch to merge. Written against `integration/field-
 | Processor, noise on the channel | up to 24 % searching, 25 % decoding, ordinary modem included | ESTIMATE |
 | **Processor, HD DATA coming in at the same time** | **up to about 41 % of a block: S7's 30 % is not shown to hold** ([why](REVIEW_QUESTIONS.md#both-at-once-the-processor)) | ESTIMATE |
 | Slow fading, 1 Hz | 0.7 dB behind Python (0.0 to 1.4). **The 0.5 dB aimed at are not shown there** ([why](REVIEW_QUESTIONS.md#8-slow-fading-why-c-lies-behind-python)) | SIMULATION |
-| Detector that stops at ±300 kHz | SATURATION | SIMULATION |
+| Detector that stops at ±300 kHz | 0.7 dB (0.6 to 0.8), at ±100 kHz 1.9 dB (1.8 to 2.1), paired, 300 bursts a level ([why not 3 to 4](REVIEW_QUESTIONS.md#1-saturation-at-300-khz-why-31-to-39-db-in-phase-2-and-about-05-db-in-phase-3)) | SIMULATION |
 | Durations, all included | text 30 s, position 18 s, long telemetry 23 s, the ordinary try first in each ([why](REVIEW_QUESTIONS.md#5-how-long-a-transaction-should-be)) | SIMULATION |
 | Other people's bursts | deaf while following them, 73 % of the time on a channel full of them. An own burst that begins meanwhile is lost ([what it means](EARLY_REJECTION.md)) | SIMULATION |
 | Early rejection | a proposal with limits, **not implemented** | – |

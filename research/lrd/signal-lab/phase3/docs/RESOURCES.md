@@ -27,7 +27,7 @@ For FP3.1-S7. The same numbers for programs: [`results/resources.json`](../resul
 * Everything is in it: receiver, sender, both codecs, text model, positions, transaction, the service, its two hooks. About 200 B of the RAM belong to the trial's own caller and go away. Not in it: the user interface, the switching of the transmitter, a place for received messages beyond the last one.
 * The reference is the same tree without LRD, built the same way: 688,836 B flash and 170,736 B RAM. S7's official 689,036 B includes the version text, which a copy of the tree does not have.
 * **Proposed: K = 9 with 48 rows and soft values packed to four bits before decoding, in memory of its own.** It needs no more RAM than K = 7 does, keeps most of K = 9's gain, and never touches HD DATA's block.
-* K = 7 saves 140 to 370 B of flash and three quarters of the decoding time. It saves no RAM against the proposed layout.
+* K = 7 saves 140 to 350 B of flash and three quarters of the decoding time. It saves no RAM against the proposed layout.
 
 **The 8,993 B up to the 85 % line are not LRD's to spend.** They are all the project has left for everything. With lent memory LRD takes about 6 % of them, the proposed layout 43 %, the first layout with its own memory 56 %. Whether LRD may have 3.9 KB for good is S7's and the owner's decision.
 
@@ -48,7 +48,7 @@ One structure, no heap, no static state. One state is live at a time; the parts 
 
 <!-- end -->
 
-The sender's 144 B stand beside the receiver, because an answer is prepared while the message is still in place: 4,504 B together, aligned to 4.
+The sender's 144 B stand beside the receiver, because an answer is prepared while the message is still in place: 4,508 B together (3,332 B in the preferred layout), aligned to 4.
 
 | Who | When | May share with |
 |---|---|---|

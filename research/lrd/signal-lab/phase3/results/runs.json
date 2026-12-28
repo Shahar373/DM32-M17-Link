@@ -130,6 +130,13 @@
   "seconds": 2093,
   "seeds": "0..59, the same noise for every model and receiver of one waveform and level"
  },
+ "saturation_paired": {
+  "command": "python experiments/x12_saturation.py paired 300",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 3,
+  "seconds": 2761,
+  "seeds": "0..299, the same noise with and without the stop; ranges 95 %"
+ },
  "saturation_tones": {
   "command": "python experiments/x12_saturation.py tones",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
