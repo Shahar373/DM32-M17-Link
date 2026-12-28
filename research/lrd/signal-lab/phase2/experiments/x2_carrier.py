@@ -16,7 +16,7 @@ F = {"intact": {}, "stops at 300 kHz": dict(limit_hz=300e3, up=128), "stops at 1
      "gain -5 %": dict(counts=5.51), "gain +2 %": dict(counts=5.916), "high-pass 0.03 Hz": dict(hp_hz=.03), "high-pass 0.1 Hz": dict(hp_hz=.1), "high-pass 0.3 Hz": dict(hp_hz=.3), "high-pass 1 Hz": dict(hp_hz=1.),
      "AFC 0.1 Hz": dict(afc_hz=.1), "filter 1.7 kHz": dict(half_hz=1700.), "soft filter": dict(shape="butter"), "60 Hz rms after the detector": dict(noise_hz=60.),
      "drift 1 Hz/s": dict(_drift=1.), "drift 3 Hz/s": dict(_drift=3.), "phase noise, 0.3 Hz line": dict(_pn=.3), "phase noise, 1 Hz line": dict(_pn=1.)}
-PARTS = {"faults": [(f, c, 40.) for f in F for c in (30., 40.)], "level": [(f, c, 40.) for f in ("intact", "stops at 100 kHz") for c in (18., 20., 22., 24., 26., 34., 44., 50., 60.)],
+PARTS = {"faults": [(f, c, 40.) for f in F for c in (30., 40.)], "level": [(f, c, 40.) for f in ("intact", "stops at 100 kHz") for c in (18., 20., 22., 24., 26., 34., 42., 44., 50., 60.)],
          "length": [(f, 30., s) for f in ("intact", "stops at 100 kHz", "gain -5 %") for s in (10., 20., 80.)],
          "short": [(f, c, 5.) for f in ("intact", "stops at 300 kHz", "stops at 100 kHz") for c in (22., 24., 26., 30., 38.)]}         # what S1's proven cable speed records without a gap
 SEEDS = 12 if sys.argv[1:] == ["short"] else 6
