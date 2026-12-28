@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מעבדת LRD: מתחילים כאן</title>
+<style>
+:root{color-scheme:light dark;--fg:#1d2430;--bg:#fbfbf9;--mute:#5a6474;--line:#d9dce1;--box:#fff;--acc:#1f5fbf}
+@media(prefers-color-scheme:dark){:root{--fg:#e8eaee;--bg:#14171c;--mute:#a3acba;--line:#333a45;--box:#1c2027;--acc:#8ab4f8}}
+body{font:17px/1.65 "Segoe UI",Arial,sans-serif;color:var(--fg);background:var(--bg);margin:0}
+main{max-width:46rem;margin:auto;padding:2rem 1.2rem 4rem}
+h1{font-size:1.8rem;line-height:1.25;margin:0 0 .6rem}
+h2{font-size:1.25rem;margin:2.4rem 0 .5rem}
+a{color:var(--acc)}
+code{font:.88em Consolas,monospace;direction:ltr;unicode-bidi:isolate;background:var(--box);border:1px solid var(--line);border-radius:4px;padding:.05em .35em}
+.note{border:1px solid var(--line);background:var(--box);border-radius:8px;padding:.8rem 1rem}
+.wide{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:.5rem .4rem;text-align:start;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+li{margin:.35rem 0}
+</style>
+</head>
+<body><main>
+<h1>מעבדת LRD: מתחילים כאן</h1>
+<p>המעבדה פותחת הקלטות ובודקת אם מקלט ה-DM-32UV שומר מספיק מידע בשביל תקשורת איטית לטווח ארוך. הכול רץ במחשב הזה. שום קובץ לא נשלח, ושום מכשיר לא נפתח.</p>
+<p class="note"><strong>עדיין אין אף הקלטה ממכשיר אמיתי.</strong> הנתונים שבחבילה מלאכותיים ומסומנים SYNTHETIC. הם בודקים את התוכנה, לא את המכשיר.</p>
+
+<h2>הפעלה</h2>
+<ol>
+<li>מעתיקים את כל התיקייה אל הדיסק. לא מפעילים מתוך קובץ ה-ZIP.</li>
+<li>מתקינים <a href="https://www.python.org/downloads/">Python</a> של 64 ביט, גרסה 3.11 ומעלה, ומסמנים "Add python.exe to PATH".</li>
+<li>לוחצים פעמיים על <code>START_LAB.bat</code>. בפעם הראשונה הוא מוריד את numpy ו-scipy. אחר כך לא צריך אינטרנט.</li>
+<li>הדפדפן נפתח. לוחצים "יצירת נתוני הדגמה", מסמנים הקלטות ולוחצים "ניתוח".</li>
+</ol>
+<p>אם Windows מציג אזהרת SmartScreen: הקובץ לא חתום. הוא קובץ טקסט, ואפשר לקרוא אותו בפנקס הרשימות לפני שמאשרים. לסגירת המעבדה סוגרים את החלון השחור.</p>
+<p>רק לראות איך זה נראה, בלי להתקין: <a href="example-report-SYNTHETIC.html">דוח לדוגמה</a>.</p>
+
+<h2>פקודות נוספות</h2>
+<div class="wide"><table>
+<tr><th>פקודה</th><th>מה היא עושה</th></tr>
+<tr><td><code>START_LAB.bat demo</code></td><td>יוצרת הקלטות הדגמה ודוח, ופותחת אותו</td></tr>
+<tr><td><code>START_LAB.bat check</code></td><td>בודקת שההתקנה שלמה ושהמחשב הזה מגיע לתוצאות הידועות</td></tr>
+<tr><td>גרירת הקלטה אל <code>CHECK_RECORDING.bat</code></td><td>אומרת מה הקובץ ואם המעבדה יכולה להשתמש בו</td></tr>
+</table></div>
+
+<h2>הקלטה משלך</h2>
+<ul>
+<li><strong>מה-DM32:</strong> התיקייה שהכלי של S1 יוצר, עם <code>capture.json</code> ו-<code>capture.raw</code>. שמים אותה בתוך <code>recordings</code> ומרעננים את הדף.</li>
+<li><strong>מה-RSP1B:</strong> קובץ IQ בפורמט WAV, באותה תיקייה. מקליטים IQ ולא שמע, עם AGC כבוי, ומכוונים 20 עד 50 קילוהרץ ליד הערוץ. אם הדף אומר שחסר תדר מרכז, כותבים ביד את מרחק הערוץ מהמרכז.</li>
+</ul>
+<p>ה-RSP1B תמיד על אנטנה משלו. לא מחברים אותו בכבל למכשיר שיכול לשדר: זה עלול לשרוף אותו.</p>
+<p>צריבת קושחת ההקלטה של S1 דורשת החלטה נפרדת שלך. החבילה הזו לא צורבת כלום.</p>
+
+<h2>איך קוראים את התוצאה</h2>
+<p>בודקים קודם את התגית למעלה: SYNTHETIC או HARDWARE. אחר כך את "במילים פשוטות".</p>
+<div class="wide"><table>
+<tr><th>תוצאה</th><th>משמעות</th></tr>
+<tr><td>נתמך במדידה</td><td>הקלטות אמיתיות מראות את זה</td></tr>
+<tr><td>מבטיח, חסרים נתונים</td><td>אין ממצא נגד, אבל זה לא מספיק</td></tr>
+<tr><td>לא הוכרע</td><td>ההקלטה הזו לא יכולה לענות</td></tr>
+<tr><td>נפגע</td><td>נמצאה תקלה. כתוב כמה היא עולה ואם אפשר לתקן</td></tr>
+<tr><td>לא מתאים</td><td>התקלה מבטלת את היתרון</td></tr>
+<tr><td>הקלטה פסולה</td><td>הקובץ פגום ולא נעשה בו שימוש</td></tr>
+</table></div>
+<p>השורות LRD-M ‏30ms ו-60ms בדוח מתארות את המועמדים של שלב 2. המועמד הנוכחי, 50 סמלים בשנייה, רגיש פחות לתקלות האלה. כמה עולה לו כל תקלה, לפי סימולציה:</p>
+<div class="wide"><table>
+<tr><th>מה נמצא בהקלטה</th><th>המחיר ב-50 סמלים בשנייה</th></tr>
+<!--COSTS-->
+</table></div>
+
+<h2>מה לא נתמך</h2>
+<ul>
+<li>אין הקלטה חיה, לא מה-RSP1B ולא מה-DM32. רק קבצים.</li>
+<li>קובץ אמיתי של SDRconnect עוד לא נבדק. הפורמט שלו (RF64) אמור להיפתח.</li>
+<li>קובץ גולמי בלי קובץ תיאור נדחה. קצב ופורמט אף פעם לא מנוחשים.</li>
+<li>אין ערכי dBm: שום דבר כאן לא מכויל.</li>
+<li>המעבדה לא נותנת אישור סופי למצב חדש. בשביל זה צריך שידור ידוע שפוענח ברמות מדודות.</li>
+<li>החבילה נבדקה ב-Linux, וב-Wine עם Python של Windows. על מחשב Windows אמיתי היא עוד לא נבדקה: <code>START_LAB.bat check</code> הוא הבדיקה הראשונה שכדאי להריץ.</li>
+</ul>
+
+<h2>אם משהו לא עובד</h2>
+<div class="wide"><table>
+<tr><th>הודעה</th><th>מה עושים</th></tr>
+<tr><td><code>Python ... was not found</code></td><td>מתקינים שוב ומסמנים "Add python.exe to PATH"</td></tr>
+<tr><td><code>FAILED</code> ב-<code>check</code></td><td>השורה אומרת מה. אם הקבצים השתנו, מעתיקים את החבילה מחדש</td></tr>
+<tr><td><code>E_SHA</code>, <code>E_SIZE</code></td><td>ההקלטה נפגעה בהעתקה. מעתיקים אותה שוב</td></tr>
+<tr><td><code>sidecar</code></td><td>לקובץ גולמי צריך לצרף תיאור: <a href="docs/IQ_FORMATS.md">docs/IQ_FORMATS.md</a></td></tr>
+<tr><td><code>port already in use</code></td><td>המעבדה כבר פתוחה: <a href="http://127.0.0.1:8732">127.0.0.1:8732</a></td></tr>
+<tr><td>אין אינטרנט במחשב</td><td>מורידים במחשב אחר את קובצי ה-<code>whl</code> של numpy ו-scipy ושמים אותם בתיקייה <code>wheels</code> ליד <code>START_LAB.bat</code></td></tr>
+</table></div>
+</main></body></html>

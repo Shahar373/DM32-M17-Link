@@ -1,0 +1,9 @@
+on_the_air,cn0_dbhz,hours,openings_per_hour,busy_percent,decoded,accepted_of_16_pairs,false_answers,answer_windows
+noise,0,2,0.5,0.030222,0,0,0,2160
+M17-like,60,0.5,0,0,0,0,0,540
+HD-like,60,0.5,2,0.11556,0,0,0,540
+M17-like,40,0.5,0,0,0,0,0,540
+voice-like FM,60,0.5,0,0,0,0,0,540
+drifting carrier,40,0.5,6,2.6933,3,0,0,540
+tone FM,50,0.5,2,0.52089,1,0,0,540
+other people's LRD,30,0.5,162,75.26,70,0,0,540

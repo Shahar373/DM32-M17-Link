@@ -13,6 +13,44 @@
   "seconds": 116,
   "seeds": "0..39"
  },
+ "codes": {
+  "command": "python experiments/x10_codes.py 200",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 9,
+  "seconds": 13
+ },
+ "cost": {
+  "command": "python experiments/x8_cost.py 3",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 24,
+  "seconds": 47
+ },
+ "false": {
+  "command": "python experiments/x6_false.py 30",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 8,
+  "seconds": 43
+ },
+ "gaps": {
+  "command": "python experiments/x7_gaps.py 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 11,
+  "seconds": 384,
+  "seeds": "0..99"
+ },
+ "identical": {
+  "command": "python experiments/x8_cost.py 3",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 47
+ },
+ "parity": {
+  "command": "python experiments/x9_parity.py 8",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 9,
+  "seconds": 26,
+  "seeds": "0..7"
+ },
  "sense": {
   "command": "python experiments/x1_sense.py steady 60",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
@@ -34,11 +72,25 @@
   "seconds": 16,
   "seeds": "0..39"
  },
+ "transactions_pauses": {
+  "command": "python experiments/x5_transactions.py pauses 150",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 187,
+  "seeds": "0..149"
+ },
+ "transactions_short": {
+  "command": "python experiments/x5_transactions.py short 150",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 182,
+  "seeds": "0..149"
+ },
  "transactions_text": {
-  "command": "python experiments/x5_transactions.py text 8",
+  "command": "python experiments/x5_transactions.py text 150",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 5,
-  "seconds": 12,
-  "seeds": "0..7"
+  "seconds": 171,
+  "seeds": "0..149"
  }
 }

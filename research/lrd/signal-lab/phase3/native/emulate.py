@@ -207,8 +207,10 @@ class Radio:
 
     def call(self, name, *a):
         self.n[:] = 0
-        for i, v in enumerate(a):
+        more = np.array([v & 0xffffffff for v in a[4:]], np.uint32).tobytes()            # four in registers, the others on the stack
+        for i, v in enumerate(a[:4]):
             self.r[i] = v & 0xffffffff
+        self.m[self.STACK:self.STACK + len(more)] = np.frombuffer(more, np.uint8)
         self.r[14] = self.low.value = self.STACK
         self.r[15] = 0xfffff0
         self.l.go(C.c_uint32(self.sym[name]))
@@ -217,6 +219,10 @@ class Radio:
         self.used = dict(zip(CLASSES, map(int, self.n)))
         self.stack = self.STACK - self.low.value
         return C.c_int32(self.r[0]).value
+
+    def sym_text(self, b, at):
+        self.m[at:at + len(b)] = np.frombuffer(b, np.uint8)
+        return at
 
     def feed(self, x):
         """Blocks of 256 samples -> events as (what, format, clock, bits, tag); .blocks: per block (state before, counts, stack)"""
