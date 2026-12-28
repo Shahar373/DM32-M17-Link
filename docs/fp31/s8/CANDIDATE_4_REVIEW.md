@@ -17,11 +17,11 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 - **[S8-80](#s8-80), P2, older than FP3.1:** Studio's Conversations says "sent" of a text that was cut on the air, and of several texts sent at once only the first goes out. Closed at `8c9f3b19`.
 - Also open and new: [S8-78](#s8-78) and [S8-79](#s8-79), both P3. Neither stops the candidate.
 - No P0, no P1. The nine verdicts do not change.
-- **The second freeze** is [below](#the-second-freeze-83e6afc93886c21ca086c97ae0d1b973089e3027): source accepted, its runs not finished.
+- **The second freeze** is [below](#the-second-freeze-83e6afc93886c21ca086c97ae0d1b973089e3027): source accepted; one CI job and the two-hour run are missing.
 
 ## The second freeze, `83e6afc93886c21ca086c97ae0d1b973089e3027`
 
-**The source is accepted.** The acceptance of the freeze still waits for its ten workflows, the 30-minute run and the two-hour run. All were waiting or running when this was written, and none is counted here.
+**The source is accepted. The freeze is not yet:** one CI job has no result, and the two-hour run is not finished.
 
 | Checked | Result |
 |---|---|
@@ -31,7 +31,17 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 | `test_data_only_studio.py`, `test_shared_connection.py`, `test_messenger_packet_result.py` | 41 passed |
 | Four images built here | the sizes of `116966c2`; other hashes, because the build carries the commit's time |
 
-SHA-256 of my own build, to compare with CI:
+**Its runs, read job by job on 2026-12-28, 22:55 UTC:**
+
+| Run | Result |
+|---|---|
+| Nine of the ten workflows | **green**; `sdr-modem-extended` is skipped, as before |
+| `gateway-ci` 52393888172 | **not complete.** Eight of nine jobs are green. `sdr-modem` was cancelled by its time limit of 45 minutes: its checkout alone took 22. It is no pass and no failure, and has to run again |
+| 30-minute run 52393921865 | **passed**, all 15 jobs, 82 of 82 checks. Its commit has the freeze as parent and adds `.fp31-validation.json` only |
+| Images | CI's eight builds have the four hashes below |
+| Two-hour run 52402911549 | running, not counted |
+
+SHA-256 of my own build, the same as CI's:
 
 | Profile | SHA-256 |
 |---|---|
