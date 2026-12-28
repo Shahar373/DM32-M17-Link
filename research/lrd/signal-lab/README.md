@@ -22,11 +22,11 @@ Linux, Python 3.11 or newer, a C compiler. Run from this directory. `LRD_CPUS=2`
 | Command | What | Time on 4 cores |
 |---|---|---|
 | `./run.sh setup` | virtual environment in `_work/` | 1 min |
-| `./run.sh test` | unit tests | 1 to 2 min |
+| `./run.sh test` | 170 tests | 40 s |
 | `./run.sh smoke` | one message through everything, strong, weak and far too weak | 20 s |
 | `./run.sh reference` | FP3.1's frame on our chain against its published curve | 2 min |
 | `./run.sh reference-s5` | the earlier study's table, byte for byte, from its own commit | 3 min |
-| `./run.sh full` | every experiment, the summary and the plots | about 1.5 h |
+| `./run.sh full` | every experiment, the summary and the plots | about 1.5 h (estimate: the parts were timed one by one) |
 | `./run.sh summary`, `./run.sh plots` | thresholds, attribution and candidates; the pictures, from the stored results | 1 min |
 
 One experiment alone: `_work/venv/bin/python experiments/e12_final.py text` (each file says its parts in the first lines).
@@ -40,6 +40,6 @@ One experiment alone: `_work/venv/bin/python experiments/e12_final.py text` (eac
 | `configs/` | the S1 contract's numbers, text models, test messages |
 | `results/` | CSV; `runs.json` says for each file the seeds, the commit and the contract revision |
 | `plots/` | pictures of those files |
-| `tests/` | about 180 tests |
+| `tests/` | 170 tests |
 
 The text model was trained on sentences of [Tatoeba](https://tatoeba.org) (CC BY 2.0); attribution is needed if the table is ever shipped.

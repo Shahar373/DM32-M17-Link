@@ -121,7 +121,7 @@ Each row replaces the one above; the differences add up once.
   the share that never was. Including those, the P95 is infinite wherever fewer than 95 % are confirmed.
 * Two short tries confirm in 14.8 s when the first one succeeds, at the price of 0.8 to 1.2 dB.
 * A way back 3 dB weaker costs 0.1 dB with 60 ms tones; with 30 ms tones it costs 1.6 dB, because their answer is shorter.
-* In every run of the study: **0 wrong texts accepted, 0 false confirmations**.
+* In all 15,976 exchanges and every other run of the study: **0 wrong texts accepted, 0 false confirmations**.
 
 ## False events (HW-SIM, `results/false.csv`)
 
@@ -228,7 +228,7 @@ What 448 bits in 25.3 s would need on an **ideal IQ** receiver (`results/familie
 | FT8 or WSPR as they are | frame too small (six FT8 frames = 76 s) or longer than 30 s; their ideas are used |
 | Tones inside today's FM audio | at least 1.7 dB lost, and the threshold stays |
 | 15 ms tones as the first choice | 1 to 1.5 dB worse than 30 ms standing still. **Kept as the way out** if an unknown high-pass or AFC near 0.3 Hz turns up. At 36 Hz they reach 94 % at 28 dB-Hz with the large finder, but fall off again on stronger signals; LRD-L does not |
-| 120 ms tones | 1.3 dB better for positions, but asks four times less drift and phase noise than anybody has measured |
+| 120 ms tones | 1.3 dB better for positions, but phase noise and warm-up drift at that scale are unmeasured, and a high-pass or a wrong scale hurts them more |
 | A finder with stored spectra | 50 KB; the 8-bit running sums do as well in 7 KB |
 
 ## How far to trust it
