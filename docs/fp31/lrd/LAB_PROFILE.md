@@ -5,7 +5,7 @@ S7, 2026-12-28. **Nothing was flashed and nobody approved it.** Building an imag
 
 ## Recommendation
 
-**The isolated image that LRD-S1 builds**, `research/lrd/hardware/firmware-lab` at **`f97dbd56ab38a0114cdff112336b4101df6812e6`**: a separate compile-time profile and a reproducible overlay, kept outside `firmware/`. Do not add it to FP3.1's profile list.
+**The isolated image that LRD-S1 builds**, `research/lrd/hardware/firmware-lab` at **`5c93e8801af82307f83f2529cdd17f2c6eb3c3b5`** (same image as `f97dbd56`): a separate compile-time profile and a reproducible overlay, kept outside `firmware/`. Do not add it to FP3.1's profile list.
 
 | Way | Judgement |
 |---|---|
@@ -49,14 +49,16 @@ From a fresh checkout of `f97dbd56ab38a0114cdff112336b4101df6812e6`. **The image
 | Installing with the package as delivered | refused, four gates open |
 | The branch | changes nothing outside `research/lrd/hardware/` |
 
-**Accepted for a computer: image and package.** As far as a computer can show, gate `independent_review` may be closed for this image hash once LK-2 is corrected. **It is no permission to flash**; the other three gates stay open.
+**Package 2, `5c93e8801af82307f83f2529cdd17f2c6eb3c3b5`, replaces package 1** and answers this review. The image is the same file, `0ecd0e2f…`, and the firmware sources did not change. `LRD-LAB-PACKAGE-2.zip`, 1,658,180 B, SHA-256 `6858dd6cbe449a229829e537de780b161b9c8608ca7883d723fb76be4b4435bf`: **reproduced by S7**.
 
-| Finding | Rank | For LRD-S1 |
+**Accepted for a computer: image `0ecd0e2f…` and package 2.** S7 agrees that gate `independent_review` is closed for this image hash. **It is no permission to flash**: `cable_lines`, `installed_image_test` and `owner_flash_approval` stay open.
+
+| Finding in package 1 | Rank | State in package 2 |
 |---|---|---|
-| LK-1 | P3 | No test notices when the rule "the copy must be on another disk" is gone |
-| LK-2 | P3, **before a first boot** | `first-boot` may say "transmitter off" from an incomplete answer: `tx_faults` takes a missing amplifier drive (`dac:0x0C`), a missing FM PTT (`hrc7000:0x560`) or missing output levels (`gpio_b:0x00`) for 0. Missing must be a fault, as it is for the RF chip's state |
-| LK-3 | note | Package 1 fits a radio with today's FP3 only. After FP3.1 a new one is needed, see [HARDWARE_ORDER](../HARDWARE_ORDER.md) |
-| LK-4 | note | Target `fp31` stays closed; S7 names no hash |
+| LK-1 no test noticed when the rule "the copy must be on another disk" was gone | P3 | **closed**; S7 took the rule out again, and the new test fails |
+| LK-2 `first-boot` could say "transmitter off" from an incomplete answer: a missing amplifier drive, FM PTT or output level counted as 0 | P3 | **closed**: missing is a fault for all five registers |
+| LK-3 the package fits a radio with today's FP3 only | note | a new package names the FP3.1 image at step 8 of [HARDWARE_ORDER](../HARDWARE_ORDER.md) |
+| LK-4 recovery target `fp31` | note | stays closed; S7 names no hash |
 
 Not shown: anything on a radio, Windows itself, the cable's lines, how real flash looks after a cut write.
 

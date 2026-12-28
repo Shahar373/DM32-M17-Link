@@ -87,6 +87,8 @@ What a design must offer, for S3 to choose and gate G4 to test:
 
 S7 recommends 1 and 2 together. **Nobody promises immediate PTT during a burst.**
 
+LRD-S1 adds (`5c93e880`, `PHASE3_HANDOFF.md`; read, not checked by S7): the cause is one condition in `shared_ptt.c`, put there on purpose, and it must stay; a pause for PTT needs 80 to 100 ms. It also asks whether LRD may have 5,048 bytes of static RAM in `dedicated`. **Not decided now:** that is a task for S3 after the FP3.1 release.
+
 ### What a burst does to incoming voice
 
 - The radio is **half-duplex: during its own burst (about 25 s) it hears nothing.** A call that starts then is lost until the burst ends; M17 and HD late entry may join the rest.

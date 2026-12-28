@@ -41,12 +41,12 @@ The data memory (channels, settings, calibration) is written back by none of the
 
 What follows from it for LRD-S1:
 
-1. Package 1 accepts a radio with today's FP3 only (`expected_installed`). For step 8 a **new package** must name the FP3.1 image that is then in the radio. That is a manifest and a build, no new image.
+1. Package 2 (as package 1) accepts a radio with today's FP3 only (`expected_installed`). For step 8 a **new package** must name the FP3.1 image that is then in the radio. That is a manifest and a build, no new image.
 2. Its second recovery target, `fp31`, **stays closed**. FP3.1 is put on a radio by the updater alone; a second way would leave the updater's records wrong. S7 will not name a hash for it.
 3. Gate `installed_image_test` is **not given up**: it needs step 4 on that radio.
 4. While the laboratory image is in a radio, the updater, Studio and the gateway do not touch that radio.
 
-**The one exception:** steps 0 to 5 are done on radio A and FP3.1 still has no accepted candidate. Then the owner may let radio A go to the laboratory first, with package 1 as it is; it comes back to today's FP3 byte for byte, and step 6 follows. Not with radio B.
+**The one exception:** steps 0 to 5 are done on radio A and FP3.1 still has no accepted candidate. Then the owner may let radio A go to the laboratory first, with package 2 as it is; it comes back to today's FP3 byte for byte, and step 6 follows. Not with radio B.
 
 ## Who has to say yes
 
