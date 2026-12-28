@@ -4,6 +4,23 @@
 Owner: S7. The reviewer should be fresh: read the source and run the checks **before** you read S7's conclusions, and disagree in writing.
 Everything here is HOST, SIMULATION, SYNTHETIC or BUILD. **A successful host integration is not a hardware acceptance**, and the review cannot give one either.
 
+## 00. The delta: candidate 4 against candidate 3
+
+| | |
+|---|---|
+| Source | the commit named in [CANDIDATE_4](CANDIDATE_4.md). Review exactly that one |
+| Against candidate 3 | `git diff bc210b37 SOURCE`; the products alone: `git diff bc210b37 SOURCE -- . ':!docs' ':!tests' ':!gateway/tests' ':!.github'` |
+| Runs, digests | [CANDIDATE_4](CANDIDATE_4.md), [VALIDATION](VALIDATION.md) |
+
+What S7 asks for:
+
+1. **S8-74** in both images: can a stream that did not go out whole ever be "sent"? Is there an order of events in which the answer of one stream is given for the next?
+2. Does the correction of S8-74 take anything from **S8-62**? A break-in at the last frame most of all.
+3. **S8-75 and S8-76**, corrected by S4 (`59b7824e` to `ddcae609`) and S7 (`916e0307`, `ad269e95`, `b02e0c50`); nobody but they and S7 has looked.
+4. S4-23 (`6e91ec3c`) and S7's new joint cases: is a weaker check in them?
+5. The difference between the images after the radio's own time limit or its operator's inhibit ([CANDIDATE_4](CANDIDATE_4.md#proof-of-s8-74)): is it right that `dedicated` goes on with waiting texts?
+6. Is any LRD code, D-1 or a CPS writer in it?
+
 ## 0. The delta: candidate 3 against candidate 2
 
 Sections 1 to 8 are the package of candidate 2, which was reviewed. For candidate 3:
@@ -115,7 +132,7 @@ Assumptions that the code makes and that no simulation can show:
 | Gateway not back after a verified installation | says "firmware installed"; never advises to flash again |
 | Codeplug write cut off | the installed way of writing leaves a mixture. The prototype says so while it has power; after a restart nothing remembers it |
 | Staged writes | **not atomic**: five open gaps, no storage allocated |
-| Going back to FP3 | `m17link-fp3-full` is the way back. The rollback on a real radio with this updater was not run |
+| Going back to FP3 | the installed image of `5ea1b0d` is the way back. The rollback on a real radio with this updater was not run |
 
 ## 7. Not verified
 

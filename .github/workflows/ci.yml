@@ -881,7 +881,7 @@ jobs:
           set -o pipefail
           python -m pytest -q -rs -p no:cacheprovider tests/fp31_integration/test_cps_real_firmware.py | tee fp31-cps.txt
           RADIO_PROFILE=m17link-dedicated RADIO_EXTRA="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192" sh tests/fp3/build_radio.sh "$PWD/dedicated-radio"
-          M17LINK_RADIO_LIB="$PWD/dedicated-radio/libradio.so" python -m pytest -q -rs -p no:cacheprovider tests/fp3/test_role_radio.py | tee -a fp31-cps.txt
+          M17LINK_RADIO_LIB="$PWD/dedicated-radio/libradio.so" python -m pytest -q -rs -p no:cacheprovider tests/fp3/test_role_radio.py tests/fp3/test_stream_end.py | tee -a fp31-cps.txt
           if grep -q "skipped" fp31-cps.txt; then echo "::error::a test that needs the firmware tree was skipped although it is here"; exit 1; fi
       - name: "FP3.1: what the operator's PTT does while a computer transmits, in time (docs/fp31/PTT_TIMING.md; host process, no radio)"
         env:
@@ -903,7 +903,7 @@ jobs:
           cmake -S . -B build && cmake --build build --target m17link_core
           python -m pytest -q -p no:cacheprovider -rs gateway/tests/integration/test_rc23_c4b.py -k "firmware or end_marker"
           python -m pytest -q -p no:cacheprovider -rs gateway/tests/integration/test_rc23_c5.py
-      - name: "FP3.1: the operator breaks into the gateway's call: the real gateway against a whole dedicated and a whole daily radio (S8-01, S8-62; host processes, no radio)"
+      - name: "FP3.1: the operator breaks into the gateway's call, and a call that is whole, cut or in HD: the real gateway against a whole dedicated and a whole daily radio (S8-01, S8-62, S8-74; host processes, no radio)"
         env:
           M17LINK_FW_TREE: ${{ github.workspace }}/firmware/_work/pr
           M17LINK_RADIO_LIB: ${{ github.workspace }}/dedicated-radio/libradio.so
@@ -911,9 +911,10 @@ jobs:
           set -o pipefail
           for i in 1 2 3; do sudo apt-get update -q && break; sleep 10; done
           sudo apt-get install -y -q --no-install-recommends ffmpeg libcodec2-1.2
-          python -m pytest -q -rs -p no:cacheprovider tests/fp31_timing/test_break_in_gateway.py | tee fp31-break-in.txt
           M17LINK_RADIO_LIB="$PWD/research/m17link-hd-voice-data/_work/native/libradio.so" \
-            python -m pytest -q -rs -p no:cacheprovider tests/fp31_timing/test_break_in_gateway.py | tee -a fp31-break-in.txt   # the daily radio (S8-62)
+            python -m pytest -q -rs -p no:cacheprovider tests/fp31_timing/test_break_in_gateway.py > fp31-break-in-daily.txt 2>&1 & daily=$!   # S8-62
+          python -m pytest -q -rs -p no:cacheprovider tests/fp31_timing/test_break_in_gateway.py | tee fp31-break-in.txt
+          bad=0; wait $daily || bad=$?; cat fp31-break-in-daily.txt | tee -a fp31-break-in.txt; [ $bad -eq 0 ]
           if grep -q "skipped" fp31-break-in.txt; then echo "::error::the joint test was skipped although everything it needs is here"; exit 1; fi
       - name: "Combined stability campaign, short (Phase 27A; seeded, ASan + UBSan simulator; the long campaign runs in long.yml)"
         run: |

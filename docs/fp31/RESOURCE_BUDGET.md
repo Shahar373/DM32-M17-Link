@@ -87,7 +87,7 @@ on-radio IP, band scope. Codec 2 1600, CSMA and DMR cannot be switched off alone
 
 | Product name | Basis | Contents |
 |---|---|---|
-| `m17link-full` = existing `m17link-fp3-full` | as installed | unchanged; rollback target; no new features |
+| `m17link-full` = existing `m17link-fp3-full` | as installed | no new features. Candidates 1 to 3: the installed program. From candidate 4 on with the correction of S8-74; the rollback target is the installed image itself, `5ea1b0d` |
 | `m17link-dedicated` | new, from fp3-full minus the audited candidates | daily use |
 | `m17link-engineering` | dedicated plus diagnostics | bench use; may have to drop something else: there is no free room to add to `full` |
 
@@ -105,3 +105,8 @@ derived requirement.
 
 Only S8-01 changed firmware: `m17link-dedicated` 689,036 bytes (+96) and 170,736 RAM (the same), `m17link-engineering` 714,072 (+96) and 172,232 (+8). Free stack is the same in every task that is compared.
 `m17link-fp3-full` and `m17link-fp3-base` are the same programs. Hashes: [CANDIDATE_3](CANDIDATE_3.md#firmware).
+
+## Candidate 4, 2026-12-28
+
+Only S8-74 changed firmware, by one switch in `m17link-fp3-full` and what derives from it: +88 bytes of flash each. RAM: `fp3-full` the same, `dedicated` and `engineering` +8. Free stack is the same in every task.
+Room left in `m17link-fp3-full`: **1,712 bytes of flash** under the 85 % line (765,952) and 2,457 bytes of RAM. Hashes: [CANDIDATE_4](CANDIDATE_4.md#firmware).

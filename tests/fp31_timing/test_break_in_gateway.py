@@ -11,6 +11,8 @@ import importlib.util
 import io
 import os
 import shutil
+import signal
+import subprocess
 import sys
 import threading
 import time
@@ -35,6 +37,12 @@ import two  # noqa: E402
 
 from m17link import kiss  # noqa: E402
 
+STAND_IN = """#include <string.h>
+void *shim_open(int d) { return (void *)1; }
+void shim_close(void *s) { }
+int shim_encode(void *s, const short *pcm, unsigned char *out) { memset(out, 0x5A, 11); return 0; }
+int shim_decode(void *s, const unsigned char *in, short *pcm) { memset(pcm, 0, 320); return 0; }
+"""
 HANDHELD = 0                                   # and it stays so: today's Gateway asks for the permission without an attach
 
 
@@ -109,7 +117,7 @@ def voice_message(gw, seconds):
 
 
 @pytest.fixture
-def setup(tmp_path):
+def setup(tmp_path, request):
     dirs = (tmp_path / "run", tmp_path / "phase10")
     for d in dirs:
         d.mkdir()
@@ -117,6 +125,14 @@ def setup(tmp_path):
     radio = RealRadio()
     gw = rig.Gateway(tmp_path, cable, dirs)
     gw.conf.write_text(gw.conf.read_text().replace(f'port = "{cable.port}"', f'port = "{cable.port}"\nvoice_tx = true'))
+    if getattr(request, "param", None) == "hd":                       # the recorded message goes out as HD LIVE, never as M17
+        gw.conf.write_text(gw.conf.read_text() + '\n[hdlive]\nenabled = true\ntransmit = true\nreal_transmit = true\noutbound = "imbe_4400"\n')
+        mbe = tmp_path / "mbe.so"                                    # a stand-in for the codec, whose licence is open: only the way of its frames is under test
+        subprocess.run(["cc", "-shared", "-fPIC", "-o", mbe, "-x", "c", "-"], input=STAND_IN, text=True, check=True)
+        gw.env["M17LINK_HD_MBE"] = str(mbe)
+        for r in (radio.x, radio.y):
+            r.mode(two.LIVE)
+        radio.air.run(1)
     cable.radio = radio
     try:
         gw.start().connected()
@@ -133,6 +149,22 @@ def armed(gw, radio):
     time.sleep(.3)
     radio.operator_says_yes()
     rig.wait(lambda: radio.armed, "the radio lets the gateway send", 15)
+
+
+@pytest.mark.parametrize("setup", ["hd"], indirect=True)
+def test_an_hd_voice_message_goes_out_whole(setup):
+    """HD LIVE has its own end report, which S8-74 never touched. It must stay so: sent, allowed, and the text follows."""
+    gw, radio = setup
+    armed(gw, radio)
+    asked = radio.asked
+    v = voice_message(gw, 6)
+    on_the_air(gw, radio, v)
+    text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+    rig.wait(lambda: voice(gw, v)["state"] not in ("QUEUED", "TRANSMITTING"), "the voice message has ended", 30)
+    item = voice(gw, v)
+    assert item["state"] == "TRANSMITTED" and item["codec"] == "imbe_4400", item
+    rig.wait(lambda: gw.get(f"/messages/{text['id']}")["state"] in ("TRANSMITTED", "ACKNOWLEDGED"), "the waiting text goes out", 30)
+    assert radio.armed and gw.get("/status")["radio"]["tx"]["armed"] and radio.asked == asked and radio.get("tx_calls") == 2
 
 
 SILENT = "did not answer before the stream"
@@ -200,3 +232,85 @@ def test_a_held_key_ends_the_gateways_call_and_everything_after_it(setup, longer
     assert radio.get("tx_calls") == 1, "what was held went out because of a new permission"
     assert gw.call("POST", f"/messages/release?mid={text['id']}")[1]["released"] == 1
     rig.wait(lambda: radio.get("tx_calls") == 2, "the released message goes out", 20)
+
+
+@pytest.mark.parametrize("seconds, parts", [(2, 1), (6, 1), (20, 3)])
+def test_nobody_at_the_key(setup, seconds, parts):
+    """The control of the test above (S8-74): the message goes out whole and says so, the permission stays, and what waits follows by itself."""
+    gw, radio = setup
+    armed(gw, radio)
+    asked = radio.asked
+    v = voice_message(gw, seconds)
+    on_the_air(gw, radio, v)
+    text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+    rig.wait(lambda: voice(gw, v)["state"] not in ("QUEUED", "TRANSMITTING"), "the voice message has ended", 60)
+    assert voice(gw, v)["state"] == "TRANSMITTED", voice(gw, v)
+    rig.wait(lambda: gw.get(f"/messages/{text['id']}")["state"] in ("TRANSMITTED", "ACKNOWLEDGED"), "the waiting text goes out", 30)
+    assert radio.get("tx_calls") == parts + 1
+    assert radio.armed and gw.get("/status")["radio"]["tx"]["armed"] and radio.asked == asked
+
+
+def pause(gw, radio):
+    """The program stands still for a second and goes on: nobody touched the key, and the wire is whole."""
+    os.kill(gw.p.pid, signal.SIGSTOP)
+    try:
+        time.sleep(1)
+    finally:
+        os.kill(gw.p.pid, signal.SIGCONT)
+
+
+def on_the_radio(f):
+    def do(gw, radio):
+        with radio.lock:
+            f(radio.x)
+    return do
+
+
+CUTS = {"cable pulled": lambda gw, radio: setattr(radio, "grounded", True),
+        "program stands still": pause,
+        "program dies": lambda gw, radio: gw.p.kill(),
+        "stopped on the page": lambda gw, radio: gw.call("POST", "/radio/disarm"),
+        "inhibited on the page": lambda gw, radio: gw.call("POST", "/radio/inhibit?on=true"),
+        "inhibited on the radio": on_the_radio(lambda x: x.inhibit(1)),
+        "time-out of the radio": on_the_radio(lambda x: x.tot(3))}
+
+
+@pytest.mark.parametrize("how", CUTS)
+def test_a_call_that_is_cut_is_not_sent_and_nothing_follows(setup, how):
+    """What S8-74's correction must not touch: only a whole call is "sent". After every other end nothing goes out until a person says so."""
+    gw, radio = setup
+    if how.startswith("time-out"):
+        CUTS[how](gw, radio)
+    armed(gw, radio)
+    v = voice_message(gw, 8)
+    on_the_air(gw, radio, v)
+    text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+    time.sleep(1.5)
+    assert radio.x.on
+    asked = radio.asked
+    if not how.startswith("time-out"):
+        CUTS[how](gw, radio)
+    rig.wait(lambda: not radio.x.on, "the call is over", 5)
+    time.sleep(6)
+    if how == "program dies":
+        gw.p.wait()
+        gw.start().connected()
+    assert radio.get("tx_calls") == 1 or how.startswith("time-out")
+    radio.grounded = False
+    on_the_radio(lambda x: x.inhibit(0))(gw, radio)
+    if how == "inhibited on the page":
+        gw.call("POST", "/radio/inhibit?on=false")
+    time.sleep(8)
+    allowed, item, waits = gw.get("/status")["radio"]["tx"]["armed"], voice(gw, v), gw.get(f"/messages/{text['id']}")
+    seen = how, item["state"], item["error"], waits["state"], waits["held"], radio.armed, allowed, radio.get("tx_calls")
+    assert item["state"] == "DELIVERY_UNKNOWN", seen
+    assert radio.asked == asked, ("the gateway asked for the permission by itself", seen)
+    if HAS_ROLE and "of the radio" in how or HAS_ROLE and "on the radio" in how:
+        # m17link-dedicated decides by itself, and says so in every status: its own limit or its operator's inhibit ends the call and not the
+        # permission, only a key does. The cut call is not repeated; what waited may follow, as a transmission of its own
+        assert radio.armed and allowed, seen
+        assert radio.get("tx_calls") == 1 + (waits["state"] in ("TRANSMITTED", "ACKNOWLEDGED")), seen
+        return
+    assert radio.get("tx_calls") == 1, ("something was sent after the call was cut", seen)
+    assert not allowed, seen
+    assert waits["state"] == ("DELIVERY_UNKNOWN" if how == "program dies" and waits["state"] != "QUEUED" else "QUEUED"), seen

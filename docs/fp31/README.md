@@ -3,11 +3,12 @@
 
 Phases 0 to 3, 2026-12-25. Integration branch `integration/field-preview-3.1`, from `159827692c18191d291757773aa9d858cb6113c6`.
 Installed firmware: source `5ea1b0d`, application `b880de69…`. **No radio, Pi or installed service was changed.**
-Contracts: **`fp31-contracts 6`**. The current integrated host candidate: [CANDIDATE_3](CANDIDATE_3.md). State of every session: [COORDINATION](COORDINATION.md).
+Contracts: **`fp31-contracts 6`**. The current integrated host candidate: [CANDIDATE_4](CANDIDATE_4.md). State of every session: [COORDINATION](COORDINATION.md).
 
 | Document | What |
 |---|---|
-| **[CANDIDATE_3](CANDIDATE_3.md)** | the current integrated host candidate: corrections of candidate 2, the state of the findings, builds, tests, limits |
+| **[CANDIDATE_4](CANDIDATE_4.md)** | the current integrated host candidate: candidate 3 with the correction of S8-74 to 76 |
+| [CANDIDATE_3](CANDIDATE_3.md) | the third one, kept as it was: corrections of candidate 2, the state of the findings, builds, tests, limits |
 | [CANDIDATE_2](CANDIDATE_2.md) | the second one, kept as it was: contents, features, changes since the first |
 | [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md) | what was allowed into candidate 3, how Session 8's findings are handled, and the checklist |
 | [D1_DIRECTION](D1_DIRECTION.md) | attached without permission to transmit: approved direction, open questions, **not implemented** |
