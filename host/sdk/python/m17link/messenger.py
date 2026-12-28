@@ -195,6 +195,8 @@ class MessengerStats:
 
 
 class Messenger:
+    WAITS_S = 5.0                                   # how long a radio may hold a packet back for a free channel
+
     def __init__(self, own: str, history: str | None = None, send_receipts: bool = False,
                  clock: Callable[[], float] = time.time, mono: Callable[[], float] = time.monotonic,
                  status_interval: float = 0.25, reconnect_backoff: float = 1.0):
@@ -487,10 +489,8 @@ class Messenger:
             base = self._inflight_base
             m.progress = min(0.99, (now - self._inflight_t0) / max(self._inflight_air, 0.05))
             self._emit("progress", m)
-            if st.get("tx_refused", 0) > base.get("tx_refused", 0):
-                why = "refused by the radio (host TX not armed on the radio, TX inhibit, busy or not an M17 channel)"
-                return self._fail(m, why)
-            if st.get("tx_bursts", 0) > base.get("tx_bursts", 0):
+            verdict = self._packet_verdict(st, base)
+            if verdict == "sent":
                 self._inflight = None
                 self._release_tx()
                 m.progress = 1.0
@@ -498,8 +498,13 @@ class Messenger:
                 if m.state == State.SENDING:       # a receipt can arrive before this status poll: DELIVERED stays DELIVERED
                     m.state = State.SENT
                 return self._changed(m)
-            if now - self._inflight_t0 > self._inflight_air + 5.0:
-                return self._fail(m, "the radio did not report the transmission")
+            if verdict == "refused":
+                return self._fail(m, "refused by the radio (host TX not armed on the radio, TX inhibit, busy or not an M17 channel)")
+            if verdict:
+                return self._fail(m, verdict)
+            waits = self.WAITS_S if st.get("packet_result_code") == 8 and self._packet_own(st, base) else 0.0
+            if now - self._inflight_t0 > self._inflight_air + waits + 5.0:
+                return self._fail(m, "the radio did not report the transmission: unknown whether it went out")
             return
         nxt = next((x for x in self.messages if x.state == State.SUBMITTED), None)
         if nxt is None:
@@ -510,6 +515,32 @@ class Messenger:
         if not self.radio.get("armed"):
             return self._fail(nxt, "host TX is not armed: confirm Host TX on the radio, then resend")
         self._transmit(nxt, now)
+
+    @staticmethod
+    def _packet_own(st: dict, base: dict) -> bool:
+        """Whether the packet result in ``st`` is the one of the packet sent after ``base``: the radio's packet number moved by exactly one."""
+        pid, before = st.get("packet_id"), base.get("packet_id")
+        return pid is not None and before is not None and K.seq_advanced(before, pid) == 1
+
+    def _packet_verdict(self, st: dict, base: dict) -> str:
+        """What the radio says about the packet in flight: "sent", "refused", another reason it failed, or "" (nothing yet). Counters alone
+        are never believed: the operator's call, the radio's own receipt or another program's packet move them too. So a firmware whose
+        status has no packet_id has no safe "sent": the packet stays unknown. SENT is not DELIVERED; only the other station's receipt is."""
+        if not self._packet_own(st, base):
+            return ""
+        code = st.get("packet_result_code")
+        if code in (K.RESULT_SENT, K.RESULT_SENT_ZERO_FILL):
+            return "sent"
+        if code == K.RESULT_REFUSED:
+            return "refused"
+        if code == K.RESULT_PACKET_QUEUED:
+            # a firmware that reports the end (valid 0x40) has only taken it over; an older one says no more than this once it counted the burst
+            if int(st.get("valid") or 0) & 0x40 or not (st.get("tx_bursts", 0) - base.get("tx_bursts", 0)) & 0xFFFFFFFF:
+                return ""
+            return "sent"
+        if code == K.RESULT_NONE:
+            return ""
+        return f"the radio ended it: {st.get('packet_result')}; a part of it may have been on air"
 
     def _transmit(self, m: HostMessage, now: float) -> None:
         dst = m.peer
@@ -533,9 +564,8 @@ class Messenger:
                 self.last_error = f"waiting: the radio is transmitting for {lease.holder()}"
                 self._emit("error", self.last_error)
             return
-        if lease is not None:
-            # a fresh reading taken while we hold the transmitter, so no other user's burst is in our baseline
-            self.radio = self._client.get_status()
+        # a fresh reading taken while we hold the transmitter: the packet number is compared with the one right before it
+        self.radio = self._client.get_status()
         self._inflight_base = dict(self.radio)
         self._client.send_full_packet(lsf, bytes([ptype]) + payload)
         m.sent_count += 1
@@ -883,6 +913,7 @@ class SimRadio(SimulatedTNC):
         self.heard: list[tuple[str, int, bytes]] = []     # (dst, type, data) the peer received
         self._due: deque = deque()                         # (time, kind, args)
         self._wire = 100
+        self._packet_id, self._packet_result = 0, K.RESULT_NONE
         self.link_down = False
         self.reply_result = V.ACK_OK                      # what the peer answers to a receipt request (tests: DUP, REJECT)
 
@@ -921,13 +952,24 @@ class SimRadio(SimulatedTNC):
 
     # the radio side
     def _on_control(self, req: K.Control) -> None:
+        if req.opcode == K.OP_GET_STATUS:
+            c = self.counters
+            head = bytes([int(self.armed), int(self.arm_pending), int(self._stream_lsf is not None)]) + b"".join(
+                (n & 0xFFFFFFFF).to_bytes(4, "big") for n in (c.tx_bursts, c.tx_refused, c.underruns, c.dropped_host_frames,
+                                               c.dropped_rx_frames, c.protocol_violations))
+            ext = K.pack_status_ext(False, self.tx_inhibit, False, False, None, c.tx_bursts, None, 0,
+                                    version=K.STATUS_EXT_V3, packet_id=self._packet_id, packet_result=self._packet_result)
+            return self._ctl_reply(req, head + ext)
         super()._on_control(req)
         if req.opcode == K.OP_TX_ARM_REQUEST and self.auto_confirm:
             self.operator_confirm()
 
     def _tx_packet(self, lsf: bytes, type_and_data: bytes) -> None:
+        self._packet_id = (self._packet_id + 1) & 0xFF
         if not self._tx_allowed(0.2):
+            self._packet_result = K.RESULT_REFUSED
             return
+        self._packet_result = K.RESULT_SENT
         self.counters.tx_bursts += 1
         dst = decode_callsign(int.from_bytes(lsf[0:6], "big"))
         t, data = type_and_data[0], type_and_data[1:]
