@@ -34,6 +34,7 @@
 
 // ---- the radio task's request queue: here a request is taken at once (radio_task.c) ----
 static radio_m17_msg_tx_t slot_store;
+static bool modem_stalls;		// a test's: the modem reports at the end that it stopped by itself (air_tap.c)
 static bool queue_full;			// a test's: the radio task's queue refuses
 static void slot_done(uint64_t serial, uint8_t reason)
 {
@@ -240,7 +241,7 @@ int rc_run(const uint8_t *rx, const int8_t *soft, uint8_t *tx, const int16_t *mi
 					sent |= 1 << r;
 					if (c.flags & AIR_TX_LAST) {
 						p->on = false;
-						air_event_t e = { .kind = AIR_EV_TX_DONE, .t_us = p->now_us, .arg = AIR_TX_END_DRAINED };
+						air_event_t e = { .kind = AIR_EV_TX_DONE, .t_us = p->now_us, .arg = modem_stalls ? AIR_TX_END_STALLED : AIR_TX_END_DRAINED };
 						p->cb(&e, p->ctx);
 					} else {
 						air_ev(p, AIR_EV_TX_SPACE, NULL);
@@ -276,6 +277,7 @@ void rc_ptt(int on)
 }
 void rc_channel(int pos) { req(RREQ_ZONE_POS, pos); }
 void rc_vfo_mode(int mode) { req(RREQ_MODE, mode); }
+void rc_modem_stalls(int on) { modem_stalls = on != 0; }
 void rc_queue_full(int on) { queue_full = on != 0; }
 void rc_key(int host) { last_source = host != 0 ? INPUT_SRC_HOST : INPUT_SRC_KEYS; m17link_input_seen(host != 0, now); }		// the operator's own key, or one a computer injected
 void rc_inhibit(int on) { radio_settings_t s = sm.set; s.tx_inhibit = on != 0; radio_sm_set_settings(&sm, &s, now); }

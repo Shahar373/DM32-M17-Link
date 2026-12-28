@@ -90,6 +90,7 @@ The coordinator's approval for both came through S7. Details, the condition tabl
 | S8-09 | Not closed in the firmware. A program that is quiet and one that starts with exactly the next number look the same; to refuse the number after 4 s of silence would also take the permission from every honest program that pauses. [HOST_CONTRACT](../../fp3/HOST_CONTRACT.md) now gives the true times, a test holds them. TX_DISARM on opening closes it |
 | S8-14 | [CPS_AUDIT](CPS_AUDIT.md) now says that the host's backup is not a way back today: it has no secrets. The correction in the program is S2's |
 | S8-16 | The damaged M17 tag: the error was in this session's reference reader (`tools/fp3/radio_config.py`), from which S2's was made. Corrected, and compared with the firmware over 43,520 damaged and whole tags. S2's copy is S2's |
+| S8-74 | A computer's M17 stream that went out whole is reported as sent, in FP3 Full, Dedicated and Engineering, by the owner's decision of 2026-12-28. FP3 Full is no longer the installed program: the way back is the installed file ([STREAM_END](STREAM_END.md)) |
 | S8-05 | Note only: ST-02's ranges can be derived for `m17link-engineering` from its ELF symbols `__codec_tab_hi`, `__modem_bss_lo`, `__modem_bss_end` and `__modem_bss_hi`. They are the same as in FP3 Full, and so is the sector buffer. The image has debug memory writes and the HD self-test. ST-02 would also need this image's size and hash, and a new review |
 
 Cost (BUILD): Dedicated 689,036 / 170,736 (+96 / 0), Engineering 714,072 / 172,232 (+96 / +8), gate prototype 691,604 / 170,768 (+96 / 0) bytes of flash / RAM. No stack
@@ -156,6 +157,7 @@ with it they pass.
 - [Request 001](requests/001-profile-allowlists.md) to S7: the closed lists.
 - [Request 002](requests/002-cps-interface.md) to S2 and S7: the CPS interface, and the decision about unguarded writes, since made: a gate.
 - [Request 003](requests/003-write-gate-and-reader.md) to S2 and S7: answers on the reader, **two secrets its backup still keeps**, staging gaps.
+- [Request 004](requests/004-stream-end-allowlist.md) to S7: one closed list names the switch of S8-74. One preview test fails until then.
 - Hot files: `firmware/scripts/build_profiles.sh`, `firmware/scripts/sync_tree.sh`, `host/sdk/python/m17link/kiss.py`.
 - **The repository's preflight refuses both new images**, because they leave out broadcast FM, which it lists as required. It was not changed.
   `tools/fp3/check_fp31_preflight.py` accepts that one missing feature and nothing else. S7 has to agree to this before an image is a candidate.

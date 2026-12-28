@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,13 @@ def test_the_rollback_profile_has_none_of_the_new_switches():
     v = profile("m17link-fp3-full")
     for k in ("CONFIG_M17LINK_HEBREW_ONLY", "CONFIG_DMR_DATA_ALARM_ONLY", "CONFIG_M17LINK_UI_STACK_128", "CONFIG_LANG_DEFAULT_HE"):
         assert k not in v
+
+
+def test_the_corrected_stream_end_is_in_fp3_full_and_what_derives_from_it():
+    """S8-74, by the owner's decision of 2026-12-28; not named and so unchanged: m17link-fp3-base and every other profile"""
+    text = {n: subprocess.run([str(ROOT / "firmware/scripts/build_profiles.sh"), "--vars", n], capture_output=True, text=True, check=True).stdout.split() for n in re.findall(r"^\t([a-z0-9][a-z0-9-]*)\)", (ROOT / "firmware/scripts/build_profiles.sh").read_text(), re.M)}
+    have = {n: v.count("CONFIG_M17LINK_STREAM_END=y") for n, v in text.items() if any("STREAM_END" in x for x in v)}
+    assert have == {n: 1 for n in ("m17link-fp3-full", "m17link-engineering", "m17link-dedicated", "m17link-dedicated-gate")}
 
 
 @pytest.mark.parametrize("name", NEW)

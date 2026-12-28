@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
-"""Do the receipt tests of test_role_radio.py notice? SIMULATION. Each line takes one rule out of a copy of the prepared tree, builds the whole radio
+"""Do the tests of test_role_radio.py and test_stream_end.py notice? SIMULATION. Each line takes one rule out of a copy of the prepared tree, builds the whole radio
 and runs the test of that rule, which has to fail. By hand, about 15 s a line:
 
-    M17LINK_FW_TREE=<tree> python tests/fp3/mutate_receipts.py"""
+    M17LINK_FW_TREE=<tree> python tests/fp3/mutate_receipts.py
+    RADIO_PROFILE=m17link-fp3-full ...      in that image: the four of a computer's stream, the only ones about code it has"""
 import os
 import shutil
 import subprocess
@@ -15,7 +16,9 @@ TREE = Path(os.environ.get("M17LINK_FW_TREE", ROOT / "firmware/_work/pr")).resol
 MSGR, APPS, GLUE = "m17link_apps/m17l_msgr.c", "m17link_apps/m17l_apps.c", "m17link_apps/m17l_rf_glue.c"
 PORT, SM, UI = "core/m17link/m17link_port.c", "core/radio/radio_sm.c", "core/m17link/m17link_role_ui.h"
 LIVE, RF, TNC = "core/m17hd/m17hd_live.inc", "core/m17link/m17link_rf.c", "core/m17link/m17_tnc.c"
+M17 = "core/radio/radio_m17.c"
 ROLE, DEVROLE = "core/m17link/m17link_autorole.c", "core/m17link/m17link_role.c"
+STREAM = ("a_complete_stream", "radio_refuses_after", "modem_that_stalls")
 CASES = [
     ("no receipt while the key is held", SM, "if (!sending && (sm->ptt || sm->air_tx", "if (0 && (sm->ptt || sm->air_tx", "after_the_time_out"),
     ("a held PTT does not use up its tries", MSGR, "    if (deferrable(why)) {                  /*", "    if (0) {                  /*", "waits_for_the_operators_key and 4-1"),
@@ -45,26 +48,35 @@ CASES = [
     ("a starved M17 stream too", TNC, "if (t->hal.role_hold) m17_tnc_disarm(t);", "", "break_in and M17 and False"),
     ("and it ends the attach", ROLE, "|| env->ptt || starved) {", "|| env->ptt) { (void)starved;", "break_in and True"),
     ("an attach drops an older permission", ROLE, "    m17l_port_disarm(port);              /* a permission given before", "    ;              /* a permission given before", "older_permission"),
+    ("a complete stream: the good end is kept", M17, "	return hs_good;", "	return hs_eos && !hs_cancel && hs_count() == 0;", "a_complete_stream"),
+    ("... before the stream stops being busy", SM, "			radio_m17_host_stream_finish(keyed && !failed && sm->m17_msg.reason == 0);\n#endif\n		o->tx_clear();",
+     "			;\n#endif\n		o->tx_clear();\n		radio_m17_host_stream_finish(keyed && !failed);", "a_complete_stream"),
+    ("... and a new one clears it", M17, "#if CONFIG_M17LINK_STREAM_END\n	hs_good = false;", "#if CONFIG_M17LINK_STREAM_END", "radio_refuses_after"),
+    ("a stream that ended badly is not good", M17, "hs_good = clean && ", "hs_good = ", "modem_that_stalls"),
     ("a message is shown once", MSGR, "    if (dup) {\n        m->c.rx_dup++;\n        return;", "    if (dup) {\n        m->c.rx_dup++;", "the_radio_answers_and_the_computer_cannot"),
     ("Standalone is not written", UI, ": M17L_DEVROLE_HANDHELD;\n}", ": policy == M17L_POLICY_STANDALONE ? M17L_DEVROLE_GATEWAY : M17L_DEVROLE_HANDHELD;\n}", "is_not_written"),
 ]
 
 
 def main():
-    env = dict(os.environ, RADIO_PROFILE="m17link-dedicated", RADIO_EXTRA="CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192")
+    env, cases = dict(os.environ), CASES
+    if env.setdefault("RADIO_PROFILE", "m17link-dedicated") == "m17link-dedicated":
+        env["RADIO_EXTRA"] = "CONFIG_SIG_TONES=y CONFIG_BCAST_FM=y CONFIG_M17LINK_AUDIO_TEST_POOL=8192"
+    else:
+        cases = [c for c in CASES if c[4] in STREAM]
     missed = 0
     with tempfile.TemporaryDirectory(dir=os.environ.get("M17LINK_MUTATE_DIR")) as d:
         tree = Path(d) / "pr"
         shutil.copytree(TREE, tree, symlinks=True, ignore=shutil.ignore_patterns(".git", "build"))
         env["M17LINK_FW_TREE"] = str(tree)
-        for name, file, old, new, test, *more in [("(nothing taken out)", MSGR, "", "", "receipt or time_out or standalone or gone or takes_over or attach_gives or operators_ptt or data_only or owns_the or never_attached or break_in or starve or older_permission")] + CASES:
+        for name, file, old, new, test, *more in [("(nothing taken out)", MSGR, "", "", "receipt or time_out or standalone or gone or takes_over or attach_gives or operators_ptt or data_only or owns_the or never_attached or break_in or starve or older_permission or stream_end")] + cases:
             for f, a, b in [(file, old, new), *more] if old else []:
                 text = (tree / f).read_text(encoding="utf-8")
                 assert text.count(a) == 1, (name, a, text.count(a))
                 (tree / f).write_text(text.replace(a, b), encoding="utf-8")
             b = subprocess.run(["sh", str(ROOT / "tests/fp3/build_radio.sh"), d], cwd=ROOT, env=env, capture_output=True, text=True)
             assert b.returncode == 0 and "built" in b.stdout, b.stdout + b.stderr
-            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/fp3/test_role_radio.py", "-k", test], cwd=ROOT,
+            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/fp3/test_role_radio.py", "tests/fp3/test_stream_end.py", "-k", test], cwd=ROOT,
                                env=dict(env, M17LINK_RADIO_LIB=f"{d}/libradio.so"), capture_output=True, text=True)
             ok = r.returncode == (1 if old else 0)
             missed += not ok

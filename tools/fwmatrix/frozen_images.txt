@@ -1,5 +1,6 @@
 # FP3.1 S3: images that FP3.1's work must not change (tools/fwmatrix/frozen_images.sh). Built at 910c6d51 with one fixed time.
 # A line changes only together with a change that is meant for that profile, and with its reason in the commit
+# m17link-fp3-full: changed for S8-74 (docs/fp31/s3/STREAM_END.md), the owner's decision of 2026-12-28; until then 51ced300…8d80
 # time 1798155877
 93f7c105572dfd5417c1bf92e4dde49cd26b1db3ca11555b2a7e2e320ad9d766 baseline
 750775d1e04b58d6794c5125b4f7addd245f11f87b05ff2a6756ade0edb72bfb lab-rx-only
@@ -37,6 +38,6 @@ b5f7c0d8408b1b0e431078a75317d60c0f0275b5a1ce5a82d82339ec6c20fec5 m17link-hd-rx
 0d89971e2379e6828fccb8cc41bc84c1497295d1e111c9b28e01d811c5d4da84 m17link-hd-bench
 a7a97a150945dc65467ad3682e9a199445dec69792c95c6c22ef05b1bccefb32 m17link-fp3-hd-lab-ref
 407ecc615e5415a6e54098cdcc5e91ab740cf0ac4d6fb913642ce12f3e383174 m17link-fp3-hd-lab
-51ced300c6c93235d65ef4fde7b19527eb657aa874e641cf5ca9611073958d80 m17link-fp3-full
+f1c758803156978d465e7ef96e7dde194d24233db5ecb35cfbef6dab102607cb m17link-fp3-full
 9762af25e2993eb8df701351e877bf0129870a9a9871a53886aa25712e5bf7d3 daily-no-kiss
 4ca906b2b4815a181f348e4e77ca1cc64f47a877fa49f088a61685dd103260c1 daily-aprs
