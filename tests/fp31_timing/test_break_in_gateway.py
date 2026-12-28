@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
-"""S8-01 with both halves together. SIMULATION: the real Gateway process, a pseudo-terminal, and a whole m17link-dedicated radio (the firmware's own C
+"""S8-01 with both halves together, and S8-62 with the daily radio, which has no half of its own: run it with each. SIMULATION: the real Gateway
+process, a pseudo-terminal, and a whole radio (the firmware's own C
 code), in real time. The operator holds PTT while the Gateway sends a voice message: the key grounds the wire, so the radio only sees the data stop.
 
-    M17LINK_FW_TREE=<prepared tree> M17LINK_RADIO_LIB=<libradio.so of m17link-dedicated> python -m pytest tests/fp31_timing/test_break_in_gateway.py
+    M17LINK_FW_TREE=<prepared tree> M17LINK_RADIO_LIB=<libradio.so of m17link-dedicated, or of m17link-fp3-full> python -m pytest tests/fp31_timing/test_break_in_gateway.py
 
 Needs ffmpeg and libcodec2 for the voice message. Not shown: the key and the wire themselves (HW-R3 to HW-R5)."""
 import ctypes
@@ -23,8 +24,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LIB = os.environ.get("M17LINK_RADIO_LIB", "")
 sys.path[:0] = [str(ROOT / p) for p in ("tests/fp3", "tests/fp31_integration", "sdr", "hddata", "host/sdk/python", "gateway/vgw", "gateway",
                                         "research/m17link-hd-voice-data", "research/m17link-hd-voice-data/tests")]
-if not LIB or not hasattr(ctypes.CDLL(LIB), "m17l_ar_op"):
-    pytest.skip("needs the m17link-dedicated radio (M17LINK_RADIO_LIB)", allow_module_level=True)
+if not LIB:
+    pytest.skip("needs a whole radio (M17LINK_RADIO_LIB)", allow_module_level=True)
+HAS_ROLE = hasattr(ctypes.CDLL(LIB), "m17l_ar_op")        # m17link-dedicated: ends the permission itself; m17link-fp3-full does not (S8-62)
 if not shutil.which("ffmpeg") or not (importlib.util.find_spec("fastapi") and importlib.util.find_spec("serial")):
     pytest.skip("needs ffmpeg and the gateway's packages", allow_module_level=True)
 
@@ -165,7 +167,7 @@ def on_the_air(gw, radio, v):
         rig.wait(started, "the call is on the air", 20)
 
 
-@pytest.mark.parametrize("longer", [0, 3.0])
+@pytest.mark.parametrize("longer", [0, 0.2, 0.5, 3.0])
 def test_a_held_key_ends_the_gateways_call_and_everything_after_it(setup, longer):
     """``longer``: how long the key stays down after the radio has ended the call. Until it is up the Gateway's questions do not arrive either."""
     gw, radio = setup
@@ -185,7 +187,9 @@ def test_a_held_key_ends_the_gateways_call_and_everything_after_it(setup, longer
     item = voice(gw, v)
     waits = gw.get(f"/messages/{text['id']}")
     assert radio.get("tx_calls") == 1, "the radio sent for the gateway again"
-    assert radio.role() == HANDHELD and radio.armed is False
+    assert radio.armed is False
+    if HAS_ROLE:
+        assert radio.role() == HANDHELD
     assert radio.asked == asked, "the gateway asked for the permission by itself"
     assert not st["radio"]["tx"]["armed"], ("the gateway still counts itself allowed", item["error"])
     assert waits["state"] == "QUEUED" and waits["held"], (item["error"], waits["state"], waits["held"], st["radio"]["tx_check"])
