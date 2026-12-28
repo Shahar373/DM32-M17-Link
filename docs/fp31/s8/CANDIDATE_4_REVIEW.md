@@ -17,7 +17,28 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 - **[S8-80](#s8-80), P2, older than FP3.1:** Studio's Conversations says "sent" of a text that was cut on the air, and of several texts sent at once only the first goes out. Closed at `8c9f3b19`.
 - Also open and new: [S8-78](#s8-78) and [S8-79](#s8-79), both P3. Neither stops the candidate.
 - No P0, no P1. The nine verdicts do not change.
-- **Not yet seen by me for the second freeze:** its commit, its CI and its two-hour run.
+- **The second freeze** is [below](#the-second-freeze-83e6afc93886c21ca086c97ae0d1b973089e3027): source accepted, its runs not finished.
+
+## The second freeze, `83e6afc93886c21ca086c97ae0d1b973089e3027`
+
+**The source is accepted.** The acceptance of the freeze still waits for its ten workflows, the 30-minute run and the two-hour run. All were waiting or running when this was written, and none is counted here.
+
+| Checked | Result |
+|---|---|
+| What changed since `8c9f3b19`, outside `docs/` | three files: the joint test, its step in `ci.yml`, and one line in `tests/integration/test_data_only_studio.py` that lets the made-up radio number its packets. No product file |
+| `firmware/`, `core/`, `host/kiss/` since `116966c2` | unchanged |
+| The unstable test (S8-80) | corrected: 80 characters, cut at 0 and 0.1 s, and after the end as a control. 10 of 10 with each image here, and the three cut cases four more times each |
+| `test_data_only_studio.py`, `test_shared_connection.py`, `test_messenger_packet_result.py` | 41 passed |
+| Four images built here | the sizes of `116966c2`; other hashes, because the build carries the commit's time |
+
+SHA-256 of my own build, to compare with CI:
+
+| Profile | SHA-256 |
+|---|---|
+| `m17link-fp3-full` | `612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf` |
+| `m17link-fp3-base` | `6f9357a06268cdd244db37ecf6f6394e9643d5529e4fcbc246d0033e286d3d37` |
+| `m17link-dedicated` | `210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe` |
+| `m17link-engineering` | `94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2` |
 
 ## The candidate and its proofs
 
@@ -91,7 +112,7 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 - **Regression tests:** a cut text, two texts at once, a lost packet, an older image that does not report the end. The gateway passes through this code too, so its suites have to run again.
 - **State: closed at `8c9f3b19876c923b6bb53b94187bd99f8d1db5ca`** (S4). It goes further than my trial: a status without `packet_id` is never "sent", and a number that moved by more than one ends as unknown. My cases there, both images: 16 of 16 cut texts are `FAILED`, two and three at once all go out, lost packets are `FAILED`. In 1120 cuts at every step of a text (inhibit, cancel, abort, disarm, PTT, channel change, stalled modem) the radio never said "sent" for a text that the other radio did not hear.
 - **The rest that Session 4 leaves, accepted:** an older image that never reports the end is believed when it took over exactly this packet and counted a burst. The installed FP3 (`5ea1b0d`) and all FP3.1 images report the end.
-- **Its joint test was not stable:** `test_studio_messenger.py`, a text cut after 0.2 s, failed here with both images. The text is so short that it is over by then, and "sent" is right. Session 7 has to use a longer text before the freeze.
+- **Its joint test was not stable:** `test_studio_messenger.py`, a text cut after 0.2 s, failed here with both images. The text is so short that it is over by then, and "sent" is right. Corrected in the second freeze.
 - **Left, P3, tests:** four wrong changes stay green: a queued packet without a counted burst is sent, "sent with gaps" is not sent, "no result yet" is an end, and no extra time for a packet that waits.
 - **Blocks:** no. **Checked:** S8, SIMULATION, both images. `sdk/`.
 
