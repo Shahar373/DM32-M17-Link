@@ -1,9 +1,9 @@
 on_the_air,cn0_dbhz,hours,openings_per_hour,busy_percent,decoded,accepted_of_16_pairs,false_answers,answer_windows
-noise,0,2,0.5,0.030222,0,0,0,2160
-M17-like,60,0.5,0,0,0,0,0,540
-HD-like,60,0.5,2,0.11556,0,0,0,540
-M17-like,40,0.5,0,0,0,0,0,540
-voice-like FM,60,0.5,0,0,0,0,0,540
-drifting carrier,40,0.5,6,2.6933,3,0,0,540
-tone FM,50,0.5,2,0.52089,1,0,0,540
-other people's LRD,30,0.5,162,75.26,70,0,0,540
+noise,0,20,2.8,0.16698,0,0,0,21600
+M17-like,60,5,3,0.32978,1,0,0,5400
+HD-like,60,5,2,0.14009,0,0,0,5400
+M17-like,40,5,1.4,0.088711,0,0,0,5400
+voice-like FM,60,5,0.2,0.050311,1,0,0,5400
+drifting carrier,40,5,2.8,0.54364,5,0,0,5400
+tone FM,50,5,1.6,0.36657,5,0,0,5400
+other people's LRD,30,5,170.2,73.356,755,0,0,5400
