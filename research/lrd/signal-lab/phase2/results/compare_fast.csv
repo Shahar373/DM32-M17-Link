@@ -1,0 +1,6 @@
+plan,what,rayleigh_doppler_hz,longest_airtime_s,longest_exchange_s,confirmed_90_dbhz,lo,hi,best_share,latency_median_s,airtime_mean_at_threshold_s,wrong,false_confirms,shares,runs_a_level
+s1-80 long,"S1 80/s, S2's frame",36,26.425,29.875,nan,nan,nan,1,29.875,nan,0,0,28:0.99 32:1.00 36:1.00 45:1.00 55:1.00 70:1.00,80
+s1-50 long,"S1 50/s, S2's frame",36,26.36,29.89,nan,nan,nan,1,29.89,nan,0,0,28:1.00 32:1.00 36:1.00 45:1.00 55:1.00 70:1.00,80
+lrdm-30,"LRD-M 30 ms, 30 s",36,26.34,29.87,nan,nan,nan,0.775,29.87,nan,0,0,28:0.31 32:0.57 36:0.65 45:0.78 55:0.69 70:0.53,80
+lrdm-60,"LRD-M 60 ms, 30 s",36,25.32,29.81,nan,nan,nan,0.05,nan,nan,0,0,28:0.00 32:0.03 36:0.04 45:0.01 55:0.05 70:0.00,80
+lrdl,"LRD-L, 30 s",36,24.533,27.743,31.612,30.835,33.905,1,27.743,24.533,0,0,28:0.00 32:0.97 36:1.00 45:1.00 55:1.00 70:1.00,80

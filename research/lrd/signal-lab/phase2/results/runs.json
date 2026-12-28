@@ -1,23 +1,23 @@
 {
  "carrier_faults": {
-  "command": "python experiments/x2_carrier.py faults",
+  "command": "python experiments/x2_carrier.py faults level length",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 38,
-  "seconds": 222,
+  "seconds": 228,
   "seeds": "0..5"
  },
  "carrier_length": {
-  "command": "python experiments/x2_carrier.py level length",
+  "command": "python experiments/x2_carrier.py faults level length",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 9,
-  "seconds": 60,
+  "seconds": 64,
   "seeds": "0..5"
  },
  "carrier_level": {
-  "command": "python experiments/x2_carrier.py level length",
+  "command": "python experiments/x2_carrier.py faults level length",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
-  "rows": 18,
-  "seconds": 123,
+  "rows": 20,
+  "seconds": 145,
   "seeds": "0..5"
  },
  "carrier_short": {
@@ -32,6 +32,13 @@
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 27,
   "seconds": 1290,
+  "seeds": "300000.. (steady, fading), 400000.. (parts)"
+ },
+ "compare_fast": {
+  "command": "python experiments/x7_compare.py fast",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 5,
+  "seconds": 337,
   "seeds": "300000.. (steady, fading), 400000.. (parts)"
  },
  "compare_parts": {
@@ -76,6 +83,13 @@
   "seconds": 4,
   "seeds": "none: compiler output, csky-elf-gcc -O2 -mcpu=ck803s"
  },
+ "native_sense": {
+  "command": "python experiments/x9_native.py sense",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 18,
+  "seconds": 149,
+  "seeds": "0..79"
+ },
  "noise_corner": {
   "command": "python experiments/x5_noise_corner.py",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
@@ -97,25 +111,32 @@
   "seconds": 264,
   "seeds": "0..59"
  },
+ "options": {
+  "command": "python experiments/x11_options.py",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 14,
+  "runs": 48,
+  "seconds": 414
+ },
  "pair_faults": {
-  "command": "python experiments/x4_pair.py faults",
+  "command": "python experiments/x4_pair.py faults level refuse",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 9,
-  "seconds": 152,
+  "seconds": 164,
   "seeds": "0..5"
  },
  "pair_level": {
-  "command": "python experiments/x4_pair.py level",
+  "command": "python experiments/x4_pair.py faults level refuse",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 10,
-  "seconds": 98,
+  "seconds": 100,
   "seeds": "0..5"
  },
  "pair_refuse": {
-  "command": "python experiments/x4_pair.py refuse",
+  "command": "python experiments/x4_pair.py faults level refuse",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 6,
-  "seconds": 57,
+  "seconds": 59,
   "seeds": "0..5"
  },
  "phase_converge": {

@@ -6,5 +6,5 @@ signal,30,10,stops at 50 kHz,{},6,1,0,1.1579,18.981,4.2003,0,nan,nan,nan,nan,898
 signal,30,10,gain +6 %,{},6,6,0,0.2292,15.025,2.4409,4,0.031033,0.10568,nan,nan,12305,
 signal,30,10,high-pass 0.1 Hz,{},6,6,0,0.38057,21.395,15.151,0,nan,nan,nan,nan,11665,
 signal,30,10,high-pass 1 Hz,{},6,2,0,1.5782,144.25,22.247,0,nan,nan,nan,nan,7449.5,"alike in places, but only 7 of 12 pieces agree on the time: not the same transmission, or too weak"
-signal,26,10,stops at 300 kHz,{},6,6,0,0.24761,17.141,1.3304,6,2.3505,0.19929,1.0049,23.813,69659,
+signal,26,10,stops at 300 kHz,{},6,6,0,0.24761,17.141,1.3304,6,2.3505,0.19489,1.0039,23.811,69659,
 signal,26,10,stops at 100 kHz,{},6,6,0,0.9821,47.138,4.2684,2,4.74,0.1924,nan,nan,57830,

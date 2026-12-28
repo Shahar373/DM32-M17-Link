@@ -18,6 +18,16 @@ From LRD-S1 (`RESOURCE_BUDGET.md` at `4bd7113`) and the FP3.1 integration (`docs
 ## What the receiver takes (real compiler, alignment included)
 
 <!-- table memory -->
+
+| Variant | Settings | RAM | Finder | Tracker | Decoder | Soft bits | Kept samples | Code and tables | Worst stack |
+|---|---|---|---|---|---|---|---|---|---|
+| 30 | 30 ms tones, ±1100 Hz | **6,468** | 3,436 | 456 | 4,096 | 1,728 | 512 | 7,578 | 296 |
+| 60 | 60 ms tones, ±1100 Hz | **7,536** | 6,492 | 896 | 4,096 | 1,728 | 912 | 7,586 | 408 |
+| 30-lean | traceback 64 instead of 96 | **5,444** | 3,436 | 456 | 3,072 | 1,728 | 512 | 7,560 | 296 |
+| 60-lean | traceback 64 | **7,536** | 6,492 | 896 | 3,072 | 1,728 | 912 | 7,568 | 408 |
+| 60-narrow | ±550 Hz, for trimmed radios, traceback 64 | **5,844** | 3,948 | 896 | 3,072 | 1,728 | 912 | 7,540 | 308 |
+| 30-K7 | the K = 7 code FP3.1 already has | **4,080** | 3,436 | 456 | 768 | 1,728 | 512 | 7,554 | 296 |
+
 <!-- end -->
 
 No static data besides: everything lives in one structure.
@@ -71,7 +81,7 @@ The first two lines are BUILD, the others are ESTIMATED by counting.
 |---|---:|---|
 | Traceback 64 | 1,024 B (30 ms) | nothing seen, see below |
 | Search ±550 Hz instead of ±1100 | 668 B (60 ms); with traceback 64 as well 1,692 B | both radios together within 1.2 ppm at 433 MHz: they must be trimmed |
-| K = 7 code | 2,388 B (30 ms) | about 0.6 dB (phase 1, codes) |
+| K = 7 code | 2,388 B (30 ms), so 3,681 B stay free | up to 0.5 dB in whole exchanges ([RESULTS](RESULTS.md#two-wishes-of-the-firmware-side-x11_optionspy)) |
 | Share FP3.1's idle K = 7 work area (`m17hd_work_t`) | up to 2.7 KB | a dependency on production code; not tried |
 | Longest message 448 bits instead of 576 | 384 B | fewer long texts |
 
@@ -80,9 +90,32 @@ The first two lines are BUILD, the others are ESTIMATED by counting.
 One burst through the simulated radio, carrier up to ±450 Hz off, drift and clocks of phase 1's hardware model, at the level where Python decodes roughly nine of ten:
 
 <!-- table sense -->
+
+| Variant | Bits | C/N0, dB-Hz | C receiver | Python receiver of phases 1 and 2 |
+|---|---|---|---|---|
+| 30 | 448 | 19.9 | 35% | 38% |
+| 30 | 448 | 20.6 | 81% | 85% |
+| 30 | 448 | 21.3 | 94% | 100% |
+| 30 | 96 | 18.4 | 45% | 54% |
+| 30 | 96 | 19.1 | 60% | 79% |
+| 30 | 96 | 19.8 | 78% | 92% |
+| 60 | 448 | 19.6 | 12% | 38% |
+| 60 | 448 | 20.3 | 75% | 86% |
+| 60 | 448 | 21.0 | 99% | 100% |
+| 60 | 96 | 16.3 | 69% | 88% |
+| 60 | 96 | 17.0 | 81% | 99% |
+| 60 | 96 | 17.7 | 91% | 99% |
+| 30-lean | 448 | 19.9 | 32% | - |
+| 30-lean | 448 | 20.6 | 79% | - |
+| 30-lean | 448 | 21.3 | 94% | - |
+| 60-narrow | 448 | 19.6 | 18% | - |
+| 60-narrow | 448 | 20.3 | 75% | - |
+| 60-narrow | 448 | 21.0 | 95% | - |
+
 <!-- end -->
 
+**The fixed-point form costs 0.1 to 0.3 dB for text and about 0.7 dB for positions.** The short traceback costs nothing measurable.
 
 ## Verdict
 
-**30 ms tones fit the dedicated profile, on paper with 1.3 KB to spare, and with 2.3 KB in the lean form.** 60 ms tones at full search do not fit in practice (0.1 KB left); with a narrower search they do. Lending the HD DATA pool would end the shortage, but then HD DATA and LRD exclude each other, and that has to be proven first. Nothing fits the full profile. What is missing: real cycles, the real stack at run time, and speech or display running beside it.
+**30 ms tones fit the dedicated profile, on paper with 1.3 KB to spare, with 2.3 KB in the lean form and with 3.7 KB when they use the K = 7 code the firmware already has.** The last is the one to try first: half a dB buys the most room. 60 ms tones at full search do not fit in practice (0.1 KB left); with a narrower search they do. Lending the HD DATA pool would end the shortage, but then HD DATA and LRD exclude each other, and that has to be proven first. Nothing fits the full profile. What is missing: real cycles, the real stack at run time, and speech or display running beside it.

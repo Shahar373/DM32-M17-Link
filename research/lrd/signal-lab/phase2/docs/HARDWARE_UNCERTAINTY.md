@@ -6,6 +6,19 @@
 ## The questions, by weight
 
 <!-- table unknowns -->
+
+| If this is so | LRD-M 30 ms | LRD-M 60 ms | LRD-L | What decides it |
+|---|---|---|---|---|
+| the detector stops at ±300 kHz | +1.6 dB | +2.8 dB | 0 | a weak steady carrier, 20 to 42 dB-Hz (A7) |
+| the detector stops at ±100 kHz | +3.6 dB | +5.8 dB | 0 | a weak steady carrier, 20 to 42 dB-Hz (A7) |
+| capacitor or AFC, corner 0.1 Hz, not undone | +3.6 dB | +7.1 dB | 0 | 20 noise captures of 5 s, or one of 60 s (A4) |
+| capacitor or AFC, corner 1 Hz, not undone | +10.1 dB | +13.3 dB | 0 | 20 noise captures of 5 s, or one of 60 s (A4) |
+| gain wrong by 2 % | +0.3 dB | +0.6 dB | 0 | a steady carrier: the scan finds it |
+| gain wrong by 5 % | +2.1 dB | +4.0 dB | 0 | a steady carrier: the scan finds it |
+| samples clip at 2.8 kHz | +10.1 dB | +12.7 dB | 0 | any noise capture |
+| extra noise after the detector, 60 Hz rms | +0.3 dB | +0.7 dB | - | a weak steady carrier, 20 to 42 dB-Hz (A7) |
+| clocks 30 ppm apart | - | - | fails | a paired recording with an SDR |
+
 <!-- end -->
 
 "Lead" is what LRD-M has over LRD-L in the model: 9.5 dB with 30 ms tones, 10 dB with 60 ms, 11 dB for positions. When the loss reaches it, LRD-L is as good and simpler.
