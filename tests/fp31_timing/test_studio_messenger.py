@@ -21,7 +21,7 @@ if not os.environ.get("M17LINK_RADIO_LIB", ""):
 import two  # noqa: E402
 
 from m17link import kiss  # noqa: E402
-from m17link.bearer import make_lsf  # noqa: E402
+from m17link.bearer import make_lsf, packet_air_time  # noqa: E402
 from m17link.messenger import Conn, Messenger, State  # noqa: E402
 from m17link.transport import Transport, TransportError  # noqa: E402
 
@@ -106,8 +106,8 @@ def run(m, until, seconds=20):
         time.sleep(.02)
 
 
-def text(m, receipt=False):
-    t = m.find(m.compose(FIELD, "Meet at the gate", receipt=receipt))
+def text(m, receipt=False, words="Meet at the gate"):
+    t = m.find(m.compose(FIELD, words, receipt=receipt))
     m.submit(t.local)
     return t
 
@@ -166,16 +166,23 @@ def test_a_text_that_never_reached_the_radio_is_not_sent(desk, meanwhile):
     assert w.texts == 1, "it was sent again by itself"
 
 
-@pytest.mark.parametrize("after", [0, 0.2])
+@pytest.mark.parametrize("after", [0, 0.1, None], ids=["at its start", "in the middle", "after its end"])
 def test_a_text_that_is_cut_on_the_air_is_not_sent(desk, after):
-    """S8-80: the radio's operator inhibits it at once. The radio counted the burst at its start and says later that it was cut."""
+    """S8-80: the radio's operator inhibits it. The radio counted the burst at its start and says later that it was cut. After its end the
+    inhibit changes nothing: the control. The text is long (over 0.2 s on the air), so 0.1 s is inside it."""
     w, m = desk
-    t = text(m)
+    words = "x" * 80
+    assert packet_air_time(len(words) + 1) > .2
+    t = text(m, words=words)
     run(m, lambda: w.do(lambda x, y: x.on))
-    time.sleep(after)
+    if after is None:
+        run(m, lambda: not w.do(lambda x, y: x.on))
+    else:
+        time.sleep(after)
     w.do(lambda x, y: x.inhibit(1))
     run(m, lambda: ended(t))
-    assert t.state == State.FAILED and t.error, (t.state, t.error)
+    assert t.state == (State.SENT if after is None else State.FAILED), (t.state, t.error)
+    assert bool(t.error) == (after is not None)
 
 
 def test_three_texts_sent_at_once_all_go_out(desk):
