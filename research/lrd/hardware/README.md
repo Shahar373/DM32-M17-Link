@@ -11,7 +11,7 @@ Hardware and PHY study, 2026-12-27, from `63b7784`. **No radio was flashed, keye
 4. **One unmeasured property decides it**: whether a tone held 20 ms or longer survives the RF chip's frequency correction and the wire between the chips.
 5. A second detector beside M17 and HD fits the dedicated profile, not `fp3-full`. Slow signals opened no M17 or HD call in simulation.
 
-Next: [the bench plan](BENCH_VALIDATION_PLAN.md), step 1.
+Phase 2 built the tool to measure point 4: a receive-only laboratory image and its capture tool, not yet on any radio. **Start at [PHASE2_STATUS](PHASE2_STATUS.md)**; next step: part A of [the measurement plan](MEASUREMENT_PLAN.md).
 
 ## Pages
 
@@ -24,7 +24,7 @@ Next: [the bench plan](BENCH_VALIDATION_PLAN.md), step 1.
 | [WAVEFORM_FEASIBILITY](WAVEFORM_FEASIBILITY.md) | 12 families, 10 rates |
 | [AUTOMATIC_DETECTION](AUTOMATIC_DETECTION.md) | recognizing the mode |
 | [RESOURCE_BUDGET](RESOURCE_BUDGET.md) | flash, RAM, stacks, processor |
-| [BENCH_VALIDATION_PLAN](BENCH_VALIDATION_PLAN.md) | what only a radio can answer |
+| [BENCH_VALIDATION_PLAN](BENCH_VALIDATION_PLAN.md) | what only a radio can answer; needs equipment not at hand, see MEASUREMENT_PLAN |
 | [STATUS](STATUS.md) | where the work stands |
 
 ## Run it again
@@ -44,6 +44,8 @@ python3 -m pytest -q research/lrd/hardware/tests
 | E5 | `exp_link.py` | the whole chain with all faults | 2 min |
 | E6 | `exp_onset.py` | bare carrier before the message | 10 s |
 | E7 | `exp_hd_false.py` | does a slow signal open an HD call | 4 min |
+| E8 | `exp_packing.py` | does packing make 115200 baud enough | 5 s |
+| E9 | `exp_noise_only.py` | what plain noise tells about DC | 35 s |
 
 `quick` shortens E2 to E5 and E7. Model: `path_model.py`. Limits of the model: steady noise only (no fading, no neighbor channel), an assumed filter shape, no phase noise.
 

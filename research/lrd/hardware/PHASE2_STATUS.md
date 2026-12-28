@@ -1,0 +1,53 @@
+<!-- SPDX-License-Identifier: MIT -->
+# LRD-S1 phase 2: where it stands
+
+A receive-only laboratory image of FP3.1's firmware that records the raw discriminator, and the computer's side of it. **Compiled, host-tested and simulated. Never on a radio: no flash, no port, no RF.**
+
+| | |
+|---|---|
+| Branch | `research/lrd-hardware-phy`; only `research/lrd/hardware/` differs from `63b7784` |
+| FP3.1 studied and built | `8daa4ddb5f11aec2df8e5ce5aa0d7b622db7b9f8` |
+| RadioFoundry | `56417e3ea1660122d5911e94bd4f761efbc46b74`, unchanged |
+| Capture format for S2 | **LRD-CAPTURE-V1 at `9ca490a409c4340c389b1aff5f7f0a1a90da23c2`** |
+| Hardware contract | revision 1.1 |
+
+| Page | Answers |
+|---|---|
+| [FP31_COMPATIBILITY](FP31_COMPATIBILITY.md) | what changed, who owns the port, production images identical |
+| [DIAGNOSTIC_ARCHITECTURE](DIAGNOSTIC_ARCHITECTURE.md) | what was built, the command, **how to build** |
+| [RX_CAPTURE_PATH](RX_CAPTURE_PATH.md) | the tap point; what lies before it |
+| [TRANSPORT_FEASIBILITY](TRANSPORT_FEASIBILITY.md) | 115200 is too slow for continuous capture; what fits |
+| [RX_ONLY_AUDIT](RX_ONLY_AUDIT.md) | can it transmit |
+| [RESOURCE_BUDGET_PHASE2](RESOURCE_BUDGET_PHASE2.md) | flash, RAM, stacks |
+| [MEASUREMENT_PLAN](MEASUREMENT_PLAN.md) | what one radio can show now, what waits |
+| [capture-v1/SPEC](capture-v1/SPEC.md) | the file format |
+
+## What is behind each claim
+
+| Claim | Compiled | Host test | Simulated | On a radio |
+|---|---|---|---|---|
+| Samples unchanged from the modem's memory to the file | yes | real driver on simulated registers; real ring and command code | cable with faults | **no** |
+| Losses counted, never hidden | yes | 6,000 random steps against a model | yes | **no** |
+| Continuous capture from 230400 baud | yes | | yes | **no** |
+| 5.1 s and 12.2 s without a gap at 115200 | yes | | yes | **no** |
+| No transmit code, locks hold | yes, image inspected | yes | | **no** |
+| FP3.1's images are unchanged | four profiles, byte for byte | | | |
+| A high-pass shows in plain noise | | | model of the path | **no** |
+
+## Not tested, assumed
+
+1. The cable and the radio's serial pin above 115200 baud.
+2. Interrupts are never more than 47 ms late.
+3. The codec's memory window is free when the codec is not loaded (from the memory map and the source).
+4. The receive copy runs without end on a DMR channel with no signal, as it does for M17.
+5. The AFC bit in 0x73 does what the public notes say on this chip.
+6. Both radios' RF set-up, A or B, is unknown; the image reads it out.
+7. The radio's loader takes the image as it takes FP3.1's. It was not put in a flashable package.
+
+## Tests
+
+```bash
+OPENBLAS_NUM_THREADS=1 python3 -m pytest -q research/lrd/hardware/tests
+```
+
+@TESTS@
