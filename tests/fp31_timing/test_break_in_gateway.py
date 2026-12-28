@@ -200,3 +200,21 @@ def test_a_held_key_ends_the_gateways_call_and_everything_after_it(setup, longer
     assert radio.get("tx_calls") == 1, "what was held went out because of a new permission"
     assert gw.call("POST", f"/messages/release?mid={text['id']}")[1]["released"] == 1
     rig.wait(lambda: radio.get("tx_calls") == 2, "the released message goes out", 20)
+
+
+@pytest.mark.skipif(not HAS_ROLE and not hasattr(ctypes.CDLL(LIB), "radio_m17_host_stream_finish"),
+                    reason="S8-74, known: this image reports a whole stream as broken off")
+@pytest.mark.parametrize("seconds, parts", [(2, 1), (6, 1), (20, 3)])
+def test_nobody_at_the_key(setup, seconds, parts):
+    """The control of the test above (S8-74): the message goes out whole and says so, the permission stays, and what waits follows by itself."""
+    gw, radio = setup
+    armed(gw, radio)
+    asked = radio.asked
+    v = voice_message(gw, seconds)
+    on_the_air(gw, radio, v)
+    text = gw.call("POST", "/messages", {"station": rig.FIELD, "text": "waits behind the call"})[1]
+    rig.wait(lambda: voice(gw, v)["state"] not in ("QUEUED", "TRANSMITTING"), "the voice message has ended", 60)
+    assert voice(gw, v)["state"] == "TRANSMITTED", voice(gw, v)
+    rig.wait(lambda: gw.get(f"/messages/{text['id']}")["state"] in ("TRANSMITTED", "ACKNOWLEDGED"), "the waiting text goes out", 30)
+    assert radio.get("tx_calls") == parts + 1
+    assert radio.armed and gw.get("/status")["radio"]["tx"]["armed"] and radio.asked == asked
