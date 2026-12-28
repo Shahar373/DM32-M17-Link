@@ -1,0 +1,23 @@
+{
+ "answer": {
+  "command": "python experiments/x2_answer.py",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 16,
+  "seconds": 27,
+  "seeds": "0..199"
+ },
+ "answer_false": {
+  "command": "python experiments/x2_answer.py false",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 116,
+  "seeds": "0..39"
+ },
+ "sense": {
+  "command": "python experiments/x1_sense.py steady 60",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 63,
+  "seconds": 153,
+  "seeds": "0..59, the same samples for every receiver of one code"
+ }
+}
