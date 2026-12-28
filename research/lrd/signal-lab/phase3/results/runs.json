@@ -44,6 +44,13 @@
   "seconds": 384,
   "seeds": "0..99"
  },
+ "hardware": {
+  "command": "python experiments/x3_channel.py hardware 40",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 214,
+  "seconds": 1637,
+  "seeds": "0..39"
+ },
  "identical": {
   "command": "python experiments/x8_cost.py",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",

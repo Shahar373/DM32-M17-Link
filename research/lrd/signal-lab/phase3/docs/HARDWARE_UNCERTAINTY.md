@@ -15,6 +15,9 @@ How to read it:
 
 * **The lead over LRD-L is what may be lost.** LRD-L's 30.3 dB-Hz is phase 2's figure for a wide detector; these faults leave it alone (phase 2, same model).
 * "Known" means: the corner was measured beforehand and the receiver undoes it. The prototype can (`hp` in `lrd_par_t`), corners up to 5 Hz. The service leaves it at 0, because nobody knows the corner.
+* 40 bursts a level and coarse steps: the figures are good to about half a dB, the worse ones to one or two.
+* "Constant 500 Hz" fails for some because it comes on top of a carrier error of up to 1 kHz. The finder searches about ±1.1 kHz in all.
+* "Drift 15 Hz/s" is beyond what the tracker follows. Oscillators in a radio are expected near 1 Hz/s; 5 is fine.
 * A fault that was not modelled is not ruled out.
 
 ## Envelopes
@@ -22,15 +25,15 @@ How to read it:
 | Case | What it means here | Judgement |
 |---|---|---|
 | Favourable | a digital detector that does not stop, or takes steps modulo one turn; samples wide; no high-pass | full sensitivity |
-| Moderate saturation | the detector stops at ±300 or ±100 kHz | a few dB lost, most of the lead stays |
-| Strong saturation | ±50 kHz and less | much or all of the lead lost |
-| Unknown response near zero | high-pass, AFC that follows noise, not known beforehand | **the worst risk**: a corner of a fraction of a hertz can stop it at every level |
-| Known high-pass | the same corner, measured and undone | mostly recovered while the corner is low |
-| Gain error | samples too large or too small by a fixed factor | small up to about 2 %; must be calibrated |
-| Drift | the carrier moves during the burst | followed at 1 Hz a second and more |
+| Moderate saturation | the detector stops at ±300 or ±100 kHz | 0.5 to 2 dB lost, most of the lead stays |
+| Strong saturation | ±50 kHz: about 3.5 dB lost. ±20 kHz: the whole lead | still useful at the first, not at the second |
+| Unknown response near zero | high-pass, AFC that follows noise, not known beforehand | **the worst risk**: a corner of 0.1 Hz already takes most of the lead, 1 Hz more than all of it |
+| Known high-pass | the same corner, measured and undone | recovered in full up to 5 Hz. At 1 Hz an error of 10 % in the corner did no harm |
+| Gain error | samples too large or too small by a fixed factor | nothing at 2 %, up to 2 dB at 5 %, 3.5 dB at 10 %; must be calibrated |
+| Drift | the carrier moves during the burst | 5 Hz a second costs nothing, 15 cannot be followed |
 | Filter setting | 1.7, 3 or 3.75 kHz | the signal is 0.7 kHz wide and may lie 1 kHz off: 3 kHz or more |
 
-**Do not assume "nearly as good as with IQ".** Phase 1 put the loss of a detector that stops at ±300 kHz near 1 dB. Phase 2 corrected it, and the table above has the figure for this waveform.
+**Do not assume "nearly as good as with IQ".** Phase 1 put the loss of a detector that stops at ±300 kHz near 1 dB; phase 2 found 3 to 4 dB in the energy of its longer and weaker tones, and 1.3 dB or more in whole messages. This waveform works at a higher level with shorter tones, where the detector makes fewer false turns, and loses less. That holds for this model of a detector. **Where the DM-32UV's stops, nobody knows.**
 
 ## When to fall back to LRD-L
 
