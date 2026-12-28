@@ -1,0 +1,384 @@
+{
+ "label": "SYNTHETIC",
+ "seconds_noise": 60,
+ "rows": [
+  {
+   "half_hz": 1700.0,
+   "detector": "PLL, 10 kHz loop",
+   "low_over_mid_db": 1.35,
+   "rail_share": 2.0491803278688526e-06,
+   "noise_rms_hz": 1556,
+   "isolated_clicks": 633,
+   "click_area_median_turns": 0.999,
+   "within_5_percent_of_one_turn": 0.32,
+   "iqr": [
+    0.907,
+    1.076
+   ]
+  },
+  {
+   "half_hz": 1700.0,
+   "detector": "XOR, 96 kHz",
+   "low_over_mid_db": 1.49,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1475,
+   "isolated_clicks": 514,
+   "click_area_median_turns": 0.994,
+   "within_5_percent_of_one_turn": 0.33,
+   "iqr": [
+    0.9,
+    1.071
+   ]
+  },
+  {
+   "half_hz": 1700.0,
+   "detector": "phase step mod 2pi",
+   "low_over_mid_db": 1.4,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1505,
+   "isolated_clicks": 536,
+   "click_area_median_turns": 1.001,
+   "within_5_percent_of_one_turn": 0.36,
+   "iqr": [
+    0.919,
+    1.074
+   ]
+  },
+  {
+   "half_hz": 1700.0,
+   "detector": "saturates +-100 kHz",
+   "low_over_mid_db": 1.44,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1513,
+   "isolated_clicks": 593,
+   "click_area_median_turns": 0.997,
+   "within_5_percent_of_one_turn": 0.33,
+   "iqr": [
+    0.91,
+    1.071
+   ]
+  },
+  {
+   "half_hz": 1700.0,
+   "detector": "saturates +-20 kHz",
+   "low_over_mid_db": 1.49,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1463,
+   "isolated_clicks": 492,
+   "click_area_median_turns": 0.984,
+   "within_5_percent_of_one_turn": 0.32,
+   "iqr": [
+    0.882,
+    1.059
+   ]
+  },
+  {
+   "half_hz": 1700.0,
+   "detector": "saturates +-50 kHz",
+   "low_over_mid_db": 1.46,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1499,
+   "isolated_clicks": 564,
+   "click_area_median_turns": 0.991,
+   "within_5_percent_of_one_turn": 0.31,
+   "iqr": [
+    0.9,
+    1.065
+   ]
+  },
+  {
+   "half_hz": 1700.0,
+   "detector": "sine S-curve, 24 kHz",
+   "low_over_mid_db": 1.74,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1196,
+   "isolated_clicks": 58,
+   "click_area_median_turns": 0.817,
+   "within_5_percent_of_one_turn": 0.09,
+   "iqr": [
+    0.724,
+    0.909
+   ]
+  },
+  {
+   "half_hz": 1700.0,
+   "detector": "sine S-curve, 384 kHz",
+   "low_over_mid_db": 1.46,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1494,
+   "isolated_clicks": 564,
+   "click_area_median_turns": 0.987,
+   "within_5_percent_of_one_turn": 0.32,
+   "iqr": [
+    0.895,
+    1.062
+   ]
+  },
+  {
+   "half_hz": 1700.0,
+   "detector": "sine S-curve, 96 kHz",
+   "low_over_mid_db": 1.54,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1426,
+   "isolated_clicks": 435,
+   "click_area_median_turns": 0.963,
+   "within_5_percent_of_one_turn": 0.33,
+   "iqr": [
+    0.867,
+    1.034
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "PLL, 10 kHz loop",
+   "low_over_mid_db": 0.79,
+   "rail_share": 0.00019672131147540983,
+   "noise_rms_hz": 2208,
+   "isolated_clicks": 863,
+   "click_area_median_turns": 1.001,
+   "within_5_percent_of_one_turn": 0.32,
+   "iqr": [
+    0.894,
+    1.08
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "XOR, 96 kHz",
+   "low_over_mid_db": 0.92,
+   "rail_share": 4.098360655737705e-05,
+   "noise_rms_hz": 2064,
+   "isolated_clicks": 701,
+   "click_area_median_turns": 0.968,
+   "within_5_percent_of_one_turn": 0.29,
+   "iqr": [
+    0.873,
+    1.064
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "phase step mod 2pi",
+   "low_over_mid_db": 0.71,
+   "rail_share": 5.737704918032787e-05,
+   "noise_rms_hz": 2116,
+   "isolated_clicks": 672,
+   "click_area_median_turns": 1.0,
+   "within_5_percent_of_one_turn": 0.34,
+   "iqr": [
+    0.921,
+    1.076
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "saturates +-100 kHz",
+   "low_over_mid_db": 0.88,
+   "rail_share": 9.836065573770491e-05,
+   "noise_rms_hz": 2136,
+   "isolated_clicks": 800,
+   "click_area_median_turns": 1.001,
+   "within_5_percent_of_one_turn": 0.33,
+   "iqr": [
+    0.912,
+    1.078
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "saturates +-20 kHz",
+   "low_over_mid_db": 0.95,
+   "rail_share": 3.48360655737705e-05,
+   "noise_rms_hz": 2041,
+   "isolated_clicks": 705,
+   "click_area_median_turns": 0.952,
+   "within_5_percent_of_one_turn": 0.27,
+   "iqr": [
+    0.841,
+    1.045
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "saturates +-50 kHz",
+   "low_over_mid_db": 0.9,
+   "rail_share": 6.9672131147541e-05,
+   "noise_rms_hz": 2110,
+   "isolated_clicks": 784,
+   "click_area_median_turns": 0.983,
+   "within_5_percent_of_one_turn": 0.31,
+   "iqr": [
+    0.885,
+    1.063
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "sine S-curve, 24 kHz",
+   "low_over_mid_db": 1.08,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1546,
+   "isolated_clicks": 137,
+   "click_area_median_turns": 0.769,
+   "within_5_percent_of_one_turn": 0.07,
+   "iqr": [
+    0.681,
+    0.85
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "sine S-curve, 384 kHz",
+   "low_over_mid_db": 0.91,
+   "rail_share": 5.737704918032787e-05,
+   "noise_rms_hz": 2101,
+   "isolated_clicks": 778,
+   "click_area_median_turns": 0.981,
+   "within_5_percent_of_one_turn": 0.32,
+   "iqr": [
+    0.889,
+    1.061
+   ]
+  },
+  {
+   "half_hz": 3000.0,
+   "detector": "sine S-curve, 96 kHz",
+   "low_over_mid_db": 0.97,
+   "rail_share": 1.0245901639344262e-05,
+   "noise_rms_hz": 1972,
+   "isolated_clicks": 666,
+   "click_area_median_turns": 0.922,
+   "within_5_percent_of_one_turn": 0.24,
+   "iqr": [
+    0.826,
+    1.011
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "PLL, 10 kHz loop",
+   "low_over_mid_db": 0.66,
+   "rail_share": 0.0016987704918032787,
+   "noise_rms_hz": 2523,
+   "isolated_clicks": 913,
+   "click_area_median_turns": 1.016,
+   "within_5_percent_of_one_turn": 0.37,
+   "iqr": [
+    0.95,
+    1.086
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "XOR, 96 kHz",
+   "low_over_mid_db": 0.8,
+   "rail_share": 0.0004754098360655738,
+   "noise_rms_hz": 2342,
+   "isolated_clicks": 796,
+   "click_area_median_turns": 0.978,
+   "within_5_percent_of_one_turn": 0.3,
+   "iqr": [
+    0.87,
+    1.063
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "phase step mod 2pi",
+   "low_over_mid_db": 0.66,
+   "rail_share": 0.0006659836065573771,
+   "noise_rms_hz": 2401,
+   "isolated_clicks": 675,
+   "click_area_median_turns": 1.018,
+   "within_5_percent_of_one_turn": 0.42,
+   "iqr": [
+    0.961,
+    1.081
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "saturates +-100 kHz",
+   "low_over_mid_db": 0.78,
+   "rail_share": 0.0008811475409836067,
+   "noise_rms_hz": 2437,
+   "isolated_clicks": 885,
+   "click_area_median_turns": 1.008,
+   "within_5_percent_of_one_turn": 0.38,
+   "iqr": [
+    0.943,
+    1.076
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "saturates +-20 kHz",
+   "low_over_mid_db": 0.82,
+   "rail_share": 0.0003360655737704918,
+   "noise_rms_hz": 2312,
+   "isolated_clicks": 828,
+   "click_area_median_turns": 0.949,
+   "within_5_percent_of_one_turn": 0.29,
+   "iqr": [
+    0.83,
+    1.034
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "saturates +-50 kHz",
+   "low_over_mid_db": 0.8,
+   "rail_share": 0.0006926229508196722,
+   "noise_rms_hz": 2402,
+   "isolated_clicks": 875,
+   "click_area_median_turns": 0.99,
+   "within_5_percent_of_one_turn": 0.35,
+   "iqr": [
+    0.912,
+    1.066
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "sine S-curve, 24 kHz",
+   "low_over_mid_db": 0.84,
+   "rail_share": 0.0,
+   "noise_rms_hz": 1667,
+   "isolated_clicks": 190,
+   "click_area_median_turns": 0.732,
+   "within_5_percent_of_one_turn": 0.07,
+   "iqr": [
+    0.645,
+    0.81
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "sine S-curve, 384 kHz",
+   "low_over_mid_db": 0.8,
+   "rail_share": 0.0005737704918032787,
+   "noise_rms_hz": 2391,
+   "isolated_clicks": 863,
+   "click_area_median_turns": 0.986,
+   "within_5_percent_of_one_turn": 0.37,
+   "iqr": [
+    0.916,
+    1.06
+   ]
+  },
+  {
+   "half_hz": 3750.0,
+   "detector": "sine S-curve, 96 kHz",
+   "low_over_mid_db": 0.83,
+   "rail_share": 9.01639344262295e-05,
+   "noise_rms_hz": 2222,
+   "isolated_clicks": 771,
+   "click_area_median_turns": 0.92,
+   "within_5_percent_of_one_turn": 0.26,
+   "iqr": [
+    0.818,
+    1.0
+   ]
+  }
+ ]
+}

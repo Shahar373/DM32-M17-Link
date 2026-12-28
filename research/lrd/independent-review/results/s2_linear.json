@@ -1,0 +1,97 @@
+{
+ "label": "SYNTHETIC, S2's code at 493fc9f",
+ "seeds": "7300000..7300039",
+ "rows": [
+  {
+   "case": "LRD-L text",
+   "cn0_dbhz": 30.0,
+   "changed": {
+    "disc": [
+     "wrap",
+     1
+    ]
+   },
+   "runs": 40,
+   "confirmed": 0.725,
+   "lo95": 0.572,
+   "hi95": 0.839,
+   "delivered": 0.725,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "LRD-L text",
+   "cn0_dbhz": 31.0,
+   "changed": {
+    "disc": [
+     "wrap",
+     1
+    ]
+   },
+   "runs": 40,
+   "confirmed": 1.0,
+   "lo95": 0.912,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "LRD-L text",
+   "cn0_dbhz": 31.0,
+   "changed": {
+    "disc": [
+     "sin",
+     8
+    ]
+   },
+   "runs": 40,
+   "confirmed": 1.0,
+   "lo95": 0.912,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "LRD-L text",
+   "cn0_dbhz": 31.0,
+   "changed": {
+    "disc": [
+     "sin",
+     1
+    ]
+   },
+   "runs": 40,
+   "confirmed": 1.0,
+   "lo95": 0.912,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "LRD-L text",
+   "cn0_dbhz": 31.0,
+   "changed": {
+    "disc": [
+     "pll",
+     4,
+     10000.0
+    ]
+   },
+   "runs": 40,
+   "confirmed": 1.0,
+   "lo95": 0.912,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  }
+ ]
+}

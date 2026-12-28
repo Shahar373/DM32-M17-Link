@@ -1,0 +1,277 @@
+{
+ "messages": [
+  {
+   "group": "everyday",
+   "visible": 100,
+   "utf8_bits": 1448,
+   "pages5": 519,
+   "small_model": 421,
+   "chosen_model": 385,
+   "burst_bits": 448,
+   "round_trip": true
+  },
+  {
+   "group": "everyday",
+   "visible": 100,
+   "utf8_bits": 1432,
+   "pages5": 533,
+   "small_model": 416,
+   "chosen_model": 360,
+   "burst_bits": 448,
+   "round_trip": true
+  },
+  {
+   "group": "everyday",
+   "visible": 100,
+   "utf8_bits": 1424,
+   "pages5": 540,
+   "small_model": 417,
+   "chosen_model": 341,
+   "burst_bits": 448,
+   "round_trip": true
+  },
+  {
+   "group": "field",
+   "visible": 100,
+   "utf8_bits": 1416,
+   "pages5": 547,
+   "small_model": 431,
+   "chosen_model": 407,
+   "burst_bits": 448,
+   "round_trip": true
+  },
+  {
+   "group": "field",
+   "visible": 100,
+   "utf8_bits": 1432,
+   "pages5": 547,
+   "small_model": 427,
+   "chosen_model": 428,
+   "burst_bits": 576,
+   "round_trip": true
+  },
+  {
+   "group": "field",
+   "visible": 100,
+   "utf8_bits": 1456,
+   "pages5": 519,
+   "small_model": 413,
+   "chosen_model": 393,
+   "burst_bits": 448,
+   "round_trip": true
+  },
+  {
+   "group": "rare words and names",
+   "visible": 100,
+   "utf8_bits": 1496,
+   "pages5": 639,
+   "small_model": 580,
+   "chosen_model": 611,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "rare words and names",
+   "visible": 100,
+   "utf8_bits": 1448,
+   "pages5": 589,
+   "small_model": 528,
+   "chosen_model": 574,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "rare words and names",
+   "visible": 100,
+   "utf8_bits": 1424,
+   "pages5": 603,
+   "small_model": 538,
+   "chosen_model": 598,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "numbers and coordinates",
+   "visible": 100,
+   "utf8_bits": 1064,
+   "pages5": 624,
+   "small_model": 551,
+   "chosen_model": 607,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "numbers and coordinates",
+   "visible": 100,
+   "utf8_bits": 1080,
+   "pages5": 610,
+   "small_model": 495,
+   "chosen_model": 565,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "numbers and coordinates",
+   "visible": 100,
+   "utf8_bits": 816,
+   "pages5": 666,
+   "small_model": 787,
+   "chosen_model": 842,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "mixed",
+   "visible": 100,
+   "utf8_bits": 1064,
+   "pages5": 631,
+   "small_model": 538,
+   "chosen_model": 584,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "mixed",
+   "visible": 100,
+   "utf8_bits": 1000,
+   "pages5": 610,
+   "small_model": 451,
+   "chosen_model": 462,
+   "burst_bits": 576,
+   "round_trip": true
+  },
+  {
+   "group": "mixed",
+   "visible": 100,
+   "utf8_bits": 1008,
+   "pages5": 708,
+   "small_model": 559,
+   "chosen_model": 636,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "links and codes",
+   "visible": 100,
+   "utf8_bits": 824,
+   "pages5": 848,
+   "small_model": 1081,
+   "chosen_model": 1192,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "links and codes",
+   "visible": 100,
+   "utf8_bits": 800,
+   "pages5": 890,
+   "small_model": 1097,
+   "chosen_model": 1132,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "lines",
+   "visible": 100,
+   "utf8_bits": 1136,
+   "pages5": 659,
+   "small_model": 774,
+   "chosen_model": 858,
+   "burst_bits": null,
+   "round_trip": true
+  },
+  {
+   "group": "English",
+   "visible": 100,
+   "utf8_bits": 800,
+   "pages5": 589,
+   "small_model": 443,
+   "chosen_model": 441,
+   "burst_bits": 576,
+   "round_trip": true
+  },
+  {
+   "group": "English",
+   "visible": 100,
+   "utf8_bits": 800,
+   "pages5": 575,
+   "small_model": 442,
+   "chosen_model": 407,
+   "burst_bits": 448,
+   "round_trip": true
+  }
+ ],
+ "fuzz": [
+  {
+   "input": "random Hebrew letters",
+   "mean_bits": 1070.025,
+   "max_bits": 1163,
+   "refused_share": 1.0
+  },
+  {
+   "input": "random Latin, digits, marks",
+   "mean_bits": 1500.675,
+   "max_bits": 1577,
+   "refused_share": 1.0
+  },
+  {
+   "input": "Arabic",
+   "mean_bits": 3086.6,
+   "max_bits": 3158,
+   "refused_share": 1.0
+  },
+  {
+   "input": "Cyrillic",
+   "mean_bits": 3088.65,
+   "max_bits": 3158,
+   "refused_share": 1.0
+  },
+  {
+   "input": "emoji",
+   "mean_bits": 3157.85,
+   "max_bits": 3158,
+   "refused_share": 1.0
+  },
+  {
+   "input": "niqqud (base+mark)",
+   "mean_bits": 3979.425,
+   "max_bits": 4091,
+   "refused_share": 1.0
+  }
+ ],
+ "unicode_round_trip_failures": "0 of 3000",
+ "position": {
+  "max_error_m": 1.19299213787194,
+  "median_error_m": 0.39204684005955986,
+  "altitude": {
+   "-600": -500,
+   "-430": -430,
+   "0": 0,
+   "4": 0,
+   "5": 0,
+   "2224": 2220,
+   "4600": 4600,
+   "5000": 4600,
+   "8849": 4600
+  },
+  "edge": {
+   "no fix": "{'kind': 2, 'urgent': False, 'number': 0, 'lat': None, 'lon': None, 'alt_m': None, 'battery': None, 'fix_age': None}",
+   "NaN": "refused: ValueError('no such place')",
+   "lat 91": "refused: ValueError('no such place')",
+   "none as GPS": "refused: ValueError('no such place')",
+   "future age": "{'kind': 0, 'urgent': False, 'number': 0, 'lat': 1.0000026226043701, 'lon': 1.0000026226043701, 'alt_m': None, 'battery': None, 'fix_age': None}",
+   "age 86400": "{'kind': 0, 'urgent': False, 'number': 0, 'lat': 1.0000026226043701, 'lon': 1.0000026226043701, 'alt_m': None, 'battery': None, 'fix_age': (1800, None)}",
+   "battery 101": "{'kind': 0, 'urgent': False, 'number': 0, 'lat': 1.0000026226043701, 'lon': 1.0000026226043701, 'alt_m': None, 'battery': 100, 'fix_age': None}"
+  },
+  "battery": {
+   "0": 0,
+   "8": 0,
+   "9": 17,
+   "10": 17,
+   "15": 17,
+   "20": 17,
+   "50": 50,
+   "100": 100
+  }
+ }
+}

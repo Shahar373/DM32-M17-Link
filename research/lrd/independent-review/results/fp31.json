@@ -1,0 +1,73 @@
+{
+ "label": "SYNTHETIC, own code",
+ "seeds": 7400000,
+ "frames_per_point": 800,
+ "cn0": [
+  42.5,
+  43.0,
+  43.5,
+  44.0,
+  44.5,
+  45.0,
+  45.5,
+  46.0,
+  46.5,
+  47.0
+ ],
+ "fer_mcs1": [
+  0.96625,
+  0.87375,
+  0.73625,
+  0.54125,
+  0.385,
+  0.2275,
+  0.11125,
+  0.0675,
+  0.035,
+  0.015
+ ],
+ "fer_header": [
+  0.90875,
+  0.78,
+  0.635,
+  0.41375,
+  0.29625,
+  0.13875,
+  0.075,
+  0.03375,
+  0.025,
+  0.01125
+ ],
+ "exchange": [
+  {
+   "message": "text, 178 bytes",
+   "tries": "3",
+   "confirmed90_dbhz": 45.4
+  },
+  {
+   "message": "text, 178 bytes",
+   "tries": "30 s of repeats",
+   "confirmed90_dbhz": 43.76
+  },
+  {
+   "message": "text compressed, 42 bytes",
+   "tries": "3",
+   "confirmed90_dbhz": 45.07
+  },
+  {
+   "message": "text compressed, 42 bytes",
+   "tries": "30 s of repeats",
+   "confirmed90_dbhz": 43.62
+  },
+  {
+   "message": "position, 12 bytes",
+   "tries": "3",
+   "confirmed90_dbhz": 44.98
+  },
+  {
+   "message": "position, 12 bytes",
+   "tries": "30 s of repeats",
+   "confirmed90_dbhz": 43.56
+  }
+ ]
+}

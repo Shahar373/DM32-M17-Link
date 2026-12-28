@@ -1,0 +1,61 @@
+{
+ "label": "SYNTHETIC plus normal approximation",
+ "rows": [
+  {
+   "case": "text 60 ms",
+   "receiver": "IQ",
+   "data_symbols": 350,
+   "info_bits": 448,
+   "cn0_at_10_percent_loss": 18.45
+  },
+  {
+   "case": "text 60 ms",
+   "receiver": "DM32 path, sound detector",
+   "data_symbols": 350,
+   "info_bits": 448,
+   "cn0_at_10_percent_loss": 19.68
+  },
+  {
+   "case": "text 30 ms",
+   "receiver": "IQ",
+   "data_symbols": 782,
+   "info_bits": 448,
+   "cn0_at_10_percent_loss": 18.11
+  },
+  {
+   "case": "text 30 ms",
+   "receiver": "DM32 path, sound detector",
+   "data_symbols": 782,
+   "info_bits": 448,
+   "cn0_at_10_percent_loss": 19.43
+  },
+  {
+   "case": "position 60 ms",
+   "receiver": "IQ",
+   "data_symbols": 278,
+   "info_bits": 96,
+   "cn0_at_10_percent_loss": 13.83
+  },
+  {
+   "case": "position 60 ms",
+   "receiver": "DM32 path, sound detector",
+   "data_symbols": 278,
+   "info_bits": 96,
+   "cn0_at_10_percent_loss": 14.95
+  },
+  {
+   "case": "position 30 ms",
+   "receiver": "IQ",
+   "data_symbols": 718,
+   "info_bits": 96,
+   "cn0_at_10_percent_loss": 14.11
+  },
+  {
+   "case": "position 30 ms",
+   "receiver": "DM32 path, sound detector",
+   "data_symbols": 718,
+   "info_bits": 96,
+   "cn0_at_10_percent_loss": 15.49
+  }
+ ]
+}

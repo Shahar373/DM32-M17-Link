@@ -1,0 +1,458 @@
+{
+ "label": "SYNTHETIC",
+ "seconds": 166,
+ "points": [
+  [
+   0.03,
+   25.0
+  ],
+  [
+   0.06,
+   22.0
+  ]
+ ],
+ "rows": [
+  {
+   "detector": "iq",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.015357142857142857,
+    "loss_gain1_db": 0.29,
+    "best_gain": 0.8,
+    "loss_best_db": 0.29
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.014642857142857143,
+    "loss_gain1_db": 0.26,
+    "best_gain": 0.8,
+    "loss_best_db": 0.26
+   }
+  },
+  {
+   "detector": "phase step mod 2pi, 24 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.04125,
+    "loss_gain1_db": 1.46,
+    "best_gain": 1,
+    "loss_best_db": 1.46
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.03857142857142857,
+    "loss_gain1_db": 1.38,
+    "best_gain": 1,
+    "loss_best_db": 1.38
+   }
+  },
+  {
+   "detector": "phase step mod 2pi, 384 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.041428571428571426,
+    "loss_gain1_db": 1.47,
+    "best_gain": 1,
+    "loss_best_db": 1.47
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.038214285714285715,
+    "loss_gain1_db": 1.37,
+    "best_gain": 1,
+    "loss_best_db": 1.37
+   }
+  },
+  {
+   "detector": "saturates +-150 kHz, 384 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.04767857142857143,
+    "loss_gain1_db": 1.67,
+    "best_gain": 1,
+    "loss_best_db": 1.67
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.044642857142857144,
+    "loss_gain1_db": 1.59,
+    "best_gain": 1,
+    "loss_best_db": 1.59
+   }
+  },
+  {
+   "detector": "saturates +-100 kHz, 384 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.12714285714285714,
+    "loss_gain1_db": 3.43,
+    "best_gain": 1,
+    "loss_best_db": 3.43
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.205,
+    "loss_gain1_db": 4.7,
+    "best_gain": 1,
+    "loss_best_db": 4.7
+   }
+  },
+  {
+   "detector": "saturates +-50 kHz, 384 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.38660714285714287,
+    "loss_gain1_db": 7.43,
+    "best_gain": 1,
+    "loss_best_db": 7.43
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.48928571428571427,
+    "loss_gain1_db": 9.26,
+    "best_gain": 1,
+    "loss_best_db": 9.26
+   }
+  },
+  {
+   "detector": "saturates +-20 kHz, 384 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.6294642857142857,
+    "loss_gain1_db": 13.01,
+    "best_gain": 1.02,
+    "loss_best_db": 12.63
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.6610714285714285,
+    "loss_gain1_db": 14.41,
+    "best_gain": 1.02,
+    "loss_best_db": 14.38
+   }
+  },
+  {
+   "detector": "sine S-curve (limiter-delay-product), 24 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.7442857142857143,
+    "loss_gain1_db": Infinity,
+    "best_gain": 0.95,
+    "loss_best_db": 22.85
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.7532142857142857,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.7,
+    "loss_best_db": Infinity
+   }
+  },
+  {
+   "detector": "sine S-curve (limiter-delay-product), 48 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.7346428571428572,
+    "loss_gain1_db": 22.19,
+    "best_gain": 1.1,
+    "loss_best_db": 18.51
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.7432142857142857,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.2,
+    "loss_best_db": 19.48
+   }
+  },
+  {
+   "detector": "sine S-curve (limiter-delay-product), 96 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.6828571428571428,
+    "loss_gain1_db": 15.68,
+    "best_gain": 1.05,
+    "loss_best_db": 14.42
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.7060714285714286,
+    "loss_gain1_db": 17.58,
+    "best_gain": 1.1,
+    "loss_best_db": 16.97
+   }
+  },
+  {
+   "detector": "sine S-curve (limiter-delay-product), 384 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.39589285714285716,
+    "loss_gain1_db": 7.58,
+    "best_gain": 1,
+    "loss_best_db": 7.58
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.5103571428571428,
+    "loss_gain1_db": 9.69,
+    "best_gain": 1,
+    "loss_best_db": 9.69
+   }
+  },
+  {
+   "detector": "triangular S-curve (XOR), 96 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.6142857142857143,
+    "loss_gain1_db": 12.45,
+    "best_gain": 1,
+    "loss_best_db": 12.45
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.6842857142857143,
+    "loss_gain1_db": 15.78,
+    "best_gain": 1,
+    "loss_best_db": 15.78
+   }
+  },
+  {
+   "detector": "cross product, no limiter, 96 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.7542857142857143,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.7,
+    "loss_best_db": Infinity
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.7525,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.4,
+    "loss_best_db": Infinity
+   }
+  },
+  {
+   "detector": "cross product / (power + 0.01 mean), 96 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.7383928571428572,
+    "loss_gain1_db": 23.41,
+    "best_gain": 1.1,
+    "loss_best_db": 19.2
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.7475,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.05,
+    "loss_best_db": 20.96
+   }
+  },
+  {
+   "detector": "cross product / (power + 0.1 mean), 96 kHz",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.7551785714285715,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.4,
+    "loss_best_db": Infinity
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.7542857142857143,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.7,
+    "loss_best_db": 22.84
+   }
+  },
+  {
+   "detector": "PLL, 5 kHz loop",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.05357142857142857,
+    "loss_gain1_db": 1.84,
+    "best_gain": 1,
+    "loss_best_db": 1.84
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.05,
+    "loss_gain1_db": 1.75,
+    "best_gain": 1,
+    "loss_best_db": 1.75
+   }
+  },
+  {
+   "detector": "PLL, 10 kHz loop",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.04446428571428571,
+    "loss_gain1_db": 1.57,
+    "best_gain": 1,
+    "loss_best_db": 1.57
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.040357142857142855,
+    "loss_gain1_db": 1.45,
+    "best_gain": 1,
+    "loss_best_db": 1.45
+   }
+  },
+  {
+   "detector": "PLL, 20 kHz loop",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.04196428571428571,
+    "loss_gain1_db": 1.49,
+    "best_gain": 1,
+    "loss_best_db": 1.49
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.03857142857142857,
+    "loss_gain1_db": 1.38,
+    "best_gain": 1,
+    "loss_best_db": 1.38
+   }
+  },
+  {
+   "detector": "exact, 8 kHz by window average",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.03517857142857143,
+    "loss_gain1_db": 1.25,
+    "best_gain": 1,
+    "loss_best_db": 1.25
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.02892857142857143,
+    "loss_gain1_db": 1.02,
+    "best_gain": 1,
+    "loss_best_db": 1.02
+   }
+  },
+  {
+   "detector": "exact, 8 kHz by picking samples",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.7510714285714286,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.7,
+    "loss_best_db": Infinity
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.7678571428571429,
+    "loss_gain1_db": Infinity,
+    "best_gain": 1.4,
+    "loss_best_db": 21.99
+   }
+  },
+  {
+   "detector": "exact, rail +-5.65 kHz after audio filter",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.04125,
+    "loss_gain1_db": 1.46,
+    "best_gain": 1,
+    "loss_best_db": 1.46
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.039285714285714285,
+    "loss_gain1_db": 1.41,
+    "best_gain": 1,
+    "loss_best_db": 1.41
+   }
+  },
+  {
+   "detector": "exact, rail +-4 kHz after audio filter",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.16196428571428573,
+    "loss_gain1_db": 4.02,
+    "best_gain": 1.02,
+    "loss_best_db": 3.63
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.27535714285714286,
+    "loss_gain1_db": 5.75,
+    "best_gain": 1.02,
+    "loss_best_db": 5.04
+   }
+  },
+  {
+   "detector": "exact, tanh 12 kHz after audio filter",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.07267857142857143,
+    "loss_gain1_db": 2.33,
+    "best_gain": 1.02,
+    "loss_best_db": 1.56
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.11607142857142858,
+    "loss_gain1_db": 3.24,
+    "best_gain": 1.02,
+    "loss_best_db": 1.62
+   }
+  },
+  {
+   "detector": "exact, 30 Hz rms noise added after",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.046607142857142854,
+    "loss_gain1_db": 1.63,
+    "best_gain": 1,
+    "loss_best_db": 1.63
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.04071428571428572,
+    "loss_gain1_db": 1.46,
+    "best_gain": 1,
+    "loss_best_db": 1.46
+   }
+  },
+  {
+   "detector": "exact, 60 Hz rms noise added after",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.04946428571428572,
+    "loss_gain1_db": 1.72,
+    "best_gain": 1,
+    "loss_best_db": 1.72
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.0625,
+    "loss_gain1_db": 2.09,
+    "best_gain": 1,
+    "loss_best_db": 2.09
+   }
+  },
+  {
+   "detector": "exact, 150 Hz rms noise added after",
+   "30ms": {
+    "symbols": 5600,
+    "ser_gain1": 0.16553571428571429,
+    "loss_gain1_db": 4.07,
+    "best_gain": 1,
+    "loss_best_db": 4.07
+   },
+   "60ms": {
+    "symbols": 2800,
+    "ser_gain1": 0.2664285714285714,
+    "loss_gain1_db": 5.61,
+    "best_gain": 1,
+    "loss_best_db": 5.61
+   }
+  }
+ ]
+}

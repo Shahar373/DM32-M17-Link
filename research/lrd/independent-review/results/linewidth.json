@@ -1,0 +1,286 @@
+{
+ "label": "SYNTHETIC",
+ "seconds_each": 48,
+ "rows": [
+  {
+   "detector": "sound (phase step mod 2pi)",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0302,
+   "line_80ms": 0.0311,
+   "width_hz": -0.14
+  },
+  {
+   "detector": "PLL, 10 kHz loop",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0277,
+   "line_80ms": 0.0289,
+   "width_hz": -0.19
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0234,
+   "line_80ms": 0.001,
+   "width_hz": 14.47
+  },
+  {
+   "detector": "saturates +-20 kHz",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0012,
+   "line_80ms": 0.0014,
+   "width_hz": -0.86
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0078,
+   "line_80ms": 0.0026,
+   "width_hz": 4.99
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0027,
+   "line_80ms": 0.0007,
+   "width_hz": 6.17
+  },
+  {
+   "detector": "sound, unknown high-pass 0.3 Hz",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.005,
+   "line_80ms": 0.002,
+   "width_hz": 4.16
+  },
+  {
+   "detector": "sound, unknown high-pass 0.05 Hz",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0231,
+   "line_80ms": 0.002,
+   "width_hz": 11.1
+  },
+  {
+   "detector": "sound, scale 2 % wrong",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0275,
+   "line_80ms": 0.0174,
+   "width_hz": 2.07
+  },
+  {
+   "detector": "sound, scale 5 % wrong",
+   "cn0_dbhz": 25.0,
+   "line_10ms": 0.0172,
+   "line_80ms": 0.0013,
+   "width_hz": 11.68
+  },
+  {
+   "detector": "sound (phase step mod 2pi)",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0956,
+   "line_80ms": 0.0922,
+   "width_hz": 0.16
+  },
+  {
+   "detector": "PLL, 10 kHz loop",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0893,
+   "line_80ms": 0.0858,
+   "width_hz": 0.18
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0696,
+   "line_80ms": 0.0078,
+   "width_hz": 9.98
+  },
+  {
+   "detector": "saturates +-20 kHz",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0022,
+   "line_80ms": 0.0007,
+   "width_hz": 5.43
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0277,
+   "line_80ms": 0.0011,
+   "width_hz": 14.54
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0017,
+   "line_80ms": 0.0018,
+   "width_hz": -0.22
+  },
+  {
+   "detector": "sound, unknown high-pass 0.3 Hz",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0164,
+   "line_80ms": 0.004,
+   "width_hz": 6.41
+  },
+  {
+   "detector": "sound, unknown high-pass 0.05 Hz",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0762,
+   "line_80ms": 0.0026,
+   "width_hz": 15.32
+  },
+  {
+   "detector": "sound, scale 2 % wrong",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0868,
+   "line_80ms": 0.0473,
+   "width_hz": 2.76
+  },
+  {
+   "detector": "sound, scale 5 % wrong",
+   "cn0_dbhz": 30.0,
+   "line_10ms": 0.0572,
+   "line_80ms": 0.0015,
+   "width_hz": 16.6
+  },
+  {
+   "detector": "sound (phase step mod 2pi)",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.2562,
+   "line_80ms": 0.2579,
+   "width_hz": -0.03
+  },
+  {
+   "detector": "PLL, 10 kHz loop",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.2396,
+   "line_80ms": 0.2406,
+   "width_hz": -0.02
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.1987,
+   "line_80ms": 0.0357,
+   "width_hz": 7.8
+  },
+  {
+   "detector": "saturates +-20 kHz",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.0122,
+   "line_80ms": 0.0036,
+   "width_hz": 5.51
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.0893,
+   "line_80ms": 0.0088,
+   "width_hz": 10.55
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.0119,
+   "line_80ms": 0.0013,
+   "width_hz": 10.04
+  },
+  {
+   "detector": "sound, unknown high-pass 0.3 Hz",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.0657,
+   "line_80ms": 0.0037,
+   "width_hz": 13.13
+  },
+  {
+   "detector": "sound, unknown high-pass 0.05 Hz",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.1725,
+   "line_80ms": 0.0231,
+   "width_hz": 9.15
+  },
+  {
+   "detector": "sound, scale 2 % wrong",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.2379,
+   "line_80ms": 0.1643,
+   "width_hz": 1.68
+  },
+  {
+   "detector": "sound, scale 5 % wrong",
+   "cn0_dbhz": 35.0,
+   "line_10ms": 0.1751,
+   "line_80ms": 0.0146,
+   "width_hz": 11.3
+  },
+  {
+   "detector": "sound (phase step mod 2pi)",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.5787,
+   "line_80ms": 0.5776,
+   "width_hz": 0.01
+  },
+  {
+   "detector": "PLL, 10 kHz loop",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.5529,
+   "line_80ms": 0.5523,
+   "width_hz": 0.01
+  },
+  {
+   "detector": "saturates +-100 kHz",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.5145,
+   "line_80ms": 0.2604,
+   "width_hz": 3.1
+  },
+  {
+   "detector": "saturates +-20 kHz",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.1579,
+   "line_80ms": 0.0032,
+   "width_hz": 17.67
+  },
+  {
+   "detector": "sine S-curve, 384 kHz",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.3708,
+   "line_80ms": 0.0259,
+   "width_hz": 12.11
+  },
+  {
+   "detector": "XOR, 96 kHz",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.1596,
+   "line_80ms": 0.0113,
+   "width_hz": 12.03
+  },
+  {
+   "detector": "sound, unknown high-pass 0.3 Hz",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.3289,
+   "line_80ms": 0.0046,
+   "width_hz": 19.39
+  },
+  {
+   "detector": "sound, unknown high-pass 0.05 Hz",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.3278,
+   "line_80ms": 0.0503,
+   "width_hz": 8.52
+  },
+  {
+   "detector": "sound, scale 2 % wrong",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.5601,
+   "line_80ms": 0.4934,
+   "width_hz": 0.58
+  },
+  {
+   "detector": "sound, scale 5 % wrong",
+   "cn0_dbhz": 40.0,
+   "line_10ms": 0.4998,
+   "line_80ms": 0.2316,
+   "width_hz": 3.5
+  }
+ ]
+}

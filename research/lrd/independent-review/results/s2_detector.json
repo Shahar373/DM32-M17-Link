@@ -1,0 +1,116 @@
+{
+ "label": "SYNTHETIC, S2's code at 493fc9f",
+ "seeds": "7300000..7300019",
+ "rows": [
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "disc": [
+     "wrap",
+     1
+    ]
+   },
+   "runs": 20,
+   "confirmed": 1.0,
+   "lo95": 0.839,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "disc": [
+     "pll",
+     4,
+     10000.0
+    ]
+   },
+   "runs": 20,
+   "confirmed": 1.0,
+   "lo95": 0.839,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "disc": [
+     "sin",
+     8
+    ]
+   },
+   "runs": 20,
+   "confirmed": 0.0,
+   "lo95": 0.0,
+   "hi95": 0.161,
+   "delivered": 0.0,
+   "found": 0.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "disc": [
+     "sin",
+     1
+    ]
+   },
+   "runs": 20,
+   "confirmed": 0.0,
+   "lo95": 0.0,
+   "hi95": 0.161,
+   "delivered": 0.0,
+   "found": 0.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "disc": [
+     "sat",
+     8,
+     50000.0
+    ]
+   },
+   "runs": 20,
+   "confirmed": 0.95,
+   "lo95": 0.764,
+   "hi95": 0.991,
+   "delivered": 0.95,
+   "found": 0.95,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 34.0,
+   "changed": {
+    "disc": [
+     "sin",
+     8
+    ]
+   },
+   "runs": 20,
+   "confirmed": 0.9,
+   "lo95": 0.699,
+   "hi95": 0.972,
+   "delivered": 0.95,
+   "found": 0.95,
+   "wrong": 0,
+   "false_confirm": 0
+  }
+ ]
+}

@@ -1,0 +1,134 @@
+{
+ "label": "SYNTHETIC, S2's code at 493fc9f",
+ "seeds": "7300000..7300023",
+ "rows": [
+  {
+   "case": "text 60",
+   "cn0_dbhz": 23.5,
+   "changed": {
+    "notch": 15.0,
+    "cfo": 40.0
+   },
+   "runs": 24,
+   "confirmed": 0.8333333333333334,
+   "lo95": 0.641,
+   "hi95": 0.933,
+   "delivered": 0.8333333333333334,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 23.5,
+   "changed": {
+    "notch": 15.0,
+    "cfo": 1000.0
+   },
+   "runs": 24,
+   "confirmed": 1.0,
+   "lo95": 0.862,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 23.5,
+   "changed": {
+    "notch": 60.0,
+    "cfo": 40.0
+   },
+   "runs": 24,
+   "confirmed": 0.4166666666666667,
+   "lo95": 0.245,
+   "hi95": 0.612,
+   "delivered": 0.4166666666666667,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 23.5,
+   "changed": {
+    "notch": 60.0,
+    "cfo": 1000.0
+   },
+   "runs": 24,
+   "confirmed": 0.875,
+   "lo95": 0.69,
+   "hi95": 0.957,
+   "delivered": 0.875,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "notch": 15.0,
+    "cfo": 40.0
+   },
+   "runs": 24,
+   "confirmed": 1.0,
+   "lo95": 0.862,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "notch": 15.0,
+    "cfo": 1000.0
+   },
+   "runs": 24,
+   "confirmed": 1.0,
+   "lo95": 0.862,
+   "hi95": 1.0,
+   "delivered": 1.0,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "notch": 60.0,
+    "cfo": 40.0
+   },
+   "runs": 24,
+   "confirmed": 0.875,
+   "lo95": 0.69,
+   "hi95": 0.957,
+   "delivered": 0.875,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 24.0,
+   "changed": {
+    "notch": 60.0,
+    "cfo": 1000.0
+   },
+   "runs": 24,
+   "confirmed": 0.9583333333333334,
+   "lo95": 0.798,
+   "hi95": 0.993,
+   "delivered": 0.9583333333333334,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  }
+ ]
+}

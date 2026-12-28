@@ -1,0 +1,62 @@
+{
+ "label": "SYNTHETIC, S2's code at 493fc9f",
+ "seeds": "7300000..7300079",
+ "rows": [
+  {
+   "case": "text 60",
+   "cn0_dbhz": 20.5,
+   "changed": {},
+   "runs": 80,
+   "confirmed": 0.9375,
+   "lo95": 0.862,
+   "hi95": 0.973,
+   "delivered": 0.9375,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 60",
+   "cn0_dbhz": 20.5,
+   "changed": {
+    "causal": 1
+   },
+   "runs": 80,
+   "confirmed": 0.9375,
+   "lo95": 0.862,
+   "hi95": 0.973,
+   "delivered": 0.9375,
+   "found": 1.0,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 21.0,
+   "changed": {},
+   "runs": 80,
+   "confirmed": 0.925,
+   "lo95": 0.846,
+   "hi95": 0.965,
+   "delivered": 0.925,
+   "found": 0.95,
+   "wrong": 0,
+   "false_confirm": 0
+  },
+  {
+   "case": "text 30",
+   "cn0_dbhz": 21.0,
+   "changed": {
+    "causal": 1
+   },
+   "runs": 80,
+   "confirmed": 0.925,
+   "lo95": 0.846,
+   "hi95": 0.965,
+   "delivered": 0.925,
+   "found": 0.95,
+   "wrong": 0,
+   "false_confirm": 0
+  }
+ ]
+}
