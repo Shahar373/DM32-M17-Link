@@ -37,14 +37,15 @@ In `m17link-fp3-base` the switch would cost 96 bytes of flash and no RAM (built,
 
 | The stream | Result |
 |---|---|
-| went out whole | 1, sent; `tx_completed` counts it |
-| went out whole, but the program was slow and the radio filled gaps with zeros | 2, sent with zero fill |
+| went out through its last frame | 1, sent; `tx_completed` counts it |
+| went out through its last frame, but the program was slow and the radio filled gaps with zeros | 2, sent with zero fill |
 | ABORT or disarm before the end on air | 3 |
 | the last frame never came (cable, held key, stalled program) | 4 |
 | too long | 5, or 7 when the radio's own time-out ends it |
 | refused | 6 or 7 |
 | cut by TX inhibit or the radio's time-out, or the modem stalled, also at the last frame | 7 |
 
+- **"Sent" does not count frames** (S8-78): one lost on the cable, or a moment in which the modem ran dry in mid-stream, still ends as "sent". It is no delivery receipt.
 - **A key pressed after the last frame was handed over cuts nothing off.** The stream goes out whole and is "sent"; the operator's own call follows. A channel change waits too.
 - A cut that comes when the last frame is on its way out may still be reported as a cut although the other side heard everything. It errs to the safe side.
 
