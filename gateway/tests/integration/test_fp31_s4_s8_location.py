@@ -237,3 +237,26 @@ def test_s8_72_parts_of_an_hd_position_on_disk(make_cfg, why):
         part = SimpleNamespace(key=(encode_callsign(FIELD), 7, 9), size=26, mcs=1, t=1.0)
         store.partial_add(part, 0, {0: b"half a place"})
         assert store.db.execute("SELECT COUNT(*) FROM partial_frame").fetchone()[0] == (0 if why else 1)
+
+
+def test_s8_67_an_emptied_position_is_overwritten_however_sqlite_was_built(make_cfg, monkeypatch):
+    """Debian's SQLite overwrites what is emptied by itself, others do not (3.55.0): here every new connection starts
+    without it, so the gateway's own setting is what is tested."""
+    real = sqlite3.connect
+
+    def like_the_other_build(*a, **k):
+        conn = real(*a, **k)
+        conn.execute("PRAGMA secure_delete=OFF")
+        return conn
+    monkeypatch.setattr(sqlite3, "connect", like_the_other_build)
+    gw, _ = build(make_cfg, telegram={"enabled": False})
+    assert gw.db.scalar("PRAGMA secure_delete") == 1
+    mark = "32.43211234567"
+    gw.db.execute("INSERT INTO tg_outbox(id,chat_id,kind,body,state,created_at,updated_at) VALUES('x',1,'location',?,'SENT',0,0)", (mark * 3,))
+    gw.db.checkpoint()
+    files = lambda: b"".join(p.read_bytes() for p in Path(gw.cfg.gateway.data_dir).glob("gateway.sqlite3*"))  # noqa: E731
+    assert mark.encode() in files()                                  # it is there, so the check below can fail
+    gw.db.execute("UPDATE tg_outbox SET body='' WHERE id='x'")
+    gw.db.checkpoint()
+    assert mark.encode() not in files()
+    gw.db.close()
