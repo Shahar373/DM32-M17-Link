@@ -16,8 +16,8 @@
  "codes": {
   "command": "python experiments/x10_codes.py 4000",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
-  "rows": 9,
-  "seconds": 188
+  "rows": 10,
+  "seconds": 73
  },
  "cost": {
   "command": "python experiments/x8_cost.py",
@@ -37,17 +37,44 @@
   "rows": 5,
   "seconds": 35
  },
+ "detector_false": {
+  "command": "python experiments/x13_detector.py false 10",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 3,
+  "seconds": 151,
+  "seeds": "0..59"
+ },
+ "detector_sense": {
+  "command": "python experiments/x13_detector.py sense 200",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 264,
+  "seeds": "0..199, the same for all"
+ },
  "detector_sizes": {
   "command": "python experiments/x13_detector.py cost",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 1,
   "seconds": 35
  },
+ "fades": {
+  "command": "python experiments/x15_fades.py 200",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 40,
+  "seconds": 302,
+  "seeds": "0..199, the same samples for all"
+ },
+ "fades_cut": {
+  "command": "python experiments/x15_fades.py 200",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 310
+ },
  "false": {
-  "command": "python experiments/x6_false.py 30",
+  "command": "python experiments/x6_false.py 300",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 8,
-  "seconds": 64
+  "seconds": 396
  },
  "gaps": {
   "command": "python experiments/x7_gaps.py 100",
@@ -96,6 +123,19 @@
   "seconds": 94,
   "seeds": "0..59"
  },
+ "saturation_messages": {
+  "command": "python experiments/x12_saturation.py messages",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 12,
+  "seconds": 2093,
+  "seeds": "0..59, the same noise for every model and receiver of one waveform and level"
+ },
+ "saturation_tones": {
+  "command": "python experiments/x12_saturation.py tones",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 105,
+  "seconds": 3247
+ },
  "sense": {
   "command": "python experiments/x1_sense.py steady 200",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
@@ -122,11 +162,23 @@
   "rows": 19,
   "seconds": 0
  },
+ "statistics_answers": {
+  "command": "python experiments/x14_statistics.py answers 160000",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 32,
+  "seconds": 821
+ },
  "statistics_slow": {
   "command": "python experiments/x14_statistics.py slow",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 5,
   "seconds": 7
+ },
+ "statistics_words": {
+  "command": "python experiments/x14_statistics.py words 200",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 72
  },
  "strong": {
   "command": "python experiments/x3_channel.py strong 60",
@@ -147,6 +199,13 @@
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 9,
   "seconds": 244,
+  "seeds": "0..99"
+ },
+ "transactions_fading_more": {
+  "command": "python experiments/x5_transactions.py fading_more 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 8,
+  "seconds": 175,
   "seeds": "0..99"
  },
  "transactions_pauses": {

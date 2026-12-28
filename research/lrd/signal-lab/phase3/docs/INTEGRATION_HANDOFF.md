@@ -3,17 +3,35 @@
 
 A reference prototype, not a patch to merge. Written against `integration/field-preview-3.1` at `65a1c43` and S1's contract 1.2 at `4bd7113`. **It has never run on a radio. No threshold in these pages is a measurement.**
 
+## The state in one table
+
+**Preferred candidate, subject to a radio's judgement: `k9-tight-static`.** K = 9, rate 1/3, 48 rows, four-bit soft values, memory of its own.
+
+| | Result | Label |
+|---|---|---|
+| Flash, static RAM | see the first table of [RESOURCES](RESOURCES.md#flash-and-static-ram-build): 21.6 KB, 3.9 KB; about 5.1 KB of RAM left to the 85 % line | BUILD |
+| Working memory | 3,188 B receiver, 144 B sender, no heap, HD DATA's pool untouched | BUILD |
+| Stack of `dmr` | deepest chain 1,156 B with and without LRD; LRD's own 392 B; 696 B free, 20 B over the floor | BUILD |
+| Processor, noise on the channel | up to 24 % searching, 25 % decoding, ordinary modem included | ESTIMATE |
+| **Processor, HD DATA coming in at the same time** | **up to about 41 % of a block: S7's 30 % is not shown to hold** ([why](REVIEW_QUESTIONS.md#both-at-once-the-processor)) | ESTIMATE |
+| Slow fading, 1 Hz | 0.7 dB behind Python (0.0 to 1.4). **The 0.5 dB aimed at are not shown there** ([why](REVIEW_QUESTIONS.md#8-slow-fading-why-c-lies-behind-python)) | SIMULATION |
+| Detector that stops at ±300 kHz | SATURATION | SIMULATION |
+| Durations, all included | text 30 s, position 18 s, long telemetry 23 s, the ordinary try first in each ([why](REVIEW_QUESTIONS.md#5-how-long-a-transaction-should-be)) | SIMULATION |
+| Other people's bursts | deaf while following them, 73 % of the time on a channel full of them. An own burst that begins meanwhile is lost ([what it means](EARLY_REJECTION.md)) | SIMULATION |
+| Early rejection | a proposal with limits, **not implemented** | – |
+| Everything that needs a radio | [what is shown and what is assumed](REVIEW_QUESTIONS.md#9-what-is-shown-and-what-is-assumed) | open |
+
 ## What to take
 
 | File | Lines | What |
 |---|---:|---|
-| `native/lrd50.h` | 206 | all types and doors |
-| `native/lrd_rx.c` | 751 | receiver: samples in, one event a block out |
+| `native/lrd50.h` | 217 | all types and doors |
+| `native/lrd_rx.c` | 794 | receiver: samples in, one event a block out |
 | `native/lrd_code.c` | 242 | known sequences, CRC, sender |
 | `native/lrd_msg.c` | 264 | text, positions, telemetry |
 | `native/lrd_link.c` | 112 | the transaction |
 | `native/lrd_tables.h`, `lrd_text_tables.h` | generated | `python native/build.py` |
-| `integration/lrd_svc.c`, `.h` | 343 | the service for the two tasks |
+| `integration/lrd_svc.c`, `.h` | 347 | the service for the two tasks |
 | `integration/trial.py` | | the three places the trial patched, as exact text |
 
 No heap, no floating point, no 64-bit arithmetic in the sample path, no static state outside the service.

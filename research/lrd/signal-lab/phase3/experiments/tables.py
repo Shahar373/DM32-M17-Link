@@ -362,7 +362,11 @@ def resources():
     for k, q in t.items():
         if k != "none":
             out["variants"][k] = dict(flash_delta=q["FLASH"] - z["FLASH"], static_ram_delta=q["RAM"] - z["RAM"], flash_margin=lim["FLASH"] - q["FLASH"], ram_margin=lim["RAM"] - q["RAM"], stack_free=q["free"], stack_floors_kept=q["stack_check"])
-    out["peak_working_ram"] = dict(receiver=int(s["k9"]["receiver_bytes"]), with_sender=t["k9-static"]["RAM"] - t["k9-shared"]["RAM"], of="m17l_pool (7,912 B), LRD or HD DATA, never both")
+    g, together = read("detector_sizes")[0], {q["what"]: q for q in read("detector_cost")}
+    out["preferred"] = dict(variant="k9-tight-static", receiver_bytes=int(g["receiver_bytes"]), sender_bytes=int(g["sender"]), own_memory=True, uses_m17l_pool=False, stack_dmr_through_lrd=392, stack_dmr_deepest=1156,
+                            worst_block_load_percent={k.split(", ")[-1]: [round(q["load_max_low_pct"], 1), round(q["load_max_high_pct"], 1)] for k, q in together.items() if k.startswith("k9")},
+                            hd_data_decoder_one_frame_percent_of_a_block=next([round(q["load_max_low_pct"], 1), round(q["load_max_high_pct"], 1)] for k, q in together.items() if k.startswith("HD")), measured_on_a_radio=False)
+    out["peak_working_ram"] = dict(note="the first layout, k9",receiver=int(s["k9"]["receiver_bytes"]), with_sender=t["k9-static"]["RAM"] - t["k9-shared"]["RAM"], of="m17l_pool (7,912 B), LRD or HD DATA, never both")
     out["cpu"] = dict(clock_mhz=168, block_ms=32, states={q["state"]: dict(instructions_worst=int(q["instructions_max"]), load_mean_percent=[round(q["load_mean_low_pct"], 1), round(q["load_mean_high_pct"], 1)], load_worst_block_percent=[round(q["load_max_low_pct"], 1), round(q["load_max_high_pct"], 1)],
                                                                           worst_block_ms=round(q["worst_ms_high"], 2), deadline_margin_ms=round(32 - q["worst_ms_high"], 1), stack_bytes=int(q["stack_max"])) for q in c}, ordinary_modem_percent=8.5)
     return json.dumps(out, indent=1) + "\n"

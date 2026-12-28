@@ -55,7 +55,7 @@ interrupt ─ samples ─► dmr task: ordinary modem ─► LRD receiver ─ "s
 ```
 
 * The receiver belongs to the `dmr` task alone, the transaction to the `radio` task alone. Between them stand single bytes, written last.
-* One block of 4,504 B: `max(finder, soft bits + max(tracker, decoder), answer) + fixed part + sender`.
+* One block, `max(finder, soft bits + max(tracker, decoder), answer) + fixed part + sender`: **3,332 B in the preferred layout** (3,188 receiver, 144 sender), of its own. HD DATA's memory is not used.
 * The ordinary modem goes on hearing everything. LRD only reads the samples behind it.
 
 ## Screen
