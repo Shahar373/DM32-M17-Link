@@ -151,7 +151,11 @@ class LiveLocationManager:
         self.counters["stopped"] += 1
 
     def entries(self) -> list[dict]:
-        return self.db.all("SELECT * FROM live_locations ORDER BY station_id, chat_id")
+        rows = self.db.all("SELECT * FROM live_locations ORDER BY station_id, chat_id")
+        for r in rows:                                        # rule 8: not shown for a station that says no
+            if not self.loc.shows_stored(r["station_id"]):
+                r["last_lat"] = r["last_lon"] = None
+        return rows
 
     def health(self) -> dict:
         return {"enabled": self.enabled, "counters": dict(self.counters),

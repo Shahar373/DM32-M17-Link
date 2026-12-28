@@ -363,7 +363,12 @@ class HdDataService:
                         else "Prototype over a simulated radio with one simulated partner. Nothing is transmitted."}
 
     def snapshot(self) -> dict:
-        return {"info": self.info()} | (self.session.snapshot() if self.session else {"transfers": [], "received": []})
+        snap = self.session.snapshot() if self.session else {"transfers": [], "received": []}
+        shows = self.gw.location.shows_stored
+        for r in snap["received"]:                           # rule 8: a station that said no since it was received
+            if "latitude" in r["value"] and not shows(r["from"]):
+                r["value"] = r["value"] | {"latitude": None, "longitude": None, "position_withheld": True}
+        return {"info": self.info()} | snap
 
     def _s(self):
         if not self.session:
