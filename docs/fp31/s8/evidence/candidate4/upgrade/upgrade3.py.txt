@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. "Gateway by hand" chosen in FP3 (record from upgrade2.py), then the first start of dedicated. upgrade3.py REPO FILE"""
+import sys, json
+from pathlib import Path
+R = Path(sys.argv[1]); sys.path[:0] = [str(R / p) for p in ("tests/fp3", "host/sdk/python", "hddata", "sdr", "research/m17link-hd-voice-data", "research/m17link-hd-voice-data/tests")]
+import two
+from test_role_radio import Port
+def now(r): v = r.role_now(); return "role %d policy %d why %d" % (v & 15, v >> 4 & 15, v >> 8)
+own = two.Radio("4X1AA"); two.Air(own).run(1); own.key(0); own.policy(2); two.Air(own).run(20)
+for name, b in (("FP3's record", bytes.fromhex(json.loads(Path(sys.argv[2]).read_text())["Gateway by hand"])), ("dedicated's own record", own.flash())):
+    r = two.Radio("4X1AA", flash=b, fresh=True); a = two.Air(r); a.run(5); out = [("started, TX inhibit on", now(r))]
+    p = Port(a, r); out.append(("a computer asks for the status", "armed %s" % p.status()["armed"]))
+    r.key(0); r.inhibit(0); a.run(1); out.append(("the operator ends the inhibit", now(r))); a.run(60); out.append(("a minute later", now(r) + ", armed %s, sent %d" % (p.status()["armed"], r.get("tx_calls"))))
+    print(name, "| same bytes as FP3's:", b == bytes.fromhex(json.loads(Path(sys.argv[2]).read_text())["Gateway by hand"])); [print("   ", *x, sep=": ") for x in out]

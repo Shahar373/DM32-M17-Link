@@ -1,14 +1,16 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Review of candidate 4
 
-Session 8, 2026-12-28. **Reviewed: `116966c2502db0ef5e29912b642e62514fdc4609`**, all changes since candidate 3, `bc210b37b2465fcbeb29774a0993a89e472ce5f1`, which [part 2](CANDIDATE_3_REVIEW_2.md) covers.
+Session 8, 2026-12-28 and 29. **Final decision on [`83e6afc93886c21ca086c97ae0d1b973089e3027`](#the-second-freeze-83e6afc93886c21ca086c97ae0d1b973089e3027).** First reviewed: **`116966c2502db0ef5e29912b642e62514fdc4609`**, all changes since candidate 3, `bc210b37b2465fcbeb29774a0993a89e472ce5f1`, which [part 2](CANDIDATE_3_REVIEW_2.md) covers.
 Labels: HOST, SIMULATION, SYNTHETIC, BUILD, SOURCE. **HARDWARE: none.** No radio, port, Pi, Telegram or transmission was used, and no product code was changed. Evidence: `evidence/candidate4/`.
 
-Also reviewed, after my first message to Session 7: **`3f6d8c5f629c254423667e9c4e14ab1621e66d0c`**, the correction of S8-77, and **`8c9f3b19876c923b6bb53b94187bd99f8d1db5ca`**, the correction of S8-80. Neither is a freeze yet.
+Also reviewed, after my first message to Session 7: **`3f6d8c5f629c254423667e9c4e14ab1621e66d0c`**, the correction of S8-77, and **`8c9f3b19876c923b6bb53b94187bd99f8d1db5ca`**, the correction of S8-80. The second freeze holds both.
 
 ## Result
 
-**The freeze `116966c2` is not the final candidate: it had one new P2, [S8-77](#s8-77). The correction in `3f6d8c5f` closes it, and I know nothing more that stops the second freeze.**
+**`83e6afc93886c21ca086c97ae0d1b973089e3027` is accepted as the host candidate for controlled hardware acceptance.** That is a statement about source, builds and simulations. It permits no step on a radio: the first install stays **NO-GO** until what is listed under [Before the first install](#before-the-first-install) is done.
+
+**The first freeze, `116966c2`, was rejected** for one new P2, [S8-77](#s8-77). The correction in `3f6d8c5f` closes it.
 
 In `116966c2` the gateway could take the "sent" of one voice stream for the next one, which never went on the air. Session 7 confirmed it and rejected the freeze; Session 4 corrected it, for voice and for text packets. **The firmware source did not change after `116966c2`.**
 
@@ -17,11 +19,11 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 - **[S8-80](#s8-80), P2, older than FP3.1:** Studio's Conversations says "sent" of a text that was cut on the air, and of several texts sent at once only the first goes out. Closed at `8c9f3b19`.
 - Also open and new: [S8-78](#s8-78) and [S8-79](#s8-79), both P3. Neither stops the candidate.
 - No P0, no P1. The nine verdicts do not change.
-- **The second freeze** is [below](#the-second-freeze-83e6afc93886c21ca086c97ae0d1b973089e3027): source accepted; one CI job and the two-hour run are missing.
+- **The second freeze** is [below](#the-second-freeze-83e6afc93886c21ca086c97ae0d1b973089e3027): accepted, with all its runs read.
 
 ## The second freeze, `83e6afc93886c21ca086c97ae0d1b973089e3027`
 
-**The source is accepted. The freeze is not yet:** one CI job has no result, and the two-hour run is not finished.
+**Accepted.** Source, ten workflows, the 30-minute run, the two-hour run and the images are checked.
 
 | Checked | Result |
 |---|---|
@@ -31,15 +33,15 @@ In `116966c2` the gateway could take the "sent" of one voice stream for the next
 | `test_data_only_studio.py`, `test_shared_connection.py`, `test_messenger_packet_result.py` | 41 passed |
 | Four images built here | the sizes of `116966c2`; other hashes, because the build carries the commit's time |
 
-**Its runs, read job by job on 2026-12-28, 22:55 UTC:**
+**Its runs, read job by job:**
 
 | Run | Result |
 |---|---|
-| Nine of the ten workflows | **green**; `sdr-modem-extended` is skipped, as before |
-| `gateway-ci` 52393888172 | **not complete.** Eight of nine jobs are green. `sdr-modem` was cancelled by its time limit of 45 minutes: its checkout alone took 22. It is no pass and no failure, and has to run again |
+| Ten workflows on exactly this commit | **green**, every job; `sdr-modem-extended` is skipped, as before |
+| In them `gateway-ci` 52393888172, second attempt | the owner had `sdr-modem` run again: 1,503 passed, 15 skipped, none failed. In the first attempt it was cut off by its limit of 45 minutes, after a checkout of 22. The 15 skipped need a radio library, root or the firmware tree, which this job does not have |
 | 30-minute run 52393921865 | **passed**, all 15 jobs, 82 of 82 checks. Its commit has the freeze as parent and adds `.fp31-validation.json` only |
 | Images | CI's eight builds have the four hashes below |
-| Two-hour run 52402911549 | running, not counted |
+| Two-hour run 52402911549 | **passed**, 48 of 48 checks; the three archives have the digests Session 7 named. Its commit has the freeze as parent and adds `.fp31-validation.json` only. It holds gateway, applications and SDR; firmware is in the 30-minute run. The SDR part is two hours of signal, worked off in 12 minutes. It was started before `sdr-modem` was repeated: no objection, the source is the same |
 
 SHA-256 of my own build, the same as CI's:
 
@@ -50,12 +52,41 @@ SHA-256 of my own build, the same as CI's:
 | `m17link-dedicated` | `210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe` |
 | `m17link-engineering` | `94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2` |
 
+**The two-hour run in figures** (SIMULATION, HOST, SYNTHETIC): no transmission outside a session or after a kill; at most 109 transmissions and 88.6 s on the air in any hour, 120 and 360 allowed; memory grows by at most 1.2 MB/h; 89 kills of the location store and every old point unchanged; 3,411 of 3,411 clean texts and 593 of 593 voice messages decoded, none false.
+
+### The settings of FP3 at the first start
+
+[HARDWARE_READINESS](HARDWARE_READINESS.md) named this as never tested. Now tested, **in simulation only**: four settings records written by FP3's own radio code, read by `fp3-full` and `dedicated` of this source, and back. Evidence: `evidence/candidate4/upgrade/`.
+
+| | Result |
+|---|---|
+| Record of FP3 in FP3.1 | read; not rewritten at the start; the gateway station that was chosen stays |
+| A minute after the start | nothing sent, with either image |
+| "Handheld" in `dedicated` | becomes "automatic", role in force handheld |
+| "Gateway" chosen by hand | stays chosen. In `dedicated` it takes effect only when the operator lifts the inhibit; a computer has no permission by that |
+| Back to FP3 with the record FP3.1 wrote | read, every value kept |
+
+It does not show the radio's real flash, nor the channels. What the display shows after the first install still has to be compared by eye.
+
+## Before the first install
+
+In this order. Each step needs the owner's own yes, and the first that fails stops the rest.
+
+1. **The way back in hand:** the installed image's own file, `b880de69…`, in two places. An `fp3-full` built from this source is another program.
+2. **HW-G2:** the cable alone, then with a radio on a dummy load and TX inhibit on. Opening the port must not key it.
+3. **Inspection and fresh backups:** both memories read twice and equal, channels through CPS.
+4. **ST-02** on the radio that will be written. Session 7 proposes A, **and A is not approved for ST-02.** If the parts that need a transmitter are left out it ends PARTIAL; whether that is enough is the owner's decision.
+5. **The way back rehearsed:** the installed image written over itself and read back.
+6. **Which image, which radio, which PC**, decided and written down. I propose `engineering` first: same memory layout as `dedicated`, and it can test itself. **Do not install `fp3-full` or `dedicated` first without saying why.**
+
+**What this acceptance does not cover:** anything measured on a radio. That is the flash writer, the stacks and the heap under real traffic, the times of the real tasks, the audio, the cable, and the installation on the real Pi.
+
 ## The candidate and its proofs
 
 | Statement | Checked by me | |
 |---|---|---|
 | Ten workflows on exactly this source | every job and failed step, through GitHub's API | **green**; `sdr-modem-extended` is skipped, as before |
-| The 30-minute run 52359847344 | its commit `af338af6` has the candidate as parent and adds `.fp31-validation.json` only; 11 of 13 artifacts read | **passed**, no failed check. The two-hour run is not part of this review |
+| The 30-minute run 52359847344 | its commit `af338af6` has the candidate as parent and adds `.fp31-validation.json` only; 11 of 13 artifacts read | **passed**, no failed check. For the second freeze see above |
 | Image hashes | four profiles built here, six of CI's eight builds read | **equal** |
 | Sizes | the same builds | **as stated**; `fp3-full` keeps 1,712 bytes |
 | Only the end of the stream changed in the firmware | overlay 3500 read line by line, with the code around it | **true** |
@@ -174,4 +205,4 @@ On `8c9f3b19`: `gateway/tests` 1519 passed, 1 failed for the missing installed S
 - **The radio:** "always good", "an old good end stays", a stalled modem, the old question and a result kept too late are caught. Taking away one of the conditions for "sent" is not noticed, because the others cover it: with four of them away together the 300 random streams still found no false "sent". That is a reserve, not a hole.
 - **The correction of S8-77:** 5 of 8 are caught; two are named above, and the third changes only the words of the message.
 
-**Not checked:** hardware of any kind; two real tasks; real Telegram; browser pages; the two-hour run; `tests/integration` and `tests/system_integration` were not run here, CI is green on them.
+**Not checked:** hardware of any kind; two real tasks; real Telegram; browser pages; `tests/integration` and `tests/system_integration` were not run here, CI is green on them.

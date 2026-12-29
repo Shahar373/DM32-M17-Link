@@ -9,7 +9,7 @@ Radio A: handheld, data flash `852018`. Radio B: vehicle base, `ef4018`, on the 
 
 **For the corrected source, `bc210b37`:** the same order and verdicts, see [part 2](CANDIDATE_3_REVIEW_2.md#nine-verdicts). S8-62 is closed. New: correct [S8-74](CANDIDATE_3_REVIEW_2.md#s8-74) before step 7, or the radio is written twice; no voice message through the gateway before that.
 
-**For candidate 4, `116966c2`, and its correction `3f6d8c5f`:** the same order and verdicts, see [CANDIDATE_4_REVIEW](CANDIDATE_4_REVIEW.md#nine-verdicts). S8-74 is closed and no longer stands before step 7. `116966c2` itself is rejected for S8-77; use the freeze that holds the correction, after its CI and two-hour run. Keep the image of source `5ea1b0d` with its hash: it is the way back, and an `fp3-full` built from the new source is not.
+**For candidate 4, `116966c2`, and its correction `3f6d8c5f`:** the same order and verdicts, see [CANDIDATE_4_REVIEW](CANDIDATE_4_REVIEW.md#nine-verdicts). S8-74 is closed and no longer stands before step 7. `116966c2` itself is rejected for S8-77. **Use the second freeze, `83e6afc9`: accepted as the host candidate on 2026-12-29**; what stands before the first install is [listed there](CANDIDATE_4_REVIEW.md#before-the-first-install). Keep the image of source `5ea1b0d` with its hash: it is the way back, and an `fp3-full` built from the new source is not.
 
 **Session 7's `docs/fp31/HARDWARE_ORDER.md`** (`5ca82c05`) puts the electrical check of the cable, my step 4, before the inspection. **I agree:** it is the safer order, because every later step opens that cable. The verdicts and conditions below stay.
 
@@ -69,7 +69,7 @@ Add one case to HW-G5: operator holds PTT through a computer's call and releases
 | Missing today | |
 |---|---|
 | A tested way back | `m17link-fp3-full` was reproduced and has the same program as the installed image. The way back was never run on a radio |
-| Upgrade of settings | first start of `dedicated` with FP3's stored settings was not tested; FP3's "handheld" becomes "automatic" |
+| Upgrade of settings | tested in simulation for `83e6afc9`, [both ways](CANDIDATE_4_REVIEW.md#the-settings-of-fp3-at-the-first-start), not on a radio; FP3's "handheld" becomes "automatic" |
 | Which image | propose `engineering` first: same memory layout, and it can test itself |
 | Which radio | the one whose loss hurts less. Not the vehicle base while it is the only gateway |
 | Which computer | one PC, always the same (S8-44), its clock right (S8-42), not the Pi (S8-36) |
