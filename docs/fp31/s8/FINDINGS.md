@@ -17,8 +17,8 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 | [S8-01](#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | first computer transmission on hardware; not the inspection |
 | [S8-02](#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | no |
 | [S8-83](BENCH_DRAFTS_REVIEW.md#s8-83) | P2 | The cable's check watches the screen, but only lamp and tone show a short refusal | S7, S8 | the cable's check |
-| [S8-90](BENCH_PACKAGES_REVIEW.md#s8-90) | P3 | "100 %" never stands on the self-test's screen, but the ST-02 package asks for it | S7 | – (tell the operator) |
-| [S8-91](BENCH_PACKAGES_REVIEW.md#s8-91) | P3 | HW-G2: a reported flash can still end as PASS after two contradicting answers | S7 | – |
+| [S8-90](BENCH_PACKAGES_REVIEW.md#s8-90) | P3 | "100 %" never stands on the self-test's screen, but the ST-02 package asks for it. **Closed**, `3b270045` | S7 | – |
+| [S8-91](BENCH_PACKAGES_REVIEW.md#s8-91) | P3 | HW-G2: a reported flash can still end as PASS after two contradicting answers. **Closed**, `3b270045` | S7 | – |
 | [S8-88](BENCH_PACKAGES_REVIEW.md#s8-88) | P3 | ST-02's `hd_selftest` can PASS although nobody ran the self-test. **Closed**, `827d5d9c` | S7, S8 | – |
 | [S8-86](BENCH_PACKAGES_REVIEW.md#s8-86) | P3 | ST-02's preflight opens a port if its name is typed as a file. **Closed**, `827d5d9c` | S7 | – |
 | [S8-87](BENCH_PACKAGES_REVIEW.md#s8-87) | P3 | HW-G2: wrong last sentence after FAIL; an interrupted run is forgotten. **Closed**, `827d5d9c` | S7 | – |

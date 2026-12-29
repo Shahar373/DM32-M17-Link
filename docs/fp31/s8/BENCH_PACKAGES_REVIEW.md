@@ -4,6 +4,27 @@
 Session 8, 2026-12-29, on `7d1973f3`. Outside `docs/` only `STATUS.md` differs from the candidate `83e6afc93886c21ca086c97ae0d1b973089e3027`.
 Labels: SOURCE, BUILD, SIMULATION. **HARDWARE: none. This page authorises nothing.** Evidence: [`evidence/bench_packages/`](evidence/bench_packages/result.txt).
 
+## Third look: the ZIPs to use, `3b270045`
+
+2026-12-29. **S8-90 and S8-91 are closed, and so are the three small points.** SIMULATION, BUILD, SOURCE.
+
+**The verdicts of the second look move to these two ZIPs, and hold for no others:**
+
+```
+a1a45cf823478d459388783a6aa83e119aaf4805020e6b7609f727a4be48e1f8  M17Link-FP31-HWG2-Cable-Check.zip
+c0265e1a037c38fc9ce3d50d32d089dfd3269f0cbd6aa050955eb4539daeea6a  M17Link-FP31-ST02-Read.zip
+```
+
+| | Subject | Verdict |
+|---|---|---|
+| a | Demonstration and preflight, both ZIPs, everything unplugged | **GO** |
+| b | The real HW-G2 run on radio A | **CONDITIONAL GO** |
+| c | The real ST-02 run on radio A: `idle`, `hd_selftest`, `soft_reset` | **CONDITIONAL GO** |
+
+The conditions are those of the second look, without the word about S8-90: the window and the guide now say it right. **The first installation stays NO-GO.**
+
+Checked: digests; run 52621915644, 86 passed on Windows Server 2022 (its log); the whole difference read; all listed hashes; Python, pyserial, scripts and the four reviewed programs against their sources; 82 tests here; my probes again, among them the way of S8-91, which now stops. Not done: Windows by me, a CH340, a radio.
+
 ## Second look: the corrected ZIPs, `827d5d9c`
 
 2026-12-29. **S8-86, S8-87, S8-88 and S8-89 are closed.** SIMULATION, BUILD, SOURCE.

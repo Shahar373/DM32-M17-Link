@@ -116,3 +116,38 @@ limits ignored                 SEEN by test_a_self_test_that_nobody_ran_or_that_
 self-test does not count       SEEN by test_a_self_test_that_nobody_ran_or_that_was_not_good_does_not_count[over0-not, test_a_self_test_that_nobody_ran_or_that_was_not_good_does_not_count[over1-not
 bad self-test repeated         NOT SEEN (only the hash list)
 memory write passes            SEEN by test_only_reading_and_one_restart_reach_the_port
+
+=== The final ZIPs a1a45cf8 and c0265e1a, 2026-12-29. SIMULATION on Linux
+
+probe2.py
+1. bad sign in the last step:
+   Stop: FAIL in the last step. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report | restart named: False
+2. Ctrl+C after a flash; the owner says so; and once more:
+   Stop: then that run counts as a FAIL. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report
+   Stop: line-A-20261229-215651.json: a check of radio A FAILED. It goes to review first; it is not repeated until it passes
+3. a whole run, then RUN again by mistake: 'yes, it flashed', then AFTER_PC_RESTART answered 'none':
+   Stop: then that run counts as a FAIL. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report
+   after-restart: a check of radio A FAILED, or its lamp flashed by itself. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report {'215655.json': 'RESTART MISSING'}
+   ST-02 takes it: (None, "line-A-20261229-215655.json is not a report of the cable's check (KeyError)")
+4. a good run through to ST-02:
+   2 accepted
+5. names of ports:
+   'COM4' refused
+   '\\\\.\\COM4' refused
+   'C:\\a\\COM4.json' refused
+   'C:COM4' refused
+   'COM10' refused
+   'com4 ' refused
+   'C:\\a\\b.json' taken as a path
+6. the self-test's answers:
+   ('10', 'all ok', '3.1 2.4 5.0 6.2') 0 's answers: good.
+   ('10', 'ALL OK', '3 ms, 2 ms, 5 ms, 6 ms') 0 's answers: good.
+   ('12', 'all ok', '20 20 40 40') 0 's answers: good.
+   ('10', 'all ok', '3,1 2,4 5,0 6,2') 0 's answers: good.
+   ('10', 'all ok', '') 2 's answers: not good. So hd_selftest does NOT count, and it goes to review.
+   ('10', 'Decoder WRONG', '3 2 5 6') 2 's answers: not good. So hd_selftest does NOT count, and it goes to review.
+   ('9', 'all ok', '3 2 5 6') 2 's answers: only 9 of 10 runs. So hd_selftest does NOT count.
+   ('0', '', '') 2 's answers: not run. So hd_selftest does NOT count.
+   ('ten', 'all ok', '3 2 5 6') 2 's answers: only 0 of 10 runs. So hd_selftest does NOT count.
+7. order: FAIL in memory after a good self-test, and a window closed at the questions:
+   ['idle', 'hd_selftest'] False -> no answer

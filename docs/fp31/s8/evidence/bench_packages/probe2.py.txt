@@ -31,7 +31,9 @@ print("1. bad sign in the last step:"); m, r, said = hw(good[:-1]+["press"]); pr
 print("2. Ctrl+C after a flash; the owner says so; and once more:"); m, r, _ = hw(good[:4]+["^C"]); m, r, _ = hw(good, m.REAL, "yes"); print("  ", r); m, r, _ = hw(good, m.REAL); print("  ", r)
 print("3. a whole run, then RUN again by mistake: 'yes, it flashed', then AFTER_PC_RESTART answered 'none':")
 m, r, _ = hw(good); m, r, _ = hw(good, m.REAL, "yes", "it flashed while the PC restarted"); print("  ", r)
-m.c.seconds_since_start = lambda: -5; print("   after-restart:", m.after_restart(lambda q: "none", lambda s="": None), names(m))
+m.c.seconds_since_start = lambda: -5
+try: print("   after-restart:", m.after_restart(lambda q: "none", lambda s="": None), names(m))
+except m.c.Stop as e: print("   after-restart:", e, names(m))
 s = pack(T, "st02run"); f = next(m.REAL.glob("line*.json")); print("   ST-02 takes it:", s.c.tried(s.c.check_cable_report, f))
 print("4. a good run through to ST-02:"); m, r, _ = hw(good); m.c.seconds_since_start = lambda: -5; m.after_restart(lambda q: "none", lambda s="": None); f = next(m.REAL.glob("line*.json")); ok = s.c.tried(s.c.check_cable_report, f); print("  ", r, "accepted" if ok[0] else ok[1])
 print("5. names of ports:")
