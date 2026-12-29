@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. With TX inhibit on, a low PTT line shows a refusal and nothing goes out: the radio itself can report what a cable does. inhibit.py REPO"""
+import sys
+from pathlib import Path
+R = Path(sys.argv[1]); sys.path[:0] = [str(R / p) for p in ("tests/fp3", "host/sdk/python", "hddata", "sdr", "research/m17link-hd-voice-data", "research/m17link-hd-voice-data/tests")]
+import two
+r = two.Radio("4X1AA", fresh=True); a = two.Air(r); a.run(2)
+print("inhibit on, line idle: state", r.get("state"), "deny", r.get("deny"))
+r.ptt(1); a.run(.3); print("inhibit on, line held low: state", r.get("state"), "(3 = refused) deny", r.get("deny"), "keyed", r.get("keyed"), "transmissions", r.get("tx_calls"))
+r.ptt(0); a.run(1); print("released: state", r.get("state"), "transmissions", r.get("tx_calls"))
+r.key(0); r.inhibit(0); a.run(.5); r.ptt(1); a.run(.5); print("control, inhibit off: state", r.get("state"), "transmissions", r.get("tx_calls"))
