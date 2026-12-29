@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>גיבוי חדש של מכשיר A</title><link rel="stylesheet" href="style.css"></head><body><main>
+<p><a href="START_HERE_HE.html">חזרה לדף הראשי</a></p>
+<h1>גיבוי חדש של מכשיר A</h1>
+<p class="lead">שתי קריאות מלאות של שני הזיכרונות, אחרי שבדיקת הכבל עברה ולפני ST-02. קוראים בלבד.</p>
+<div class="box"><b>זה צעד עם מכשיר, והוא מחכה לאישור נפרד שלך בכתב.</b> חייבים עומס דמה, חסימת שידור פעילה ו־<code>PASS</code> של HW-G2.</div>
+<section class="stop"><span class="state">הכלל החשוב</span><h2>הגיבוי הישן נשאר במקומו</h2>
+<p>ב־<code>C:\dm32\backup</code> אמור להיות הגיבוי של מכשיר A מלפני FP3, עם קושחת היצרן. <b>לא מוחקים, לא מעבירים ולא משנים את השם שלו.</b> ערכת FP3 מסרבת לכתוב עליו, וזה נכון. הגיבוי החדש הולך לתיקייה חדשה: <code>C:\dm32-a-fp31</code>.</p></section>
+<section class="files"><span class="state">קבצים בלבד</span><h2>1. להכין תיקייה חדשה</h2>
+<p>פותחים PowerShell ומעתיקים אליה רק את כלי הקריאה. צריך כ־100 MB פנויים, וגם מקום לעותק בהתקן אחר.</p>
+<p><code>robocopy C:\dm32\RadioFoundry C:\dm32-a-fp31\RadioFoundry /E /NFL /NDL /NJH</code></p>
+<p>עוברים לתיקייה שבה נמצאת ערכת FP3 או ערכת הגיבוי, כלומר זו שיש בה <code>FP3.bat</code>, ומריצים:</p>
+<p><code>.\FP3.bat verify</code></p><p>נדרש <code>KIT PASS</code>. אם הערכה או התיקייה לא נמצאות, עוצרים וכותבים לי.</p></section>
+<section class="wait"><span class="state">מחכה לאישור שלך</span><h2>2. שתי קריאות</h2>
+<ol><li>המכשיר <b>כבוי</b>, עומס הדמה מחובר, ואיש לא נוגע ב־PTT. במקום <code>COM4</code> כותבים את היציאה מבדיקת הכבל.</li>
+<li>מריצים, מקלידים <code>READ A</code>, ומדליקים רק כשהכלי מבקש:<br><code>.\FP3.bat read --radio A --root C:\dm32-a-fp31 --port COM4 --what read1 --run</code><br>נדרש <code>READ DONE</code>.</li>
+<li>מכבים את המכשיר, מדליקים, ומכבים שוב.</li>
+<li>קוראים שוב, <b>מהמכשיר עצמו</b>:<br><code>.\FP3.bat read --radio A --root C:\dm32-a-fp31 --port COM4 --what read2 --run</code><br>נדרש <code>READ DONE</code>. העתקה של הקריאה הראשונה לא נחשבת, וחבילת ST-02 מזהה אותה.</li></ol></section>
+<section class="files"><span class="state">קבצים בלבד</span><h2>3. לבדוק ולהעתיק</h2>
+<p><code>.\FP3.bat backup --radio A --root C:\dm32-a-fp31</code></p><p>נדרש <code>BACKUP PASS</code>. מעתיקים את <code>C:\dm32-a-fp31\backup</code> גם להתקן אחר.</p>
+<p>ב־ST-02 גוררים לחלון את <code>C:\dm32-a-fp31</code>. מהרגע הזה לא משנים ערוץ, הגדרה או משהו אחר במכשיר.</p>
+<p>הפקודה <code>identify</code> לא נדרשת כאן. היא מחפשת את קושחת היצרן, ובגיבוי הזה יש FP3, ולכן היא תיכשל.</p></section>
+<section class="stop"><span class="state">אם משהו לא עובר</span><h2>4. מתי עוצרים</h2>
+<p>שתי הקריאות שונות, <code>BACKUP FAIL</code>, או הבהוב אדום־ירוק שאיש לא גרם לו: עוצרים, מוציאים את הכבל ושולחים את הטקסט שעל המסך, <b>לא את הקבצים</b>. הגיבוי פרטי: יש בו כיול, ערוצים ואנשי קשר.</p></section>
+</main></body></html>
