@@ -59,7 +59,7 @@ def earlier(talk):
     for f in sorted(REAL.glob("line-A-*.json")):
         why = f.with_suffix(".why.txt")
         v = verdict_of(f)
-        if v == "FAIL" or (why.exists() and why.read_text(encoding="utf-8").startswith("FLASH")):
+        if v == "FAIL" or c.flash_noted(f):
             raise c.Stop(f"{f.name}: a check of radio A FAILED. It goes to review first; it is not repeated until it passes")
         if v == "PASS" or why.exists():
             continue
@@ -206,6 +206,8 @@ def after_restart(ask=None, say=None):
     found = sorted(REAL.glob("line-A-*.json"))
     if not found:
         raise c.Stop("there is no report of a check yet")
+    if any(verdict_of(f) == "FAIL" or c.flash_noted(f) for f in found):
+        raise c.Stop(f"a check of radio A FAILED, or its lamp flashed by itself. {WORK_STOPS}")
     if c.seconds_since_start() > time.time() - found[-1].stat().st_mtime:
         raise c.Stop("this PC was not restarted since the check. Use Restart, not Shut down")
     code = lc.after_restart(argparse.Namespace(radio="A", after_restart=str(found[-1])), ask=talk.ask, say=talk.say)

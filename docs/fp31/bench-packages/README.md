@@ -18,15 +18,20 @@ Python is python.org's own signed build, unpacked, so the owner installs nothing
 
 1. **Demonstration and preflight load no serial library.** Names of cables come from the Windows registry.
 2. The real run is one file per package, in its own folder. It refuses a package that is not whole, and anything but the typed sentence with **today's date**.
-3. HW-G2: exactly one CH340, its name typed, gone again when unplugged. Only then the reviewed program starts, with its own four confirmations. Sending a byte is blocked. **The first unwanted flash ends the run**, and a FAIL is not repeated before a review.
-4. ST-02: refuses without the right FP3 image, a full PASS of HW-G2 for radio A, and two equal reads of both memories that are newer than that PASS, hold that image, and have radio A's calibration page. The same COM port as in HW-G2.
+3. HW-G2: exactly one CH340, its name typed, gone again when unplugged. Only then the reviewed program starts, with its own four confirmations. Sending a byte is blocked. **The first unwanted flash ends the run**, and a FAIL is not repeated before a review. An earlier run that did not come to an end has to be explained first; the answer is kept beside its report.
+4. ST-02: refuses without the right FP3 image, a full PASS of HW-G2 for radio A, with no FAIL or newer unfinished report beside it, and two equal reads of both memories, by the FP3 kit's own `read.json` two separate ones and begun after that PASS. They hold that image, and have radio A's calibration page. The same COM port as in HW-G2.
 5. ST-02: only version, chip, memory read, the read's key and one ordinary restart can leave the computer. A memory write, a pin, a key press or any other command stops before the port. This is a second barrier; the firmware's own guard stays.
 6. A demonstration's report carries the radio "DEMO" and lies in its own folder. No real step takes it.
+
+## Who clears a FAIL
+
+**Only the review, in writing, naming the report.** The package has no switch for it, on purpose. When the review allows another run, the package is unpacked anew into a new folder; the folder with the failed report stays as it is. All reports go to the review, unfinished ones too. A FAIL at "cable without power" ends the run before the ways of opening are tried: it says nothing about them.
 
 No firmware is in the packages, and nothing in them can install one.
 
 ## What they cannot do
 
+- **That the self-test ran is the operator's word** (S8-88). The program asks for the number of runs, the four rows and the times, and records them; it does not see the screen.
 - **The approval is a sentence typed by the person at the computer.** It is no lock; the yes itself belongs in the project, in writing.
 - That the dummy load is on, that TX inhibit is on, and that it is radio A in HW-G2 are the owner's words. In ST-02 the radio must run the expected image, but its serial number is only recorded, and compared by the review.
 - Not known until tried: whether a CH340 under Windows sends the "break" of control 2 (then CANNOT JUDGE); how long a real ST-02 takes; Windows 11.

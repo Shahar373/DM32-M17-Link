@@ -68,10 +68,12 @@ class SelfTest:
 
     def questions(self):
         ask = self.talk.ask
-        n = ask("\nHow many times did the HD self-test run to its end, 100 %? A number: ").strip()
+        n = ask("\nHow many times did the HD self-test run to its end, so that all four rows showed a result again? A number: ").strip()
         rows = ask(f"In EVERY run, did all four rows show OK ({ROWS})? Type 'all ok', or write what was seen: ").strip()
         ms = ask(f"The highest time of each row in ms, four numbers, in this order: {ROWS}: ").strip()
         times = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", ms)]
+        if len(times) != 4:                                 # 3,1 2,4 5,0 6,2
+            times = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", ms)]
         runs = int(n) if n.isdecimal() else 0
         seen = "good" if rows.lower() == "all ok" and len(times) == 4 and all(0 < t <= m for t, m in zip(times, LIMITS)) else "not good"
         if runs == 0 and rows.lower() != "all ok":
