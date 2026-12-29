@@ -17,7 +17,7 @@ They are separate. None of them approves another.
 | # | Subject | Verdict | Why, and what would change it |
 |---|---|---|---|
 | 1 | Further development on a computer | **GO** | tests and builds are reproducible and trustworthy enough to build on |
-| 2 | Demonstration on Windows | **GO since 2026-12-29 for the ZIP `565e0915…`** ([why](BENCH_DRAFTS_REVIEW.md#the-windows-package)); before: CONDITIONAL GO | simulated devices, no cable; everything called simulated; do not show the CPS "write done" as proof (S8-11). The windows were not looked at by hand here |
+| 2 | Demonstration on Windows | **GO since 2026-12-29, now for the ZIP `055f4c21…`** ([why](BENCH_DRAFTS_REVIEW.md#the-corrected-windows-package-055f4c21)); before: CONDITIONAL GO | simulated devices, no cable; everything called simulated; do not show the CPS "write done" as proof (S8-11). The windows were not looked at by hand here |
 | 3 | Read-only inspection of the radios | **CONDITIONAL GO** | gateway stopped, cable on a PC, dummy load, TX inhibit; the kit's tools only, **not the updater** (S8-31, S8-41) |
 | 4 | ST-02 | **Radio A: CONDITIONAL GO for the parts without a signal, with `st02_read.py`** ([conditions](BENCH_DRAFTS_REVIEW.md#second-look-bbb01bf0)). Radio B and `st02.py`: NO-GO (S8-81); before: CONDITIONAL GO for radio B, NO-GO for radio A | after fresh, checked backups; the owner's approval exists for B only. It has to come before an install (S8-05) |
 | 5 | First controlled install | **NO-GO** | S8-40 to 43, 46, 48, 50; ST-02; backups; the way back was never run |

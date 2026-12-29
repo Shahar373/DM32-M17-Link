@@ -4,6 +4,18 @@
 Session 8, 2026-12-29, on `ae74061a`. Outside `docs/` only `STATUS.md` differs from the candidate `83e6afc93886c21ca086c97ae0d1b973089e3027`.
 Labels: SOURCE, BUILD, SIMULATION. **HARDWARE: none. This page authorises nothing.** Evidence: [`evidence/bench_drafts/`](evidence/bench_drafts/result.txt).
 
+## The corrected Windows package, `055f4c21…`
+
+2026-12-29. **Verdict 2, demonstration on Windows, moves to this ZIP: GO**, with the cable and the radios unplugged. SHA-256 `055f4c21f1b2ce77fb6a0f00fb1a75959f7ce1b59ff2bcaccd1af0e11e5a08e6`, run 52597972635, artifact 18177916470. BUILD and SOURCE.
+
+- I downloaded both ZIPs and compared them. Six files differ: the two guides, `MANIFEST.json`, `SHA256SUMS.txt`, and the updater demonstration's `UpdaterDemo.exe` and `base_library.zip`
+- I unpacked those two programs: all 175 and 155 parts inside are byte-equal to the earlier build's. Only the packing is new. No pyserial in it
+- All 348 listed hashes are right. The 19 package sources equal those of `1dda1b7d`, so the guides hold the corrected text (S8-83, S8-85)
+- The job's log: 18 passed, Studio and the demonstration opened with their own windows
+- Not done by me: running it on Windows
+
+`565e0915…` is not dangerous for a demonstration, but its guides name the wrong sign for the cable's check. **Use the new one.** `line_check.py` and `st02_read.py` are not in the package.
+
 ## Third look, `1dda1b7d`
 
 2026-12-29. **S8-85 is closed. `line_check.py`, SHA-256 `5318795a…`, is fit for its purpose.** It asks for no setting, the filmed lamp is the sign, and the report notes whether a tone was heard. I read the whole difference and ran its four tests. `st02_read.py` is unchanged and stays fit. SOURCE and SIMULATION: neither program has run on a port or on Windows.
@@ -34,7 +46,7 @@ Before radio A sees `line_check.py`: the dummy load, TX inhibit on and seen, the
 
 An adapter without power may well pull the line low. Then "cable without power" says *stuck* and "USB pulled" says *press*, while every opening is quiet. The program is right to say FAIL, and the report shows which step it was. **The work stops and the report comes to review.** For A with the inhibit on, such a FAIL can perhaps be answered by a rule (USB stays in while the radio is on). For the gateway it cannot.
 
-**The new ZIP:** my GO holds for `565e0915…` alone. I look at the new one when its digest is there. S1's correction of S8-82 (`8e5b0d27`) is not reviewed.
+**The new ZIP:** see [above](#the-corrected-windows-package-055f4c21). S1's correction of S8-82 (`8e5b0d27`) is not reviewed.
 
 ## Result
 
