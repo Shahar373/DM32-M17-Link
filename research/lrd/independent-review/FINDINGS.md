@@ -146,12 +146,17 @@ Hidden 3 dB or wrong noise bandwidth; reused noise; receiver given timing or car
 ### F-32 LOW. The C receiver is 0.7 dB behind Python in 1 Hz fading, and it is not chance
 * `paired.py fade`, 2,500 bursts: 0.72 dB (0.32 to 1.09) for k9-tight. With S2's two changed limits 0.20 (-0.17 to 0.56). Quote k9-tight's own figure for moving stations, not Python's.
 
+### F-33 MEDIUM. The scale of the samples must be right to a few percent, and nothing sets it
+* Where: `LRD_TURN`, one constant for all radios; `P3/docs/HARDWARE_UNCERTAINTY.md`, table. `paired.py other`: 5 % low 2.1 dB, 5 % high 1.0 dB, 10 % low 5.7 dB; the sender's 10 % adds 2 dB of its own.
+* Impact: tolerances of radio and sender that point the same way cost 4 dB or more, half of the lead over LRD-L. S2 names the need to calibrate, but its figure for "5 % high" (0.1 dB) comes from 40 bursts a level.
+* Resolution: measure counts per Hz of each radio with two carrier offsets (part of S1's carrier step), keep it per radio, aim at 2 %. Or let the receiver try three scales. **Hardware needed for the value.**
+
 ## Earlier findings after phase 3
 
 | Finding | Now |
 |---|---|
 | F-01, F-02 detector unmeasured | **open, hardware.** The lab judge lets no unsound detector pass (F-28 for the wording) |
-| F-03 deviation in steps | smaller by design: tones at ±100 and ±300 Hz, 5 % too high costs nothing, 5 % too low 1.8 dB. The Hz a step on the owner's radios stay open |
+| F-03 deviation in steps | smaller by design: tones at ±100 and ±300 Hz, but 10 % off costs 2 dB (F-33). The Hz a step on the owner's radios stay open |
 | F-04 memory | **closed** by a build, reproduced |
 | F-05 100 characters | open as a product statement: "ordinary text" |
 | F-06 30 s | partly: the deadline is kept after an ordinary try, not without one (F-25) |

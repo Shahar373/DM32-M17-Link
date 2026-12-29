@@ -107,6 +107,22 @@ All 19 intervals in `statistics.csv` were computed again from the beta and gamma
 
 *Pending: this review's own run has not finished.*
 
+### Other detectors, and the scale
+
+`paired.py other`, the same method, 176-bit bursts, 80 a level:
+
+| Receiver or sender | Cost at 90 %, dB (95 %) |
+|---|---:|
+| sine, delay 2.6 / 10.4 us | 3.5 (3.0 to 3.9) / more than 8.6 |
+| XOR, delay 10.4 us | 8.6 (8.0 to 8.8) |
+| product without limiter | never works up to 30 dB-Hz |
+| receiver's counts per Hz 5 % low / high | **2.1** (1.7 to 2.6) / **1.0** (0.6 to 1.3) |
+| 10 % low / high | **5.7** (5.2 to 6.1) / 3.5 (3.0 to 4.0) |
+| sender's deviation 10 % low / high | 2.2 (1.8 to 2.6) / 2.0 (1.7 to 2.4) |
+
+* F-02 holds for the C receiver: a folding detector takes most or all of the lead over LRD-L.
+* **The scale matters more than S2's table says** (S2: 5 % high costs 0.1 dB). The factor is one constant in flash, the same for every radio; nothing measures or corrects it (F-33).
+
 ## 8. Fading at 1 Hz
 
 `paired.py fade`, SIMULATION: 500 bursts at each of 22, 24, 26, 28 and 30 dB-Hz with new seeds, the same bursts through every receiver. S2's channel, S2's Python as reference.
