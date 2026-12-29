@@ -111,7 +111,8 @@ jobs:
           $u = Get-Process UpdaterDemo -ErrorAction SilentlyContinue
           "Updater demonstration running, window: $($u.MainWindowTitle)"
           try { Shot 'updater-desktop' } catch { }
-          if (-not $u) { exit 1 }
+          # an error window is a running program too: the title has to be the demonstration's own
+          if (-not $u -or $u.MainWindowTitle -notlike 'M17Link*') { exit 1 }
           $u | Stop-Process
       - uses: actions/upload-artifact@v4
         if: always()

@@ -57,6 +57,9 @@ def bench(tmp, fault=False, slow=True):
                 radio.fault = (op, n, "unplugged")
         radio.on_request = pulled
     port = radio.port
+    # The candidate's Controller compares the data folder with its own program folder and fails on Windows when they are on two drives (S7-C4-1).
+    # The candidate stays as it is: here the program is said to be beside the data
+    service.__file__ = os.path.join(tmp, "program", "m17link_updater", "service.py")
 
     def open_again(path=None):
         radio.fault = None                                  # the cable is back

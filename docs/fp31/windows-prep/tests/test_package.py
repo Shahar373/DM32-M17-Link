@@ -177,6 +177,16 @@ class TestBuilt:
             assert r.returncode == 0 and res.read_text("utf-8").strip() == "OK", res.read_text("utf-8") if res.exists() else r.returncode
 
     @WINDOWS
+    def test_the_updater_demo_with_its_program_and_its_data_on_two_drives(self, tmp_path):
+        other = next((d for d in (os.environ["SystemDrive"], "D:") if d.lower() != PKG.drive.lower() and os.path.isdir(d + "\\")), None)
+        if not other:
+            pytest.skip("one drive only")
+        tmp = os.path.join(other + "\\", "m17-two-drives")
+        os.makedirs(tmp, exist_ok=True)
+        r = subprocess.run([str(PKG / "apps" / "UpdaterDemo" / "UpdaterDemo.exe"), "--check"], env=dict(os.environ, TEMP=tmp, TMP=tmp), timeout=180)
+        assert r.returncode == 0
+
+    @WINDOWS
     def test_the_launchers(self, tmp_path):
         env = dict(os.environ, M17_NOPAUSE="1", M17_PREP_ARGS=f"-NoOpen -ReportDir {tmp_path}")
         (tmp_path / "a b").mkdir()
