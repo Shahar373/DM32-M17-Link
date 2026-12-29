@@ -12,7 +12,7 @@ Source: `83e6afc93886c21ca086c97ae0d1b973089e3027`. Session 8's answers: [GATES_
 | 2 | Look at the radio's own screens: version, call sign, role, TX inhibit. No cable, no PTT | no | one setting, if the inhibit has to be switched on | with the owner's yes |
 | 3 | The cable's check ([gates](GATES_REASSESSMENT.md)) | **yes** | – | needs `line_check.py` reviewed |
 | 4 | Identity (JEDEC `852018`, calibration page, codec 049), both memories twice and equal, channels through CPS | yes | – | after 3 |
-| 5 | ST-02 by reading, on today's image, if the program is ready. A FAIL stops everything | yes | – | needs `st02_read.py` reviewed |
+| 5 | ST-02 by reading, on today's image, if the program is ready. A FAIL stops everything | yes | – | after 4. Program fit by review; still to be packed and tried. Own approval |
 | 6 | `import-fp3` of the installed package and its approval (S8-60); update to the same version | yes | 0 sectors | after 4 |
 | 7 | **Install `m17link-engineering`**, check | yes | 187 of 220 sectors | own approval |
 | 8 | Back to `b880de69…`, check, forward again | yes | twice 187 | own approval |
@@ -25,7 +25,7 @@ Record first, by the owner: which cable and PC installed FP3 on A, and what chan
 
 ## ST-02 for radio A
 
-**Eligible in principle, on its own approval. Nothing can be run today, on either radio** ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)): `CONFIG_M17LINK_TX_GUARD` refuses every memory write from the cable, in the installed image and in every FP3.1 image. S7 confirmed it in the source of `5ea1b0df` and against its C code. **The guard stays.** The replacement only reads and compares: [bench-drafts/st02_read.py](bench-drafts/README.md), a draft.
+**Eligible in principle, on its own approval. `st02.py` can run on neither radio** ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)): `CONFIG_M17LINK_TX_GUARD` refuses every memory write from the cable, in the installed image and in every FP3.1 image. S7 confirmed it in the source of `5ea1b0df` and against its C code. **The guard stays.** The replacement only reads and compares: [bench-drafts/st02_read.py](bench-drafts/README.md). Session 8 finds it fit: CONDITIONAL GO for A's three parts without a signal, after the cable's check, on a dummy load, inhibit on, with fresh backups and the owner's own written yes.
 
 | Parts | Nature |
 |---|---|

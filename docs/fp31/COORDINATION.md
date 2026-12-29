@@ -3,7 +3,7 @@
 
 2026-12-27. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
 **Candidate 4 is `83e6afc93886c21ca086c97ae0d1b973089e3027`**, accepted by Session 8 on 2026-12-29 as a host candidate ([CANDIDATE_4_READINESS](CANDIDATE_4_READINESS.md)): candidate 3 with S8-74 in both firmware profiles, by the owner's decision, and S8-75 to 78 and S8-80. Merged since the table below: S4 `8c9f3b19`, S3 `8fefcd4a`. Not merged: S4 `c231f2c0`, after the freeze.
-**2026-12-29, for the next candidate:** S8-82, first S7-C4-1 (updater stops on Windows when program and data are on two drives, P3): S1 corrected it on its branch, `8e5b0d27`, not reviewed; S8-81 (ST-02 cannot run) and S8-83, S8-84 (the drafts, corrected once, with Session 8 again). Neither changes candidate 4.
+**2026-12-29, for the next candidate:** S8-82, first S7-C4-1 (updater stops on Windows when program and data are on two drives, P3): S1 corrected it on its branch, `8e5b0d27`, not reviewed; S8-81 (ST-02 cannot run) and S8-83, S8-84 and S8-85 (the bench programs, corrected). Neither changes candidate 4.
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|

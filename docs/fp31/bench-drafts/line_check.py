@@ -3,8 +3,8 @@
 """DRAFT, not approved for use: see README.md. The host's half of the check of the cable (HW-G2) that Session 8 described.
 
 The cable's transmit line (TXD) is also the radio's PTT line. The radio is the instrument: with TX inhibit on, a line held low makes it say
-no: its lamp flashes red and green for 0.6 s and it gives one tone of 0.4 s, however short the press was, and nothing is sent. The words on the
-screen stand only while the line is low, so they are not the sign to watch (S8-83). This program opens and closes the port the three ways our software does, and once, as the positive control, holds
+no: its lamp flashes red and green for 0.6 s, however short the press was, and nothing is sent. The words on the
+screen stand only while the line is low, so they are not the sign to watch (S8-83). A tone comes with it only if "TX denied tone" is on. Leave that setting as it is: changing it writes the channel data (S8-85). This program opens and closes the port the three ways our software does, and once, as the positive control, holds
 TXD low for 200 ms. It sends no byte to the radio and reads none. It cannot see the lamp: a person watches, films and answers. Windows only.
 
     py -3.12 line_check.py --port COM4 --radio A
@@ -19,14 +19,14 @@ from pathlib import Path
 LOW_S = 0.2
 TIMES = 20
 SIGN = "What did the radio do"
-SIGNS = """The two signs, on the lamp and by ear, not on the screen:
+SIGNS = """The two signs, on the lamp, not on the screen. A tone may come with a press; without a tone the lamp counts:
   press   the lamp flashes red and green for about half a second, or one short tone. Once is enough
   stuck   the lamp changes red and green WITHOUT END: the line has been low since power-on
   none    neither"""
 PROMISES = (
     ("dummy load", "The antenna is off and a dummy load above the radio's highest power is on. Type 'dummy load': "),
     ("inhibit on", "TX inhibit is on and seen on the radio's screen. Type 'inhibit on': "),
-    ("tone on", "The 'TX denied' tone is on, the volume is up, the camera films the LAMP and records sound. Type 'tone on': "),
+    ("lamp filmed", "The camera films the radio's LAMP and records sound. No setting is changed for this check, the tone neither. Type 'lamp filmed': "),
     ("approved", "The owner approved this check, today, for this radio. Type 'approved': "),
 )
 
@@ -58,7 +58,7 @@ def sign(ask):
 
 def run(a, serial, ask=input, say=print, sleep=time.sleep):
     rec = {"radio": a.radio, "port": a.port, "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "steps": [], "verdict": "NOT FINISHED",
-           "note": "the opening states are what the computer commanded, not what the plug did; the radio's lamp and tone are the only measurement"}
+           "note": "the opening states are what the computer commanded, not what the plug did; the radio's lamp, with the tone if it is on, is the only measurement"}
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"line-{a.radio}-{time.strftime('%Y%m%d-%H%M%S')}.json"
@@ -90,6 +90,8 @@ def run(a, serial, ask=input, say=print, sleep=time.sleep):
             raise Stop("not confirmed; the port was not opened")
     ask("Control 1. Cable NOT in the radio. Press PTT once, then press Enter. ")
     control("control by hand", "no refusal from the PTT key: TX inhibit does not work as thought, or the sign cannot be seen. Do not connect the cable")
+    rec["tone_heard_in_control_by_hand"] = ask("Was there a tone too? (yes/no) ").strip().lower() == "yes"
+    save()
     ask("Switch the radio off, put the cable in the radio, leave its USB end out. Switch the radio on, wait 10 s, press Enter. ")
     quiet("radio on, cable without power")
     ask("Put the USB end in, wait 10 s, press Enter. ")

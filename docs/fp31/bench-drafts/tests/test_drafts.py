@@ -223,7 +223,7 @@ class Port:
 
 
 GOOD = ["press", "none", "none", "press"] + ["none"] * 7
-ALL = ("dummy load", "inhibit on", "tone on", "approved")
+ALL = ("dummy load", "inhibit on", "lamp filmed", "approved")
 
 
 def line(tmp_path, signs, promises=ALL):
@@ -232,7 +232,7 @@ def line(tmp_path, signs, promises=ALL):
     ser = types.SimpleNamespace(Serial=Port, serial_for_url=Port)
 
     def ask(q):
-        return next(words) if "Type '" in q else next(seen) if lc.SIGN in q else ""
+        return next(words) if "Type '" in q else next(seen) if lc.SIGN in q else "yes" if "tone too" in q else ""
     code = lc.run(argparse.Namespace(port="X", radio="A", out=str(tmp_path)), ser, ask=ask, say=lambda s: None,
                   sleep=lambda s: low.append(s) if Port.log and Port.log[-1] == ("low", True) else None)
     assert next(seen, None) is None
@@ -245,7 +245,7 @@ def record(p):
 
 def test_line_check_good_and_every_bad_step(tmp_path):
     code, low, rec = line(tmp_path / "g", GOOD)
-    assert code == 2 and rec["verdict"] == "RESTART MISSING" and low == [0.2]
+    assert code == 2 and rec["verdict"] == "RESTART MISSING" and low == [0.2] and rec["tone_heard_in_control_by_hand"] is True
     opens = [e[1:] for e in Port.log if e[0] == "open"]
     assert opens == [(False, False)] * 21 + [(True, True)] * 40 + [(False, False)] and Port.log.count(("close",)) == 62
     for i in [i for i, s in enumerate(GOOD) if s == "none"]:
@@ -254,6 +254,10 @@ def test_line_check_good_and_every_bad_step(tmp_path):
             bad[i] = sign
             code, _, rec = line(tmp_path / f"{i}{sign}", bad)
             assert code == 1 and rec["verdict"] == "FAIL" and rec["steps"][i]["sign"] == sign
+
+
+def test_no_setting_is_asked_for():
+    assert not any("tone is on" in q or "volume" in q for _, q in lc.PROMISES)
 
 
 def test_line_check_after_the_restart(tmp_path):

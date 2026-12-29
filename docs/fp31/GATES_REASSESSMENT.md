@@ -8,7 +8,7 @@ The owner has a PC, the CH340 cable and both radios. **No multimeter, oscillosco
 ## Result
 
 - **One thing has to be got before a radio goes on the cable: a dummy load.** Nothing replaces it.
-- **No instrument is needed for radio A**, as long as TX inhibit stays on. The radio's own lamp and tone show a line that was held low, and that is exactly what matters.
+- **No instrument is needed for radio A**, as long as TX inhibit stays on. The radio's own lamp shows a line that was held low, and that is exactly what matters.
 - **The gateway in the vehicle still needs a measurement**, because there the inhibit is off.
 - **ST-02 cannot be run by anyone today** (S8-81): the installed firmware refuses the memory writes that `st02.py` is built on. The first install no longer waits for it; daily use and CPS writes do.
 
@@ -36,9 +36,9 @@ The FP3 kit and the updater pin the same flasher (RadioFoundry `a8941a69`), so t
 | that pyserial applies DTR and RTS just after Windows has opened the port | what the driver does in between |
 | that TXD can be held low on purpose (a "break") | that the plug is wired as thought |
 
-So host tests alone reduce nothing. **Host test + radio as detector does:** with TX inhibit on, a line held low is refused and nothing is sent. **The sign is the lamp, red and green for 0.6 s, and one tone of 0.4 s, however short the press was.** The words on the screen stand only while the line is low; watching them would pass a bad cable (S8-83). A lamp that changes red and green without end means a line low since power-on, and fails too. On a quiet line up to 30 ms is never a press and 40 ms always is; just after received data it takes 75 to 85 ms (SIMULATION; the tone by SOURCE). It needs two positive controls, by hand and by cable; without them "nothing happened" proves nothing. A shorter pulse is not seen, and does not key either.
+So host tests alone reduce nothing. **Host test + radio as detector does:** with TX inhibit on, a line held low is refused and nothing is sent. **The sign is the lamp, red and green for 0.6 s, however short the press was.** A tone of 0.4 s comes with it if "TX denied tone" is on; that setting is left as it is, because changing it writes the channel data (S8-85). The words on the screen stand only while the line is low; watching them would pass a bad cable (S8-83). A lamp that changes red and green without end means a line low since power-on, and fails too. On a quiet line up to 30 ms is never a press and 40 ms always is; just after received data it takes 75 to 85 ms (SIMULATION; the tone by SOURCE). It needs two positive controls, by hand and by cable; without them "nothing happened" proves nothing. A shorter pulse is not seen, and does not key either.
 
-`bench-drafts/line_check.py` does the host's half. **Draft: not approved, never run on a port.** See [bench-drafts](bench-drafts/README.md).
+`bench-drafts/line_check.py` does the host's half. **Never run on a port, not approved for use by the owner.** See [bench-drafts](bench-drafts/README.md).
 
 ## Each gate
 
@@ -49,13 +49,13 @@ So host tests alone reduce nothing. **Host test + radio as detector does:** with
 | The way back's file, in two places | S | no equipment; tool in the package |
 | Demonstration on Windows | S | no equipment |
 | Dummy load on whenever a radio is on the cable | **E, X** | to be got. Removing the antenna is no substitute |
-| TX inhibit on and seen, "TX denied" tone on, before the backup | **E** as the second barrier, S | on the radio's screen. It is a stored setting, so it comes before the backup |
+| TX inhibit on and seen, before the backup | **E** as the second barrier, S | on the radio's screen. It is a stored setting, so it comes before the backup |
 | HW-G2, first half: levels at the plug of the cable alone | M, X | **replaced for radio A** by the check below; useful if someone lends a meter |
 | HW-G2, second half: no opening keys the radio | **E** | radio as detector, both controls, dummy load, inhibit on. For A enough |
 | HW-G1, G2 for the gateway or any radio whose inhibit is off | **E, M, X** | voltmeter **and** logic analyser; or a three-wire 3.3 V adapter **and** the check, with the final adapter, PC and program |
 | H1: identity, both memories read twice and equal | S, P | dummy load; time. The write of the data memory is not possible with our tools, so its backup is a record |
 | H2: restarts, settings unchanged, no crash record | S | in the same session |
-| ST-02, parts without a signal | P, S | needs the reading version. Not before the first install |
+| ST-02, parts without a signal | P, S | `st02_read.py`, fit by Session 8's review: conditional GO for A after the cable's check, backups and an own yes. Not required before the first install |
 | ST-02, parts with a signal | X, R | second transmitter or a signal on the air. **Before daily use, channel edits, CPS writes and release** |
 | U-5: update to the same version | S, P | 0 sectors are written. A rehearsal of everything except the write |
 | Way back by going back: `engineering` → `b880de69…` → `engineering` | **required on A**, S | right after the first install, own approval, 187 of 220 sectors each way |

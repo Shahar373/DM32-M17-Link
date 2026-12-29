@@ -9,7 +9,7 @@ It joins [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md), Session 8's [HARDWARE_RE
 | # | Step | Radio | Writes | Why here |
 |---|---|---|---|---|
 | 0 | Records: what is installed, old backups, one PC that stays the same; the installed image's file (`b880de69…`) in two places; the radio's own screens looked at without a cable | A | one setting, if TX inhibit has to be switched on | that file is the only way back to today's program |
-| 1 | **HW-G2 for radio A, with the radio as detector:** dummy load, TX inhibit on and seen, both controls; the sign is the lamp and the tone, not the screen (S8-83). Ways to open: lowered before (SDK, Studio, gateway), left raised (flasher, debug tool), and the maker's CPS by hand. Measuring the cable alone is welcome if someone lends the instruments | A | nothing | before any tool talks to a radio |
+| 1 | **HW-G2 for radio A, with the radio as detector:** dummy load, TX inhibit on and seen, both controls; the sign is the lamp, not the screen (S8-83). Ways to open: lowered before (SDK, Studio, gateway), left raised (flasher, debug tool), and the maker's CPS by hand. Measuring the cable alone is welcome if someone lends the instruments | A | nothing | before any tool talks to a radio |
 | 2 | Read-only inspection and **first backup**: both memories twice, equal; channels through CPS | A | nothing | protects what is there |
 | 3 | **ST-02 by reading**, if the program is ready. A FAIL stops everything | A | nothing | today's image is the comparison for later |
 | 4 | Rehearsal: the updater with the version that is installed | A | 0 sectors: only what differs is written | start, identification, reading and comparing work |
