@@ -63,7 +63,7 @@ jobs:
             --hidden-import tomllib --hidden-import argparse --hidden-import base64 --hidden-import zlib --hidden-import glob --hidden-import urllib.request \
             --hidden-import csv --hidden-import configparser --hidden-import fractions --hidden-import textwrap --hidden-import platform --hidden-import select --hidden-import subprocess \
             --hidden-import m17link_updater.qtui --hidden-import m17link_updater.sim \
-            --add-data "$PWD/flasher;flasher" --add-data "$PWD/cand/updater/m17link_updater/tool_pin.json;m17link_updater" \
+            --add-data "$(pwd -W)/flasher;flasher" --add-data "$(pwd -W)/cand/updater/m17link_updater/tool_pin.json;m17link_updater" \
             docs/fp31/windows-prep/updater-demo/updater_demo.py
           rm -f dist/UpdaterDemo/_internal/PySide6/opengl32sw.dll
           python - <<'PY'
