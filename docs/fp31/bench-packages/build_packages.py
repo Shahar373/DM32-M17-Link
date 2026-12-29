@@ -70,10 +70,10 @@ def main():
     common["licenses/THIRD_PARTY.txt"] = text("x", (HERE / "THIRD_PARTY.txt").read_bytes())
     common["program/common.py"] = text("x", (HERE / "program/common.py").read_bytes())
     git = lambda p: subprocess.run(["git", "-C", str(a.rf), "show", f"{RF_COMMIT}:{p}"], capture_output=True, check=True).stdout
-    own = {"hwg2": {"program/docs/fp31/bench-drafts/line_check.py": (drafts / "line_check.py").read_bytes(),
+    own = {"hwg2": {"program/docs/fp31/bench-drafts/line_check.py": text("x", (drafts / "line_check.py").read_bytes()),
                     "program/hwg2.py": text("x", (HERE / "program/hwg2.py").read_bytes())},
-           "st02": {"program/docs/fp31/bench-drafts/st02_read.py": (drafts / "st02_read.py").read_bytes(),
-                    "program/tools/fp3-kit/st02/st02.py": (REPO / "tools/fp3-kit/st02/st02.py").read_bytes(),
+           "st02": {"program/docs/fp31/bench-drafts/st02_read.py": text("x", (drafts / "st02_read.py").read_bytes()),
+                    "program/tools/fp3-kit/st02/st02.py": text("x", (REPO / "tools/fp3-kit/st02/st02.py").read_bytes()),
                     "program/RadioFoundry/tools/rfoundry_debug.py": git("tools/rfoundry_debug.py"),
                     "licenses/RadioFoundry-LICENSE.txt": git("LICENSE"),
                     "program/st02run.py": text("x", (HERE / "program/st02run.py").read_bytes())}}
