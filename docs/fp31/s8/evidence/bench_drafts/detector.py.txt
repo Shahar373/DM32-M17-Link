@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. TX inhibit on, the PTT line low for 60 ms (one step of the simulation): how long do the screen's state and the LED show the refusal?
+detector.py REPO (tests/fp3/radio_core.c with one more name in rc_get: { "leds", sm.view.leds })"""
+import sys
+from pathlib import Path
+R = Path(sys.argv[1]); sys.path[:0] = [str(R / p) for p in ("tests/fp3", "host/sdk/python", "hddata", "sdr", "research/m17link-hd-voice-data", "research/m17link-hd-voice-data/tests")]
+import two
+r = two.Radio("4X1AA", fresh=True); a = two.Air(r); a.run(2)
+t0 = r.get("now"); r.ptt(1); led = []; scr = []
+while r.get("now") - t0 < 1500:
+    a.run(.06)
+    t = r.get("now") - t0
+    if t >= 60: r.ptt(0)
+    if r.get("state") == 3: scr.append(t)
+    if not led or led[-1][1] != r.get("leds"): led.append((t, r.get("leds")))
+print("screen says 'NO TX' until", max(scr or [0]), "ms; LED (ms, bits):", led, "; transmissions", r.get("tx_calls"))

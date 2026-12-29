@@ -59,6 +59,8 @@ FP3 of today has the same exposure as FP3.1, so waiting on FP3 protects nothing.
 
 **A USB trace shows what was asked for, not what the plug does. Agreed.** But **three wires do not settle it either: TXD itself is the PTT line.** Taking away DTR and RTS leaves TXD low while the adapter has no power, starts or is unplugged. The adapter must be a 3.3 V one.
 
+**Corrected on 2026-12-29 by [S8-83](BENCH_DRAFTS_REVIEW.md#s8-83): watch the lamp and listen for the tone, not the screen; a press takes 30 to 40 ms.**
+
 **There is an instrument: the radio.** With TX inhibit on, a line held low for about 20 to 40 ms shows a refusal on the screen, and nothing is transmitted (SIMULATION of the radio core; the line's driver by SOURCE). This measures exactly what matters. A pulse shorter than that is not seen, and does not key either.
 
 The check, on a dummy load with TX inhibit on and seen:

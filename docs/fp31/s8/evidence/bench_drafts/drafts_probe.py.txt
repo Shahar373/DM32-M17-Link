@@ -1,0 +1,24 @@
+import os,sys,importlib.util
+sys.path.insert(0,sys.argv[1]+"/docs/fp31/bench-drafts/tests")
+import test_drafts as t, tempfile, pathlib, hashlib, argparse
+class TP:
+    def mktemp(s,n): return pathlib.Path(tempfile.mkdtemp())
+fw=t.fw.__wrapped__(TP()) if hasattr(t.fw,"__wrapped__") else t.fw.__pytest_wrapped__.obj(TP())
+t.rd.IMAGES["installed"]=(len(t.FLASH),hashlib.sha256(t.FLASH).hexdigest())
+def go(r,parts,name="M17Link-FP3-X-MERGED-RADIO-A.bin",ans=""):
+    d=pathlib.Path(tempfile.mkdtemp());(d/name).write_bytes(t.FLASH);said=[]
+    a=argparse.Namespace(radio="A",image="installed",report=False,parts=parts,port="X",merged=str(d/name),rf="",out=str(d/"o"),minutes=10)
+    try: c=t.rd.run(a,open_link=lambda:fw[1].DebugLink(s=r),ask=lambda q:"ST02" if "ST02" in q else ans,say=said.append,sleep=r.sleep,clock=lambda:r.now)
+    except t.rd.Stop as e: return "Stop: "+str(e)
+    return c,[l for s in said for l in s.splitlines() if "PASS" in l or "FAIL" in l or "SHORT" in l]
+class Dead(t.Radio):       # answers REBOOT with OK and does not restart
+    def write(s,f):
+        up=s.up; super().write(f)
+        if f[2]==s.t.REBOOT: s.up=up
+print("restart that does not happen:",go(Dead(fw),"soft_reset"))
+print("the file is the application alone, renamed:",go(t.Radio(fw),"soft_reset",name="app-MERGED-RADIO-A.bin"))
+class Prefs(t.Radio): pass
+r=t.Radio(fw); r.during=lambda x: x.now>200 and t.poke(fw[0],0x180057A8,0x4D313753)
+print("the radio itself stores a setting in the sector buffer (hd_selftest):",go(r,"hd_selftest",ans="yes"))
+r=t.Radio(fw); r.during=lambda x: t.poke(fw[0],0x18003E40,0xDEADBEEF)
+print("a stray write that began before the first copy and repeats the same value:",end=" "); t.poke(fw[0],0x18003E40,0xDEADBEEF); print(go(r,"idle"))

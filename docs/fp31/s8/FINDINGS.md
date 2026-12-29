@@ -16,6 +16,9 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 | [S8-41](#s8-41) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | every port opening by the updater: yes |
 | [S8-01](#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | first computer transmission on hardware; not the inspection |
 | [S8-02](#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | no |
+| [S8-83](BENCH_DRAFTS_REVIEW.md#s8-83) | P2 | The cable's check watches the screen, but only lamp and tone show a short refusal | S7, S8 | the cable's check |
+| [S8-82](BENCH_DRAFTS_REVIEW.md#s8-82) | P3 | The updater does not start on Windows with program and data on two drives | S1 | no |
+| [S8-84](BENCH_DRAFTS_REVIEW.md#st02_readpy) | P3 | ST-02's `soft_reset` passes without a restart | S7 | ST-02 |
 | [S8-81](GATES_RADIO_A_REVIEW.md#s8-81) | P2 | ST-02 stops at its first write: the firmware refuses memory writes from the cable | S3 or S7 | ST-02 |
 | [S8-05](#s8-05) | P2 | The daily image cannot be checked with the project's own memory test | S3, S7 | ST-02 and first install: order |
 | [S8-10](#s8-10) | P2 | The timeslot of a contact is lost by the reader | S2, S3 | no; blocks writing |

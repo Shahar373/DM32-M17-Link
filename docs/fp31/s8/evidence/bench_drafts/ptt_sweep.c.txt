@@ -1,0 +1,35 @@
+// S8 review evidence, SIMULATION. The firmware's own shared_ptt.c with the scan of input_dm32.c (every 10 ms, two equal scans):
+// which low pulses of the line become a press? The line idles high for 5 s first; every phase of the scan is tried
+#include <stdio.h>
+#include <string.h>
+#include "input/sharedptt/shared_ptt.h"
+static int press(uint32_t low_us, uint32_t phase_us, uint32_t rx_before_ms)
+{
+	shared_ptt_t s; memset(&s, 0, sizeof s);
+	uint32_t raw = 0, last = 0, stable = 0, seen = 0, start = 5000000;
+	for (uint32_t t = phase_us; t < start + low_us + 200000; t += 10000) {
+		shared_ptt_line_t l; memset(&l, 0, sizeof l);
+		if (rx_before_ms && t >= start - rx_before_ms * 1000) { l.rx_seen = true; l.rx_ms = (start - rx_before_ms * 1000) / 1000; }
+		if (t >= start) l.flagged = 1;		// the break
+		raw = shared_ptt_pressed(&s, t >= start && t < start + low_us, &l, t / 1000);
+		if (raw == last) stable = raw;
+		last = raw; seen |= stable;
+	}
+	return (int)seen;
+}
+int main(void)
+{
+	for (int rx = 0; rx <= 5; rx += 5) {
+		uint32_t none = 0, all = 0;
+		for (uint32_t us = 1000; us <= 200000; us += 1000) {
+			int n = 0; for (uint32_t p = 0; p < 10000; p += 500) n += press(us, p, (uint32_t)rx);
+			if (n == 0) none = us;
+			if (n == 20 && !all) all = us;
+		}
+		printf("a good byte %s: never a press up to %u ms, always from %u ms\n", rx ? "5 ms before" : "never", none / 1000, all / 1000);
+	}
+	shared_ptt_t s; memset(&s, 0, sizeof s); shared_ptt_line_t l; memset(&l, 0, sizeof l); uint32_t t; bool p = false;
+	for (t = 0; t < 5000 && !shared_ptt_stuck(&s, t); t += 10) p |= shared_ptt_pressed(&s, true, &l, t);
+	printf("line low since power-on: press %d, 'line stuck' after %u ms\n", p, t);
+	return 0;
+}

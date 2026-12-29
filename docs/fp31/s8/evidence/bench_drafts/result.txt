@@ -1,0 +1,24 @@
+On ae74061a; firmware trees 5ea1b0df (b880de69...) and 83e6afc9 engineering (94be9319...), both built again here with the recorded hashes. SIMULATION and BUILD; no radio, no port.
+
+## docs/fp31/bench-drafts/tests: 12 passed on the installed image's tree, 12 passed on engineering's tree
+
+## ptt_sweep.c: shared_ptt.c with the scan of input_dm32.c; length of a low pulse on the line
+a good byte never: never a press up to 30 ms, always from 40 ms
+a good byte 5 ms before: never a press up to 75 ms, always from 85 ms
+line low since power-on: press 0, 'line stuck' after 2000 ms
+
+## detector.py: TX inhibit on, line low for 60 ms. LED bits: 1 green, 2 red. First: installed source, second: engineering
+screen's refusal gone at the first look after the release; LED (ms, bits): [(60, 2), (120, 1), (240, 2), (300, 1), (420, 2), (540, 1), (600, 0)] ; transmissions 0
+screen's refusal gone at the first look after the release; LED (ms, bits): [(60, 2), (120, 1), (240, 2), (300, 1), (420, 2), (540, 1), (600, 0)] ; transmissions 0
+
+## drafts_probe.py: st02_read.py
+restart that does not happen: (2, ['   soft_reset: PASS', '  soft_reset      PASS'])
+the file is the application alone, renamed: (2, ['   soft_reset: PASS', '  soft_reset      PASS'])
+the radio itself stores a setting in the sector buffer (hd_selftest): (1, ['   hd_selftest: FAIL', '  hd_selftest     FAIL', 'ST-02 by reading, radio A, installed: FAIL'])
+a stray write that began before the first copy and repeats the same value: (2, ['   idle: PASS', '  idle            PASS'])
+
+## Windows package: ZIP 565e0915...; 348 of 348 listed files equal; scripts and guides equal to docs/fp31/windows-prep; Studio and Setup equal to artifact 18089694337 byte for byte
+Modules packed: UpdaterDemo 166, none of pyserial; M17LinkStudio 770, pyserial among them (as in the frozen Studio)
+updater_demo.py --check and --check --fault run here on the frozen updater: OK, OK (without its window)
+
+## commonpath as on Windows (ntpath): C: and D: raise ValueError "Paths don't have the same drive"; so does a network share and C:
