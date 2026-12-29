@@ -31,7 +31,7 @@ An approval names one of these hashes. A later commit, even of documents, builds
 | | Subject | Verdict |
 |---|---|---|
 | 1 | Development on a computer | **GO** |
-| 2 | Demonstration on Windows | **GO** for the package `565e0915…`, cable and radios unplugged ([review](s8/BENCH_DRAFTS_REVIEW.md)) |
+| 2 | Demonstration on Windows | **GO** for the package `055f4c21…`, cable and radios unplugged ([review](s8/BENCH_DRAFTS_REVIEW.md)) |
 | 3 | Read-only inspection of a radio | CONDITIONAL GO |
 | 4 | ST-02 | `st02.py`: NO-GO, it cannot run ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)). By reading, **radio A only: CONDITIONAL GO** for `idle`, `hd_selftest`, `soft_reset` ([conditions](s8/BENCH_DRAFTS_REVIEW.md)). Signal parts and radio B: NO-GO |
 | 5 | First controlled installation | **NO-GO** |
