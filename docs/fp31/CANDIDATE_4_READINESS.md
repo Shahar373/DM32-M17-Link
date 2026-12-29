@@ -49,7 +49,7 @@ In this order ([HARDWARE_ORDER](HARDWARE_ORDER.md)), each with the owner's own y
 | 1 | **The way back exists** | nothing | the file `b880de69…` lies in two places and its hash was read there |
 | 2 | **HW-G2 on radio A**, on a dummy load, TX inhibit on, both controls | nothing | no flash of the lamp while the port is opened in each way, USB pulled, the PC restarted |
 | 3 | **Inspection and fresh backups** | nothing | both memories read twice, equal |
-| 4 | ST-02 by reading, **if the program is ready**: no condition of the first install any more | nothing | no FAIL |
+| 4 | ST-02 by reading: `idle`, `hd_selftest`, `soft_reset`. A condition of the first install by the owner's decision | nothing | all three PASS |
 | 5 | **Rehearsal** with the installed version | 0 sectors: only what differs is written | started, identified, read and compared |
 | 6 | **Decision in writing** | – | image with full hash, radio, PC, day |
 
@@ -58,8 +58,8 @@ Then the first installation; **right after it the way back is proved by going ba
 ## Decisions that only the owner can make
 
 1. **Radio A is written first:** chosen by the owner on 2026-12-29 as the preferred radio. That approves no step.
-2. **ST-02:** may the one engineering install on A go without it? S7 and Session 8 say yes, with TX inhibit on; not daily use. [Plan](RADIO_A_PLAN.md).
-3. **Which image first.** S7 and Session 8 propose `m17link-engineering`, then `m17link-dedicated`. The losses need a written yes.
+2. **ST-02: decided on 2026-12-29.** One engineering install on A may come before the parts that need a signal, under [eleven conditions](RADIO_A_PLAN.md#the-owners-conditions-for-the-first-installation). The plan is approved in principle, no physical step is.
+3. **Which image first: decided,** `m17link-engineering`, in principle; `m17link-dedicated` only after the whole ST-02. The losses still need a written yes, with the approval of the installation.
 4. **The first steps:** find the file `b880de69…`, and get a dummy load ([what and where](GATES_REASSESSMENT.md#minimum-equipment)). No radio, no write.
 5. **S6's four commits**, which exist in its stopped session only. Not needed for this candidate.
 

@@ -1,8 +1,29 @@
 <!-- SPDX-License-Identifier: MIT -->
 # Radio A (SHAHAR-1): plan for the first FP3.1 installation
 
-S7, 2026-12-29. **Plan only. The choice of radio A is the owner's preference, not an approval of any step.** Radio B (SHAHARG1) stays the vehicle gateway on FP3 and is not touched.
+S7, 2026-12-29. **The owner approved this plan in principle on 2026-12-29: the plan only. No connection, flashing or transmission is approved.** Radio B (SHAHARG1) stays the vehicle gateway on FP3 and is not touched.
 Source: `83e6afc93886c21ca086c97ae0d1b973089e3027`. Session 8's answers: [GATES_RADIO_A_REVIEW](s8/GATES_RADIO_A_REVIEW.md).
+
+## The owner's conditions for the first installation
+
+Decision of 2026-12-29: one controlled installation of `m17link-engineering` on radio A may come before the parts of ST-02 that need a signal. **All of these first:**
+
+| | Condition | Shown by |
+|---|---|---|
+| 1 | the way back's image verified, `b880de69…` | `5_FIND_RECOVERY_FILE.bat` |
+| 2 | two independent copies of it | the owner; the same tool on both |
+| 3 | HW-G2 passed | the report of the [HW-G2 package](bench-packages/README.md) |
+| 4 | a suitable dummy load | the owner |
+| 5 | TX inhibit on and verified | the radio's screen, and control 1 of HW-G2 |
+| 6 | it is radio A | label, call sign, calibration page at `0x0B3000`, serial number |
+| 7 | both memories read twice, equal and fresh | the FP3 kit's backup; the ST-02 package checks it again |
+| 8 | ST-02 by reading: `idle`, `hd_selftest`, `soft_reset` all PASS | the report of the [ST-02 package](bench-packages/README.md) |
+| 9 | no failed or contradictory memory observation | the same reports, and review |
+| 10 | the exact frozen image, `94be9319…` | the updater's check of the full digest |
+| 11 | a separate written yes right before the installation | the owner |
+
+**This is stricter than Session 8's minimum**, which does not ask for ST-02 before the install. The owner's condition holds: 5 below comes before 7, and is not optional.
+The rehearsal of the way back and the second installation (step 8) need their own approval. Full ST-02 stays required before daily use, channel edits, codeplug writes and `m17link-dedicated`. Radio B is not touched.
 
 ## Order
 
@@ -10,11 +31,11 @@ Source: `83e6afc93886c21ca086c97ae0d1b973089e3027`. Session 8's answers: [GATES_
 |---|---|---|---|---|
 | 1 | `b880de69…` found, read, in two places | no | – | **now** |
 | 2 | Look at the radio's own screens: version, call sign, role, TX inhibit. No cable, no PTT | no | one setting, if the inhibit has to be switched on | with the owner's yes |
-| 3 | The cable's check ([gates](GATES_REASSESSMENT.md)) | **yes** | – | program fit by review; still to be packed and tried. Own approval, and a dummy load |
+| 3 | The cable's check ([gates](GATES_REASSESSMENT.md)) | **yes** | – | own approval, and a dummy load. Program packed |
 | 4 | Identity (JEDEC `852018`, calibration page, codec 049), both memories twice and equal, channels through CPS | yes | – | after 3 |
-| 5 | ST-02 by reading, on today's image, if the program is ready. A FAIL stops everything | yes | – | after 4. Program fit by review; still to be packed and tried. Own approval |
+| 5 | ST-02 by reading, on today's image: **a condition for 7**. A FAIL stops everything | yes | – | after 4, own approval. Program packed |
 | 6 | `import-fp3` of the installed package and its approval (S8-60); update to the same version | yes | 0 sectors | after 4 |
-| 7 | **Install `m17link-engineering`**, check | yes | 187 of 220 sectors | own approval |
+| 7 | **Install `m17link-engineering`**, check | yes | 187 of 220 sectors | all eleven conditions, the last one right before |
 | 8 | Back to `b880de69…`, check, forward again | yes | twice 187 | own approval |
 | 9 | ST-02 by reading with signals; then `m17link-dedicated` | yes | | own approval |
 
@@ -36,13 +57,13 @@ Record first, by the owner: which cable and PC installed FP3 on A, and what chan
 
 `st02.py` was never "read-only": it wrote a pattern into RAM. The draft writes nothing.
 
-**PARTIAL: the decision proposed to the owner**
+**PARTIAL: the owner's decision, 2026-12-29**
 
-> A PARTIAL ST-02, or none at all, does **not** stop the one engineering installation on radio A with TX inhibit on.
+> The three parts without a signal have to PASS before the one engineering installation on radio A. The parts with a signal may still be open then.
 > A PARTIAL ST-02 is **not** enough for daily use, channel edits, CPS writes, radio B, or a release. There all receiving parts are needed.
 > A FAIL in any part stops everything.
 
-Reason: the installation runs from the boot ROM's stub in ordinary RAM, compares each sector and reads everything back; it does not use the memory that ST-02 looks at. Session 8 agrees and has withdrawn "ST-02 before the install".
+Reason: the installation runs from the boot ROM's stub in ordinary RAM, compares each sector and reads everything back; it does not use the memory that ST-02 looks at. Session 8 has withdrawn "ST-02 before the install" as a necessity; the owner keeps its three parts without a signal as a condition.
 
 ## Which image
 

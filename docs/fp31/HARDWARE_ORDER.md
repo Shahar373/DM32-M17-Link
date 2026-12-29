@@ -11,7 +11,7 @@ It joins [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md), Session 8's [HARDWARE_RE
 | 0 | Records: what is installed, old backups, one PC that stays the same; the installed image's file (`b880de69…`) in two places; the radio's own screens looked at without a cable | A | one setting, if TX inhibit has to be switched on | that file is the only way back to today's program |
 | 1 | **HW-G2 for radio A, with the radio as detector:** dummy load, TX inhibit on and seen, both controls; the sign is the lamp, not the screen (S8-83). Ways to open: lowered before (SDK, Studio, gateway), left raised (flasher, debug tool), and the maker's CPS by hand. Measuring the cable alone is welcome if someone lends the instruments | A | nothing | before any tool talks to a radio |
 | 2 | Read-only inspection and **first backup**: both memories twice, equal; channels through CPS | A | nothing | protects what is there |
-| 3 | **ST-02 by reading**, if the program is ready. A FAIL stops everything | A | nothing | today's image is the comparison for later |
+| 3 | **ST-02 by reading**, three parts without a signal: all PASS before step 5 (owner, 2026-12-29). A FAIL stops everything | A | nothing | today's image is the comparison for later |
 | 4 | Rehearsal: the updater with the version that is installed | A | 0 sectors: only what differs is written | start, identification, reading and comparing work |
 | 5 | **First FP3.1 install**, with the updater, which makes its own fresh backup: `m17link-engineering` | A | application area, 187 of 220 sectors | A is the radio whose loss hurts less; B carries the gateway |
 | 6 | **Way back proved:** to `b880de69…`, check, and forward again | A | application area, twice | only going back shows that going back works. Before `dedicated`, daily use and radio B |
@@ -20,7 +20,7 @@ It joins [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md), Session 8's [HARDWARE_RE
 
 Stop at the first step that fails. Nothing later makes it good. A red and green flash of the lamp that nobody caused stops the work in any step.
 
-**Changed on 2026-12-29** after Session 8's review of radio A's gates: ST-02 as written cannot run (S8-81) and is no longer a condition of the first install; it stays one of daily use, channel edits, CPS writes and radio B. Reasons, classes and equipment: [GATES_REASSESSMENT](GATES_REASSESSMENT.md). Radio A step by step: [RADIO_A_PLAN](RADIO_A_PLAN.md).
+**Changed on 2026-12-29** after Session 8's review of radio A's gates: ST-02 as written cannot run (S8-81) and stays a condition of daily use, channel edits, CPS writes and radio B. **By the owner's decision of the same day** its three parts without a signal, by reading, come before the first install. Reasons, classes and equipment: [GATES_REASSESSMENT](GATES_REASSESSMENT.md). Radio A step by step: [RADIO_A_PLAN](RADIO_A_PLAN.md).
 
 ## A backup belongs to one purpose
 

@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: MIT
+# Builds and tests the two bench packages on Windows. It lives in .github/workflows on the branch
+# validation/composite-c4-windows-prep only; docs/fp31/bench-packages/workflow.yml is the copy that is kept.
+# No radio, no cable, no firmware image. The runner has no serial port.
+name: c4-bench-packages
+on:
+  push:
+    branches: ["validation/composite-c4-windows-prep"]
+    paths: ["docs/fp31/bench-packages/**", ".github/workflows/c4-bench-packages.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: c4-bench-packages
+  cancel-in-progress: true
+jobs:
+  packages:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inputs, compared with their pins by the builder
+        shell: bash
+        run: |
+          mkdir in
+          curl -sSfL -o in/python.zip https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip
+          pip download -q --no-deps pyserial==3.5 -d in
+          git init -q rf
+          git -C rf fetch -q --depth 1 https://github.com/pskillen/RadioFoundry 56417e3ea1660122d5911e94bd4f761efbc46b74
+      - name: Build twice; the bytes have to be equal
+        shell: bash
+        run: |
+          for o in out out2; do python docs/fp31/bench-packages/build_packages.py --python in/python.zip --pyserial in/pyserial-3.5-py2.py3-none-any.whl --rf rf --out $o; done | tee "$GITHUB_STEP_SUMMARY"
+          cmp out/M17Link-FP31-HWG2-Cable-Check.zip out2/M17Link-FP31-HWG2-Cable-Check.zip
+          cmp out/M17Link-FP31-ST02-Read.zip out2/M17Link-FP31-ST02-Read.zip
+      - name: Unpack as a person would, and test
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\הורדות שלי"
+          Get-ChildItem out\*.zip | ForEach-Object { Expand-Archive $_ $d }
+          $env:M17_BENCH = $d
+          pip install -q pytest
+          python -m pytest -q -rs -p no:cacheprovider docs/fp31/bench-packages/tests
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M17Link-FP31-HWG2-Cable-Check
+          retention-days: 90
+          path: out/M17Link-FP31-HWG2-Cable-Check.zip*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M17Link-FP31-ST02-Read
+          retention-days: 90
+          path: out/M17Link-FP31-ST02-Read.zip*

@@ -6,6 +6,7 @@ name: c4-windows-prep
 on:
   push:
     branches: ["validation/composite-c4-windows-prep"]
+    paths: ["docs/fp31/windows-prep/**", ".github/workflows/c4-windows-prep.yml"]
 permissions:
   contents: read
   actions: read

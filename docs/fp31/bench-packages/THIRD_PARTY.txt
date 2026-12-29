@@ -1,0 +1,6 @@
+What this package contains besides M17Link (MIT, M17Link-LICENSE.txt)
+
+Python 3.12.10, folder python       PSF licence, Python-LICENSE.txt. python.org's own signed files, unchanged
+pyserial 3.5, program\serial-library   BSD-3-Clause, (C) 2001-2020 Chris Liechti. https://github.com/pyserial/pyserial
+  Loaded by a real run only.
+RadioFoundry debug tool, commit 56417e3e (ST-02 package only)   MIT, RadioFoundry-LICENSE.txt

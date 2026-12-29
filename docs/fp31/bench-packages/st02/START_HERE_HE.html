@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ST-02 בקריאה בלבד</title><link rel="stylesheet" href="style.css"></head><body><main>
+<h1>ST-02 בקריאה בלבד, מכשיר A</h1>
+<p class="lead">הבדיקה מצלמת אזורים בזיכרון העבודה של המכשיר, וקוראת אותם שוב אחרי פעילות. אם משהו כתב לשם בלי רשות, רואים את זה.</p>
+<div class="box"><b>עכשיו מותרות רק ההדגמות והבדיקה המקדימה, כשהכל מנותק.</b> הקבצים בתיקייה <code>ONLY_AFTER_APPROVAL</code> מחכים לאישור נפרד שלך בכתב, אחרי שבדיקת הכבל HW-G2 עברה. מכשיר B לא משתתף.</div>
+
+<section class="safe"><span class="state">אפשר עכשיו, בלי כבל ובלי מכשיר</span><h2>1. לתרגל ולהכין קבצים</h2>
+<div class="scroll"><table><tr><th>מפעילים</th><th>מה קורה</th></tr>
+<tr><td><code>1_CHECK_PACKAGE.bat</code></td><td>משווה כל קובץ לרשימה. צריך להופיע דוח ירוק.</td></tr>
+<tr><td><code>2_DEMO.bat</code></td><td>שלושת החלקים על מכשיר מדומה. בסוף: <code>ALL PASS</code>. ההמתנות עוברות מיד.</td></tr>
+<tr><td><code>2b_DEMO_STRAY_WRITE.bat</code></td><td>משהו כותב לזיכרון שנבדק. התוצאה: <code>FAIL</code>.</td></tr>
+<tr><td><code>2c_DEMO_NO_RESTART.bat</code></td><td>המכשיר המדומה לא עלה מחדש. החלק הזה לא נחשב: <code>NOT COMPLETE</code>.</td></tr>
+<tr><td><code>3_PREFLIGHT.bat</code></td><td>בודק את המחשב ואת שלושת הקבצים שלמטה. לא פותח יציאה טורית. מה שאין עדיין, לוחצים Enter וזה יסומן <code>MISSING</code>.</td></tr></table></div>
+<p>בהדגמות ובבדיקה המקדימה הרכיב שיודע לפתוח יציאה טורית לא נטען בכלל.</p>
+<p>Windows עשוי להציג אזהרה על קובץ שהורד מהאינטרנט. ממשיכים רק אם ה־SHA-256 של ה־ZIP זהה למספר שקיבלת בדוח.</p></section>
+
+<section class="files"><span class="state">קבצים</span><h2>2. שלושה קבצים שהתוכנה דורשת</h2>
+<ol><li><b>התוכנה שמותקנת היום.</b> קובץ FP3 המדויק, 764,152 בתים, <code>b880de69…</code>, או קובץ <code>MERGED-RADIO-A</code> של מכשיר A. את הקובץ מוצאים עם החבילה הקודמת.</li>
+<li><b>הדוח של בדיקת הכבל</b> עם <code>PASS</code> למכשיר A. דוח של הדגמה לא מתקבל.</li>
+<li><b>תיקיית הגיבוי החדש:</b> שתי קריאות מלאות של שני הזיכרונות, <code>read1</code> ו־<code>read2</code>. הן צריכות להיות זהות, חדשות מבדיקת הכבל, עם תוכנת FP3 הצפויה ועם דף הכיול של מכשיר A.</li></ol>
+<p>גוררים כל קובץ או תיקייה אל החלון ולוחצים Enter. הקבצים רק נקראים.</p></section>
+
+<section class="wait"><span class="state">מחכה לאישור שלך</span><h2>3. מה חייב להיות ביום הבדיקה</h2>
+<ul><li>אישור בכתב לצעד הזה, באותו יום.</li>
+<li>HW-G2 עברה, עם אותו כבל, אותו מחשב ואותו שקע USB.</li>
+<li><b>עומס דמה</b> על שקע האנטנה, וחסימת שידור שנראית במסך.</li>
+<li>גיבוי כפול חדש, ומאז שום דבר לא השתנה במכשיר.</li>
+<li>רק מכשיר A, עם מדבקה וסוללה מלאה. מכשיר B לא בחדר.</li>
+<li>טלפון שמצלם את הנורית. הבהוב אדום־ירוק שאיש לא גרם לו עוצר את העבודה.</li>
+<li>כחצי שעה עד שעה. המחשב לא נכנס לשינה, וכל תוכנה שמשתמשת בכבל סגורה.</li></ul></section>
+
+<section class="wait"><span class="state">מחכה לאישור שלך</span><h2>4. הבדיקה, צעד אחר צעד</h2>
+<p>מפעילים את <code>ONLY_AFTER_APPROVAL\RUN_ST02_READ_RADIO_A.bat</code>. החלון באנגלית, כי חלון הפקודות של Windows לא מציג עברית כמו שצריך.</p>
+<div class="scroll"><table><tr><th>מה כתוב בחלון</th><th>מה עושים</th><th>מה מקלידים</th></tr>
+<tr><td><code>type exactly: I APPROVE ST-02-READ RADIO A</code></td><td>רק אם נתת אישור לצעד הזה, היום</td><td>את כל המשפט, עם התאריך</td></tr>
+<tr><td><code>1. The FP3 program's file</code></td><td>גוררים את הקובץ</td><td>Enter</td></tr>
+<tr><td><code>2. The report of the cable's check</code></td><td>גוררים את הדוח של HW-G2</td><td>Enter</td></tr>
+<tr><td><code>3. The folder of the fresh backups</code></td><td>גוררים את התיקייה</td><td>Enter</td></tr>
+<tr><td><code>Was anything changed in the radio since the backup</code></td><td>ערוץ, הגדרה או תוכנת התכנות. אם כן, עוצרים ועושים גיבוי חדש</td><td><code>nothing changed</code></td></tr>
+<tr><td><code>Radio A switched off. Put the cable in the radio</code></td><td>המכשיר כבוי. מחברים את הכבל למכשיר ואז את ה־USB, לאותו שקע</td><td>Enter</td></tr>
+<tr><td><code>Switch the radio off and on now</code></td><td>מדליקים מחדש. ממשיכים תוך שלוש דקות מההדלקה</td><td><code>ST02</code> באותיות גדולות</td></tr>
+<tr><td colspan="3">התוכנה מצלמת את הזיכרון ומשווה את התוכנה שבמכשיר לקובץ. זה לוקח כמה דקות, ולא נוגעים במכשיר.</td></tr>
+<tr><td><code>Press Enter to start the 10 minutes</code>, ומעליו <code>idle</code></td><td>המכשיר במסך הבית. לא נוגעים בו 10 דקות</td><td>Enter</td></tr>
+<tr><td>אותה שאלה, ומעליה <code>hd_selftest</code></td><td>במכשיר: תפריט M17, מצבי HD, בדיקה עצמית. מריצים 10 פעמים. <b>לא בוחרים שום מצב אחר</b>, כי בחירה נשמרת ותיראה כמו תקלה</td><td>Enter, ואז מתחילים</td></tr>
+<tr><td colspan="3">בסוף <code>soft_reset</code>: התוכנה מפעילה את המכשיר מחדש פעם אחת וקוראת שוב. אין מה להקליד.</td></tr></table></div></section>
+
+<section class="stop"><span class="state">לדעת מראש</span><h2>5. מה אומרת התוצאה</h2>
+<div class="scroll"><table><tr><th>כתוב</th><th>מה זה אומר</th></tr>
+<tr><td><code>ALL PASS</code></td><td>שלושת החלקים בלי אות עברו. באותו מסך כתוב גם <code>PARTIAL</code>, וזה נכון: החלקים עם קליטה עדיין פתוחים. <b>זה לא אישור להתקנה.</b></td></tr>
+<tr><td><code>FAIL</code></td><td>אזור אסור השתנה. הכל נעצר: לא מתקינים, לא כותבים, ולא חוזרים על הבדיקה עד שתצליח. שולחים את הדוח.</td></tr>
+<tr><td><code>NOT COMPLETE</code></td><td>חלק לא רץ או לא נחשב. קוראים את הסיבה ושואלים לפני שחוזרים.</td></tr>
+<tr><td><code>STOP</code></td><td>משהו לא אושר או לא תאם. קוראים את השורה. לא מנסים לעקוף.</td></tr></table></div>
+<p>אחרי הבדיקה מוציאים את הכבל מהמכשיר. <code>SHOW_RESULT.bat</code> מציג שוב את הסיכום. הדוחות ב־<code>reports\real</code> כוללים את המספר הסידורי של המכשיר, ולכן לא מפרסמים אותם.</p>
+<h3>מה הבדיקה עושה למכשיר</h3>
+<p>היא קוראת זיכרון ומפעילה אותו מחדש פעם אחת. היא לא כותבת לזיכרון, לקושחה או להגדרות ולא מבקשת שידור: כל פקודה אחרת נעצרת במחשב לפני שהיא נשלחת. היא לא רואה כתיבה של אותו ערך שכבר היה, וגם לא ערך שהשתנה וחזר בין שתי קריאות.</p></section>
+
+<h2 style="margin-top:2.5rem">מה לא נבדק</h2>
+<p>התוכנה נבדקה רק עם מכשיר מדומה וב־Windows Server 2022. היא לא רצה מעולם עם כבל CH340, עם מכשיר אמיתי או ב־Windows 11.</p>
+</main></body></html>

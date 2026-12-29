@@ -10,7 +10,7 @@ The owner has a PC, the CH340 cable and both radios. **No multimeter, oscillosco
 - **One thing has to be got before a radio goes on the cable: a dummy load.** Nothing replaces it.
 - **No instrument is needed for radio A**, as long as TX inhibit stays on. The radio's own lamp shows a line that was held low, and that is exactly what matters.
 - **The gateway in the vehicle still needs a measurement**, because there the inhibit is off.
-- **ST-02 cannot be run by anyone today** (S8-81): the installed firmware refuses the memory writes that `st02.py` is built on. The first install no longer waits for it; daily use and CPS writes do.
+- **`st02.py` cannot run** (S8-81): the installed firmware refuses the memory writes it is built on. A [reading version](bench-packages/README.md) is packed. Its three parts without a signal come before the first install, by the owner's decision; the whole ST-02 before daily use and CPS writes.
 
 ## What the earlier installation proves
 
@@ -55,7 +55,7 @@ So host tests alone reduce nothing. **Host test + radio as detector does:** with
 | HW-G1, G2 for the gateway or any radio whose inhibit is off | **E, M, X** | voltmeter **and** logic analyser; or a three-wire 3.3 V adapter **and** the check, with the final adapter, PC and program |
 | H1: identity, both memories read twice and equal | S, P | dummy load; time. The write of the data memory is not possible with our tools, so its backup is a record |
 | H2: restarts, settings unchanged, no crash record | S | in the same session |
-| ST-02, parts without a signal | P, S | `st02_read.py`, fit by Session 8's review: conditional GO for A after the cable's check, backups and an own yes. Not required before the first install |
+| ST-02, parts without a signal | P, S | `st02_read.py`, fit by Session 8's review: conditional GO for A after the cable's check, backups and an own yes. **Required before the first install by the owner's decision of 2026-12-29** |
 | ST-02, parts with a signal | X, R | second transmitter or a signal on the air. **Before daily use, channel edits, CPS writes and release** |
 | U-5: update to the same version | S, P | 0 sectors are written. A rehearsal of everything except the write |
 | Way back by going back: `engineering` → `b880de69…` → `engineering` | **required on A**, S | right after the first install, own approval, 187 of 220 sectors each way |
@@ -66,7 +66,7 @@ So host tests alone reduce nothing. **Host test + radio as detector does:** with
 | Field and range | R | later |
 | LRD laboratory | X, R | not on the release's path |
 
-Nothing electrical was given up. What changed is the instrument for one radio with the inhibit on, and the place of ST-02 (its two reasons to come first did not hold: the flasher's stub does not use the modem's memory, and a test that reads works after the install too).
+Nothing electrical was given up. What changed is the instrument for one radio with the inhibit on, and the place of ST-02 (its two reasons to come first did not hold: the flasher's stub does not use the modem's memory, and a test that reads works after the install too). The owner keeps its parts without a signal in front all the same, which is the stricter way.
 
 ## Minimum equipment
 
