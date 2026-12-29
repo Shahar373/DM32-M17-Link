@@ -1,0 +1,71 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Radio A (SHAHAR-1): plan for the first FP3.1 installation
+
+S7, 2026-12-29. **Plan only. The choice of radio A is the owner's preference, not an approval of any step.** Radio B (SHAHARG1) stays the vehicle gateway on FP3 and is not touched.
+Source: `83e6afc93886c21ca086c97ae0d1b973089e3027`. Session 8's answers: [GATES_RADIO_A_REVIEW](s8/GATES_RADIO_A_REVIEW.md).
+
+## Order
+
+| | Step | Dummy load | Written to the radio | Can start |
+|---|---|---|---|---|
+| 1 | `b880de69…` found, read, in two places | no | – | **now** |
+| 2 | Look at the radio's own screens: version, call sign, role, TX inhibit. No cable, no PTT | no | one setting, if the inhibit has to be switched on | with the owner's yes |
+| 3 | The cable's check ([gates](GATES_REASSESSMENT.md)) | **yes** | – | needs `line_check.py` reviewed |
+| 4 | Identity (JEDEC `852018`, calibration page, codec 049), both memories twice and equal, channels through CPS | yes | – | after 3 |
+| 5 | ST-02 by reading, on today's image, if the program is ready. A FAIL stops everything | yes | – | needs `st02_read.py` reviewed |
+| 6 | `import-fp3` of the installed package and its approval (S8-60); update to the same version | yes | 0 sectors | after 4 |
+| 7 | **Install `m17link-engineering`**, check | yes | 187 of 220 sectors | own approval |
+| 8 | Back to `b880de69…`, check, forward again | yes | twice 187 | own approval |
+| 9 | ST-02 by reading with signals; then `m17link-dedicated` | yes | | own approval |
+
+TX inhibit stays on from 3 to the end of 8. No channel edit and no CPS write in that time. "No settings write" cannot be promised: the radio saves channel, zone and volume by itself.
+Record first, by the owner: which cable and PC installed FP3 on A, and what changed on it since.
+
+## ST-02 for radio A
+
+**Eligible in principle, on its own approval. Nothing can be run today, on either radio** ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)): `CONFIG_M17LINK_TX_GUARD` refuses every memory write from the cable, in the installed image and in every FP3.1 image. S7 confirmed it in the source of `5ea1b0df` and against its C code. **The guard stays.** The replacement only reads and compares: [bench-drafts/st02_read.py](bench-drafts/README.md), a draft.
+
+| Parts | Nature |
+|---|---|
+| `idle`, `hd_selftest`, `soft_reset` | no signal, no transmission; the last restarts the radio once |
+| `fm_rx`, `dmr_rx` | receive only, a signal that is on the air. With the dummy load on they will hardly receive; an antenna only after the cable's check and with its own yes |
+| `m17_3200_rx`, `m17_1600_rx`, `hd_live_rx`, `hd_data_rx` | radio A receives, but **another station has to transmit**: a transmit approval |
+| `after_tx` | radio A transmits: the transmit stage |
+
+`st02.py` was never "read-only": it wrote a pattern into RAM. The draft writes nothing.
+
+**PARTIAL: the decision proposed to the owner**
+
+> A PARTIAL ST-02, or none at all, does **not** stop the one engineering installation on radio A with TX inhibit on.
+> A PARTIAL ST-02 is **not** enough for daily use, channel edits, CPS writes, radio B, or a release. There all receiving parts are needed.
+> A FAIL in any part stops everything.
+
+Reason: the installation runs from the boot ROM's stub in ordinary RAM, compares each sector and reads everything back; it does not use the memory that ST-02 looks at. Session 8 agrees and has withdrawn "ST-02 before the install".
+
+## Which image
+
+**`m17link-engineering` first, `m17link-dedicated` afterwards on the same radio.** Session 8 agrees.
+
+| | `engineering` | `dedicated` | new `fp3-full` |
+|---|---|---|---|
+| SHA-256 | `94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2` | `210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe` | `612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf` |
+| Bytes | 714,160 | 689,124 | 764,240 |
+| HD voice (IMBE), HD DATA, M17 voice, messages, DMR voice | kept | kept | kept |
+| GPS and position | kept, with the satellite page | kept, without that page | kept, with the page |
+| Gateway | automatic role, operator's PTT first | the same | FP3's manual role |
+| Menus | Hebrew, four entries | the same | as today, with English |
+| Lost against today | English, broadcast FM, signalling tones, crash report over DMR, DMR data (a position sent by DMR) | the same, and the satellite page, Audio Test, HD self-test, memory reads | nothing; none of FP3.1's gains either |
+| Diagnostics | HD self-test, Audio Test, memory **reads** | counters | as `engineering` |
+| Free under the 85 % line | 51,792 bytes | 76,828 bytes | 1,712 bytes |
+| For | first installation, bench | daily use after acceptance | not proposed |
+
+- The losses need the owner's written yes. DMR texts were off in FP3 already.
+- "Handheld" becomes "automatic": a computer on the cable may take the gateway role, without any permission to transmit.
+- A stored "English" shows as Hebrew and is English again after going back (SOURCE, not seen on a screen).
+- FP3's stored settings are read by `engineering`, and back (SIMULATION, S8).
+- **Correction:** earlier pages say `engineering` has memory writes. It has reads only.
+- `fp3-full` of candidate 4 is **not** the way back. That is `b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be` alone.
+
+## The approval to write, when its time comes
+
+One radio (A), one step, one day, one PC, the image's full SHA-256, and "I accept the losses listed". An approval for step 7 does not cover step 8.

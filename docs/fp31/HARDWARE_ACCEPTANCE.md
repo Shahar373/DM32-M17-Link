@@ -7,6 +7,8 @@
 
 "Owner" = an explicit written approval. "Tool" = something that does not exist yet.
 
+**Changed on 2026-12-29, and valid where it differs from the text below:** `st02.py` cannot run on any image (S8-81); the first install no longer waits for ST-02; radio A's cable is checked with the radio as detector. [GATES_REASSESSMENT](GATES_REASSESSMENT.md), [RADIO_A_PLAN](RADIO_A_PLAN.md).
+
 **After Session 8** ([HARDWARE_READINESS](s8/HARDWARE_READINESS.md), a recommendation; each step still needs the owner):
 
 - **The whole order, with the laboratory measurements: [HARDWARE_ORDER](HARDWARE_ORDER.md).** The cable alone is measured first.

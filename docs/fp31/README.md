@@ -9,6 +9,10 @@ Contracts: **`fp31-contracts 6`**. The current integrated host candidate: [CANDI
 |---|---|
 | **[CANDIDATE_4](CANDIDATE_4.md)** | the current integrated host candidate, `83e6afc9`, accepted by Session 8: candidate 3 with S8-74 to 78 and S8-80 |
 | **[CANDIDATE_4_READINESS](CANDIDATE_4_READINESS.md)** | **one page for the owner:** what is proven, the nine verdicts, the gates before the first installation, the decisions |
+| **[windows-prep](windows-prep/README.md)** | the owner's package for Windows: demonstrations, checks, recovery file, Hebrew guides; state of the recovery image |
+| **[GATES_REASSESSMENT](GATES_REASSESSMENT.md)** | every hardware gate against the owner's real equipment, and the least that is needed |
+| **[RADIO_A_PLAN](RADIO_A_PLAN.md)** | radio A: order, ST-02, which image first. Approves nothing |
+| [bench-drafts](bench-drafts/README.md) | drafts of the cable's check and of a reading ST-02, not approved |
 | [CANDIDATE_3](CANDIDATE_3.md) | the third one, kept as it was: corrections of candidate 2, the state of the findings, builds, tests, limits |
 | [CANDIDATE_2](CANDIDATE_2.md) | the second one, kept as it was: contents, features, changes since the first |
 | [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md) | what was allowed into candidate 3, how Session 8's findings are handled, and the checklist |

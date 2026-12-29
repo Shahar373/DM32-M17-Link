@@ -3,6 +3,8 @@
 
 2026-12-24. **Status: NOT TESTED on hardware.** Nothing in this document was executed against a radio.
 
+**2026-12-29: the program below cannot run.** The firmware refuses every memory write from the cable ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)). Its replacement only reads: [draft](bench-drafts/README.md). What follows is kept as it was.
+
 ## Question
 
 Eleven buffers of the image, among them the sector buffer of every settings and codeplug write, live in modem SRAM

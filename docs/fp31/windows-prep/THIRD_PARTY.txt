@@ -1,0 +1,11 @@
+What this package contains besides M17Link (MIT, M17Link-LICENSE.txt)
+
+RadioFoundry flasher files, commit a8941a69   MIT, RadioFoundry-LICENSE.txt
+  Used by apps\UpdaterDemo against a made-up radio only. The program has no serial library.
+Qt 6 and PySide6 (apps\UpdaterDemo)            LGPL-3.0. Separate, replaceable DLL files in apps\UpdaterDemo\_internal\PySide6.
+  Source: https://download.qt.io/official_releases/QtForPython/   Licence: https://www.gnu.org/licenses/lgpl-3.0.html
+  The file opengl32sw.dll (a software renderer) was left out for size.
+Python 3.12                                    PSF licence, Python-LICENSE.txt
+PyInstaller bootloader                         GPL-2.0 with an exception that allows any program to be packed
+FastAPI, Starlette, pydantic, uvicorn, pyserial, React (apps\M17LinkStudio, installer)   MIT or BSD
+  Studio lists the serial ports that Windows knows. It opens none.

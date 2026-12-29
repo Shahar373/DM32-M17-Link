@@ -33,7 +33,7 @@ An approval names one of these hashes. A later commit, even of documents, builds
 | 1 | Development on a computer | **GO** |
 | 2 | Demonstration on Windows | CONDITIONAL GO |
 | 3 | Read-only inspection of a radio | CONDITIONAL GO |
-| 4 | ST-02 | CONDITIONAL GO for radio B, **NO-GO** for radio A |
+| 4 | ST-02 | **NO-GO for both radios** since 2026-12-29: the program cannot run ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)) |
 | 5 | First controlled installation | **NO-GO** |
 | 6 | Gateway on the Raspberry Pi | **NO-GO** |
 | 7 | Writing the codeplug | **NO-GO**, stays disabled |
@@ -47,20 +47,20 @@ In this order ([HARDWARE_ORDER](HARDWARE_ORDER.md)), each with the owner's own y
 | | Gate | Writes to the radio | Closed when |
 |---|---|---|---|
 | 1 | **The way back exists** | nothing | the file `b880de69…` lies in two places and its hash was read there |
-| 2 | **HW-G2**, the cable alone, then with a radio on a dummy load and TX inhibit on | nothing | opening the port in each of the three ways keys no radio |
+| 2 | **HW-G2 on radio A**, on a dummy load, TX inhibit on, both controls | nothing | no refusal on the screen while the port is opened in each way, USB pulled, the PC restarted |
 | 3 | **Inspection and fresh backups** | nothing | both memories read twice, equal |
-| 4 | **ST-02** on the radio that will be written first | RAM only | the owner has accepted its result; after an installation it cannot be made up for |
-| 5 | **Way back rehearsed** | application area, the same bytes | the installed image written over itself and read back equal |
+| 4 | ST-02 by reading, **if the program is ready**: no condition of the first install any more | nothing | no FAIL |
+| 5 | **Rehearsal** with the installed version | 0 sectors: only what differs is written | started, identified, read and compared |
 | 6 | **Decision in writing** | – | image with full hash, radio, PC, day |
 
-Then the first installation, and [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md). **For the gateway on the Pi besides:** S8-37, one real installation there.
+Then the first installation; **right after it the way back is proved by going back** to `b880de69…` and forward again; and [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md). **For the gateway on the Pi besides:** S8-37, one real installation there.
 
 ## Decisions that only the owner can make
 
-1. **Which radio is written first.** The plan says A, the handheld, because B carries the gateway. But A is not approved for ST-02. So: approve ST-02 for A, or write B first. S7 recommends A.
-2. **Is a PARTIAL ST-02 enough?** Its last parts need a transmitter.
-3. **Which image first.** Session 8 proposes `m17link-engineering`. Not decided.
-4. **The first step of all:** HW-G2 with the cable alone. No radio, no image, no write.
+1. **Radio A is written first:** chosen by the owner on 2026-12-29 as the preferred radio. That approves no step.
+2. **ST-02:** may the one engineering install on A go without it? S7 and Session 8 say yes, with TX inhibit on; not daily use. [Plan](RADIO_A_PLAN.md).
+3. **Which image first.** S7 and Session 8 propose `m17link-engineering`, then `m17link-dedicated`. The losses need a written yes.
+4. **The first steps:** find the file `b880de69…`, and get a dummy load ([what and where](GATES_REASSESSMENT.md#minimum-equipment)). No radio, no write.
 5. **S6's four commits**, which exist in its stopped session only. Not needed for this candidate.
 
 ## Known limits

@@ -1,0 +1,12 @@
+{
+ "_comment": "SPDX-License-Identifier: MIT. What the tools compare with. Hashes only, no firmware. Source: tools/fp3-kit/candidate.json and docs/fp31/CANDIDATE_4.md.",
+ "recovery": {"name": "FP3 RC1, m17link-fp3-full, 5ea1b0df090e7ae4c049b717ee045ec7cbd926d8", "size": 764152,
+              "sha256": "b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be"},
+ "name_hints": ["5ea1b0d", "FP3-TRX", "FP3-RX", "b880de69"],
+ "others": [
+  {"name": "FP3.1 candidate 4, m17link-engineering", "size": 714160, "sha256": "94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2"},
+  {"name": "FP3.1 candidate 4, m17link-dedicated", "size": 689124, "sha256": "210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe"},
+  {"name": "FP3.1 candidate 4, m17link-fp3-full (same profile name, NOT the installed program)", "size": 764240, "sha256": "612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf"},
+  {"name": "FP3.1 candidate 4, m17link-fp3-base", "size": 710828, "sha256": "6f9357a06268cdd244db37ecf6f6394e9643d5529e4fcbc246d0033e286d3d37"}
+ ]
+}
