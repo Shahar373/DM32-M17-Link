@@ -65,7 +65,7 @@ Then the first installation, and [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md). 
 
 ## Known limits
 
-- PTT: the radio's program sees the key only where the hardware lets it; immediate priority of the operator's key is not promised ([FW_PTT_BREAKIN](s3/FW_PTT_BREAKIN.md)).
+- PTT: the radio's program sees the key only where the hardware lets it; immediate priority of the operator's key is not promised ([PTT_TIMING](PTT_TIMING.md)).
 - "Sent" means transmitted by this radio through the last frame. "Delivered" is the other station's receipt only.
 - Older firmware that numbers its packets but does not report their end is believed when it has taken a packet and counted a burst (S8-80's rest, accepted by Session 8). The installed program and every FP3.1 image do report it, by source. S4's correction `c231f2c0` came after the freeze: not reviewed, not in it.
 - `m17link-fp3-full` has 1,712 bytes left under its 85 % line.
