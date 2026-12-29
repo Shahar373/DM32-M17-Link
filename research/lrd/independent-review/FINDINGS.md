@@ -131,7 +131,7 @@ Hidden 3 dB or wrong noise bandwidth; reused noise; receiver given timing or car
 
 ### F-28 MEDIUM. The carrier test mostly says "undecided" where it should say "failed"
 * Where: S1 `MEASUREMENT_PLAN.md`, "What counts as passed in A7"; `lrdlab/decide.py`. `carrier_rule.py`: unsound receivers never pass, but at 30 dB-Hz most give no line and hence no verdict.
-* Resolution: the rule in [PHASE3_REVIEW.md](PHASE3_REVIEW.md), 10; level 28 to 36 dB-Hz; name the carrier beforehand and watch it with the RSP1B.
+* Resolution: the rule in [PHASE3_REVIEW.md](PHASE3_REVIEW.md), 10; level 28 to 34 dB-Hz; name the carrier beforehand and watch it with the RSP1B.
 
 ### F-29 MEDIUM. S1 and S2 differ on a 0.1 Hz corner: 1.4 dB against 7.1 dB
 * Where: S1 `WAVEFORM_FEASIBILITY.md:44`, `MEASUREMENT_PLAN.md:34`; S2 `P3/docs/HARDWARE_UNCERTAINTY.md`, table. S2's figure is for the receiver that would be built. S1's decision table reads too kindly until corrected.
@@ -142,6 +142,9 @@ Hidden 3 dB or wrong noise bandwidth; reused noise; receiver given timing or car
 
 ### F-31 LOW. What the false-event figures cover
 * Correct arithmetic. But k9-tight alone has 4,500 exchanges (below 6.7 in 10,000), and no experiment repeats a message later, so F-23 could not show.
+
+### F-32 LOW. The C receiver is 0.7 dB behind Python in 1 Hz fading, and it is not chance
+* `paired.py fade`, 2,500 bursts: 0.72 dB (0.32 to 1.09) for k9-tight. With S2's two changed limits 0.20 (-0.17 to 0.56). Quote k9-tight's own figure for moving stations, not Python's.
 
 ## Earlier findings after phase 3
 

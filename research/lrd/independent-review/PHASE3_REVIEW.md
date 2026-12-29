@@ -21,7 +21,7 @@ Findings F-23 and up are in [FINDINGS.md](FINDINGS.md), decisions in [DECISION.m
 | 5 | False delivery, false ACK | none by chance; **one by design, every time its condition holds (F-23)** |
 | 6 | 95 % bounds | all 19 correct; they cover chance only, and k9-tight has 4,500 of the 25,450 exchanges |
 | 7 | Saturation | pending (own run not finished) |
-| 8 | 1 Hz fading | pending (own run not finished) |
+| 8 | 1 Hz fading | **the loss is real:** 0.7 dB (0.3 to 1.1) against Python; two limits in the finder explain about 0.5 of it. Repair is S2's choice, no obstacle |
 | 9 | Occupancy | S2's result confirmed: a burst that begins during a foreign one is lost |
 | 10 | S1's measurement | can decide the main question; **needs one more rule and a named carrier** |
 | 11 | 3,872 B of RAM | justified for a dedicated profile as a reservation, not as linked code yet |
@@ -109,13 +109,36 @@ All 19 intervals in `statistics.csv` were computed again from the beta and gamma
 
 ## 8. Fading at 1 Hz
 
-*Pending: this review's own run has not finished.*
+`paired.py fade`, SIMULATION: 500 bursts at each of 22, 24, 26, 28 and 30 dB-Hz with new seeds, the same bursts through every receiver. S2's channel, S2's Python as reference.
+
+| Receiver | 90 %, dB-Hz | Behind Python, dB (95 %) | Given up | Wrong place |
+|---|---:|---:|---:|---:|
+| Python | 26.2 | | 0 % | 10.9 % |
+| k9 | 26.9 | **0.73** (0.32 to 1.09) | 4.2 % | 10.2 % |
+| **k9-tight** | 26.9 | **0.72** (0.32 to 1.09) | 4.2 % | 10.2 % |
+| gives up later | 26.7 | 0.55 (0.16 to 0.93) | 0.2 % | 10.2 % |
+| closing word surer | 26.6 | 0.41 (0.03 to 0.74) | 4.2 % | 8.5 % |
+| both | 26.4 | 0.20 (-0.17 to 0.56) | 0.2 % | 8.5 % |
+
+* S2 reported 0.47 (-0.13 to 1.06), which could still have been chance. **It is not chance.** The causes S2 names are right: with both changed, what is left cannot be told from zero.
+* k9-tight is no worse here than k9. Smaller memory is not the reason.
+* It is small beside what fading costs anyway: some 5 dB against a steady signal.
+* The price of the repair is about 2 s more of deafness after a broken burst. In a pair of radios worth it; on a busy channel not. Whichever is chosen, false events and parity must be measured again. **Not a reason to hold anything.**
+* Limit: one channel model, one speed. Measured fades of the owner's surroundings do not exist.
 
 ## 9. Recognition and occupancy
 
-*Table pending: `occupancy.py` will be repeated once the processor is free. A first run (180 bursts) decoded 3 of 46 that began during a foreign burst and 134 of 134 that began on a free channel.*
+`occupancy.py`, SIMULATION: k9-tight, 180 own bursts at random moments, foreign bursts for other pairs at 30 dB-Hz.
 
-* No search is lost to noise worth naming: 2.8 openings an hour, 0.17 % of the time.
+| Pause between foreign bursts, mean | Channel used | Own bursts begun during a foreign one | of them decoded | Begun on a free channel | of them decoded |
+|---:|---:|---:|---:|---:|---:|
+| 300 s | 14 to 17 % | 1 | 0 | 59 | 59 |
+| 60 s | 29 to 32 % | 16 | 0 | 44 | 44 |
+| 15 s | 53 to 55 % | 29 | 3 | 31 | 31 |
+
+Together 3 of 46 and 134 of 134. Half of the own bursts were 10 dB stronger than the foreign ones; that did not help. So the share lost is simply the share of time the channel is in use. S2's experiment says the same.
+
+* Noise costs next to nothing: 2.8 openings an hour, 0.17 % of the time (S2's figures).
 * This is a property of a single receiver without early release, not a defect of the code. Unrelated LRD traffic within reach is lost time: at the 30 dB-Hz used here one foreign burst makes the radio deaf to LRD for up to 24 s. The ordinary modem goes on hearing.
 * Bearable for a pair of radios and one Pi. **Not for a shared channel.** Early release is S2's proposal and changes the signal (its variant B or C), so it must be decided **before** the format is fixed, not after.
 
@@ -128,12 +151,13 @@ Tried with S2's judge, S1's rule and signals of this review (`carrier_rule.py`: 
 | sound | **passes 4 of 4** | passes 4 of 4 | undecided | undecided |
 | high-pass 0.1 Hz | line not found, or fails | fails | fails | fails |
 | high-pass 0.3 and 1 Hz | line not found | line not found | mostly not found | fails, or not found |
+| sound, but of the saw-tooth kind | passes 3 of 4 | passes 1 of 4 | undecided | undecided |
 | sine, triangle | line not found | line not found | mostly not found | fails |
 | no limiter | line not found | line not found | line not found | line not found |
 
 * **No unsound receiver passed**, in any of 96 records. The suspicion that a long-settled filter could slip through is not confirmed. So yes: this step can decide whether the phase survives, for a sound receiver at 30 to 36 dB-Hz.
 * **But most unsound ones end as "line not found: undecided", not as "failed" (F-28).** At 30 dB-Hz a sound receiver always shows the line. Rule to add: *carrier confirmed by the RSP1B at 30 dB-Hz or more, and no line in the DM-32 in three records, means failed.* And: the line must move by the tuning step.
-* 42 dB-Hz is too strong: even a sound receiver stays undecided from 40 up. Narrow "20 to 42" to **28 to 36**.
+* 42 dB-Hz is too strong: even a sound receiver stays undecided from 40 up. Narrow "20 to 42" to **28 to 34**, 30 first.
 * No carrier is named. S1 looks for "a multiple of the reference". Without a steady carrier of known level the session decides nothing.
 * Records of noise alone (A4) cannot exclude a corner of 0.1 Hz; S1 says so itself. S1 still gives 1.4 dB as the price of such a corner. S2's receiver loses **7.1 dB** if it is not known (F-29).
 * It cannot show: what the transmitter sends, drift during 24 s of sending, keying, heat, cycles, stack in use.

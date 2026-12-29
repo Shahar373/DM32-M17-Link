@@ -1,0 +1,139 @@
+{
+ "label": "SIMULATION",
+ "s2": "1ee6e93",
+ "seconds": 2263,
+ "rows": [
+  {
+   "case": "python",
+   "level90": 26.16,
+   "cost_db": 0.0,
+   "lo": 0.0,
+   "hi": 0.0,
+   "runs": 500,
+   "shares": {
+    "22.0": 0.374,
+    "24.0": 0.752,
+    "26.0": 0.902,
+    "28.0": 0.952,
+    "30.0": 0.982
+   },
+   "fates": {
+    "decoded": 0.7924,
+    "not found": 0.0268,
+    "wrong place": 0.1092,
+    "given up": 0.0,
+    "not decoded": 0.0716
+   }
+  },
+  {
+   "case": "k9",
+   "level90": 26.89,
+   "cost_db": 0.73,
+   "lo": 0.32,
+   "hi": 1.09,
+   "runs": 500,
+   "shares": {
+    "22.0": 0.33,
+    "24.0": 0.732,
+    "26.0": 0.844,
+    "28.0": 0.92,
+    "30.0": 0.978
+   },
+   "fates": {
+    "decoded": 0.7608,
+    "not found": 0.0332,
+    "wrong place": 0.1016,
+    "given up": 0.0416,
+    "not decoded": 0.0628
+   }
+  },
+  {
+   "case": "evidence of absence x 2",
+   "level90": 26.72,
+   "cost_db": 0.55,
+   "lo": 0.16,
+   "hi": 0.93,
+   "runs": 500,
+   "shares": {
+    "22.0": 0.39,
+    "24.0": 0.774,
+    "26.0": 0.856,
+    "28.0": 0.924,
+    "30.0": 0.978
+   },
+   "fates": {
+    "decoded": 0.7844,
+    "not found": 0.0332,
+    "wrong place": 0.1016,
+    "given up": 0.0024,
+    "not decoded": 0.0784
+   }
+  },
+  {
+   "case": "closing word surer, 12 nats",
+   "level90": 26.57,
+   "cost_db": 0.41,
+   "lo": 0.03,
+   "hi": 0.74,
+   "runs": 500,
+   "shares": {
+    "22.0": 0.34,
+    "24.0": 0.752,
+    "26.0": 0.862,
+    "28.0": 0.936,
+    "30.0": 0.98
+   },
+   "fates": {
+    "decoded": 0.774,
+    "not found": 0.0336,
+    "wrong place": 0.0852,
+    "given up": 0.0416,
+    "not decoded": 0.0656
+   }
+  },
+  {
+   "case": "both",
+   "level90": 26.37,
+   "cost_db": 0.2,
+   "lo": -0.17,
+   "hi": 0.56,
+   "runs": 500,
+   "shares": {
+    "22.0": 0.4,
+    "24.0": 0.794,
+    "26.0": 0.874,
+    "28.0": 0.94,
+    "30.0": 0.98
+   },
+   "fates": {
+    "decoded": 0.7976,
+    "not found": 0.0336,
+    "wrong place": 0.0852,
+    "given up": 0.0024,
+    "not decoded": 0.0812
+   }
+  },
+  {
+   "case": "k9-tight",
+   "level90": 26.89,
+   "cost_db": 0.72,
+   "lo": 0.32,
+   "hi": 1.09,
+   "runs": 500,
+   "shares": {
+    "22.0": 0.316,
+    "24.0": 0.73,
+    "26.0": 0.844,
+    "28.0": 0.92,
+    "30.0": 0.978
+   },
+   "fates": {
+    "decoded": 0.7576,
+    "not found": 0.0332,
+    "wrong place": 0.1016,
+    "given up": 0.0416,
+    "not decoded": 0.066
+   }
+  }
+ ]
+}

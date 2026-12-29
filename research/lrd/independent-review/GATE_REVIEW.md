@@ -23,6 +23,6 @@ Folder: the assignment of this session names `research/lrd/independent-review/`;
 | Gate | Opinion now |
 |---|---|
 | **G0** | No high finding left that the host cannot close: F-23 is a small repair. F-01, F-02, F-07 belong to G2 |
-| **G2** | level 28 to 36 dB-Hz (a sound receiver stays undecided from 40 up); "no line although the RSP1B sees 30 dB-Hz" must count as failed |
+| **G2** | level 28 to 34 dB-Hz (a sound receiver stays undecided from 40 up); "no line although the RSP1B sees 30 dB-Hz" must count as failed |
 | **G3** | flash, RAM and stack met by a build on Candidate 4, repeated here. The 30 %: 25 to 27 % estimated without HD DATA, about 43 % with it. Say which is meant |
 | **G5** | add: the same message with the same number an hour later must be shown |

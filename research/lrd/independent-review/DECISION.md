@@ -7,7 +7,7 @@
 | Question | Decision | Conditions |
 |---|---|---|
 | Laboratory preparation | **GO** | on the host only: name the carrier, add the rule of F-28, build the image and package again for the FP3.1 that is installed first, run the 117 package tests that need the image |
-| Diagnostic capture | **CONDITIONAL_GO** | receive-only image, audited; owner approves the flashing of that exact image by checksum; a way back tested first; carrier seen by the RSP1B at 28 to 36 dB-Hz |
+| Diagnostic capture | **CONDITIONAL_GO** | receive-only image, audited; owner approves the flashing of that exact image by checksum; a way back tested first; carrier seen by the RSP1B at 28 to 34 dB-Hz |
 | K9-tight memory reservation | **CONDITIONAL_GO** | 3,872 B as a line in the budget of `m17link-dedicated` only; not linked; void if the carrier test fails; looked at again if another feature needs it |
 | Receive-only integration prototype | **HOLD** | until the carrier test has passed. Then: laboratory profile of its own, F-23 repaired, no transmit call linked, hook `noinline`, poll in the main loop, `rx_load` and stack marks shown. Writing it on the host may begin |
 | Physical measurements | **CONDITIONAL_GO** for receiving, **HOLD** for sending | each with the owner's consent; the carrier test first. Sending waits for F-27, a reviewed transmit limit and a dummy load |
@@ -21,7 +21,7 @@
 
 ### To S2
 
-1. F-23 to F-26, with a test for each. 2. Correct ARCHITECTURE.md and INTEGRATION_HANDOFF.md on restarts. 3. After that repeat the exchanges with k9-tight itself, 25,000 if the present bound is to be claimed. 4. Decide early release before the format is called fixed. 5. Fading: pending.
+1. F-23 to F-26, with a test for each. 2. Correct ARCHITECTURE.md and INTEGRATION_HANDOFF.md on restarts. 3. After that repeat the exchanges with k9-tight itself, 25,000 if the present bound is to be claimed. 4. Decide early release before the format is called fixed. 5. The two finder limits (`DROP`, `CLOSE`): change them or say why not; the 0.7 dB in fading are real.
 
 ### To S1
 

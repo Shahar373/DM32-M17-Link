@@ -1,4 +1,4 @@
-"""Paired whole bursts through the C receiver (k9-tight) behind this review's own transmitter, channel and detectors. usage: paired.py sat|other|fade RUNS WORKERS
+"""Paired whole bursts through the C receiver (k9-tight) behind this review's own transmitter, channel and detectors. usage: paired.py sat|fine|other|fade RUNS WORKERS
 sat: a discriminator that stops, exact along straight lines 2.6 us long. other: folding detectors, gain and deviation errors. fade: 1 Hz, S2's channel, new seeds, C variants against Python"""
 import sys, time, json, pathlib
 from review3 import *
@@ -45,6 +45,7 @@ def paired(o,lv,n,names,seed=1):
         z=b[:,i]-b[:,0]; fin=np.isfinite(z)
         rows.append(dict(case=k,level90=round(at(i),2),cost_db=round(at(i)-at(0),2),lo=round(float(np.nanpercentile(z,2.5)),2) if fin.any() else None,hi=round(float(np.nanpercentile(z,97.5)),2) if fin.any() else None,runs=n,shares={str(c):round(float(o[j,:,i].mean()),3) for j,c in enumerate(lv)}))
     return rows
+CASES["fine"]={k:CASES["sat"][k] for k in ("no stop","300 kHz","100 kHz")}; LV["fine"]=(21.,21.6,22.2,22.8,23.4,23.9,24.4); FMT["fine"]=FMT["sat"]   # closer steps where the curves climb
 if __name__=="__main__":
     what,n,w=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); t0=time.time()
     if what=="fade":
@@ -62,4 +63,4 @@ if __name__=="__main__":
         with ProcessPoolExecutor(w) as ex: o=list(ex.map(job,[(what,c,s) for c in lv for s in range(n)],chunksize=2))
         rows=paired(np.array([[q[k] for k in names] for q in o],float).reshape(len(lv),n,len(names)),lv,n,names)
     for q in rows: print(json.dumps(q))
-    save({"sat":"saturation","other":"detectors_and_scale","fade":"fading"}[what],rows,seconds=round(time.time()-t0)); print(round(time.time()-t0),"s")
+    save({"sat":"saturation","fine":"saturation_fine","other":"detectors_and_scale","fade":"fading"}[what],rows,seconds=round(time.time()-t0)); print(round(time.time()-t0),"s")
