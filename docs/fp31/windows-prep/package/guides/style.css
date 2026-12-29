@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: MIT */
+:root{--ink:#17212b;--soft:#4a5763;--line:#cfd7de;--paper:#fff;--panel:#f4f7f9;--safe:#176b3a;--files:#1b5c96;--wait:#9a5400;--stop:#ab1b26}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 "Segoe UI",Arial,sans-serif}
+main{max-width:62rem;margin:0 auto;padding:2rem 1.25rem 4rem}
+h1{font-size:2rem;line-height:1.25;margin:0 0 .5rem;text-wrap:balance}h2{font-size:1.35rem;margin:0 0 .5rem}h3{font-size:1.05rem;margin:1.4rem 0 .3rem}
+p{margin:.5rem 0;max-width:46rem}ol,ul{padding-inline-start:1.5rem}li{margin:.3rem 0;max-width:46rem}
+code,.n{font-family:Consolas,"Courier New",monospace;font-size:.92em}code{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+a{color:#0f4f8a}a:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
+.lead{font-size:1.1rem;color:var(--soft)}
+section{margin:2rem 0 0;padding:1.1rem 1.25rem;background:var(--panel);border-inline-start:10px solid var(--c)}
+section>.state{display:inline-block;font-weight:600;color:var(--c);margin:0 0 .3rem}
+.safe{--c:var(--safe)}.files{--c:var(--files)}.wait{--c:var(--wait)}.stop{--c:var(--stop)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--paper);margin:.6rem 0}
+th,td{border:1px solid var(--line);padding:.5rem .65rem;text-align:start;vertical-align:top}th{background:#e8edf1}
+.box{border:2px solid var(--stop);padding:.7rem 1rem;margin:1.2rem 0;background:#fff}
+input[type=checkbox]{width:1.15rem;height:1.15rem;vertical-align:-.2rem}
+@media print{body{font-size:12pt}section{break-inside:avoid;background:#fff}a{color:inherit}}

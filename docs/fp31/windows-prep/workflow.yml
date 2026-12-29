@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: MIT
+# Builds and tests the FP3.1 candidate 4 preparation package on Windows. It lives in .github/workflows on the branch
+# validation/composite-c4-windows-prep only; docs/fp31/windows-prep/workflow.yml is the copy that is kept.
+# The product comes from the frozen source and from its own artifact. No radio, no serial port, no firmware image.
+name: c4-windows-prep
+on:
+  push:
+    branches: ["validation/composite-c4-windows-prep"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: c4-windows-prep
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      SOURCE: 83e6afc93886c21ca086c97ae0d1b973089e3027
+      FLASHER: a8941a69a2bf0f6846bae4a0739b6e55ff9772f4
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: The frozen source, beside it
+        uses: actions/checkout@v4
+        with:
+          ref: 83e6afc93886c21ca086c97ae0d1b973089e3027
+          path: cand
+          sparse-checkout: |
+            updater
+            host/sdk/python
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The pinned flasher's files, by the updater's own list
+        run: |
+          test "$(git -C cand rev-parse HEAD)" = "$SOURCE"
+          git init -q flasher-git
+          git -C flasher-git fetch -q --depth 1 https://github.com/RadioFoundry/RadioFoundry "$FLASHER"
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          pin = json.load(open("cand/updater/m17link_updater/tool_pin.json"))
+          show = lambda n: subprocess.run(["git", "-C", "flasher-git", "show", f"{pin['commit']}:{n}"], capture_output=True, check=True).stdout
+          for n, want in pin["files"].items():
+              b = show(n)
+              assert hashlib.sha256(b).hexdigest() == want, n
+              p = pathlib.Path("flasher", *n.split("/")); p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b)
+          pathlib.Path("licenses").mkdir()
+          pathlib.Path("licenses/RadioFoundry-LICENSE.txt").write_bytes(show("LICENSE"))
+          PY
+          cp LICENSE licenses/M17Link-LICENSE.txt
+          cp docs/fp31/windows-prep/THIRD_PARTY.txt licenses/
+      - name: The demonstration of the updater as a program, without a serial library
+        run: |
+          pip install -q pyinstaller PySide6-Essentials pytest
+          ! python -c "import serial" 2>/dev/null
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name UpdaterDemo --distpath dist --workpath work --specpath work \
+            --paths cand/updater --paths cand/host/sdk/python --exclude-module serial --exclude-module numpy --exclude-module tkinter \
+            --hidden-import tomllib --hidden-import argparse --hidden-import base64 --hidden-import zlib --hidden-import glob --hidden-import urllib.request \
+            --hidden-import csv --hidden-import configparser --hidden-import fractions --hidden-import textwrap --hidden-import platform --hidden-import select --hidden-import subprocess \
+            --hidden-import m17link_updater.qtui --hidden-import m17link_updater.sim \
+            --add-data "$PWD/flasher;flasher" --add-data "$PWD/cand/updater/m17link_updater/tool_pin.json;m17link_updater" \
+            docs/fp31/windows-prep/updater-demo/updater_demo.py
+          rm -f dist/UpdaterDemo/_internal/PySide6/opengl32sw.dll
+          python - <<'PY'
+          import pathlib, shutil                 # the interpreter that is packed: its own licence, and Qt's
+          import sys, importlib.metadata as m
+          shutil.copy(pathlib.Path(sys.base_prefix, "LICENSE.txt"), "licenses/Python-LICENSE.txt")
+          for n in ("PySide6-Essentials", "shiboken6"):
+              print(n, m.version(n), m.metadata(n).get("License") or m.metadata(n).get("License-Expression"))
+          PY
+          du -sh dist/UpdaterDemo; find dist/UpdaterDemo -size +3M -exec ls -la {} \;
+      - name: The frozen Studio, from its own run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18089694337/zip" > studio.zip
+          echo "3c610bae0c9b443e8cde9450b3abab78c2c5f4c1353202eedc80c2de6402c706  studio.zip" | sha256sum -c
+          mkdir studio-art && (cd studio-art && unzip -q ../studio.zip)
+      - name: Pack
+        run: python docs/fp31/windows-prep/build_package.py --studio studio-art --updater-demo dist/UpdaterDemo --licenses licenses --out out --run "$GITHUB_RUN_ID" | tee "$GITHUB_STEP_SUMMARY"
+      - name: Unpack as a person would, and test
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\הורדות שלי"
+          Expand-Archive out\M17Link-FP31-C4-Windows-Prep.zip $d
+          $env:M17_PREP = "$d\M17Link-FP31-C4-Windows-Prep"
+          New-Item -ItemType Directory shots | Out-Null
+          $env:M17_SHOTS = "$PWD\shots"
+          python -m pytest -q -rs -p no:cacheprovider docs/fp31/windows-prep/tests
+          if ($LASTEXITCODE) { exit 1 }
+      - name: The Studio demonstration in its real window, and the start page
+        shell: pwsh
+        run: |
+          $d = "$env:RUNNER_TEMP\הורדות שלי\M17Link-FP31-C4-Windows-Prep"
+          & "$d\1_STUDIO_DEMO.bat"
+          Start-Sleep 25
+          $studio = Get-Process M17LinkStudio -ErrorAction SilentlyContinue
+          $edge = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*--app=*' -and $_.CommandLine -like '*StudioDemo*' }
+          "Studio running: $([bool]$studio); its Edge window started: $([bool]$edge)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) { $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD\shots\$name.png") }
+          try { Shot 'studio' } catch { "no picture of the desktop: $_" }
+          if (-not $studio -or -not $edge) { exit 1 }
+          $studio | Stop-Process; $edge | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+          & "$d\2_UPDATER_DEMO.bat"; Start-Sleep 8
+          $u = Get-Process UpdaterDemo -ErrorAction SilentlyContinue
+          "Updater demonstration running, window: $($u.MainWindowTitle)"
+          try { Shot 'updater-desktop' } catch { }
+          if (-not $u) { exit 1 }
+          $u | Stop-Process
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c4-windows-prep-screens
+          path: shots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M17Link-FP31-C4-Windows-Prep
+          retention-days: 90
+          path: |
+            out/M17Link-FP31-C4-Windows-Prep.zip
+            out/M17Link-FP31-C4-Windows-Prep.zip.sha256
