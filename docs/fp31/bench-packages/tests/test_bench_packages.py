@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+sys.dont_write_bytecode = True          # as the launchers do (-B): a file that is not in the list makes the package refuse to run
 ROOT = Path(os.environ["M17_BENCH"])
 H, T = ROOT / "M17Link-FP31-HWG2-Cable-Check", ROOT / "M17Link-FP31-ST02-Read"
 WINDOWS = pytest.mark.skipif(os.name != "nt", reason="Windows only")
