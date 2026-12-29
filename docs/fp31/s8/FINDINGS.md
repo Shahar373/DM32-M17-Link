@@ -17,6 +17,7 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 | [S8-01](#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | first computer transmission on hardware; not the inspection |
 | [S8-02](#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | no |
 | [S8-83](BENCH_DRAFTS_REVIEW.md#s8-83) | P2 | The cable's check watches the screen, but only lamp and tone show a short refusal | S7, S8 | the cable's check |
+| [S8-85](BENCH_DRAFTS_REVIEW.md#s8-85) | P3 | Switching the denied tone on for the check writes a sector of the channel data | S7, S8 | `line_check.py` |
 | [S8-82](BENCH_DRAFTS_REVIEW.md#s8-82) | P3 | The updater does not start on Windows with program and data on two drives | S1 | no |
 | [S8-84](BENCH_DRAFTS_REVIEW.md#st02_readpy) | P3 | ST-02's `soft_reset` passes without a restart | S7 | ST-02 |
 | [S8-81](GATES_RADIO_A_REVIEW.md#s8-81) | P2 | ST-02 stops at its first write: the firmware refuses memory writes from the cable | S3 or S7 | ST-02 |

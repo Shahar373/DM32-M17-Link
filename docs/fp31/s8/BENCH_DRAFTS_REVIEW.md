@@ -4,7 +4,35 @@
 Session 8, 2026-12-29, on `ae74061a`. Outside `docs/` only `STATUS.md` differs from the candidate `83e6afc93886c21ca086c97ae0d1b973089e3027`.
 Labels: SOURCE, BUILD, SIMULATION. **HARDWARE: none. This page authorises nothing.** Evidence: [`evidence/bench_drafts/`](evidence/bench_drafts/result.txt).
 
+## Second look, `bbb01bf0`
+
+2026-12-29. SOURCE and SIMULATION; 16 of 16 tests ran here on the installed image's tree. Not run by me: anything on Windows, a real CH340.
+
+| | Answer |
+|---|---|
+| `st02_read.py`, SHA-256 `3c21f6b3f6ea837a…`, with `st02.py` `fd7b9eda45c8b70e…` | **Fit for its purpose.** S8-84 is closed for it. The three corrections are right |
+| `line_check.py`, SHA-256 `4b74647e80ac8fca…` | **One correction left**, S8-85. Everything else is done, and S8-83 is closed. With it, the program is fit |
+
+**Verdict 4, ST-02, for radio A:** CONDITIONAL GO for `idle`, `hd_selftest` and `soft_reset` with `st02_read.py`. Conditions: the cable's check passed with this cable and PC, dummy load, TX inhibit on, fresh backups, and the owner's own written yes. **Still NO-GO:** the parts with a signal, `st02.py`, and radio B. The program is not a file by itself: it needs `st02.py`, the pinned debug tool and pyserial beside it, so it has to be packed, and the package tried, before the owner gets it.
+
+### S8-85
+
+**P3. "Switch the denied tone on" is a write of the kind we want to avoid. My own request.**
+
+- **Observed:** the "TX denied" tone is a key in the **channel data**. Changing it rewrites a whole sector there through the sector buffer (`codeplug_kv_write`), the buffer that ST-02 is about. TX inhibit is different: it goes to the settings store. SOURCE
+- **Impact:** the plan says "no channel edit", and then asks for such a write before the backup. The sector is compared afterwards, and the owner takes the same small risk with any menu setting today
+- **Correction:** the tone is on unless somebody switched it off. **If it is off, leave it off.** The lamp, filmed, is the sign; the tone is a help. In `line_check.py` the promise becomes "the camera films the lamp", and the report notes whether the tone was heard in control 1. The same in `GATES_REASSESSMENT` and in the guides
+- **Session:** S7. **Blocks:** the use of `line_check.py`, not the demonstration
+
+### How to read a FAIL of the cable's check
+
+An adapter without power may well pull the line low. Then "cable without power" says *stuck* and "USB pulled" says *press*, while every opening is quiet. The program is right to say FAIL, and the report shows which step it was. **The work stops and the report comes to review.** For A with the inhibit on, such a FAIL can perhaps be answered by a rule (USB stays in while the radio is on). For the gateway it cannot.
+
+**The new ZIP:** my GO holds for `565e0915…` alone. I look at the new one when its digest is there. S1's correction of S8-82 (`8e5b0d27`) is not reviewed.
+
 ## Result
+
+The first look, `ae74061a`:
 
 | | Answer |
 |---|---|
