@@ -3,14 +3,18 @@
 
 Nothing here opens a serial port. The names of ports come from the Windows registry. The serial library lies in its own folder
 and is added to the search path by load_serial() alone, which only a real run calls, after approve()."""
+import datetime
 import hashlib
 import importlib.util
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
 
+STAMP = "%Y-%m-%dT%H:%M:%S.%fZ"
+DEVICE = re.compile(r"\s*(COM[0-9\u00b9\u00b2\u00b3]+|LPT[0-9\u00b9\u00b2\u00b3]+|CON|PRN|AUX|NUL|CONIN\$|CONOUT\$)\s*([.:].*)?$", re.I)
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = os.name == "nt"
 RECOVERY = (764152, "b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be")
@@ -129,8 +133,17 @@ def seconds_since_start():
 
 # ── files ──
 def typed_path(text):
-    """a path typed, pasted or dropped on the window"""
-    return Path(text.strip().strip('"').strip())
+    """a path typed, pasted or dropped on the window. A name that Windows takes for a device is refused before anything looks at it (S8-86)"""
+    t = text.strip().strip('"').strip()
+    parts = re.split(r"[\\/]", t)
+    if re.match(r"[\\/]{2}[.?]([\\/]|$)|[\\/]\?\?[\\/]", t) or any(DEVICE.match(p) for p in parts):
+        raise Stop("that is the name of a port or device, not of a file. It was not opened")
+    return Path(t)
+
+
+def when(text):
+    """the kit's own time stamp, UTC"""
+    return datetime.datetime.strptime(text, STAMP).replace(tzinfo=datetime.timezone.utc).timestamp()
 
 
 def check_image(path):
@@ -158,16 +171,38 @@ def check_cable_report(path):
         steps = [s["step"] for s in r["steps"]]
         good = all(s["as_wanted"] is True for s in r["steps"])
         head = (r["radio"], r["verdict"], r["port"], r["started"])
-        when = time.mktime(time.strptime(r["started"], "%Y-%m-%dT%H:%M:%S"))
+        good = good and r["finished"] is not None
+        end = when(r["finished"])
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise Stop(f"{p.name} is not a report of the cable's check ({type(e).__name__})")
     if head[:2] != ("A", "PASS") or steps != CABLE_STEPS or not good:
         raise Stop(f"the cable's report is for radio {head[0]} and says {head[1]}, {len(steps)} of {len(CABLE_STEPS)} steps: a full PASS for radio A is needed")
-    return {"port": head[2], "started": when, "sha256": sha(p)}
+    for q in p.parent.glob("line-A-*.json"):                # an old PASS beside something newer that is no PASS (S8-89)
+        try:
+            o = json.loads(q.read_text(encoding="utf-8"))
+            other = (o["verdict"], o["started"])
+        except (OSError, ValueError, KeyError, TypeError):
+            other = ("unreadable", "9")
+        if other[0] == "FAIL" or (other[0] != "PASS" and other[1] > head[3]):
+            raise Stop(f"beside this report lies {q.name}: {other[0]}. Both go to review first")
+    return {"port": head[2], "finished": end, "sha256": sha(p)}
+
+
+def read_record(d, what):
+    """the FP3 kit's read.json of one read: (start, end), when it is about these files and radio A"""
+    try:
+        r = json.loads((d / what / "read.json").read_text(encoding="utf-8"))
+        times, same = (when(r["started"]), when(r["finished"])), (r["radio"], r["what"]) == ("A", what)
+        same = same and all(sha(d / what / n) == r["sha256"][n] for n in ("progmem.bin", "q128.bin"))
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise Stop(f"backup: {what} has no right read.json ({type(e).__name__}). Make both reads with the FP3 kit")
+    if not same:
+        raise Stop(f"backup: the read.json in {what} is about another read, radio or file: a copied read is not a second read")
+    return times
 
 
 def check_backups(folder, after=None):
-    """<folder>/read1 and read2 with progmem.bin and q128.bin, as the FP3 kit writes them"""
+    """<folder>/read1 and read2 with progmem.bin, q128.bin and read.json, as the FP3 kit writes them"""
     d = Path(folder)
     d = d / "backup" if not (d / "read1").is_dir() and (d / "backup").is_dir() else d
     got = {}
@@ -178,13 +213,16 @@ def check_backups(folder, after=None):
                 raise Stop(f"backup: {p} is missing")
             if p.stat().st_size != size:
                 raise Stop(f"backup: {p} has {p.stat().st_size} bytes, not {size}")
-            if after and p.stat().st_mtime < after:
-                raise Stop(f"backup: {p} is older than the cable's check. A fresh backup is needed")
         if os.path.samefile(*two):
             raise Stop(f"backup: the two files of {name} are one file")
         got[name] = sha(two[0])
         if sha(two[1]) != got[name]:
             raise Stop(f"backup: the two reads of {name} differ")
+    one, two = read_record(d, "read1"), read_record(d, "read2")
+    if two[0] < one[1]:
+        raise Stop("backup: read2 did not start after read1 had ended: these are not two reads")
+    if after and one[0] < after:
+        raise Stop("backup: it is older than the cable's check. A fresh backup is needed")
     image = (d / "read1/progmem.bin").read_bytes()[APP_AT:APP_AT + RECOVERY[0]]
     if hashlib.sha256(image).hexdigest() != RECOVERY[1]:
         raise Stop("backup: the program in it is not the expected FP3 program")

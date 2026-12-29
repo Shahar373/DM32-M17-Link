@@ -7,6 +7,8 @@
     st02run.py result                         what the reports say so far; opens no port"""
 import argparse
 import hashlib
+import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -49,10 +51,59 @@ def link_class(tool):
     return ReadingLink
 
 
+ROWS = "Encoder, Decoder, Voice frames, Data and repeat"
+LIMITS = (20, 20, 40, 40)
+
+
+class SelfTest:
+    """st02_read.py sees ten quiet minutes, not whether anybody ran the self-test (S8-88). So the operator is asked right after it"""
+
+    def __init__(self, talk, folder):
+        self.talk, self.folder, self.old, self.got = talk, Path(folder), set(Path(folder).glob("st02-read-*.json")), None
+
+    def say(self, text=""):
+        self.talk.say(text)
+        if text.startswith("   hd_selftest: PASS"):
+            self.got = self.questions()
+
+    def questions(self):
+        ask = self.talk.ask
+        n = ask("\nHow many times did the HD self-test run to its end, 100 %? A number: ").strip()
+        rows = ask(f"In EVERY run, did all four rows show OK ({ROWS})? Type 'all ok', or write what was seen: ").strip()
+        ms = ask(f"The highest time of each row in ms, four numbers, in this order: {ROWS}: ").strip()
+        times = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", ms)]
+        runs = int(n) if n.isdecimal() else 0
+        seen = "good" if rows.lower() == "all ok" and len(times) == 4 and all(0 < t <= m for t, m in zip(times, LIMITS)) else "not good"
+        if runs == 0 and rows.lower() != "all ok":
+            seen = "not run"
+        return {"runs": runs, "rows": rows, "highest_ms": ms, "limits_ms": LIMITS, "seen": seen, "note": "the operator's words; no program saw the screen"}
+
+    def keep(self):
+        for f in set(self.folder.glob("st02-read-*.json")) - self.old:
+            r = json.loads(f.read_text(encoding="utf-8"))
+            if self.got and "hd_selftest" in r["parts"]:
+                f.write_text(json.dumps({**r, "selftest": self.got}, indent=1), encoding="utf-8")
+
+
+def selftest(folder, radio, image):
+    """'good': ten good runs in one session that passed; 'not good': a session in which the radio showed something else; or why it does not count"""
+    all_seen = []
+    for f in Path(folder).glob("st02-read-*.json"):
+        r = json.loads(f.read_text(encoding="utf-8"))
+        who = r.get("radio") or {}
+        if (who.get("radio"), who.get("image")) == (radio, image) and r["parts"].get("hd_selftest", [""])[0] == "PASS":
+            s = r.get("selftest") or {}
+            all_seen.append(s.get("seen", "no answer") if s.get("seen") != "good" or s["runs"] >= 10 else f"only {s['runs']} of 10 runs")
+    return "not good" if "not good" in all_seen else "good" if "good" in all_seen else all_seen[-1] if all_seen else "not run"
+
+
 def three(folder, radio, image, talk):
     word, best, _ = rd.verdict(folder, radio, image)
     done = [p for p in PARTS if best.get(p) == "PASS"]
-    good = word != "FAIL" and len(done) == len(PARTS)
+    shown = selftest(folder, radio, image)
+    good = word != "FAIL" and len(done) == len(PARTS) and shown == "good"
+    if best.get("hd_selftest") == "PASS":
+        talk.say(f"\nThe self-test on the radio's screen, by the operator's answers: {shown}." + ("" if shown == "good" else " So hd_selftest does NOT count" + (", and it goes to review." if shown == "not good" else ".")))
     talk.say(f"\nThe three parts without a signal: {'ALL PASS' if good else 'FAIL' if word == 'FAIL' else 'NOT COMPLETE'}. "
              "The parts with a signal are not run here and stay open: PARTIAL above is right.")
     talk.say("This is no approval for an installation." if good else "FAIL stops everything: nothing is installed, nothing is repeated. The report goes to review." if word == "FAIL" else "")
@@ -108,14 +159,18 @@ def demo(kind="good", ask=None, say=None):
         raise c.Stop("the demonstrations are: good, stray, norestart")
     folder = DEMO / f"{time.strftime('%Y%m%d-%H%M%S')}-{kind}"
     talk = c.Talk(folder, "st02-demo", ask, say)
-    talk.say("DEMONSTRATION. A made-up radio, no cable, no serial library. No result counts.\nThe two waits of ten minutes pass at once here.")
+    talk.say("DEMONSTRATION. A made-up radio, no cable, no serial library. No result counts.\nThe two waits of ten minutes pass at once here.\n[DEMO] The made-up radio ran its self-test ten times. All four rows: OK 3.1 ms, OK 2.4 ms, OK 5.0 ms, OK 6.2 ms.")
     tool = rd.st02.debug_tool(RF)
     sim = Sim(tool, kind)
     rd.IMAGES["demo"] = (len(sim.IMAGE), hashlib.sha256(sim.IMAGE).hexdigest())
     image = folder / "made-up-program.dat"
     image.write_bytes(sim.IMAGE)
     a = argparse.Namespace(radio="DEMO", image="demo", report=False, parts=None, port="COM-DEMO", merged=None, app=str(image), rf=str(RF), out=str(folder), minutes=rd.st02.MINUTES)
-    rd.run(a, open_link=lambda: link_class(tool)(s=sim), ask=talk.ask, say=talk.say, sleep=sim.sleep, clock=lambda: sim.now)
+    own = SelfTest(talk, folder)
+    try:
+        rd.run(a, open_link=lambda: link_class(tool)(s=sim), ask=talk.ask, say=own.say, sleep=sim.sleep, clock=lambda: sim.now)
+    finally:
+        own.keep()
     code = three(folder, "DEMO", "demo", talk)
     talk.say("END OF THE DEMONSTRATION.")
     return code
@@ -128,13 +183,13 @@ def files(talk, today_only=False):
     for key, question, check in (
             ("image", "1. The FP3 program's file (b880de69...), or radio A's own merged file: ", c.check_image),
             ("cable", "2. The report of the cable's check, reports\\real\\line-A-....json: ", c.check_cable_report),
-            ("backup", "3. The folder of the fresh backups, with read1 and read2 in it: ", lambda p: c.check_backups(p, got["cable"][1]["started"] if "cable" in got else None))):
+            ("backup", "3. The folder of the fresh backups, with read1 and read2 in it: ", lambda p: c.check_backups(p, got["cable"][1]["finished"] if "cable" in got else None))):
         text = talk.ask(question)
         if not text.strip():
             rows.append((False, f"{key}: not there yet"))
             continue
-        path = c.typed_path(text)
-        res, why = c.tried(check, path)
+        path, why = c.tried(c.typed_path, text)
+        res, why = c.tried(check, path) if path else (None, why)
         rows.append((res is not None, f"{key}: {why or 'right'}"))
         if res is not None:
             got[key] = (path, res)
@@ -161,6 +216,8 @@ def real(ask=None, say=None, cables=c.cables):
     word, best, _ = rd.verdict(REAL, "A", "installed")
     if word == "FAIL":
         raise c.Stop("an earlier session of radio A FAILED. It goes to review first; it is not repeated until it passes")
+    if selftest(REAL, "A", "installed") == "not good":
+        raise c.Stop("an earlier self-test of radio A showed something else than OK. It goes to review first; it is not repeated until it passes")
     c.approve(talk, "ST-02-READ", NEEDS)
     rows, got = files(talk)
     if not c.table(talk, rows):
@@ -178,7 +235,11 @@ def real(ask=None, say=None, cables=c.cables):
     path, kind = got["image"]
     a = argparse.Namespace(radio="A", image="installed", report=False, parts=None, port=port, merged=str(path) if kind == "merged" else None,
                            app=str(path) if kind == "app" else None, rf=str(RF), out=str(REAL), minutes=rd.st02.MINUTES)
-    rd.run(a, open_link=lambda: link_class(tool)(port), ask=talk.ask, say=talk.say)
+    own = SelfTest(talk, REAL)
+    try:
+        rd.run(a, open_link=lambda: link_class(tool)(port), ask=talk.ask, say=own.say)
+    finally:
+        own.keep()
     code = three(REAL, "A", "installed", talk)
     talk.say(f"Take the cable out of the radio. Leave TX inhibit on.\nSend the newest files of {REAL} to the project. Do not publish them: they name the radio's serial number.")
     return code

@@ -16,7 +16,7 @@ Decision of 2026-12-29: one controlled installation of `m17link-engineering` on 
 | 4 | a suitable dummy load | the owner |
 | 5 | TX inhibit on and verified | the radio's screen, and control 1 of HW-G2 |
 | 6 | it is radio A | label, call sign, calibration page at `0x0B3000`, serial number |
-| 7 | both memories read twice, equal and fresh | the FP3 kit's backup; the ST-02 package checks it again |
+| 7 | both memories read twice, equal and fresh | the FP3 kit's backup in a **new** folder ([below](#radio-as-fresh-backup)); the ST-02 package checks it again |
 | 8 | ST-02 by reading: `idle`, `hd_selftest`, `soft_reset` all PASS | the report of the [ST-02 package](bench-packages/README.md) |
 | 9 | no failed or contradictory memory observation | the same reports, and review |
 | 10 | the exact frozen image, `94be9319…` | the updater's check of the full digest |
@@ -43,6 +43,18 @@ The rehearsal of the way back and the second installation (step 8) need their ow
 
 TX inhibit stays on from 3 to the end of 8. No channel edit and no CPS write in that time. "No settings write" cannot be promised: the radio saves channel, zone and volume by itself.
 Record first, by the owner: which cable and PC installed FP3 on A, and what changed on it since.
+
+## Radio A's fresh backup
+
+Step 4, after HW-G2 has passed and with its own yes. The FP3 kit never writes over a read, and `C:\dm32\backup` should hold A's backup from before FP3, the only one with the maker's firmware. **It is not moved, renamed or deleted.** The new reads go into a new folder that first gets a copy of the kit's `RadioFoundry`:
+
+```bash
+robocopy C:\dm32\RadioFoundry C:\dm32-a-fp31\RadioFoundry /E /NFL /NDL /NJH
+```
+
+Then `FP3.bat read --radio A --root C:\dm32-a-fp31 --port COM4 --what read1 --run`, the radio off and on, the same with `read2`, and `FP3.bat backup --radio A --root C:\dm32-a-fp31`: BACKUP PASS. The kit's `identify` looks for the maker's firmware and fails on this backup, which holds FP3; the ST-02 package checks image and calibration page instead. In Hebrew, step by step: [guide](bench-packages/st02/BACKUP_RADIO_A_HE.html). Tried on the kit's simulator only.
+
+**A FAIL of HW-G2 or ST-02 is cleared by the review only, in writing, naming the report.**
 
 ## ST-02 for radio A
 

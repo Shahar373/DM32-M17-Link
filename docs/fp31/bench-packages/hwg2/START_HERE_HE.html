@@ -38,6 +38,8 @@
 <tr><td><code>Put ONLY the USB end of the cable in the PC</code></td><td>רק צד ה־USB. הצד השני <b>לא</b> במכשיר</td><td>Enter</td></tr>
 <tr><td><code>The port was not opened. Type</code></td><td>התוכנה מצאה את שם היציאה</td><td>את השם, למשל <code>COM4</code></td></tr>
 <tr><td><code>Take the USB end out again</code></td><td>מוציאים. מעכשיו תמיד אותו שקע USB</td><td>Enter</td></tr>
+<tr><td><code>Did the lamp flash or change by itself in it</code></td><td>רק אם ריצה קודמת לא הסתיימה: האם הנורית הגיבה בה בלי סיבה. אם כן, זה נחשב <code>FAIL</code></td><td><code>yes</code> או <code>no</code></td></tr>
+<tr><td><code>Why was it stopped</code></td><td>כותבים במשפט אחד למה הריצה הקודמת נעצרה</td><td>משפט</td></tr>
 <tr><td><code>a dummy load above the radio's highest power is on</code></td><td>בודקים שעומס הדמה מחובר</td><td><code>dummy load</code></td></tr>
 <tr><td><code>TX inhibit is on and seen</code></td><td>בודקים במסך המכשיר</td><td><code>inhibit on</code></td></tr>
 <tr><td><code>The camera films the radio's LAMP</code></td><td>מתחילים לצלם</td><td><code>lamp filmed</code></td></tr>
@@ -52,15 +54,15 @@
 <tr><td><code>Pull the USB end out and put it back, 5 times</code></td><td>חמש פעמים, כל 3 שניות</td><td>Enter</td></tr>
 <tr><td><code>Open the maker's CPS</code></td><td>תוכנת התכנות של היצרן מתחברת ו<b>קוראת בלבד</b>. לא כותבים. סוגרים אותה</td><td>Enter</td></tr>
 <tr><td><code>Let the PC sleep</code></td><td>מצב שינה לדקה, ומעירים</td><td>Enter</td></tr></table></div>
-<p>בסוף כתוב <code>RESTART MISSING</code>. עושים <b>הפעלה מחדש</b> (לא כיבוי) כשהכל מחובר, מסתכלים על הנורית כל הזמן, ואז מפעילים את <code>AFTER_PC_RESTART.bat</code>.</p></section>
+<p>אם הכל תקין, בסוף כתוב <code>One step is left</code>. עושים <b>הפעלה מחדש</b> (לא כיבוי) כשהכל מחובר, מסתכלים על הנורית כל הזמן, ואז מפעילים את <code>AFTER_PC_RESTART.bat</code>.</p></section>
 
 <section class="stop"><span class="state">לדעת מראש</span><h2>5. מה אומרת התוצאה</h2>
 <div class="scroll"><table><tr><th>כתוב</th><th>מה זה אומר</th></tr>
 <tr><td><code>PASS</code></td><td>הכבל עבר, <b>רק</b> לכבל, למחשב ולמכשיר האלה, ורק כשחסימת השידור פעילה. לא ל־Gateway ברכב. זה לא אישור להתקנה.</td></tr>
-<tr><td><code>FAIL</code></td><td>הנורית הגיבה כשלא הייתה אמורה. העבודה נעצרת, מוציאים את הכבל מהמכשיר, שומרים את הסרטון ושולחים את הדוח. <b>לא חוזרים על הבדיקה עד שתצליח.</b> גם מתאם בלי מתח USB יכול לגרום לזה, והדוח מראה באיזה צעד זה קרה.</td></tr>
+<tr><td><code>FAIL</code></td><td>הנורית הגיבה כשלא הייתה אמורה. העבודה נעצרת, מוציאים את הכבל מהמכשיר, שומרים את הסרטון ושולחים את הדוח. <b>לא חוזרים על הבדיקה עד שתצליח.</b> אם הביקורת מתירה בכתב ריצה נוספת, מחלצים את החבילה מחדש לתיקייה חדשה, והתיקייה עם הדוח שנכשל נשארת כמו שהיא. גם מתאם בלי מתח USB יכול לגרום לזה, והדוח מראה באיזה צעד זה קרה.</td></tr>
 <tr><td><code>CANNOT JUDGE</code></td><td>אחת הבקרות לא נראתה, ולכן אי אפשר ללמוד כלום. לא ידוע אם כבל CH340 ב־Windows מסוגל לבצע את הבקרה השנייה, ואז זו התוצאה הצפויה. מוציאים את הכבל ושולחים את הדוח.</td></tr>
 <tr><td><code>STOP</code></td><td>משהו לא אושר או לא תאם. קוראים את השורה. לא מנסים לעקוף.</td></tr></table></div>
-<p>כדי לעצור באמצע: מוציאים את הכבל <b>מהמכשיר</b> תחילה, ורק אז לוחצים <code>Ctrl+C</code>. הדוחות נשמרים ב־<code>reports\real</code>. לא מפרסמים אותם.</p></section>
+<p>כדי לעצור באמצע: מוציאים את הכבל <b>מהמכשיר</b> תחילה, ורק אז לוחצים <code>Ctrl+C</code>. הדוחות נשמרים ב־<code>reports\real</code>. שולחים את כל התיקייה, גם ריצות שלא הסתיימו. לא מפרסמים אותם.</p></section>
 
 <h2 style="margin-top:2.5rem">מה לא נבדק</h2>
 <p>התוכנה נבדקה רק עם מכשיר ויציאה מדומים וב־Windows Server 2022. היא לא רצה מעולם עם כבל CH340, עם מכשיר אמיתי או ב־Windows 11.</p>

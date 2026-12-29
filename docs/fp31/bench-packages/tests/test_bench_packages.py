@@ -53,7 +53,7 @@ class Owner:
     def say(self, t=""):
         self.said.append(t)
         for word, s in (("flashed red", "press"), ("WITHOUT END", "stuck"), ("did nothing", "none")):
-            if t.startswith("[DEMO]") and word in t:
+            if t.startswith("[DEMO]") and "lamp" in t and word in t:
                 self.sign = s
 
     def ask(self, q):
@@ -61,6 +61,9 @@ class Owner:
         for k, v in self.over.items():
             if k.replace("_", " ") in q:
                 return v.pop(0) if isinstance(v, list) else v
+        for k, v in (("How many times", "10"), ("In EVERY run", "all ok"), ("The highest time", "3.1 2.4 5.0 6.2")):
+            if k in q:
+                return v
         if m := re.search(r"type exactly: (.+)", q):
             return m[1]
         if m := re.search(r"[Tt]ype '([^']+)'", q):
@@ -134,7 +137,7 @@ def test_demo_and_preflight_load_no_serial_library(root, name, tmp_path):
             "for f in ('demo', 'preflight'):\n try: m.main([f])\n except m.c.Stop as e: print(e)\n except EOFError: print('END OF INPUT')\n"
             "print('LOADED', sorted(x for x in sys.modules if 'serial' in x), [p for p in sys.path if 'serial' in p])\n"
             "try: import serial; print('THERE')\nexcept ImportError: print('ABSENT')")
-    good = "\n".join(GOOD) if name == "hwg2" else "ST02\n\n\n\n\n"
+    good = "\n".join(GOOD) if name == "hwg2" else "ST02\n\n\n10\nall ok\n3 2 5 6\n\n\n"
     r = subprocess.run([*py, "-I", "-B", "-X", "utf8", "-c", code, str(root / "program"), str(tmp_path)], input=good + "\n", capture_output=True, text=True, timeout=120)
     assert "END OF THE DEMONSTRATION" in r.stdout and "PREFLIGHT" in r.stdout and "LOADED [] []" in r.stdout and "ABSENT" in r.stdout, r.stdout[-1500:] + r.stderr
 
@@ -190,7 +193,9 @@ def test_real_hwg2_with_a_made_up_line_and_restart(pk, monkeypatch, tmp_path):
     monkeypatch.setattr(m.c, "seconds_since_start", lambda: -5)
     o.sign = "none"
     assert m.after_restart(o.ask, o.say) == 0
-    assert pk("st02").c.check_cable_report(f)["port"] == "COM7"
+    c = pk("st02").c
+    assert c.check_cable_report(f)["port"] == "COM7" and abs(c.check_cable_report(f)["finished"] - time.time()) < 60
+    assert "line_check.py --radio" not in o.text and "One step is left" in o.text
     guide(H, o.asked)
 
 
@@ -209,6 +214,49 @@ def test_real_hwg2_a_flash_ends_it_and_it_is_not_repeated(pk, monkeypatch):
     assert "work stops here" in str(e) and line.opened == 41          # control, 20 quiet ways, 20 that flash
     e, line, _ = real_hwg2(m, monkeypatch)
     assert "goes to review first" in str(e) and line.opened == 0
+
+
+def test_a_fail_in_the_last_step_does_not_ask_for_the_restart(pk, monkeypatch):
+    signs = ["press", "none", "none", "press"] + ["none"] * 6 + ["press"]
+    e, _, o = real_hwg2(pk("hwg2"), monkeypatch, What_did=signs)
+    assert "FAIL in the last step" in str(e) and "restart the PC" not in o.text.lower() + str(e).lower() and "RESTART" not in o.text
+
+
+def test_an_interrupted_run_has_to_be_explained(pk, monkeypatch, tmp_path):
+    m = pk("hwg2")
+    monkeypatch.setattr(m.lc.time, "strftime", lambda f, *a, n=iter(range(100, 999)), s=time.strftime: s(f, *a) if "H%M%S" not in f else f"20261229-000{next(n)}")
+    real = m.lc.run
+
+    def cut(a, serial, ask, say, **k):
+        def ask2(q):
+            if "Put the USB end in" in q:
+                raise KeyboardInterrupt
+            return ask(q)
+        return real(a, serial, ask=ask2, say=say, **k)
+    monkeypatch.setattr(m.lc, "run", cut)
+    line, o = Line(m), Owner(What_did=["press", "none"])
+    seen = iter([{"COM7"}, set()] * 9)
+    monkeypatch.setattr(m.pick_port, "__defaults__", (lambda: next(seen),))
+    monkeypatch.setattr(m.c, "load_serial", lambda: line.serial)
+    with pytest.raises(KeyboardInterrupt):
+        m.real(o.ask, o.say)
+    f = next((tmp_path / "real").glob("line-A-*.json"))
+    assert json.loads(f.read_text())["verdict"] == "NOT FINISHED"
+    for over, why in (({"by_itself": ""}, "no answer"), ({"by_itself": "no", "Why_was": ""}, "no answer")):
+        with pytest.raises(m.c.Stop, match=why):
+            m.real(Owner(**over).ask, print)
+    assert not list((tmp_path / "real").glob("*.why.txt"))
+    o = Owner(by_itself="no", Why_was="the phone rang", What_did=["press", "none"])
+    with pytest.raises(KeyboardInterrupt):
+        m.real(o.ask, o.say)
+    guide(H, o.asked)
+    assert f.with_suffix(".why.txt").read_text() == "no flash: the phone rang\n"
+    o = Owner(by_itself="yes", Why_was="it flashed")
+    with pytest.raises(m.c.Stop, match="counts as a FAIL"):
+        m.real(o.ask, o.say)
+    with pytest.raises(m.c.Stop, match="goes to review first"):
+        m.real(Owner().ask, print)
+    assert line.opened == 0
 
 
 def test_no_byte_can_be_sent(pk):
@@ -236,6 +284,21 @@ def test_demo_st02(pk, tmp_path, kind, code, word):
     assert json.loads(next((tmp_path / "demo").rglob("st02-read-*.json")).read_text())["radio"]["radio"] == "DEMO"
 
 
+@pytest.mark.parametrize("over,word,seen", [
+    ({"How_many": "0", "In_EVERY": "", "The_highest": ""}, "not run", "not run"), ({"How_many": "", "In_EVERY": "", "The_highest": ""}, "not run", "not run"), ({"How_many": "9"}, "only 9 of 10", "good"),
+    ({"In_EVERY": "one row WRONG"}, "not good", "not good"), ({"The_highest": "3 2 41 6"}, "not good", "not good"), ({"The_highest": "3 2 5"}, "not good", "not good")])
+def test_a_self_test_that_nobody_ran_or_that_was_not_good_does_not_count(pk, tmp_path, over, word, seen):
+    m, o = pk("st02"), Owner(**over)
+    assert m.demo("good", o.ask, o.say) == 2
+    assert "hd_selftest: PASS" in o.text and "NOT COMPLETE" in o.text and "ALL PASS" not in o.text and word in o.text
+    f = next((tmp_path / "demo").rglob("st02-read-*.json"))
+    r = json.loads(f.read_text())
+    assert r["selftest"]["seen"] == seen and r["parts"]["soft_reset"][0] == "PASS"
+    del r["selftest"]                                       # the window closed before the answers
+    f.write_text(json.dumps(r))
+    assert m.selftest(f.parent, "DEMO", "demo") == "no answer" and m.three(f.parent, "DEMO", "demo", types.SimpleNamespace(say=lambda t: None)) == 2
+
+
 def test_only_reading_and_one_restart_reach_the_port(pk):
     m = pk("st02")
     t = m.rd.st02.debug_tool(m.RF)
@@ -258,6 +321,10 @@ def test_only_reading_and_one_restart_reach_the_port(pk):
 APP = b"\x80\xc0\x20\x70" + hashlib.shake_128(b"a").digest(764148)
 
 
+def stamp(m, seconds):
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000000Z", time.gmtime(time.time() + seconds))
+
+
 @pytest.fixture
 def owner_files(pk, monkeypatch, tmp_path):
     m = pk("st02")
@@ -273,14 +340,17 @@ def owner_files(pk, monkeypatch, tmp_path):
     for r in ("read1", "read2"):
         (d / "backup" / r / "progmem.bin").write_bytes(pm)
         (d / "backup" / r / "q128.bin").write_bytes(q)
-    rep = {"radio": "A", "port": "COM7", "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 3600)), "verdict": "PASS",
+    for r, a, b in (("read1", -3000, -2000), ("read2", -1900, -900)):
+        (d / "backup" / r / "read.json").write_text(json.dumps({"radio": "A", "what": r, "started": stamp(m, a), "finished": stamp(m, b),
+            "sha256": {n: hashlib.sha256((d / "backup" / r / n).read_bytes()).hexdigest() for n in ("progmem.bin", "q128.bin")}}))
+    rep = {"radio": "A", "port": "COM7", "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 7200)), "finished": stamp(m, -3600), "verdict": "PASS",
            "steps": [{"step": s, "sign": "none", "as_wanted": True} for s in m.c.CABLE_STEPS]}
-    (d / "line.json").write_text(json.dumps(rep))
+    (d / "line-A-20261229-120000.json").write_text(json.dumps(rep))
     return m, d, rep
 
 
 def st02_answers(d, **more):
-    return {"1._The_FP3": f'"{d / "app.dat"}"', "2._The_report": str(d / "line.json"), "3._The_folder": str(d), **more}
+    return {"1._The_FP3": f'"{d / "app.dat"}"', "2._The_report": str(d / "line-A-20261229-120000.json"), "3._The_folder": str(d), **more}
 
 
 def test_real_st02_with_a_made_up_radio(owner_files, monkeypatch, tmp_path):
@@ -307,34 +377,71 @@ def test_real_st02_with_a_made_up_radio(owner_files, monkeypatch, tmp_path):
         m.real(o.ask, o.say, cables=lambda: {"COM7"})
 
 
+def redo(d, r, **change):
+    """the read.json of one read, made to fit its files again"""
+    p = d / "backup" / r / "read.json"
+    j = json.loads(p.read_text())
+    j["sha256"] = {n: hashlib.sha256((d / "backup" / r / n).read_bytes()).hexdigest() for n in j["sha256"]}
+    p.write_text(json.dumps({**j, **change}))
+
+
 def wrong(name, d, rep):
+    line = d / "line-A-20261229-120000.json"
+    beside = lambda v, day: (d / "line-A-other.json").write_text(json.dumps({**rep, "verdict": v, "started": day}))
+    if name == "newer unfinished":
+        beside("NOT FINISHED", "2099-01-01T00:00:00")
+    elif name == "a fail beside":
+        beside("FAIL", "2000-01-01T00:00:00")
+    elif name == "no finish":
+        line.write_text(json.dumps({k: v for k, v in rep.items() if k != "finished"}))
+    elif name == "no record":
+        (d / "backup/read2/read.json").unlink()
+    elif name == "copied read":
+        (d / "backup/read2/read.json").write_bytes((d / "backup/read1/read.json").read_bytes())
+    elif name == "overlap":
+        redo(d, "read2", started=json.loads((d / "backup/read1/read.json").read_text())["started"])
+    elif name == "changed since":
+        redo(d, "read1", sha256={"progmem.bin": "0", "q128.bin": "0"})
+    elif name == "one file twice":
+        (d / "backup/read2/q128.bin").unlink()
+        os.link(d / "backup/read1/q128.bin", d / "backup/read2/q128.bin")
+    elif name == "two pages":
+        for r in ("read1", "read2"):
+            f = d / "backup" / r / "q128.bin"
+            b = bytearray(f.read_bytes())
+            b[0x0A7000:0x0A8000] = b[0x0B3000:0x0B4000]
+            f.write_bytes(b)
+            redo(d, r)
     q, p = d / "backup/read2/q128.bin", d / "backup/read2/progmem.bin"
     if name == "image":
         (d / "app.dat").write_bytes(APP[:-1] + b"\0" if APP[-1] else APP[:-1] + b"\1")
     elif name in ("DEMO", "B"):
-        (d / "line.json").write_text(json.dumps({**rep, "radio": name}))
+        line.write_text(json.dumps({**rep, "radio": name}))
     elif name == "verdict":
-        (d / "line.json").write_text(json.dumps({**rep, "verdict": "RESTART MISSING"}))
+        line.write_text(json.dumps({**rep, "verdict": "RESTART MISSING"}))
     elif name == "steps":
-        (d / "line.json").write_text(json.dumps({**rep, "steps": rep["steps"][:-1]}))
+        line.write_text(json.dumps({**rep, "steps": rep["steps"][:-1]}))
     elif name == "not json":
-        (d / "line.json").write_text("[]")
+        line.write_text("[]")
     elif name == "differ":
         q.write_bytes(b"\0" + q.read_bytes()[1:])
     elif name == "short":
         p.write_bytes(p.read_bytes()[:-1])
     elif name == "old":
-        os.utime(p, (1, 1))
+        redo(d, "read1", started="2020-01-01T00:00:00.000000Z", finished="2020-01-01T00:10:00.000000Z")
     elif name == "radio B":
         for r in ("read1", "read2"):
             f = d / "backup" / r / "q128.bin"
             b = bytearray(f.read_bytes())
             b[0x0A7000:0x0A8000], b[0x0B3000:0x0B4000] = b[0x0B3000:0x0B4000], b"\xff" * 4096
             f.write_bytes(b)
+            redo(d, r)
 
 
 @pytest.mark.parametrize("name,why", [("image", "not the installed FP3"), ("DEMO", "radio DEMO"), ("B", "radio B"), ("verdict", "RESTART MISSING"), ("steps", "11 of 12"),
-                                      ("not json", "not a report"), ("differ", "differ"), ("short", "bytes, not"), ("old", "older than"), ("radio B", "not radio A")])
+                                      ("not json", "not a report"), ("differ", "differ"), ("short", "bytes, not"), ("old", "older than"), ("radio B", "not radio A"),
+                                      ("newer unfinished", "NOT FINISHED"), ("a fail beside", "other.json: FAIL"), ("no finish", "not a report"), ("no record", "no right read.json"),
+                                      ("copied read", "not a second read"), ("overlap", "not two reads"), ("changed since", "about another read"), ("one file twice", "are one file"), ("two pages", "not where radio A")])
 def test_real_st02_needs_right_files(owner_files, name, why):
     m, d, rep = owner_files
     wrong(name, d, rep)
@@ -343,6 +450,23 @@ def test_real_st02_needs_right_files(owner_files, name, why):
     with pytest.raises(m.c.Stop, match="no port was opened"):
         m.real(o.ask, o.say, cables=lambda: {"COM7"})
     assert why in o.text
+
+
+@pytest.mark.parametrize("text", ["COM7", "com4", " COM4 ", '"COM4"', "COM4:", "COM4.json", r"C:\x\COM12", "C:/x/com3.txt", r"\\.\COM12", r"\\?\COM12", "//./COM3", r"\??\COM3", "NUL", "con", "LPT1", r"C:\AUX\a.json", "COM\u00b2"])
+def test_a_ports_name_is_never_a_file(owner_files, monkeypatch, text):
+    m, d, _ = owner_files
+    touched = []
+    for n in ("check_image", "check_cable_report", "check_backups"):
+        monkeypatch.setattr(m.c, n, lambda *a, n=n: touched.append(n))
+    o = Owner(**{"1._The_FP3": text, "2._The_report": text, "3._The_folder": text})
+    rows, got = m.files(m.c.Talk(d / "t", "x", o.ask, o.say))
+    assert not touched and not got and all("not opened" in r[1] for r in rows)
+
+
+def test_ordinary_paths_are_taken(pk):
+    c = pk("st02").c
+    for t in (r"C:\Users\me\COMPANY\line-A-1.json", r"D:\com port\x", r"C:\console\nullable.bin", r"\\server\share\a.bin"):
+        assert str(c.typed_path(f'"{t}"')) == str(Path(t))
 
 
 def test_real_st02_stops_for_words_and_port(owner_files):
@@ -398,10 +522,10 @@ def test_windows_launchers():
     code, out = bat(H / "3_PREFLIGHT.bat")
     assert code == 0 and "ready" in out and "MISSING]" not in out and "plugged in now: none" in out, out
     for n, want in (("2_DEMO.bat", 0), ("2b_DEMO_STRAY_WRITE.bat", 1), ("2c_DEMO_NO_RESTART.bat", 2)):
-        code, out = bat(T / n, "ST02\n\n\n")
+        code, out = bat(T / n, "ST02\n\n\n10\nall ok\n3.1 2.4 5.0 6.2\n")
         assert code == want and "END OF THE DEMONSTRATION" in out, out
-    code, out = bat(T / "3_PREFLIGHT.bat", "\n\n\n")
-    assert code == 2 and "[OK] the package is whole" in out and out.count("[MISSING]") == 3, out
+    code, out = bat(T / "3_PREFLIGHT.bat", "\nCOM4\n\\\\.\\COM4\n")
+    assert code == 2 and "[OK] the package is whole" in out and out.count("[MISSING]") == 3 and out.count("not opened") == 2, out
     for root in (H, T):
         code, out = bat(root / "1_CHECK_PACKAGE.bat", M17_PREP_ARGS="-NoOpen")
         assert code == 0 and "0 problem(s)" in out, out

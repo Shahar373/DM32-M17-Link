@@ -6,6 +6,7 @@
     hwg2.py real                        after the owner's approval only
     hwg2.py after-restart               the last question; opens no port"""
 import argparse
+import datetime
 import json
 import sys
 import time
@@ -33,8 +34,45 @@ def failed(folder, radio):
     def look(_=None):
         found = sorted(set(Path(folder).glob(f"line-{radio}-*.json")) - old)
         if found and json.loads(found[-1].read_text(encoding="utf-8"))["verdict"] == "FAIL":
-            raise c.Stop("a step failed. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report")
+            raise c.Stop("a step failed. " + WORK_STOPS)
     return look
+
+
+WORK_STOPS = "The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report"
+NEXT = "\nEverything so far was as it should be. One step is left: restart the PC with everything connected, watch the lamp all the time, then start AFTER_PC_RESTART.bat."
+
+
+def ending(talk):
+    """line_check.py names the restart after every run, also after a FAIL (S8-87). Here its last words are said by this package"""
+    return lambda t="": None if "Last step: restart the PC" in t else talk.say(t)
+
+
+def verdict_of(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["verdict"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return "unreadable"
+
+
+def earlier(talk):
+    """what lies there from radio A's earlier runs. A FAIL is not repeated; an unfinished run has to be explained, and the answer stays"""
+    for f in sorted(REAL.glob("line-A-*.json")):
+        why = f.with_suffix(".why.txt")
+        v = verdict_of(f)
+        if v == "FAIL" or (why.exists() and why.read_text(encoding="utf-8").startswith("FLASH")):
+            raise c.Stop(f"{f.name}: a check of radio A FAILED. It goes to review first; it is not repeated until it passes")
+        if v == "PASS" or why.exists():
+            continue
+        talk.say(f"\nAn earlier run did not come to an end: {f.name}, {v}.")
+        flash = talk.ask("Did the lamp flash or change by itself in it, when nothing should happen? (yes/no): ").strip().lower()
+        if flash not in ("yes", "no"):
+            raise c.Stop("no answer; no port was opened")
+        text = talk.ask("Why was it stopped? One sentence: ").strip()
+        if not text:
+            raise c.Stop("no answer; no port was opened")
+        why.write_text(("FLASH: " if flash == "yes" else "no flash: ") + text + "\n", encoding="utf-8")
+        if flash == "yes":
+            raise c.Stop(f"then that run counts as a FAIL. {WORK_STOPS}")
 
 
 def guarded(serial, before):
@@ -111,11 +149,13 @@ def demo(kind="good", ask=None, say=None):
             sim.sign = "none"
     talk.before, talk.after = before, after
     a = argparse.Namespace(radio="DEMO", port="COM-DEMO", out=str(folder))
-    code = lc.run(a, guarded(sim.serial, stop), ask=talk.ask, say=talk.say, sleep=lambda s: None)
-    if code == 2:
-        a.after_restart = str(sorted(folder.glob("line-DEMO-*.json"))[-1])
-        talk.say("\n[DEMO] In the real run you restart the PC now and start AFTER_PC_RESTART.bat. Here it goes on at once.")
-        code = lc.after_restart(a, ask=talk.ask, say=talk.say)
+    code = lc.run(a, guarded(sim.serial, stop), ask=talk.ask, say=ending(talk), sleep=lambda s: None)
+    if code != 2:
+        raise c.Stop("FAIL in the last step. " + WORK_STOPS)
+    talk.say(NEXT)
+    a.after_restart = str(sorted(folder.glob("line-DEMO-*.json"))[-1])
+    talk.say("\n[DEMO] Here it goes on at once.")
+    code = lc.after_restart(a, ask=talk.ask, say=talk.say)
     talk.say("END OF THE DEMONSTRATION.")
     return code
 
@@ -147,17 +187,17 @@ def pick_port(talk, cables=c.cables):
 def real(ask=None, say=None):
     talk = c.Talk(REAL, "hwg2", ask, say)
     c.approve(talk, "HW-G2", NEEDS)
+    earlier(talk)
     port = pick_port(talk)
     talk.note("line_check.py " + c.sha(lc.__file__))
     serial = c.load_serial()
     stop = failed(REAL, "A")
-    old = sorted(REAL.glob("line-A-*.json"))
-    if old and json.loads(old[-1].read_text(encoding="utf-8"))["verdict"] == "FAIL":
-        raise c.Stop("the last check of radio A FAILED. It goes to review first; it is not repeated until it passes")
     talk.before = stop
     a = argparse.Namespace(radio="A", port=port, out=str(REAL))
-    code = lc.run(a, guarded(serial, stop), ask=talk.ask, say=talk.say)
-    talk.say("\nIn this package the last step is: restart the PC, watch the lamp all the time, then start AFTER_PC_RESTART.bat.")
+    code = lc.run(a, guarded(serial, stop), ask=talk.ask, say=ending(talk))
+    if code != 2:
+        raise c.Stop("FAIL in the last step. " + WORK_STOPS)
+    talk.say(NEXT)
     return code
 
 
@@ -169,7 +209,10 @@ def after_restart(ask=None, say=None):
     if c.seconds_since_start() > time.time() - found[-1].stat().st_mtime:
         raise c.Stop("this PC was not restarted since the check. Use Restart, not Shut down")
     code = lc.after_restart(argparse.Namespace(radio="A", after_restart=str(found[-1])), ask=talk.ask, say=talk.say)
-    talk.say(f"Report: {found[-1]}\nSend it to the project before any other step. Do not publish it.")
+    rec = json.loads(found[-1].read_text(encoding="utf-8"))
+    rec["finished"] = datetime.datetime.now(datetime.timezone.utc).strftime(c.STAMP)       # a backup that counts was started after this
+    found[-1].write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    talk.say(f"Report: {found[-1]}\nSend the whole folder to the project before any other step, unfinished reports too. Do not publish it.")
     return code
 
 

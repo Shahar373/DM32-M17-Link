@@ -10,7 +10,7 @@ The owner has a PC, the CH340 cable and both radios. **No multimeter, oscillosco
 - **One thing has to be got before a radio goes on the cable: a dummy load.** Nothing replaces it.
 - **No instrument is needed for radio A**, as long as TX inhibit stays on. The radio's own lamp shows a line that was held low, and that is exactly what matters.
 - **The gateway in the vehicle still needs a measurement**, because there the inhibit is off.
-- **`st02.py` cannot run** (S8-81): the installed firmware refuses the memory writes it is built on. A [reading version](bench-packages/README.md) is packed. Its three parts without a signal come before the first install, by the owner's decision; the whole ST-02 before daily use and CPS writes.
+- **`st02.py` cannot run** (S8-81): the installed firmware refuses the memory writes it is built on. A [reading version](bench-packages/README.md) is packed; its use on A waits for Session 8 on the [corrected bytes](bench-packages/RESULT.md) (S8-88). Its three parts without a signal come before the first install, by the owner's decision; the whole ST-02 before daily use and CPS writes.
 
 ## What the earlier installation proves
 
