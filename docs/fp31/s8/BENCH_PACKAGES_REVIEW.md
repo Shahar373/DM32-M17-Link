@@ -44,7 +44,7 @@ The verdicts for `4da6a746…` and `875b5e56…` below are replaced: use the new
 
 Small: `C:COM4` is still taken as a path; times typed with a decimal comma count as "not good" and stop everything until review, so type points; no test sees that the stop after a bad self-test is gone. All three for the next build, if there is one.
 
-**Checked:** both digests; run 52619810514, 80 passed on Windows Server 2022 (its log); all listed hashes; Python, pyserial, scripts and the four reviewed programs against their sources; 76 tests here; my first probes again; 23 deliberately wrong versions, 22 seen. The guide's backup commands ran here on the kit's own simulated radio A: the old folder is refused and stays unchanged, both reads and BACKUP PASS, and the ST-02 package accepts the new one and refuses the old one. **Not done:** Windows by me, a CH340, a radio.
+**Checked:** both digests; run 52619810514, 80 passed on Windows Server 2022 (its log); all listed hashes; Python, pyserial, scripts and the four reviewed programs against their sources; 76 tests here; my first probes again; 22 deliberately wrong versions, 21 seen. The guide's backup commands ran here on the kit's own simulated radio A: the old folder is refused and stays unchanged, both reads and BACKUP PASS, and the ST-02 package accepts the new one and refuses the old one. **Not done:** Windows by me, a CH340, a radio.
 
 ---
 
