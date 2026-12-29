@@ -450,7 +450,10 @@ def test_windows_the_real_launchers_stop_without_approval_and_without_a_cable():
 
 @WINDOWS
 def test_windows_the_packed_python_is_signed_and_its_serial_library_works():
-    sig = subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-AuthenticodeSignature -LiteralPath '{H / 'python/python.exe'}').Status; (Get-AuthenticodeSignature -LiteralPath '{H / 'python/python.exe'}').SignerCertificate.Subject"], capture_output=True, text=True).stdout
+    ps = f"$s = Get-AuthenticodeSignature -LiteralPath '{H / 'python/python.exe'}'; [string]$s.Status; $s.SignerCertificate.Subject"
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}      # PowerShell 7's, when the tests run under it
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, env=env)
+    sig = r.stdout + r.stderr
     assert "Valid" in sig and "Python Software Foundation" in sig, sig
     code = "import sys; sys.path.insert(0, sys.argv[1]); import common as c; s = c.load_serial(); print(s.VERSION, 'cables', c.cables(), c.seconds_since_start() > 1)\ntry:\n s.Serial('COM77')\nexcept s.SerialException as e: print('no port', 'COM77' in str(e))"
     r = subprocess.run([str(H / "python/python.exe"), "-I", "-B", "-X", "utf8", "-c", code, str(H / "program")], capture_output=True, text=True)
