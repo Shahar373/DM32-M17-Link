@@ -407,6 +407,32 @@ def test_windows_launchers():
 
 
 @WINDOWS
+def test_windows_a_cable_is_found_in_the_registry(pk):
+    """the same two trees as Windows keeps them, made under this user's own key"""
+    import winreg as w
+    c, top = pk("hwg2").c, r"Software\M17BenchTest"
+    made = [top + x for x in ("", r"\ports", r"\usb", r"\usb\VID_1A86&PID_7523", r"\usb\VID_1A86&PID_7523\5&1", r"\usb\VID_1A86&PID_7523\5&1\Device Parameters",
+                              r"\usb\VID_1A86&PID_7523\5&2", r"\usb\VID_1A86&PID_7523\5&2\Device Parameters", r"\usb\VID_1A86&PID_7523\5&3",
+                              r"\usb\VID_0403&PID_6001", r"\usb\VID_0403&PID_6001\A", r"\usb\VID_0403&PID_6001\A\Device Parameters")]
+    look = lambda: c.cables(w.HKEY_CURRENT_USER, top + r"\ports", top + r"\usb")
+    assert look() == set()
+    try:
+        for k in made:
+            w.CreateKey(w.HKEY_CURRENT_USER, k).Close()
+        for k, name in ((made[5], "COM7"), (made[7], "COM8"), (made[11], "COM9")):
+            with w.OpenKey(w.HKEY_CURRENT_USER, k, 0, w.KEY_WRITE) as h:
+                w.SetValueEx(h, "PortName", 0, w.REG_SZ, name)
+        with w.OpenKey(w.HKEY_CURRENT_USER, made[1], 0, w.KEY_WRITE) as h:
+            assert look() == set()                          # known, and none plugged in
+            w.SetValueEx(h, r"\Device\Serial2", 0, w.REG_SZ, "COM7")
+            w.SetValueEx(h, r"\Device\VCP0", 0, w.REG_SZ, "COM9")
+            assert look() == {"COM7"}                       # COM8 is not plugged in, COM9 is another maker's
+    finally:
+        for k in reversed(made):
+            w.DeleteKey(w.HKEY_CURRENT_USER, k)
+
+
+@WINDOWS
 def test_windows_the_real_launchers_stop_without_approval_and_without_a_cable():
     day = time.strftime("%Y-%m-%d")
     code, out = bat(H / "ONLY_AFTER_APPROVAL/RUN_HW_G2_RADIO_A.bat", "yes\n")

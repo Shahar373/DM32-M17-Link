@@ -92,37 +92,32 @@ class Talk:
 
 
 # ── what Windows knows about the cable, without opening it ──
-def cables():
-    """{COM name} of every CH340 that is plugged in now"""
+def cables(root=None, ports=r"HARDWARE\DEVICEMAP\SERIALCOMM", usb=r"SYSTEM\CurrentControlSet\Enum\USB"):
+    """{COM name} of every CH340 that is plugged in now. Reads the registry (other places: tests)"""
     if not WINDOWS:
         return set()
     import winreg as w
-    now, known = set(), set()
+    root = root or w.HKEY_LOCAL_MACHINE
 
-    def names(key, kind):
-        i = 0
-        while True:
-            try:
-                yield w.EnumKey(key, i) if kind == "keys" else w.EnumValue(key, i)[1]
-            except OSError:
-                return
-            i += 1
-    try:
-        with w.OpenKey(w.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM") as k:
-            now = {str(v) for v in names(k, "values")}
-    except OSError:
-        return set()
-    base = r"SYSTEM\CurrentControlSet\Enum\USB"
-    with w.OpenKey(w.HKEY_LOCAL_MACHINE, base) as usb:
-        for dev in [d for d in names(usb, "keys") if d.upper().startswith("VID_1A86")]:
-            with w.OpenKey(usb, dev) as d:
-                for inst in list(names(d, "keys")):
-                    try:
-                        with w.OpenKey(d, inst + r"\Device Parameters") as p:
-                            known.add(str(w.QueryValueEx(p, "PortName")[0]))
-                    except OSError:
-                        pass
-    return now & known
+    def names(path, kind):
+        """the subkeys or the values of a key; nothing for a key that is not there: a PC that never had such a device"""
+        got = []
+        try:
+            with w.OpenKey(root, path) as k:
+                while True:
+                    got.append(w.EnumKey(k, len(got)) if kind == "keys" else str(w.EnumValue(k, len(got))[1]))
+        except OSError:
+            return got
+    known = set()
+    for dev in names(usb, "keys"):
+        if dev.upper().startswith("VID_1A86"):
+            for inst in names(rf"{usb}\{dev}", "keys"):
+                try:
+                    with w.OpenKey(root, rf"{usb}\{dev}\{inst}\Device Parameters") as k:
+                        known.add(str(w.QueryValueEx(k, "PortName")[0]))
+                except OSError:
+                    pass
+    return known & set(names(ports, "values"))
 
 
 def seconds_since_start():
