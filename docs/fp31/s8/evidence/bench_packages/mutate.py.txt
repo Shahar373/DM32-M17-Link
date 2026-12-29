@@ -1,0 +1,32 @@
+"""Session 8: does the packages' test suite see deliberately wrong code? mutate.py PACKAGES TESTFILE"""
+import sys, shutil, pathlib, subprocess, tempfile, os
+src, test = pathlib.Path(sys.argv[1]), sys.argv[2]
+H, T = "M17Link-FP31-HWG2-Cable-Check/program/", "M17Link-FP31-ST02-Read/program/"
+M = [("none", H+"common.py", "", ""),
+ ("approval of any day", H+"common.py", ".strip() != phrase:", ".strip()[:20] != phrase[:20]:"),
+ ("package not checked", H+"common.py", "    if bad:\n        raise Stop(\"this package", "    if False:\n        raise Stop(\"this package"),
+ ("bytes may be sent", H+"hwg2.py", "            s.write = refuse\n", ""),
+ ("goes on after FAIL", H+"hwg2.py", "[\"verdict\"] == \"FAIL\":\n            raise c.Stop(\"a step", "[\"verdict\"] == \"FAILED\":\n            raise c.Stop(\"a step"),
+ ("FAIL may be repeated", H+"hwg2.py", "if old and json", "if False and json"),
+ ("restart not needed", H+"hwg2.py", "if c.seconds_since_start() >", "if 0 >"),
+ ("memory write passes", T+"st02run.py", "(t.MEM_OP_READ, t.MEM_OP_ARM", "(t.MEM_OP_READ, 1, t.MEM_OP_ARM"),
+ ("any restart mode", T+"st02run.py", "len(p) == 5 and p[0] == 0 ", "len(p) == 5 "),
+ ("cable report of radio B", T+"common.py", "head[:2] != (\"A\", \"PASS\")", "head[1] != \"PASS\""),
+ ("old backup accepted", T+"common.py", "if after and p.stat()", "if False and p.stat()"),
+ ("reads may differ", T+"common.py", "if sha(two[1]) != got[name]", "if False"),
+ ("one file twice", T+"common.py", "if os.path.samefile(*two)", "if False"),
+ ("calibration page of B", T+"common.py", "if pages != [CAL_A] or", "if"),
+ ("another COM port", T+"st02run.py", "if seen != [port]:", "if not seen:"),
+ ("FAIL may be repeated, ST-02", T+"st02run.py", "    if word == \"FAIL\":\n        raise", "    if False:\n        raise"),
+ ("missing files ignored", T+"st02run.py", "if not c.table(talk, rows):", "if c.table(talk, rows) is None:")]
+for name, f, a, b in M:
+    d = pathlib.Path(tempfile.mkdtemp()); shutil.copytree(src, d/"p", ignore=shutil.ignore_patterns("python")); 
+    for r in (H, T): shutil.copytree(src/r.split("/")[0]/"python", d/"p"/r.split("/")[0]/"python")
+    if a:
+        s = (d/"p"/f).read_text(); assert s.count(a) == 1, (name, s.count(a)); (d/"p"/f).write_text(s.replace(a, b))
+        import hashlib; top, rel = f.split("/", 1); L = d/"p"/top/"SHA256SUMS.txt"        # the list is made to fit, so that only the logic is judged
+        L.write_text("".join((hashlib.sha256((d/"p"/f).read_bytes()).hexdigest() + "  " + rel + "\n") if x.split("  ", 1)[1].strip() == rel else x for x in L.read_text().splitlines(True)))
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=no", test], capture_output=True, text=True, env={**os.environ, "M17_BENCH": str(d/"p")})
+    failed = [x.split("::")[1].split(" ")[0] for x in r.stdout.splitlines() if x.startswith("FAILED")]
+    own = [x for x in failed if not x.startswith("test_whole")]
+    print(f"{name:30s} {'all pass' if not failed else 'SEEN by ' + ', '.join(own[:2]) if own else 'NOT SEEN (only the hash list)'}"); shutil.rmtree(d)

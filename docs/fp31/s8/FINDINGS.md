@@ -17,6 +17,10 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 | [S8-01](#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | first computer transmission on hardware; not the inspection |
 | [S8-02](#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | no |
 | [S8-83](BENCH_DRAFTS_REVIEW.md#s8-83) | P2 | The cable's check watches the screen, but only lamp and tone show a short refusal | S7, S8 | the cable's check |
+| [S8-88](BENCH_PACKAGES_REVIEW.md#s8-88) | P3 | ST-02's `hd_selftest` can PASS although nobody ran the self-test | S7, S8 | the real ST-02 run |
+| [S8-86](BENCH_PACKAGES_REVIEW.md#s8-86) | P3 | ST-02's preflight opens a port if its name is typed as a file | S7 | – |
+| [S8-87](BENCH_PACKAGES_REVIEW.md#s8-87) | P3 | HW-G2: wrong last sentence after FAIL; an interrupted run is forgotten | S7 | – |
+| [S8-89](BENCH_PACKAGES_REVIEW.md#s8-89) | P3 | ST-02 accepts an old PASS beside a newer FAIL, and a copied read; A's fresh backup is not described | S7 | step 4 of the plan |
 | [S8-85](BENCH_DRAFTS_REVIEW.md#s8-85) | P3 | Switching the denied tone on for the check writes a sector of the channel data. **Closed**, `1dda1b7d` | S7, S8 | – |
 | [S8-82](BENCH_DRAFTS_REVIEW.md#s8-82) | P3 | The updater does not start on Windows with program and data on two drives | S1 | no |
 | [S8-84](BENCH_DRAFTS_REVIEW.md#st02_readpy) | P3 | ST-02's `soft_reset` passes without a restart | S7 | ST-02 |

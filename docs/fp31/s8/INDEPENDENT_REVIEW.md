@@ -19,7 +19,7 @@ They are separate. None of them approves another.
 | 1 | Further development on a computer | **GO** | tests and builds are reproducible and trustworthy enough to build on |
 | 2 | Demonstration on Windows | **GO since 2026-12-29, now for the ZIP `055f4c21…`** ([why](BENCH_DRAFTS_REVIEW.md#the-corrected-windows-package-055f4c21)); before: CONDITIONAL GO | simulated devices, no cable; everything called simulated; do not show the CPS "write done" as proof (S8-11). The windows were not looked at by hand here |
 | 3 | Read-only inspection of the radios | **CONDITIONAL GO** | gateway stopped, cable on a PC, dummy load, TX inhibit; the kit's tools only, **not the updater** (S8-31, S8-41) |
-| 4 | ST-02 | **Radio A: CONDITIONAL GO for the parts without a signal, with `st02_read.py`** ([conditions](BENCH_DRAFTS_REVIEW.md#second-look-bbb01bf0)). Radio B and `st02.py`: NO-GO (S8-81); before: CONDITIONAL GO for radio B, NO-GO for radio A | after fresh, checked backups; the owner's approval exists for B only. It has to come before an install (S8-05) |
+| 4 | ST-02 | **Radio A: the package `875b5e56…` is NO-GO until [S8-88](BENCH_PACKAGES_REVIEW.md#s8-88) is corrected; then CONDITIONAL GO for the parts without a signal, with `st02_read.py`** ([conditions](BENCH_DRAFTS_REVIEW.md#second-look-bbb01bf0)). Radio B and `st02.py`: NO-GO (S8-81); before: CONDITIONAL GO for radio B, NO-GO for radio A | after fresh, checked backups; the owner's approval exists for B only. It has to come before an install (S8-05) |
 | 5 | First controlled install | **NO-GO** | S8-40 to 43, 46, 48, 50; ST-02; backups; the way back was never run |
 | 6 | Gateway on the Raspberry Pi | **NO-GO** | S8-20, S8-30; the lines are raised at each opening and unmeasured (S8-33); it is not known which deployment runs there |
 | 7 | Production CPS writing | **NO-GO** | no atomic write, a mixture stays unnoticed, a lost timeslot, a backup without keys (S8-10, 12 to 14). It is switched off today, and rightly |
@@ -68,7 +68,9 @@ All five were reproduced and sent to Session 7 for the coordinator during the re
 [FINDINGS](FINDINGS.md) · [FIRMWARE](FIRMWARE_REVIEW.md) · [UPDATER](UPDATER_REVIEW.md) · [SERIAL OWNERSHIP](SERIAL_OWNERSHIP_REVIEW.md) · [D-1](D1_DECISION.md) · [CPS](CPS_REVIEW.md) · [GATEWAY AND MAPS](GATEWAY_MAPS_REVIEW.md) ·
 [VALIDATION](VALIDATION_REVIEW.md) · [HARDWARE READINESS](HARDWARE_READINESS.md) · [evidence](evidence/README.md)
 
-**Newest: [BENCH_DRAFTS_REVIEW](BENCH_DRAFTS_REVIEW.md), 2026-12-29: two bench programs, both fit for their purpose, neither run on a port; the Windows package, accepted (verdict 2 is GO for that ZIP).**
+**Newest: [BENCH_PACKAGES_REVIEW](BENCH_PACKAGES_REVIEW.md), 2026-12-29: the two bench packages. Demonstration GO; the real HW-G2 run on A CONDITIONAL GO; the real ST-02 run waits for S8-88.**
+
+**Before it: [BENCH_DRAFTS_REVIEW](BENCH_DRAFTS_REVIEW.md), 2026-12-29: two bench programs, both fit for their purpose, neither run on a port; the Windows package, accepted (verdict 2 is GO for that ZIP).**
 
 **Before it: [GATES_RADIO_A_REVIEW](GATES_RADIO_A_REVIEW.md), 2026-12-29: ST-02 cannot run as written (verdict 4 is NO-GO for both radios), and the gates for radio A.**
 

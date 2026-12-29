@@ -1,0 +1,66 @@
+"""Session 8's probes of the two bench packages (SIMULATION). probe.py PACKAGES"""
+import importlib.util, json, os, pathlib, sys, tempfile, time, types, pty, re
+sys.dont_write_bytecode = True
+root = pathlib.Path(sys.argv[1]); H, T = root/"M17Link-FP31-HWG2-Cable-Check", root/"M17Link-FP31-ST02-Read"
+def load(n, p):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s); sys.modules[n] = m; s.loader.exec_module(m); return m
+def pack(r, f):
+    sys.modules.pop("common", None); load("common", r/"program/common.py"); m = load(f, r/"program"/(f+".py")); m.c.WINDOWS = True
+    m.REAL = pathlib.Path(tempfile.mkdtemp())/"real"; return m
+def hw(answers, bad="", keep=None):
+    m = pack(H, "hwg2")
+    if keep: m.REAL = keep
+    sim = m.Sim(bad); m.c.load_serial = lambda: sim.serial
+    seen = iter([{"COM7"}, set()]); m.pick_port.__defaults__ = (lambda: next(seen),)
+    m.lc.run.__defaults__ = (input, print, lambda s: None)
+    said, a = [], iter(answers)
+    def ask(q):
+        if "type exactly" in q: return re.search(r"exactly: (.+)", q)[1]
+        if x := re.search(r"[Tt]ype '([^']+)'", q): return x[1]
+        if "Type COM7" in q: return "COM7"
+        if "What did" in q:
+            x = next(a)
+            if x == "^C": raise KeyboardInterrupt
+            return x
+        return "yes" if "tone too" in q else ""
+    try: r = m.real(ask, lambda s="": said.append(s))
+    except BaseException as e: r = f"{type(e).__name__}: {e}"
+    return m, r, said
+good = ["press","none","none","press"]+["none"]*7
+print("1. bad sign in the very last step:")
+m, r, said = hw(good[:-1]+["press"]); print("  ", r, "|", " / ".join(x.strip().replace("\n"," ") for x in said[-2:]))
+print("2. stopped by Ctrl+C at the question after a flash, then again:")
+m, r, _ = hw(good[:4]+["^C"]); k = m.REAL; print("  ", r, "|", [json.loads(f.read_text())["verdict"] for f in k.glob("line*")])
+m, r, _ = hw(good, keep=k); print("   second run:", r, [json.loads(f.read_text())["verdict"] for f in sorted(k.glob("line*"))])
+print("3. cable that is stuck without power only:"); m, r, _ = hw(["press","stuck"]); print("  ", r); k = m.REAL
+m, r, _ = hw(good, keep=k); print("   second run:", r)
+print("4. the real pyserial on a pseudo terminal, wrapped:")
+m = pack(H, "hwg2"); sys.path.insert(0, str(H/"program/serial-library")); import serial
+a, b = pty.openpty(); g = m.guarded(serial, lambda: None)
+for f in (lambda: g.Serial(os.ttyname(b), 115200, timeout=.1), lambda: g.serial_for_url(os.ttyname(b), 115200, timeout=.02)):
+    s = f()
+    try: s.write(b"x"); print("   A BYTE WENT OUT")
+    except Exception as e: print("   write:", e)
+    s.close()
+three = m.lc.ways(g, os.ttyname(b)); print("   ways open:", [bool([s.is_open, s.close()]) for s in (f() for _, f in three)]); print("   low first:", (lambda s: (s.dtr, s.rts, s.close()))(three[0][1]())[:2])
+print("5. what a typed COM7 does in the file questions:")
+s = pack(T, "st02run"); real_stat, hit = os.stat, []
+os.stat = lambda p, *a, **k: (hit.append(str(p)), real_stat(p, *a, **k))[1]
+for f in (s.c.check_image, s.c.check_cable_report, s.c.check_backups):
+    print("  ", f.__name__, s.c.tried(f, s.c.typed_path(" COM7 "))[1])
+os.stat = real_stat; print("   paths handed to the system:", hit)
+print("6. an older PASS beside a newer FAIL of the cable's check:")
+d = pathlib.Path(tempfile.mkdtemp()); rep = {"radio":"A","port":"COM7","started":"2026-12-29T10:00:00","verdict":"PASS","steps":[{"step":x,"as_wanted":True} for x in s.c.CABLE_STEPS]}
+(d/"line-A-20261229-100000.json").write_text(json.dumps(rep)); (d/"line-A-20261229-150000.json").write_text(json.dumps({**rep,"verdict":"FAIL"}))
+print("  ", s.c.tried(s.c.check_cable_report, d/"line-A-20261229-100000.json"))
+print("7. the self-test: nobody touches the radio:")
+o = lambda q: "ST02" if "ST02" in q else ""
+s.DEMO = d/"demo"; said = []; print("  ", s.demo("good", o, lambda x="": said.append(x)), [x.strip() for x in said if "hd_selftest:" in x])
+print("8. commands outside the filter:")
+t = s.rd.st02.debug_tool(s.RF); sim = s.Sim(t, "good"); l = s.link_class(t)(s=sim); out = {}
+for n in ("mem_write","crash_clear","probe_stop","hold","ping","storage_info","rx2_info"):
+    k = len(sim.asked)
+    try: getattr(l, n)(*((0x18003E38, 1) if n == "mem_write" else ())); out[n] = "returned"
+    except Exception as e: out[n] = type(e).__name__
+    out[n] += f", sent {len(sim.asked)-k}"
+print("  ", out)

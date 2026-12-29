@@ -1,0 +1,46 @@
+Session 8, 2026-12-29. SIMULATION on Linux; the ZIPs 4da6a746 and 875b5e56 unpacked. Not Windows, no cable, no radio.
+
+probe.py
+1. bad sign in the very last step:
+   1 | FAIL. Last step: restart the PC with everything connected and watch the lamp all the time. Then:   py -3.12 line_check.py --radio A --after-restart "<tmp>/real/line-A-20261229-213644.json" / In this package the last step is: restart the PC, watch the lamp all the time, then start AFTER_PC_RESTART.bat.
+2. stopped by Ctrl+C at the question after a flash, then again:
+   KeyboardInterrupt:  | ['NOT FINISHED']
+   second run: 2 ['RESTART MISSING']
+3. cable that is stuck without power only:
+   Stop: a step failed. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report
+   second run: Stop: the last check of radio A FAILED. It goes to review first; it is not repeated until it passes
+4. the real pyserial on a pseudo terminal, wrapped:
+   write: this check sends no byte
+   write: this check sends no byte
+   ways open: [True, True, True]
+   low first: (False, False)
+5. what a typed COM7 does in the file questions:
+   check_image no such file: COM7
+   check_cable_report COM7 is not a report of the cable's check (FileNotFoundError)
+   check_backups backup: COM7/read1/progmem.bin is missing
+   paths handed to the system: ['COM7', 'COM7/read1', 'COM7/backup', 'COM7/read1/progmem.bin']
+6. an older PASS beside a newer FAIL of the cable's check:
+   ({'port': 'COM7', 'started': 1798538400.0, 'sha256': 'e5307a8193164c4e81e537fae9e1ff32e53c7d8a7676f829b67e076d95f94577'}, None)
+7. the self-test: nobody touches the radio:
+   0 ['hd_selftest: PASS']
+8. commands outside the filter:
+   {'mem_write': 'Stop, sent 0', 'crash_clear': 'Stop, sent 0', 'probe_stop': 'Stop, sent 0', 'hold': 'Stop, sent 0', 'ping': 'Stop, sent 0', 'storage_info': 'Stop, sent 0', 'rx2_info': 'Stop, sent 0'}
+
+mutate.py: wrong code on purpose, the hash list made to fit
+none                           all pass
+approval of any day            SEEN by test_real_hwg2_stops_before_the_port[over1-None-no
+package not checked            SEEN by test_not_whole_or_not_windows_is_refused
+bytes may be sent              SEEN by test_no_byte_can_be_sent
+goes on after FAIL             SEEN by test_demo_hwg2[flash-1-None], test_demo_hwg2[stuck-1-None]
+FAIL may be repeated           SEEN by test_real_hwg2_a_flash_ends_it_and_it_is_not_repeated
+restart not needed             SEEN by test_real_hwg2_with_a_made_up_line_and_restart
+memory write passes            SEEN by test_only_reading_and_one_restart_reach_the_port
+any restart mode               SEEN by test_only_reading_and_one_restart_reach_the_port
+cable report of radio B        SEEN by test_real_st02_needs_right_files[DEMO-radio, test_real_st02_needs_right_files[B-radio
+old backup accepted            SEEN by test_real_st02_needs_right_files[old-older
+reads may differ               SEEN by test_real_st02_needs_right_files[differ-differ]
+one file twice                 NOT SEEN (only the hash list)
+calibration page of B          NOT SEEN (only the hash list)
+another COM port               SEEN by test_real_st02_stops_for_words_and_port
+FAIL may be repeated, ST-02    SEEN by test_real_st02_with_a_made_up_radio
+missing files ignored          SEEN by test_real_st02_needs_right_files[image-not, test_real_st02_needs_right_files[DEMO-radio
