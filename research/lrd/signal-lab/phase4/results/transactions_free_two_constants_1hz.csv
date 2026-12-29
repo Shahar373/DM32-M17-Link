@@ -1,0 +1,5 @@
+kind,budget_s,channel,doppler_hz,receiver,confirmed90_dbhz,lo,hi,confirmed90_if_sent,latest_s,median_s,by_ordinary,by_fallback,refused,refused_but_delivered,delivered_not_confirmed,late,wrong,false_confirmed,shown_twice,exchanges,runs,confirmed,delivered
+text,30,free,1,"k9-tight, two constants",26.256,25.753,26.832,26.256,29.464,27.447,0,358,0,0,13,0,0,0,0,500,100,22:0.09 24:0.67 26:0.87 28:0.97 31:0.98,22:0.12 24:0.75 26:0.89 28:0.97 31:0.98
+GPS,18,free,1,"k9-tight, two constants",26.731,26.111,27.575,26.731,17.838,15.55,0,384,0,0,22,0,0,0,0,500,100,21.4:0.37 23.4:0.75 25.4:0.86 27.4:0.89 30.4:0.97,21.4:0.52 23.4:0.81 25.4:0.87 27.4:0.89 30.4:0.97
+short telemetry,18,free,1,"k9-tight, two constants",26.685,26.042,27.323,26.685,17.857,15.572,0,374,0,0,20,0,0,0,0,500,100,21.4:0.37 23.4:0.62 25.4:0.84 27.4:0.94 30.4:0.97,21.4:0.48 23.4:0.69 25.4:0.85 27.4:0.94 30.4:0.98
+long telemetry,23,free,1,"k9-tight, two constants",26.215,25.473,26.843,26.215,22.814,20.449,0,378,0,0,17,0,0,0,0,500,100,21.6:0.31 23.6:0.65 25.6:0.89 27.6:0.95 30.6:0.98,21.6:0.44 23.6:0.69 25.6:0.89 27.6:0.95 30.6:0.98

@@ -1,0 +1,53 @@
+{
+ "label": "BUILD",
+ "revision": "83e6afc93886c21ca086c97ae0d1b973089e3027",
+ "commit_time": 1798494941,
+ "upstream": [
+  "# Pinned firmware upstreams (read by firmware/scripts/*.sh). Verified 2026-12-12.",
+  "RF_URL=https://github.com/RadioFoundry/RadioFoundry",
+  "RF_MAIN_SHA=606f3fe3a963dd30a3a56be5a435a959af53a0da            # main: \"DM-32UV: DMR AF level in the FD6818 table (#1763)\", MIT, no M17",
+  "RF_PR=1593",
+  "RF_PR_URL=https://github.com/pskillen/RadioFoundry",
+  "RF_PR_BRANCH=feat/m17",
+  "RF_PR_SHA=56417e3ea1660122d5911e94bd4f761efbc46b74              # PR 1593 head: M17 voice/packet/BERT, off by default",
+  "RF_PR_MERGE_BASE=3326a29b4842360a0bcd12a3f8d79817bcd5b1bb",
+  "CSKY_IMAGE=ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b",
+  "CSKY_LAYER_SHA256=1375ddea5d102e07053d7b1989e717e1ad5a6c8889742e5be470f82db4f2c6b0",
+  "CSKY_GCC_VERSION=14.2.0"
+ ],
+ "compiler": "csky-elf-gcc (GCC) 14.2.0",
+ "profiles": [
+  {
+   "profile": "m17link-dedicated",
+   "flash": 689124,
+   "ram": 170744,
+   "sha256": "210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe",
+   "published": "210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe",
+   "equal": true
+  },
+  {
+   "profile": "m17link-fp3-full",
+   "flash": 764240,
+   "ram": 177280,
+   "sha256": "612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf",
+   "published": "612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf",
+   "equal": true
+  },
+  {
+   "profile": "m17link-engineering",
+   "flash": 714160,
+   "ram": 172240,
+   "sha256": "94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2",
+   "published": "94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2",
+   "equal": true
+  },
+  {
+   "profile": "m17link-hd-ref",
+   "flash": 552276,
+   "ram": 164504,
+   "sha256": "fc6bb4a9fd64dd4f58791560cc2fa0775c0c60f243d3a0b79e804abf15b2e88c",
+   "published": null,
+   "equal": null
+  }
+ ]
+}

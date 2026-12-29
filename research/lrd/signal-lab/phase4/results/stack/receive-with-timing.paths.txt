@@ -1,0 +1,96 @@
+radio: the deepest chain (bytes of the frame, sum, function)
+    108    108  radio_task
+    292    400  radio_sm_request
+    188    588  scan_start
+     88    676  scan_step
+    100    776  scan_stop
+    272   1048  dual_tune
+     28   1076  enter_vfo
+     56   1132  tune
+      4   1136  air_begin
+     64   1200  m17_configure_loaded
+    176   1376  radio_m17_poll
+     20   1396  m17hd_voice_poll
+     12   1408  give_back
+      8   1416  stop
+      8   1424  spk_aux_reset
+     76   1500  scan_usable
+     12   1512  channel_read
+     72   1584  codeplug_channel
+     28   1612  codeplug_tag_apply
+     20   1632  codeplug_tag_read
+     32   1664  codeplug_kv_get
+     76   1740  codeplug_kv_next
+     72   1812  check_flash
+     20   1832  rd
+      8   1840  give
+     48   1888  xQueueGenericSend
+     36   1924  xTaskResumeAll
+     36   1960  xTaskIncrementTick
+      4   1964  vApplicationTickHook
+      4   1968  hrc_irq_stack_check
+      4   1972  vApplicationStackOverflowHook
+      4   1976  crash_rtos
+     36   2012  soft_capture
+     12   2024  crash_commit
+     28   2052  put_tasks
+     16   2068  hal_crash_task_where
+     24   2092  crash_stack_return
+  deepest 2092, port 68, margin 128, stack 3104: free 816
+
+radio: the deepest chain through the prototype
+    108    108  radio_task
+     44    152  lrd_run
+     52    204  lrd_port_take
+     68    272  lrd_tag_find
+    156    428  lrd_sequence
+    212    640  digest
+     20    660  memcpy
+  deepest 660, port 68, margin 128, stack 3104: free 2248
+
+dmr: the deepest chain (bytes of the frame, sum, function)
+    100    100  dmr_task
+     40    140  hrc7000_air_poll
+    104    244  air_softmodem_rx
+     20    264  filtered
+     44    308  fit_sync
+     36    344  commit
+     72    416  flush
+     20    436  sm_out
+      4    440  air_event
+      8    448  on_event
+     24    472  air_framer_rx
+     44    516  rx_sym
+     48    564  lock
+     44    608  progress
+     52    660  deliver
+      4    664  rx_frame
+     80    744  rx_frame
+    148    892  m17_stream_decode
+    112   1004  conv_decode
+    152   1156  fec_conv_decode
+  deepest 1156, port 68, margin 128, stack 2048: free 696
+
+dmr: the deepest chain through the prototype
+    100    100  dmr_task
+     40    140  hrc7000_air_poll
+      4    144  lrd_samples
+     36    180  lrd_port_samples
+     48    228  lrd_block
+     12    240  due
+    104    344  search
+     12    356  at_bin
+     48    404  evidence
+  deepest 404, port 68, margin 128, stack 2048: free 1448
+
+called by hrc7000_air_poll: bytes needed below it
+   1016  air_softmodem_rx
+    720  air_event
+    264  lrd_samples
+    196  tx_stop
+     32  copy_on
+     16  air_softmodem_rx_reset
+     16  now
+     12  lock
+     12  unlock
+      0  lrd_port_modem_us

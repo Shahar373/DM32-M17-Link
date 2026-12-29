@@ -1,0 +1,130 @@
+{
+ "anchor": {
+  "command": "python experiments/y5_anchor.py",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 1,
+  "seconds": 11
+ },
+ "beside": {
+  "command": "python experiments/y5_beside.py beside 6",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 54,
+  "seconds": 29,
+  "seeds": "0..5, the same samples for all"
+ },
+ "budget": {
+  "command": "python experiments/y7_transactions.py budget",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 0
+ },
+ "joint_cost": {
+  "command": "python experiments/y5_cost.py 1",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 50,
+  "seconds": 153,
+  "seeds": "0..0, the same samples for every strategy"
+ },
+ "joint_pairs": {
+  "command": "python experiments/y5_cost.py 1",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 50,
+  "seconds": 153
+ },
+ "joint_same": {
+  "command": "python experiments/y5_cost.py 1",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 50,
+  "seconds": 153
+ },
+ "joint_states": {
+  "command": "python experiments/y5_cost.py 1",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 12,
+  "seconds": 153
+ },
+ "transactions_access_0hz": {
+  "command": "python experiments/y7_transactions.py run access 0 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 20,
+  "seeds": "0..99"
+ },
+ "transactions_access_36hz": {
+  "command": "python experiments/y7_transactions.py run access 36 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 27,
+  "seeds": "0..99"
+ },
+ "transactions_free_0hz": {
+  "command": "python experiments/y7_transactions.py run free 0 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 75,
+  "seeds": "0..99"
+ },
+ "transactions_free_10hz": {
+  "command": "python experiments/y7_transactions.py run free 10 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 94,
+  "seeds": "0..99"
+ },
+ "transactions_free_1hz": {
+  "command": "python experiments/y7_transactions.py run free 1 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 117,
+  "seeds": "0..99"
+ },
+ "transactions_free_36hz": {
+  "command": "python experiments/y7_transactions.py run free 36 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 118,
+  "seeds": "0..99"
+ },
+ "transactions_free_two_constants_1hz": {
+  "command": "python experiments/y7_transactions.py run free 1 100 two",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 89,
+  "seeds": "0..99"
+ },
+ "transactions_strong": {
+  "command": "python experiments/y7_transactions.py run strong 0,36 40",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 8,
+  "seconds": 39,
+  "seeds": "0..39"
+ },
+ "two_behind": {
+  "command": "python experiments/y8_fading.py behind 60",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 21,
+  "seconds": 55,
+  "seeds": "0..59, the same samples for both"
+ },
+ "two_cut": {
+  "command": "python experiments/y8_fading.py cut 150",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 6,
+  "seconds": 24,
+  "seeds": "0..149, the same samples for both"
+ },
+ "two_fades": {
+  "command": "python experiments/y8_fading.py fades 300",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 261,
+  "seeds": "0..299, the same samples for both"
+ },
+ "two_traffic": {
+  "command": "python experiments/y8_fading.py traffic",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 10,
+  "seconds": 151,
+  "seeds": "x6_false.py's, the same samples for both"
+ }
+}

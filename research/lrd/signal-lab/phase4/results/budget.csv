@@ -1,0 +1,5 @@
+kind,bits,tones,budget_s,ordinary_s,burst_s,turnaround_s,answer_s,planned_end_s,latest_start_s,spare_s,fallback_refused_if_window_moves,fallback_refused_if_window_counts_from_send,spare_for_1_percent_s
+text,448,1040,30,2.9,23.36,0.55,2.88,29.81,3.11,0.21,0.73735,0.31654,0.8
+GPS,96,440,18,2.9,11.36,0.55,2.88,17.81,3.11,0.21,0.73735,0.31654,0.8
+short telemetry,96,440,18,2.9,11.36,0.55,2.88,17.81,3.11,0.21,0.73735,0.31654,0.8
+long telemetry,176,690,23,2.9,16.36,0.55,2.88,22.81,3.11,0.21,0.73735,0.31654,0.8

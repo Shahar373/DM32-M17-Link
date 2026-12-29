@@ -1,0 +1,11 @@
+on_the_air,cn0_dbhz,hours,receiver,openings_per_hour,busy_percent,decoded,accepted_of_16_pairs
+noise,0,8,accepted,2.75,0.16267,0,0
+noise,0,8,two constants,2.75,0.336,0,0
+M17-like,60,2,accepted,2.5,0.31422,0,0
+M17-like,60,2,two constants,2.5,0.58311,1,0
+HD-like,60,2,accepted,2.5,0.156,0,0
+HD-like,60,2,two constants,2.5,0.54756,2,0
+voice-like FM,60,2,accepted,0,0,0,0
+voice-like FM,60,2,two constants,0,0,0,0
+other people's LRD,30,4,accepted,169.25,73.493,603,0
+other people's LRD,30,4,two constants,169.25,73.501,603,0

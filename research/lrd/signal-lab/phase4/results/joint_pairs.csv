@@ -1,0 +1,51 @@
+on_the_air,strategy,longest_block_ms_high,two_blocks_ms_high,of_the_ring_ms
+noise,off,20.824,34.472,64
+noise,A,24.392,43.119,64
+noise,B,24.443,43.247,64
+noise,C,24.392,43.119,64
+noise,B+C,24.443,43.247,64
+M17 packets,off,15.583,26.5,64
+M17 packets,A,19.912,35.157,64
+M17 packets,B,19.976,35.285,64
+M17 packets,C,19.912,35.158,64
+M17 packets,B+C,19.976,35.286,64
+M17 voice,off,16.427,25.75,64
+M17 voice,A,20.754,34.391,64
+M17 voice,B,20.818,34.519,64
+M17 voice,C,20.754,34.391,64
+M17 voice,B+C,20.818,34.519,64
+HD text,off,28.716,34.597,64
+HD text,A,33.042,43.25,64
+HD text,B,33.106,43.378,64
+HD text,C,33.042,43.249,64
+HD text,B+C,33.106,43.377,64
+HD DATA,off,12.036,21.205,64
+HD DATA,A,15.603,29.844,64
+HD DATA,B,15.654,29.972,64
+HD DATA,C,15.609,29.855,64
+HD DATA,B+C,15.409,29.983,64
+HD longest,off,11.906,22.148,64
+HD longest,A,15.504,30.049,64
+HD longest,B,15.568,30.164,64
+HD longest,C,15.479,30.049,64
+HD longest,B+C,15.53,30.164,64
+LRD,off,17.233,25.018,64
+LRD,A,21.556,32.909,64
+LRD,B,21.62,33.024,64
+LRD,C,21.556,32.91,64
+LRD,B+C,21.62,33.025,64
+LRD and M17 packets,off,16.282,24.323,64
+LRD and M17 packets,A,20.61,32.972,64
+LRD and M17 packets,B,20.674,33.1,64
+LRD and M17 packets,C,20.61,32.972,64
+LRD and M17 packets,B+C,20.674,33.1,64
+LRD and HD DATA,off,16.162,23.714,64
+LRD and HD DATA,A,18.535,27.547,64
+LRD and HD DATA,B,18.535,27.547,64
+LRD and HD DATA,C,18.535,28.485,64
+LRD and HD DATA,B+C,18.535,28.613,64
+LRD and HD DATA at its end,off,25.764,37.141,64
+LRD and HD DATA at its end,A,30.087,45.79,64
+LRD and HD DATA at its end,B,30.151,45.918,64
+LRD and HD DATA at its end,C,30.087,45.035,64
+LRD and HD DATA at its end,B+C,30.151,45.15,64

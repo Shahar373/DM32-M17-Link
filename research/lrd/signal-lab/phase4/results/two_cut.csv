@@ -1,0 +1,7 @@
+receiver,cn0_dbhz,bursts,followed,median_s,p90_s,longest_s,extra_mean_s
+accepted,22,150,150,1.844,2.4164,3.6,0
+two constants,22,150,150,4.042,4.8484,6.864,2.1783
+accepted,30,150,150,1.732,2.2604,3.204,0
+two constants,30,150,150,3.86,4.9332,6.216,2.1805
+accepted,50,150,150,3.65,4.4124,5.308,0
+two constants,50,150,150,5.98,6.8392,8.172,2.2999

@@ -1,0 +1,113 @@
+--- a/Makefile
++++ b/Makefile
+@@ -145,6 +145,9 @@
+ endif
+ ifeq ($(CONFIG_M17),y)
+ CORE_DIRS += core/m17
++ifeq ($(CONFIG_M17LINK_LRD_RX),y)
++CORE_DIRS += core/lrd
++endif
+ ifeq ($(CONFIG_M17LINK_HD_RX),y)
+ CORE_DIRS += core/m17hd
+ endif
+@@ -545,6 +548,7 @@
+ OPT_HOT ?= -O2
+ HOT_SRC := core/dmr/fec/dmrFec.c core/dmr/fec/dmrSoftBptc.c core/air/air_softmodem_tx.c
+ $(filter $(HOT_SRC:%.c=$(BUILD)/%.o),$(APP_OBJ)): CFLAGS_APP += $(OPT_HOT)
++$(filter $(BUILD)/core/lrd/%.o,$(APP_OBJ)): CFLAGS_APP += -include core/lrd/lrd_config.h
+ 
+ $(filter %.o,$(APP_SRC:%.c=$(BUILD)/%.o)): $(BUILD)/%.o: %.c
+ 	@mkdir -p $(dir $@)
+--- a/config/features.mk
++++ b/config/features.mk
+@@ -1066,6 +1066,18 @@
+     $(error CONFIG_M17LINK_ROLE_AUTO=y needs ROLE and NAV4 on)
+   endif
+ endif
++# LRD_RX (RESEARCH, research/lrd/signal-lab/phase4): the long-range receiver beside the ordinary modem. RECEIVE ONLY. No profile sets it
++CONFIG_M17LINK_LRD_RX ?= n
++# ... 1: it rests while HD DATA comes in (phase4/docs/SCHEDULING.md, strategy C)
++CONFIG_M17LINK_LRD_REST ?= n
++# ... 1: times of the ordinary modem and of LRD, a block at a time (phase4/docs/TIMING_INSTRUMENTATION.md)
++CONFIG_M17LINK_LRD_TIMES ?= n
++FEATURE_DEFS += $(if $(filter y,$(CONFIG_M17LINK_LRD_RX)),-DCONFIG_M17LINK_LRD_RX=1 $(if $(filter y,$(CONFIG_M17LINK_LRD_REST)),-DLRD_REST=1) $(if $(filter y,$(CONFIG_M17LINK_LRD_TIMES)),-DLRD_TIMES=1))
++ifeq ($(CONFIG_M17LINK_LRD_RX),y)
++  ifneq ($(CONFIG_M17)$(CONFIG_M17LINK_HD_RX),yy)
++    $(error CONFIG_M17LINK_LRD_RX=y needs M17 and M17LINK_HD_RX on)
++  endif
++endif
+ # STREAM_END (overlay 3500, docs/fp31/s3/STREAM_END.md): a computer's M17 stream that went out to its last frame is reported as sent. Off: the
+ # radio reports every such stream as ended before its last frame (S8-74), as all images up to FP3 do
+ CONFIG_M17LINK_STREAM_END ?= n
+--- a/drivers/modem/hrc7000/hrc7000_air.c
++++ b/drivers/modem/hrc7000/hrc7000_air.c
+@@ -4,6 +4,9 @@
+ #include <stddef.h>
+ #include <string.h>
+ #include "hrc7000_air.h"
++#if CONFIG_M17LINK_LRD_RX
++#include "../../../core/lrd/lrd_port.h"
++#endif
+ 
+ #if CONFIG_AIR	// the whole file
+ 
+@@ -566,6 +569,17 @@
+ 	unlock(a);
+ }
+ 
++#if CONFIG_M17LINK_LRD_RX
++// A function of its own: rx_samples()'s frame, on which the ordinary modem's deepest calls stand, stays as it is
++static __attribute__((noinline)) void lrd_samples(hrc7000_air_t *a)
++{
++	const uint32_t t = a->tail;
++
++	if (a->open)
++		lrd_port_samples(&a->buf->ring[t % HRC7000_AIR_RING], HALF, a->gap_half[(t / HALF) % 2u], sample_time(a, t));
++}
++#endif
++
+ // Samples the interrupt put in the ring, through the soft modem, a copy half at a time (each has its own time stamp
+ // and gap flag). Head, tail and a restart all move by whole halves, so each pass is one
+ static void rx_samples(hrc7000_air_t *a)
+@@ -583,6 +597,12 @@
+ 		air_softmodem_rx(a->sm, &a->buf->ring[t % HRC7000_AIR_RING], HALF, sample_time(a, t));
+ 		a->st.modem_us += now(a) - t0;
+ 		a->st.modem_span_us += HALF * SAMPLE_US;
++#if CONFIG_M17LINK_LRD_RX
++#if LRD_TIMES
++		lrd_port_modem_us(now(a) - t0);
++#endif
++		lrd_samples(a);
++#endif
+ 		__atomic_thread_fence(__ATOMIC_RELEASE);
+ 		a->tail = t + HALF;
+ 	}
+--- a/core/config.h
++++ b/core/config.h
+@@ -603,6 +603,15 @@
+ #if CONFIG_M17LINK_ROLE_AUTO && !(CONFIG_M17LINK_ROLE && CONFIG_M17LINK_NAV4)
+ #error "CONFIG_M17LINK_ROLE_AUTO needs CONFIG_M17LINK_ROLE and CONFIG_M17LINK_NAV4"
+ #endif
++// LRD_RX (RESEARCH, research/lrd/signal-lab/phase4). LRD_RUN stands on a line that radio_task.c has anyway: configASSERT there puts its line number into the image
++#ifndef CONFIG_M17LINK_LRD_RX
++#define CONFIG_M17LINK_LRD_RX		0
++#endif
++#if CONFIG_M17LINK_LRD_RX
++#define LRD_RUN(ms)	do { void lrd_run(uint32_t now_ms); lrd_run(ms); } while (0)	// core/lrd/lrd_run.c
++#else
++#define LRD_RUN(ms)	((void)0)
++#endif
+ #ifndef CONFIG_M17LINK_STREAM_END
+ #define CONFIG_M17LINK_STREAM_END	0	// DM32-M17-Link FP3.1 (overlay 3500): a complete host stream is reported as sent (S8-74)
+ #endif
+--- a/core/radio/radio_task.c
++++ b/core/radio/radio_task.c
+@@ -414,7 +414,7 @@
+ 		satellite_run(hal_millis());
+ 		#endif
+ 		if ((int32_t)(now - next_poll) >= 0) {
+-			radio_sm_poll(&sm, hal_millis());
++			radio_sm_poll(&sm, hal_millis());	LRD_RUN(hal_millis());
+ #if CONFIG_M17_VOICE && CONFIG_DEBUGLINK
+ 			radio_m17_bench_service();
+ #endif

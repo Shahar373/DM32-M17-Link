@@ -1,0 +1,48 @@
+{
+ "label": "BUILD",
+ "revision": "83e6afc93886c21ca086c97ae0d1b973089e3027",
+ "patch_sha256": "0cd6e1f039dca51032f36809c86b0e280fca66e7a5991bc41a6ffbbe523e3d7c",
+ "files": {
+  "core/lrd/lrd_rx.c": "efc843b2e9b69930eb09945f7dfb57902e75632a485d135cda45b67b67fe3a51",
+  "core/lrd/lrd_code.c": "384e9642173f291c4867ed458bea9094c6734be65babf5eee819939cd4923e8e",
+  "core/lrd/lrd_msg.c": "6aaa79d1dff7561d98300ab4cd33ba7b0e9ca2c38d317194332a6c7cb7dc4bd6",
+  "core/lrd/lrd_link.c": "b8f1b9b2ca75c4fa9992a96cea1938eb7c57a4e7f9f1215a5c30597b206043a2",
+  "core/lrd/lrd50.h": "d76c6de7aa46223a87e056a93334209abb26e3977b4e5d7c1ec7e4f96d2a1cd4",
+  "core/lrd/lrd_tables.h": "dd542edaab3d9afcdac274af96cb6263ca7cc36b35fcc2d5246702c3bfa19312",
+  "core/lrd/lrd_text_tables.h": "1812e5583dd6ade6778e1aaefce36825a91ce9c5d8b44668308d790f6c4d9ecc",
+  "core/lrd/lrd_port.c": "1306b663b92295ef4f3e4c59c567b7a52267730ef5b8455172cc98e436f82386",
+  "core/lrd/lrd_port.h": "6759c1707972f648ecd53b71e2c9bf97f3386e878f7475bf90fa1183f9d3b91e",
+  "core/lrd/lrd_run.c": "a546b42641ad9919d7421700e6bf1cf7c2ad012e99b73bebd3d2f0147a71ecd0",
+  "core/lrd/lrd_config.h": "8a33d1381954d303a464de30f515c00a3bcd15203115877f8c68245a839d2798"
+ },
+ "profiles": [
+  {
+   "profile": "m17link-dedicated",
+   "before": "210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe",
+   "with_overlay_off": "210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe",
+   "equal": true,
+   "seconds": 14
+  },
+  {
+   "profile": "m17link-fp3-full",
+   "before": "612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf",
+   "with_overlay_off": "612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf",
+   "equal": true,
+   "seconds": 14
+  },
+  {
+   "profile": "m17link-engineering",
+   "before": "94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2",
+   "with_overlay_off": "94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2",
+   "equal": true,
+   "seconds": 14
+  },
+  {
+   "profile": "m17link-hd-ref",
+   "before": "fc6bb4a9fd64dd4f58791560cc2fa0775c0c60f243d3a0b79e804abf15b2e88c",
+   "with_overlay_off": "fc6bb4a9fd64dd4f58791560cc2fa0775c0c60f243d3a0b79e804abf15b2e88c",
+   "equal": true,
+   "seconds": 10
+  }
+ ]
+}

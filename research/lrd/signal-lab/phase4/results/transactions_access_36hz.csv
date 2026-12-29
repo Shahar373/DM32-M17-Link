@@ -1,0 +1,5 @@
+kind,budget_s,channel,doppler_hz,receiver,confirmed90_dbhz,lo,hi,confirmed90_if_sent,latest_s,median_s,by_ordinary,by_fallback,refused,refused_but_delivered,delivered_not_confirmed,late,wrong,false_confirmed,shown_twice,exchanges,runs,confirmed,delivered
+text,30,access,36,k9-tight,nan,nan,nan,25.7,28.69,27.797,0,74,364,0,0,0,0,0,0,500,100,22:0.00 23.6:0.01 25.2:0.20 26.8:0.32 29:0.21,22:0.00 23.6:0.01 25.2:0.20 26.8:0.32 29:0.21
+GPS,18,access,36,k9-tight,nan,nan,nan,24.775,17.757,15.938,0,78,378,0,6,0,0,0,0,500,100,21.4:0.00 23:0.12 24.6:0.21 26.2:0.26 28.4:0.19,21.4:0.00 23:0.17 24.6:0.22 26.2:0.26 28.4:0.19
+short telemetry,18,access,36,k9-tight,nan,nan,nan,25.699,17.613,15.983,0,82,357,0,2,0,0,0,0,500,100,21.4:0.00 23:0.08 24.6:0.24 26.2:0.23 28.4:0.27,21.4:0.00 23:0.10 24.6:0.24 26.2:0.23 28.4:0.27
+long telemetry,23,access,36,k9-tight,nan,nan,nan,24.826,22.419,20.957,0,69,390,0,4,0,0,0,0,500,100,21.6:0.00 23.2:0.01 24.8:0.24 26.4:0.20 28.6:0.24,21.6:0.00 23.2:0.05 24.8:0.24 26.4:0.20 28.6:0.24
