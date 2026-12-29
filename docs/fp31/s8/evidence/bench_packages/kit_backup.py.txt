@@ -1,0 +1,24 @@
+"""Session 8 (SIMULATION): the guide's commands on the kit's own simulated radio A, then the ST-02 package's check. kit_backup.py CHECKOUT PACKAGES RADIOFOUNDRY"""
+import sys, pathlib, subprocess, tempfile, shutil, hashlib, importlib.util, time, json
+co, pk, rf = map(pathlib.Path, sys.argv[1:4]); sys.path.insert(0, str(co/"tools/fp3-kit")); sys.dont_write_bytecode = True
+import simulate
+t = pathlib.Path(tempfile.mkdtemp()); z = t/"kit.zip"
+r = subprocess.run([sys.executable, str(co/"tools/fp3-kit/make_fp3_kit.py"), "bidirectional", "--fixture", "--rf-repo", str(rf), "--out", str(z)], capture_output=True, text=True); assert r.returncode == 0, r.stderr + r.stdout
+w = simulate.World(z, t/"w", rf); a = w.root("A")
+for x in ("read1", "read2"): print("old backup", x, w.read("A", x)[0])
+app = b"\x80\xc0\x20\x70" + hashlib.shake_128(b"fp3").digest(764148); w.put("A", app)            # stands for the installed FP3
+old = {p: p.read_bytes() for p in (a/"backup").rglob("*") if p.is_file()}
+new = t/"w/dm32-a-fp31"; shutil.copytree(a/"RadioFoundry", new/"RadioFoundry")
+shutil.copy(a/"SIMULATED_RADIO.txt", new); shutil.copytree(a/"on_cable", new/"on_cable")     # the simulated cable lies in the radio's folder
+print("into the old folder:", w.read("A", "read1")[1].strip().splitlines()[-1][-90:].replace(str(t), "<tmp>"))
+def kit(cmd, *more, stdin=""):
+    p = subprocess.run([sys.executable, "-X", "utf8", str(w.kit/"fp3_kit.py"), cmd, "--radio", "A", "--root", str(new), "--other-root", str(w.root("B")), *more], input=stdin, capture_output=True, text=True)
+    return p.returncode, [x for x in (p.stdout + p.stderr).splitlines() if x.startswith("RESULT") or "FAIL" in x][-2:]
+start = time.time()
+for x in ("read1", "read2"): print(x, *[str(v).replace(str(t), "<tmp>") for v in kit("read", "--what", x, "--port", "COM9", "--run", stdin="READ A\n")])
+print("backup", *[str(v).replace(str(t), "<tmp>") for v in kit("backup")])
+s = importlib.util.spec_from_file_location("common", pk/"M17Link-FP31-ST02-Read/program/common.py"); c = importlib.util.module_from_spec(s); s.loader.exec_module(c)
+c.RECOVERY = (len(app), hashlib.sha256(app).hexdigest())
+print("the ST-02 package, begun after the cable's check:", "accepted" if c.tried(c.check_backups, new, start - 1)[0] else c.tried(c.check_backups, new, start - 1)[1])
+print("the same, cable's check later:", c.tried(c.check_backups, new, time.time() + 9)[1]); print("the old backup:", c.tried(c.check_backups, a, start - 1)[1])
+print("the old backup unchanged:", all(p.read_bytes() == b for p, b in old.items()))

@@ -44,3 +44,75 @@ calibration page of B          NOT SEEN (only the hash list)
 another COM port               SEEN by test_real_st02_stops_for_words_and_port
 FAIL may be repeated, ST-02    SEEN by test_real_st02_with_a_made_up_radio
 missing files ignored          SEEN by test_real_st02_needs_right_files[image-not, test_real_st02_needs_right_files[DEMO-radio
+
+=== The corrected ZIPs 43d853fd and 7e6bb01a, 2026-12-29. SIMULATION on Linux
+
+probe2.py
+1. bad sign in the last step:
+   Stop: FAIL in the last step. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report | restart named: False
+2. Ctrl+C after a flash; the owner says so; and once more:
+   Stop: then that run counts as a FAIL. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report
+   Stop: line-A-20261229-214533.json: a check of radio A FAILED. It goes to review first; it is not repeated until it passes
+3. a whole run, then RUN again by mistake: 'yes, it flashed', then AFTER_PC_RESTART answered 'none':
+   Stop: then that run counts as a FAIL. The work stops here. Take the cable out of the radio, leave TX inhibit on, keep the film and the report
+   after-restart: 0 {'214537.json': 'PASS'}
+   ST-02 takes it: ({'port': 'COM7', 'finished': 1798580739.445652, 'sha256': '546aa0da23d6874193f4a3a9a4dc8487c6f8c8a656c78ffd6084608767366b7d'}, None)
+4. a good run through to ST-02:
+   2 accepted
+5. names of ports:
+   'COM4' refused
+   '\\\\.\\COM4' refused
+   'C:\\a\\COM4.json' refused
+   'C:COM4' taken as a path
+   'COM10' refused
+   'com4 ' refused
+   'C:\\a\\b.json' taken as a path
+6. the self-test's answers:
+   ('10', 'all ok', '3.1 2.4 5.0 6.2') 0 's answers: good.
+   ('10', 'ALL OK', '3 ms, 2 ms, 5 ms, 6 ms') 0 's answers: good.
+   ('12', 'all ok', '20 20 40 40') 0 's answers: good.
+   ('10', 'all ok', '3,1 2,4 5,0 6,2') 2 's answers: not good. So hd_selftest does NOT count, and it goes to review.
+   ('10', 'all ok', '') 2 's answers: not good. So hd_selftest does NOT count, and it goes to review.
+   ('10', 'Decoder WRONG', '3 2 5 6') 2 's answers: not good. So hd_selftest does NOT count, and it goes to review.
+   ('9', 'all ok', '3 2 5 6') 2 's answers: only 9 of 10 runs. So hd_selftest does NOT count.
+   ('0', '', '') 2 's answers: not run. So hd_selftest does NOT count.
+   ('ten', 'all ok', '3 2 5 6') 2 's answers: only 0 of 10 runs. So hd_selftest does NOT count.
+7. order: FAIL in memory after a good self-test, and a window closed at the questions:
+   ['idle', 'hd_selftest'] False -> no answer
+
+kit_backup.py: the guide's commands on the kit's simulated radio A
+old backup read1 0
+old backup read2 0
+into the old folder: STOP: <tmp>/w/dm32/backup/read1 exists; nothing is overwritten
+read1 0 ['RESULT: READ DONE - <tmp>/w/dm32-a-fp31/backup/read1. Switch the radio off']
+read2 0 ['RESULT: READ DONE - <tmp>/w/dm32-a-fp31/backup/read2. Switch the radio off']
+backup 0 ['RESULT: BACKUP PASS - radio A. It says nothing about which firmware may go on it']
+the ST-02 package, begun after the cable's check: accepted
+the same, cable's check later: backup: it is older than the cable's check. A fresh backup is needed
+the old backup: backup: it is older than the cable's check. A fresh backup is needed
+the old backup unchanged: True
+
+mutate.py, its list for the corrected packages
+none                           all pass
+approval of any day            SEEN by test_real_hwg2_stops_before_the_port[over1-None-no
+package not checked            SEEN by test_not_whole_or_not_windows_is_refused
+bytes may be sent              SEEN by test_no_byte_can_be_sent
+goes on after FAIL             SEEN by test_demo_hwg2[flash-1-None], test_real_hwg2_a_flash_ends_it_and_it_is_not_repeated
+restart named after FAIL       SEEN by test_real_hwg2_with_a_made_up_line_and_restart
+FAIL may be repeated           SEEN by test_real_hwg2_a_flash_ends_it_and_it_is_not_repeated
+a flash forgotten              SEEN by test_an_interrupted_run_has_to_be_explained
+no finish time                 SEEN by test_real_hwg2_with_a_made_up_line_and_restart
+ports' names taken             SEEN by test_a_ports_name_is_never_a_file[COM7], test_a_ports_name_is_never_a_file[com4]
+FAIL beside accepted           SEEN by test_real_st02_needs_right_files[a
+newer unfinished accepted      SEEN by test_real_st02_needs_right_files[newer
+copied read accepted           SEEN by test_real_st02_needs_right_files[copied
+overlapping reads              SEEN by test_real_st02_needs_right_files[overlap-not
+old backup accepted            SEEN by test_real_st02_needs_right_files[old-older
+record's hashes ignored        SEEN by test_real_st02_needs_right_files[copied, test_real_st02_needs_right_files[changed
+one file twice                 SEEN by test_real_st02_needs_right_files[one
+calibration page of B          SEEN by test_real_st02_needs_right_files[two
+nine runs are enough           SEEN by test_a_self_test_that_nobody_ran_or_that_was_not_good_does_not_count[over2-only
+limits ignored                 SEEN by test_a_self_test_that_nobody_ran_or_that_was_not_good_does_not_count[over4-not
+self-test does not count       SEEN by test_a_self_test_that_nobody_ran_or_that_was_not_good_does_not_count[over0-not, test_a_self_test_that_nobody_ran_or_that_was_not_good_does_not_count[over1-not
+bad self-test repeated         NOT SEEN (only the hash list)
+memory write passes            SEEN by test_only_reading_and_one_restart_reach_the_port

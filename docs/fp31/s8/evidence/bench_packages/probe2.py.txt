@@ -1,0 +1,52 @@
+"""Session 8's second probes of the bench packages (SIMULATION). probe2.py PACKAGES"""
+import importlib.util, json, pathlib, sys, tempfile, re, time
+sys.dont_write_bytecode = True
+root = pathlib.Path(sys.argv[1]); H, T = root/"M17Link-FP31-HWG2-Cable-Check", root/"M17Link-FP31-ST02-Read"
+def load(n, p):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s); sys.modules[n] = m; s.loader.exec_module(m); return m
+def pack(r, f, real=None):
+    sys.modules.pop("common", None); load("common", r/"program/common.py"); m = load(f, r/"program"/(f+".py")); m.c.WINDOWS = True
+    m.REAL = real or pathlib.Path(tempfile.mkdtemp())/"real"; return m
+def hw(answers, keep=None, flash="no", why="stopped by hand"):
+    m = pack(H, "hwg2", keep); sim = m.Sim(""); m.c.load_serial = lambda: sim.serial
+    seen = iter([{"COM7"}, set()]); m.pick_port.__defaults__ = (lambda: next(seen),); m.lc.run.__defaults__ = (input, print, lambda s: None)
+    said, a = [], iter(answers)
+    def ask(q):
+        if "type exactly" in q: return re.search(r"exactly: (.+)", q)[1]
+        if "by itself" in q: return flash
+        if "Why was" in q: return why
+        if x := re.search(r"[Tt]ype '([^']+)'", q): return x[1]
+        if "Type COM7" in q: return "COM7"
+        if "What did" in q:
+            x = next(a)
+            if x == "^C": raise KeyboardInterrupt
+            return x
+        return "yes" if "tone too" in q else ""
+    try: r = m.real(ask, lambda s="": said.append(s))
+    except BaseException as e: r = f"{type(e).__name__}: {e}"
+    time.sleep(1.1); return m, r, said
+names = lambda m: {f.name[-11:]: m.verdict_of(f) for f in sorted(m.REAL.glob("line*.json"))}
+good = ["press","none","none","press"]+["none"]*7
+print("1. bad sign in the last step:"); m, r, said = hw(good[:-1]+["press"]); print("  ", r, "| restart named:", any("restart" in x.lower() for x in said[-3:]))
+print("2. Ctrl+C after a flash; the owner says so; and once more:"); m, r, _ = hw(good[:4]+["^C"]); m, r, _ = hw(good, m.REAL, "yes"); print("  ", r); m, r, _ = hw(good, m.REAL); print("  ", r)
+print("3. a whole run, then RUN again by mistake: 'yes, it flashed', then AFTER_PC_RESTART answered 'none':")
+m, r, _ = hw(good); m, r, _ = hw(good, m.REAL, "yes", "it flashed while the PC restarted"); print("  ", r)
+m.c.seconds_since_start = lambda: -5; print("   after-restart:", m.after_restart(lambda q: "none", lambda s="": None), names(m))
+s = pack(T, "st02run"); f = next(m.REAL.glob("line*.json")); print("   ST-02 takes it:", s.c.tried(s.c.check_cable_report, f))
+print("4. a good run through to ST-02:"); m, r, _ = hw(good); m.c.seconds_since_start = lambda: -5; m.after_restart(lambda q: "none", lambda s="": None); f = next(m.REAL.glob("line*.json")); ok = s.c.tried(s.c.check_cable_report, f); print("  ", r, "accepted" if ok[0] else ok[1])
+print("5. names of ports:")
+for t in ("COM4", r"\\.\COM4", r"C:\a\COM4.json", r"C:COM4", "COM10", "com4 ", r"C:\a\b.json"):
+    x = s.c.tried(s.c.typed_path, t); print("  ", repr(t), "taken as a path" if x[0] else "refused")
+print("6. the self-test's answers:")
+for n, rows, ms in (("10","all ok","3.1 2.4 5.0 6.2"),("10","ALL OK","3 ms, 2 ms, 5 ms, 6 ms"),("12","all ok","20 20 40 40"),("10","all ok","3,1 2,4 5,0 6,2"),("10","all ok",""),("10","Decoder WRONG","3 2 5 6"),("9","all ok","3 2 5 6"),("0","",""),("ten","all ok","3 2 5 6")):
+    s.DEMO = pathlib.Path(tempfile.mkdtemp()); said = []
+    o = lambda q: "ST02" if "ST02" in q else n if "How many" in q else rows if "In EVERY" in q else ms if "highest" in q else ""
+    code = s.demo("good", o, lambda x="": said.append(x)); print("  ", (n, rows, ms), code, next(x.strip() for x in said if "by the operator" in x)[52:])
+print("7. order: FAIL in memory after a good self-test, and a window closed at the questions:")
+def shut(q):
+    if "How many" in q: raise KeyboardInterrupt
+    return "ST02" if "ST02" in q else ""
+s.DEMO = pathlib.Path(tempfile.mkdtemp())
+try: s.demo("good", shut, lambda x="": None)
+except KeyboardInterrupt: pass
+d = next(s.DEMO.iterdir()); r = json.loads(next(d.glob("st02-read*.json")).read_text()); print("  ", list(r["parts"]), "selftest" in r, "->", s.selftest(d, "DEMO", "demo"))

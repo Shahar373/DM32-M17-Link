@@ -4,6 +4,52 @@
 Session 8, 2026-12-29, on `7d1973f3`. Outside `docs/` only `STATUS.md` differs from the candidate `83e6afc93886c21ca086c97ae0d1b973089e3027`.
 Labels: SOURCE, BUILD, SIMULATION. **HARDWARE: none. This page authorises nothing.** Evidence: [`evidence/bench_packages/`](evidence/bench_packages/result.txt).
 
+## Second look: the corrected ZIPs, `827d5d9c`
+
+2026-12-29. **S8-86, S8-87, S8-88 and S8-89 are closed.** SIMULATION, BUILD, SOURCE.
+
+| | Subject | Verdict |
+|---|---|---|
+| a | Demonstration and preflight, both ZIPs, everything unplugged | **GO** |
+| b | The real HW-G2 run on radio A, ZIP `43d853fd…` | **CONDITIONAL GO** |
+| c | The real ST-02 run on radio A, ZIP `7e6bb01a…` | **CONDITIONAL GO**, for `idle`, `hd_selftest`, `soft_reset` |
+
+```
+43d853fd87563eac1d114e79ea8176642562054f9b2430d9ed59e16d0e3c0f8f  M17Link-FP31-HWG2-Cable-Check.zip
+7e6bb01aaad9e09cf747f2f9377193636abd63f0f918cd7cbf8dedfe318a6d9f  M17Link-FP31-ST02-Read.zip
+```
+
+The verdicts for `4da6a746…` and `875b5e56…` below are replaced: use the new ZIPs only. **The first installation stays NO-GO.**
+
+**Conditions for b:** digest compared; demonstrations done; dummy load; TX inhibit on and seen; radio A alone; lamp filmed with sound; the owner's own written yes for this step on that day. The report goes to review before the next step.
+**Conditions for c:** the same, and HW-G2's full PASS looked at by the review, then the fresh backup by the [guide](../bench-packages/st02/BACKUP_RADIO_A_HE.html) (a step with its own yes), then an own yes for ST-02. And the operator knows S8-90.
+
+**S7's choice, NOT COMPLETE and not FAIL for a bad self-test: agreed.** FAIL keeps one meaning, memory that changed. A bad self-test blocks the next run and the installation all the same, until the review has looked.
+
+### S8-90
+
+**P3. "100 %" never stands on the radio's screen.**
+
+- **Observed:** the percentage is drawn only while the self-test runs, and then it goes no further than 90 %. At the end it disappears and the four rows show their results (SOURCE, `5ea1b0df`, `m17hd_self.c`, `m17link_hd_ui.c`)
+- **Impact:** the window asks how many runs came to "100 %", and the guide says the same. An honest answer could be 0: an hour for nothing
+- **Correction:** "a run is finished when all four rows show a result again". **Blocks:** no, if the operator is told before
+
+### S8-91
+
+**P3. A flash that the owner reported can still end as PASS.**
+
+- **Sequence (SIMULATION):** a run to its end → RUN started again instead of `AFTER_PC_RESTART.bat` → "did the lamp flash?" yes, kept as FLASH → `AFTER_PC_RESTART.bat`, answered "none" → PASS, and ST-02 takes it
+- **Impact:** needs two answers that contradict each other. The note `.why.txt` stays beside the report, and the review sees the folder
+- **Correction:** `after_restart` and `check_cable_report` refuse a report with a FLASH note beside it. **Blocks:** no, because the review looks at the whole folder before the next step
+
+Small: `C:COM4` is still taken as a path; times typed with a decimal comma count as "not good" and stop everything until review, so type points; no test sees that the stop after a bad self-test is gone. All three for the next build, if there is one.
+
+**Checked:** both digests; run 52619810514, 80 passed on Windows Server 2022 (its log); all listed hashes; Python, pyserial, scripts and the four reviewed programs against their sources; 76 tests here; my first probes again; 23 deliberately wrong versions, 22 seen. The guide's backup commands ran here on the kit's own simulated radio A: the old folder is refused and stays unchanged, both reads and BACKUP PASS, and the ST-02 package accepts the new one and refuses the old one. **Not done:** Windows by me, a CH340, a radio.
+
+---
+
+# The first look, `7d1973f3`
+
 ## Verdicts
 
 | | Subject | Verdict |
