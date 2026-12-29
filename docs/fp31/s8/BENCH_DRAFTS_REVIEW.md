@@ -4,6 +4,12 @@
 Session 8, 2026-12-29, on `ae74061a`. Outside `docs/` only `STATUS.md` differs from the candidate `83e6afc93886c21ca086c97ae0d1b973089e3027`.
 Labels: SOURCE, BUILD, SIMULATION. **HARDWARE: none. This page authorises nothing.** Evidence: [`evidence/bench_drafts/`](evidence/bench_drafts/result.txt).
 
+## Third look, `1dda1b7d`
+
+2026-12-29. **S8-85 is closed. `line_check.py`, SHA-256 `5318795a…`, is fit for its purpose.** It asks for no setting, the filmed lamp is the sign, and the report notes whether a tone was heard. I read the whole difference and ran its four tests. `st02_read.py` is unchanged and stays fit. SOURCE and SIMULATION: neither program has run on a port or on Windows.
+
+Before radio A sees `line_check.py`: the dummy load, TX inhibit on and seen, the program packed and the package tried, and the owner's own written yes. With both controls seen, its PASS closes the cable gate for A, this cable and this PC, inhibit on. Not for the gateway.
+
 ## Second look, `bbb01bf0`
 
 2026-12-29. SOURCE and SIMULATION; 16 of 16 tests ran here on the installed image's tree. Not run by me: anything on Windows, a real CH340.

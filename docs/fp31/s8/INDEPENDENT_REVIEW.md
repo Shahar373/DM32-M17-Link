@@ -68,7 +68,7 @@ All five were reproduced and sent to Session 7 for the coordinator during the re
 [FINDINGS](FINDINGS.md) · [FIRMWARE](FIRMWARE_REVIEW.md) · [UPDATER](UPDATER_REVIEW.md) · [SERIAL OWNERSHIP](SERIAL_OWNERSHIP_REVIEW.md) · [D-1](D1_DECISION.md) · [CPS](CPS_REVIEW.md) · [GATEWAY AND MAPS](GATEWAY_MAPS_REVIEW.md) ·
 [VALIDATION](VALIDATION_REVIEW.md) · [HARDWARE READINESS](HARDWARE_READINESS.md) · [evidence](evidence/README.md)
 
-**Newest: [BENCH_DRAFTS_REVIEW](BENCH_DRAFTS_REVIEW.md), 2026-12-29: two bench programs (`st02_read.py` fit, `line_check.py` with one correction left); the Windows package, accepted (verdict 2 is GO for that ZIP).**
+**Newest: [BENCH_DRAFTS_REVIEW](BENCH_DRAFTS_REVIEW.md), 2026-12-29: two bench programs, both fit for their purpose, neither run on a port; the Windows package, accepted (verdict 2 is GO for that ZIP).**
 
 **Before it: [GATES_RADIO_A_REVIEW](GATES_RADIO_A_REVIEW.md), 2026-12-29: ST-02 cannot run as written (verdict 4 is NO-GO for both radios), and the gates for radio A.**
 
