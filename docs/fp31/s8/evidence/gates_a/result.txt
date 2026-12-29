@@ -1,0 +1,119 @@
+Builds: 5ea1b0df (b880de69..., 764152 bytes, built again here) and 83e6afc9. BUILD and SIMULATION; no radio.
+
+## run_st02.py: the project's st02.py, the pinned debug tool (c2bab677...), memory commands answered by the firmware's own C code
+installed = 5ea1b0df m17link-fp3-full; engineering = 83e6afc9; control = 5ea1b0df with CONFIG_M17LINK_TX_GUARD taken out. Status 7 = DL_ST_REFUSED
+== installed
+st02.py stops: DebugLinkError command 0x20: refused
+memory commands (kind, status): count {('arm', 0): 7, ('read', 0): 191, ('write', 7): 1, ('disarm', 0): 1}
+== engineering
+st02.py stops: DebugLinkError command 0x20: refused
+memory commands (kind, status): count {('arm', 0): 7, ('read', 0): 191, ('write', 7): 1, ('disarm', 0): 1}
+== control
+exit 2
+
+  idle            PASS     
+  hd_selftest     PASS     
+  hd_live_listen  PASS     (extra)
+  hd_data_listen  PASS     (extra)
+  soft_reset      PASS     
+  fm_rx           NOT RUN  
+  dmr_rx          NOT RUN  
+  m17_3200_rx     NOT RUN  
+  m17_1600_rx     NOT RUN  
+  hd_live_rx      NOT RUN  
+  hd_data_rx      NOT RUN  
+  after_tx        NOT RUN  (extra)
+
+ST-02: PARTIAL, not passed. Still needed: fm_rx, dmr_rx, m17_3200_rx, m17_1600_rx, hd_live_rx, hd_data_rx
+memory commands (kind, status): count {('arm', 0): 75, ('read', 0): 1785, ('write', 0): 1342, ('disarm', 0): 2}
+
+## The same in the installed image: debuglink_cmd_chip_reg. Chip 254 = memory, operations 1 to 3 = write, set, clear: r3 = 7, stored as the answer
+ 3049ff4:	14d7      	push      	r4-r10, r15
+ 3049ff6:	1422      	subi      	r14, r14, 8
+ 3049ff8:	3b04      	cmphsi      	r3, 5
+ 3049ffa:	6d4b      	mov      	r5, r2
+ 3049ffc:	0807      	bt      	0x304a00a	// 304a00a <debuglink_cmd_chip_reg+0x16>
+ 3049ffe:	3302      	movi      	r3, 2
+ 304a000:	a560      	st.b      	r3, (r5, 0x0)
+ 304a002:	3401      	movi      	r4, 1
+ 304a01e:	3307      	movi      	r3, 7
+ 304a020:	07f0      	br      	0x304a000	// 304a000 <debuglink_cmd_chip_reg+0xc>
+ 304a022:	eb4700fe 	cmpnei      	r7, 254
+ 304a026:	0821      	bt      	0x304a068	// 304a068 <debuglink_cmd_chip_reg+0x74>
+ 304a02e:	d9200001 	ld.b      	r9, (r0, 0x1)
+ 304a032:	74a4      	zextb      	r2, r9
+ 304a034:	5a63      	subi      	r3, r2, 1
+ 304a036:	74cc      	zextb      	r3, r3
+ 304a038:	3102      	movi      	r1, 2
+ 304a03a:	64c4      	cmphs      	r1, r3
+ 304a03c:	0bf1      	bt      	0x304a01e	// 304a01e <debuglink_cmd_chip_reg+0x2a>
+
+## Buffers in the modem's memory (nm): the same addresses in all four images
+q5 fp3-full 95971f223b917759
+q fp3-full 95971f223b917759
+q engineering 95971f223b917759
+q dedicated 95971f223b917759
+(q5 = 5ea1b0df, q = 83e6afc9)
+18000140 A __modem_pcm_end
+18000e48 A __codec_tab_lo
+18003e38 A __codec_tab_hi
+18004f90 A __modem_bss_lo
+18004f90 B __modem_bss_start
+18004f90 000001b0 b picks
+18005140 00000168 b key_label
+180052a8 00000300 b scan_blk
+180055a8 00000100 b slot_buf
+180056a8 00000100 b region_slot
+180057a8 00001000 b buffer
+180067a8 00000800 b req
+18006fa8 00000800 b ring
+180077a8 00000134 b snap_buf
+180078dc 00000140 b stk_buf
+18007a1c 00000134 b dd_snap
+18007b50 B __modem_bss_end
+18007ef0 A __modem_bss_hi
+18007ef0 A __modem_crash_lo
+
+## Sectors that differ from b880de69: engineering 187, dedicated 187, fp3-full 187, of 220
+
+## inhibit.py (the radio core; the driver of the shared line is not part of it)
+== lib-full
+inhibit on, line idle: state 0 deny 0
+inhibit on, line held low: state 3 (3 = refused) deny 13 keyed 0 transmissions 0
+released: state 0 transmissions 0
+control, inhibit off: state 2 transmissions 1
+== lib5-eng
+inhibit on, line idle: state 0 deny 0
+inhibit on, line held low: state 3 (3 = refused) deny 13 keyed 0 transmissions 0
+released: state 0 transmissions 0
+control, inhibit off: state 2 transmissions 1
+
+## engineering with FP3's settings records, and back (evidence/candidate4/upgrade/upgrade2.py, upgrade3.py)
+== engineering of 83e6afc9 starts with FP3's records
+read handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('dfc65000000001003c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000
+read Gateway by hand {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('00000000000000023c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 21
+read Gateway by hand, station chosen {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('dfc65000000001003c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a
+read Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('00000000000000023c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a000
+== back: FP3 starts with what engineering wrote
+read handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway by hand {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway by hand, station chosen {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+== dedicated starts with what engineering wrote
+read handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway by hand {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway by hand, station chosen {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+== upgrade3.py, engineering
+FP3's record | same bytes as FP3's: True
+   : started, TX inhibit on: role 0 policy 2 why 0
+   : a computer asks for the status: armed False
+   : the operator ends the inhibit: role 1 policy 2 why 1
+   : a minute later: role 1 policy 2 why 1, armed False, sent 0
+dedicated's own record | same bytes as FP3's: True
+   : started, TX inhibit on: role 0 policy 2 why 0
+   : a computer asks for the status: armed False
+   : the operator ends the inhibit: role 1 policy 2 why 1
+   : a minute later: role 1 policy 2 why 1, armed False, sent 0
+
+## tests/fp3 test_two_radios, test_role_radio, test_stream_end with the engineering radio: 269 passed, 1 skipped

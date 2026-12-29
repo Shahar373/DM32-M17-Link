@@ -16,6 +16,7 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 | [S8-41](#s8-41) | P1 | The updater opens the port, lines raised, before it asks to switch the radio off | S1 | every port opening by the updater: yes |
 | [S8-01](#s8-01) | P2 | A PTT that breaks into a computer's call is not remembered: the computer keeps its permission | S3, S4 | first computer transmission on hardware; not the inspection |
 | [S8-02](#s8-02) | P2 | Operator chooses "עצמאי" and still nobody answers beside a program that declared the gateway role | S3 | no |
+| [S8-81](GATES_RADIO_A_REVIEW.md#s8-81) | P2 | ST-02 stops at its first write: the firmware refuses memory writes from the cable | S3 or S7 | ST-02 |
 | [S8-05](#s8-05) | P2 | The daily image cannot be checked with the project's own memory test | S3, S7 | ST-02 and first install: order |
 | [S8-10](#s8-10) | P2 | The timeslot of a contact is lost by the reader | S2, S3 | no; blocks writing |
 | [S8-11](#s8-11) | P2 | The simulated write says "done" after dropping a channel's DCS | S2 | no; say it in a demonstration |
@@ -131,6 +132,7 @@ Firmware paths are those of the prepared tree or of `firmware/`. `*.txt` files a
 - **Observed:** both are impossible there; the plan does not say so
 - **Evidence:** BUILD, SOURCE
 - **Impact:** ST-02 must come **before** the first install. Its result carries over by the equal layout only, which is an argument and not a measurement
+- **Corrected on 2026-12-29:** `engineering` has no memory **writes** from the cable either, nor has the installed image; ST-02 as written runs on none of them, and the order named here falls away. See [S8-81](GATES_RADIO_A_REVIEW.md#s8-81)
 - **Correction:** write the order into the plan; prepare ST-02 ranges for `engineering` as the FP3.1 stand-in
 - **Session:** S3, S7
 - **Regression test:** a check that the plan's steps exist in the profile they name

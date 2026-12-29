@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. The project's own st02.py and RadioFoundry's own debug tool against a made-up radio, as in tests/fp3_kit/test_st02.py,
+but every memory command is answered by the firmware's own C code. run_st02.py REPO RFOUNDRY_DEBUG.PY LIB.so"""
+import ctypes, importlib.util, struct, sys, tempfile
+from pathlib import Path
+repo, dbg, lib = Path(sys.argv[1]), sys.argv[2], ctypes.CDLL(sys.argv[3])
+sys.path.insert(0, str(repo / "tests/fp3_kit"))
+import test_st02 as t
+rf = Path(tempfile.mkdtemp()); (rf / "tools").mkdir(); (rf / "tools/rfoundry_debug.py").write_bytes(Path(dbg).read_bytes())
+tool = t.st.debug_tool(rf)          # checks the pinned SHA-256
+count = {}
+class Real(t.Radio):
+    def write(self, f):
+        if f[2] != tool.CHIP_REG: return super().write(f)
+        p = f[6:6 + (f[4] | f[5] << 8)]; out = ctypes.create_string_buffer(400)
+        n = lib.ask(p, len(p), out, ctypes.c_uint32(int(self.now * 1000) + 1))
+        k = ("read", "write", "set", "clear", "arm", "disarm", "pin")[p[1]]; count[(k, out.raw[0])] = count.get((k, out.raw[0]), 0) + 1
+        self.out += tool.frame(f[2] | 0x80, f[3], out.raw[:n])
+r = Real(tool)
+try:
+    code, said = t.session(tool, Path(tempfile.mkdtemp()), r); print("exit", code); print("\n".join(said.splitlines()[-16:]))
+except Exception as e:
+    print("st02.py stops:", type(e).__name__, e)
+print("memory commands (kind, status): count", count)

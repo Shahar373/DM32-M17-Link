@@ -70,6 +70,8 @@ It does not show the radio's real flash, nor the channels. What the display show
 
 ## Before the first install
 
+**Corrected on 2026-12-29 by [GATES_RADIO_A_REVIEW](GATES_RADIO_A_REVIEW.md): ST-02 as written cannot run ([S8-81](GATES_RADIO_A_REVIEW.md#s8-81)) and the install does not depend on it; step 5 writes nothing. Points 4 and 5 below are kept as they were and no longer hold. In point 6 the choice stays; `engineering` can read memory and run the HD self-test, but not ST-02 as written.**
+
 In this order. Each step needs the owner's own yes, and the first that fails stops the rest.
 
 1. **The way back in hand:** the installed image's own file, `b880de69…`, in two places. An `fp3-full` built from this source is another program.
@@ -173,8 +175,8 @@ In this order. Each step needs the owner's own yes, and the first that fails sto
 | 1 | Further development on a computer | **GO** | same |
 | 2 | Demonstration on Windows | **CONDITIONAL GO** | same |
 | 3 | Read-only inspection of the radios | **CONDITIONAL GO** | same rules |
-| 4 | ST-02 | **CONDITIONAL GO for radio B, NO-GO for radio A** | same |
-| 5 | First controlled install | **NO-GO** | S8-74 no longer stands in the way. Left: ST-02, HW-G2, fresh backups, a rehearsed way back |
+| 4 | ST-02 | **NO-GO for both radios** (2026-12-29; until then CONDITIONAL GO for B) | [S8-81](GATES_RADIO_A_REVIEW.md#s8-81): the installed firmware refuses the test's writes |
+| 5 | First controlled install | **NO-GO** | S8-74 no longer stands in the way. Left: HW-G2, fresh backups, a rehearsed way back |
 | 6 | Gateway on the Raspberry Pi | **NO-GO** | S8-37, HW-G2 |
 | 7 | Production CPS writing | **NO-GO** | same: S8-10 (digest), 12, 13 |
 | 8 | RF experiments in the field | **NO-GO** | same |

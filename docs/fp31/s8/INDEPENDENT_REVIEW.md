@@ -19,7 +19,7 @@ They are separate. None of them approves another.
 | 1 | Further development on a computer | **GO** | tests and builds are reproducible and trustworthy enough to build on |
 | 2 | Demonstration on Windows | **CONDITIONAL GO** | simulated devices, no cable; everything called simulated; do not show the CPS "write done" as proof (S8-11). The windows were not looked at by hand here |
 | 3 | Read-only inspection of the radios | **CONDITIONAL GO** | gateway stopped, cable on a PC, dummy load, TX inhibit; the kit's tools only, **not the updater** (S8-31, S8-41) |
-| 4 | ST-02 | **CONDITIONAL GO for radio B, NO-GO for radio A** | after fresh, checked backups; the owner's approval exists for B only. It has to come before an install (S8-05) |
+| 4 | ST-02 | **NO-GO for both radios since 2026-12-29** (S8-81); before: CONDITIONAL GO for radio B, NO-GO for radio A | after fresh, checked backups; the owner's approval exists for B only. It has to come before an install (S8-05) |
 | 5 | First controlled install | **NO-GO** | S8-40 to 43, 46, 48, 50; ST-02; backups; the way back was never run |
 | 6 | Gateway on the Raspberry Pi | **NO-GO** | S8-20, S8-30; the lines are raised at each opening and unmeasured (S8-33); it is not known which deployment runs there |
 | 7 | Production CPS writing | **NO-GO** | no atomic write, a mixture stays unnoticed, a lost timeslot, a backup without keys (S8-10, 12 to 14). It is switched off today, and rightly |
@@ -67,6 +67,8 @@ All five were reproduced and sent to Session 7 for the coordinator during the re
 
 [FINDINGS](FINDINGS.md) · [FIRMWARE](FIRMWARE_REVIEW.md) · [UPDATER](UPDATER_REVIEW.md) · [SERIAL OWNERSHIP](SERIAL_OWNERSHIP_REVIEW.md) · [D-1](D1_DECISION.md) · [CPS](CPS_REVIEW.md) · [GATEWAY AND MAPS](GATEWAY_MAPS_REVIEW.md) ·
 [VALIDATION](VALIDATION_REVIEW.md) · [HARDWARE READINESS](HARDWARE_READINESS.md) · [evidence](evidence/README.md)
+
+**Newest: [GATES_RADIO_A_REVIEW](GATES_RADIO_A_REVIEW.md), 2026-12-29: ST-02 cannot run as written (verdict 4 is NO-GO for both radios), and the gates for radio A.**
 
 **Latest: [CANDIDATE_4_REVIEW](CANDIDATE_4_REVIEW.md) of `83e6afc9`, accepted as the host candidate on 2026-12-29, with the nine verdicts as they stand.** Before it: [CANDIDATE_3_REVIEW_2](CANDIDATE_3_REVIEW_2.md) of `bc210b37` and [CANDIDATE_3_REVIEW](CANDIDATE_3_REVIEW.md) of `66282144`.
 After this report: [CORRECTIONS_REVIEW](CORRECTIONS_REVIEW.md) of `545f104f` and [part 2](CORRECTIONS_REVIEW_2.md), the updater at `9b35bd87`. This page and FINDINGS stay as they were for `08b38923`.

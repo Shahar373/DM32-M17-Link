@@ -13,6 +13,8 @@ Radio A: handheld, data flash `852018`. Radio B: vehicle base, `ef4018`, on the 
 
 **Session 7's `docs/fp31/HARDWARE_ORDER.md`** (`5ca82c05`) puts the electrical check of the cable, my step 4, before the inspection. **I agree:** it is the safer order, because every later step opens that cable. The verdicts and conditions below stay.
 
+**2026-12-29, radio A: [GATES_RADIO_A_REVIEW](GATES_RADIO_A_REVIEW.md) goes before this page.** ST-02 as written cannot run on any image (S8-81), and the first install no longer waits for it. Steps 3, 6 and 7 and the paragraph below the table are outdated by it.
+
 ## Order
 
 | Step | What | Verdict | Before it |
