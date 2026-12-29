@@ -10,7 +10,7 @@ Source: `83e6afc93886c21ca086c97ae0d1b973089e3027`. Session 8's answers: [GATES_
 |---|---|---|---|---|
 | 1 | `b880de69…` found, read, in two places | no | – | **now** |
 | 2 | Look at the radio's own screens: version, call sign, role, TX inhibit. No cable, no PTT | no | one setting, if the inhibit has to be switched on | with the owner's yes |
-| 3 | The cable's check ([gates](GATES_REASSESSMENT.md)) | **yes** | – | needs `line_check.py` reviewed |
+| 3 | The cable's check ([gates](GATES_REASSESSMENT.md)) | **yes** | – | program fit by review; still to be packed and tried. Own approval, and a dummy load |
 | 4 | Identity (JEDEC `852018`, calibration page, codec 049), both memories twice and equal, channels through CPS | yes | – | after 3 |
 | 5 | ST-02 by reading, on today's image, if the program is ready. A FAIL stops everything | yes | – | after 4. Program fit by review; still to be packed and tried. Own approval |
 | 6 | `import-fp3` of the installed package and its approval (S8-60); update to the same version | yes | 0 sectors | after 4 |
