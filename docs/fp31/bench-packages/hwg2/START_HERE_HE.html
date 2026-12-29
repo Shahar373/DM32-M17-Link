@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HW-G2 · בדיקת הכבל</title><link rel="stylesheet" href="style.css"></head><body><main>
+<h1>HW-G2: בדיקת הכבל, מכשיר A</h1>
+<p class="lead">הבדיקה מגלה אם הכבל או התוכנה ״לוחצים״ על PTT בלי שביקשנו. המכשיר עצמו הוא מכשיר המדידה: רואים את התגובה בנורית.</p>
+<div class="box"><b>עכשיו מותרות רק ההדגמות והבדיקה המקדימה, כשהכל מנותק.</b> הקבצים בתיקייה <code>ONLY_AFTER_APPROVAL</code> מחכים לאישור נפרד שלך בכתב. מכשיר B לא משתתף.</div>
+
+<section class="safe"><span class="state">אפשר עכשיו, בלי כבל ובלי מכשיר</span><h2>1. לתרגל</h2>
+<div class="scroll"><table><tr><th>מפעילים</th><th>מה קורה</th></tr>
+<tr><td><code>1_CHECK_PACKAGE.bat</code></td><td>משווה כל קובץ לרשימה. צריך להופיע דוח ירוק.</td></tr>
+<tr><td><code>3_PREFLIGHT.bat</code></td><td>בודק את המחשב. לא פותח יציאה טורית.</td></tr>
+<tr><td><code>2_DEMO.bat</code></td><td>הבדיקה כולה עם כבל מדומה תקין. בסוף צריך להופיע <code>PASS</code>.</td></tr>
+<tr><td><code>2b_DEMO_BAD_CABLE.bat</code></td><td>כבל מדומה שלוחץ PTT כשפותחים אותו. התוכנה נעצרת.</td></tr>
+<tr><td><code>2c_DEMO_STUCK_LINE.bat</code></td><td>כבל מדומה שמחזיק את הקו נמוך. התוכנה נעצרת.</td></tr></table></div>
+<p>בהדגמה שורה שמתחילה ב־<code>[DEMO]</code> מתארת מה הנורית המדומה עשתה. עונים לפיה. בהדגמות ובבדיקה המקדימה הרכיב שיודע לפתוח יציאה טורית לא נטען בכלל.</p>
+<p>Windows עשוי להציג אזהרה על קובץ שהורד מהאינטרנט. ממשיכים רק אם ה־SHA-256 של ה־ZIP זהה למספר שקיבלת בדוח.</p></section>
+
+<section class="files"><span class="state">ללמוד לפני הבדיקה</span><h2>2. שלוש התשובות האפשריות</h2>
+<div class="scroll"><table><tr><th>מה הנורית עושה</th><th>מקלידים</th><th>המשמעות</th></tr>
+<tr><td>מהבהבת אדום־ירוק כחצי שנייה, פעם אחת או יותר</td><td><code>press</code></td><td>המכשיר חשב שלחצו PTT. השידור נחסם</td></tr>
+<tr><td>מתחלפת אדום־ירוק בלי הפסקה</td><td><code>stuck</code></td><td>הקו נמוך מרגע ההדלקה</td></tr>
+<tr><td>שום דבר</td><td><code>none</code></td><td>תקין</td></tr></table></div>
+<p>לא סומכים על המסך: הכיתוב עליו נעלם מיד. אם לא בטוחים, צופים בסרטון לפני שעונים. צפצוף עוזר, אבל רק אם צליל הסירוב כבר מופעל. <b>לא משנים שום הגדרה בשביל הצליל.</b></p></section>
+
+<section class="wait"><span class="state">מחכה לאישור שלך</span><h2>3. מה חייב להיות ביום הבדיקה</h2>
+<ul><li>אישור בכתב לצעד הזה, באותו יום.</li>
+<li><b>עומס דמה</b> על שקע האנטנה, מעל ההספק הגבוה ביותר של המכשיר. הסרת האנטנה לבדה אינה תחליף.</li>
+<li>חסימת השידור (TX inhibit) הופעלה ונראית במסך.</li>
+<li>רק מכשיר A, עם מדבקה. מכשיר B לא בחדר.</li>
+<li>הכבל, המחשב ושקע ה־USB שישמשו גם אחר כך.</li>
+<li>טלפון שמצלם את הנורית ומקליט קול, מההתחלה ועד הסוף.</li>
+<li>Studio, העדכון, תוכנת התכנות של היצרן וכל תוכנה אחרת שמשתמשת בכבל סגורים.</li></ul></section>
+
+<section class="wait"><span class="state">מחכה לאישור שלך</span><h2>4. הבדיקה, צעד אחר צעד</h2>
+<p>מפעילים את <code>ONLY_AFTER_APPROVAL\RUN_HW_G2_RADIO_A.bat</code>. החלון שואל באנגלית, כי חלון הפקודות של Windows לא מציג עברית כמו שצריך. התשובות נשמרות בדוח.</p>
+<div class="scroll"><table><tr><th>מה כתוב בחלון</th><th>מה עושים</th><th>מה מקלידים</th></tr>
+<tr><td><code>type exactly: I APPROVE HW-G2 RADIO A</code></td><td>רק אם נתת אישור לצעד הזה, היום</td><td>את כל המשפט, עם התאריך</td></tr>
+<tr><td><code>Put ONLY the USB end of the cable in the PC</code></td><td>רק צד ה־USB. הצד השני <b>לא</b> במכשיר</td><td>Enter</td></tr>
+<tr><td><code>The port was not opened. Type</code></td><td>התוכנה מצאה את שם היציאה</td><td>את השם, למשל <code>COM4</code></td></tr>
+<tr><td><code>Take the USB end out again</code></td><td>מוציאים. מעכשיו תמיד אותו שקע USB</td><td>Enter</td></tr>
+<tr><td><code>a dummy load above the radio's highest power is on</code></td><td>בודקים שעומס הדמה מחובר</td><td><code>dummy load</code></td></tr>
+<tr><td><code>TX inhibit is on and seen</code></td><td>בודקים במסך המכשיר</td><td><code>inhibit on</code></td></tr>
+<tr><td><code>The camera films the radio's LAMP</code></td><td>מתחילים לצלם</td><td><code>lamp filmed</code></td></tr>
+<tr><td><code>The owner approved this check</code></td><td>מאשרים שוב, למכשיר הזה</td><td><code>approved</code></td></tr>
+<tr><td><code>Cable NOT in the radio. Press PTT once</code></td><td>בקרה ראשונה: לוחצים PTT פעם אחת. הנורית <b>צריכה</b> להבהב, כי השידור חסום</td><td>Enter</td></tr>
+<tr><td><code>What did the radio do</code></td><td>השאלה הזו חוזרת אחרי כל צעד</td><td><code>press</code>, <code>stuck</code> או <code>none</code></td></tr>
+<tr><td><code>Was there a tone too</code></td><td>האם נשמע גם צפצוף</td><td><code>yes</code> או <code>no</code></td></tr>
+<tr><td><code>leave its USB end out</code></td><td>מכבים את המכשיר, מחברים אליו את הכבל, ה־USB בחוץ. מדליקים ומחכים 10 שניות</td><td>Enter</td></tr>
+<tr><td><code>Put the USB end in, wait 10 s</code></td><td>מחברים את ה־USB ומחכים</td><td>Enter</td></tr>
+<tr><td colspan="3">כאן התוכנה פותחת את היציאה, ופעם אחת מורידה את הקו ל־0.2 שנייה. זו לחיצת PTT מכוונת, והנורית <b>צריכה</b> להבהב. אחר כך 20 פתיחות בכל אחת משלוש הדרכים, ואז הנורית <b>לא</b> אמורה להגיב.</td></tr>
+<tr><td><code>Switch the radio off and on</code></td><td>מכבים ומדליקים, כשהכבל מחובר</td><td>Enter</td></tr>
+<tr><td><code>Pull the USB end out and put it back, 5 times</code></td><td>חמש פעמים, כל 3 שניות</td><td>Enter</td></tr>
+<tr><td><code>Open the maker's CPS</code></td><td>תוכנת התכנות של היצרן מתחברת ו<b>קוראת בלבד</b>. לא כותבים. סוגרים אותה</td><td>Enter</td></tr>
+<tr><td><code>Let the PC sleep</code></td><td>מצב שינה לדקה, ומעירים</td><td>Enter</td></tr></table></div>
+<p>בסוף כתוב <code>RESTART MISSING</code>. עושים <b>הפעלה מחדש</b> (לא כיבוי) כשהכל מחובר, מסתכלים על הנורית כל הזמן, ואז מפעילים את <code>AFTER_PC_RESTART.bat</code>.</p></section>
+
+<section class="stop"><span class="state">לדעת מראש</span><h2>5. מה אומרת התוצאה</h2>
+<div class="scroll"><table><tr><th>כתוב</th><th>מה זה אומר</th></tr>
+<tr><td><code>PASS</code></td><td>הכבל עבר, <b>רק</b> לכבל, למחשב ולמכשיר האלה, ורק כשחסימת השידור פעילה. לא ל־Gateway ברכב. זה לא אישור להתקנה.</td></tr>
+<tr><td><code>FAIL</code></td><td>הנורית הגיבה כשלא הייתה אמורה. העבודה נעצרת, מוציאים את הכבל מהמכשיר, שומרים את הסרטון ושולחים את הדוח. <b>לא חוזרים על הבדיקה עד שתצליח.</b> גם מתאם בלי מתח USB יכול לגרום לזה, והדוח מראה באיזה צעד זה קרה.</td></tr>
+<tr><td><code>CANNOT JUDGE</code></td><td>אחת הבקרות לא נראתה, ולכן אי אפשר ללמוד כלום. לא ידוע אם כבל CH340 ב־Windows מסוגל לבצע את הבקרה השנייה, ואז זו התוצאה הצפויה. מוציאים את הכבל ושולחים את הדוח.</td></tr>
+<tr><td><code>STOP</code></td><td>משהו לא אושר או לא תאם. קוראים את השורה. לא מנסים לעקוף.</td></tr></table></div>
+<p>כדי לעצור באמצע: מוציאים את הכבל <b>מהמכשיר</b> תחילה, ורק אז לוחצים <code>Ctrl+C</code>. הדוחות נשמרים ב־<code>reports\real</code>. לא מפרסמים אותם.</p></section>
+
+<h2 style="margin-top:2.5rem">מה לא נבדק</h2>
+<p>התוכנה נבדקה רק עם מכשיר ויציאה מדומים וב־Windows Server 2022. היא לא רצה מעולם עם כבל CH340, עם מכשיר אמיתי או ב־Windows 11.</p>
+</main></body></html>
