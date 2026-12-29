@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+"""S8 review evidence, SIMULATION. The settings record from FP3's daily radio to FP3.1 and back. upgrade2.py REPO write|read FILE [OUT]; M17LINK_RADIO_LIB = the image"""
+import sys, json
+from pathlib import Path
+R = Path(sys.argv[1]); sys.path[:0] = [str(R / p) for p in ("tests/fp3", "host/sdk/python", "hddata", "sdr", "research/m17link-hd-voice-data", "research/m17link-hd-voice-data/tests")]
+import two
+A, B, C = "4X1AA", "4X1BB", "4X1CC"
+def tags(b):
+    out, i = {}, 5
+    while i + 2 <= len(b) - 2:
+        out[b[i]] = b[i + 2:i + 2 + b[i + 1]].hex(); i += 2 + b[i + 1]
+    return out
+def state(r): return dict(role=r.role_now() & 15, policy=r.role_now() >> 4 & 15, mode=r.mode_running(), codec=r.codec(-1), writes=r.get("flash_writes"), sent=r.get("tx_calls"))
+f = Path(sys.argv[3])
+if sys.argv[2] == "write":
+    out = {}
+    for name, do in {"handheld, gateway station chosen": lambda r: r.gateway(B), "Gateway by hand": lambda r: r.policy(1), "Gateway by hand, station chosen": lambda r: (r.gateway(B), r.policy(1)),
+                     "Gateway and back to handheld": lambda r: (r.policy(1), two.Air(r).run(15), r.policy(0))}.items():
+        r = two.Radio(A); two.Air(r).run(1); r.key(0); do(r); two.Air(r).run(20)
+        out[name] = r.flash().hex(); print("wrote", name, state(r), tags(r.flash()), out[name][:10])
+    f.write_text(json.dumps(out))
+else:
+    res = {}
+    for name, h in json.loads(f.read_text()).items():
+        b = bytes.fromhex(h); r = two.Radio(A, flash=b, fresh=True); y = two.Radio(B); a = two.Air(r, y); a.run(2); s = state(r); a.run(60); t = state(r)
+        r.key(0); r.gateway(C); a.run(20); res[name] = r.flash().hex()
+        n, o = tags(r.flash()), tags(b)
+        print("read", name, s, "| after a minute", t, "| after one change by the operator: changed", {k: (o.get(k), n.get(k)) for k in sorted({*o, *n}) if o.get(k) != n.get(k)}, res[name][:10])
+    if len(sys.argv) > 4: Path(sys.argv[4]).write_text(json.dumps(res))

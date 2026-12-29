@@ -1,0 +1,43 @@
+SIMULATION. FP3's daily radio = fp3-full of 08b38923 (same program as the installed image by its build hash); FP3.1 = fp3-full and dedicated, firmware source of 83e6afc9 (unchanged since 116966c2)
+== FP3 writes
+wrote handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 1, 'sent': 0} {48: '01', 0: '0100', 3: '00', 4: '00', 5: '00', 6: '02', 7: '00', 19: '00', 8: 'dfc65000000001003c002c013c001e000a00002c0101', 79: '2d84'} 4d31375304
+wrote Gateway by hand {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 1, 'sent': 0} {48: '01', 0: '0100', 3: '00', 4: '00', 5: '00', 6: '02', 7: '00', 19: '01', 8: '00000000000000023c002c013c001e000a00002c0101', 239: 'd732'} 4d31375304
+wrote Gateway by hand, station chosen {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 1, 'sent': 0} {48: '01', 0: '0100', 3: '00', 4: '00', 5: '00', 6: '02', 7: '00', 19: '01', 8: 'dfc65000000001003c002c013c001e000a00002c0101', 65: 'a621'} 4d31375304
+wrote Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 2, 'sent': 0} {48: '01', 0: '0100', 3: '00', 4: '00', 5: '00', 6: '02', 7: '00', 19: '00', 8: '00000000000000023c002c013c001e000a00002c0101', 225: '5c97'} 4d31375304
+== FP3 itself starts again
+read handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('dfc65000000001003c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 79: ('2d84', None), 220: (None, 'd3be')} 4d31375304
+read Gateway by hand {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('00000000000000023c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 210: (None, '581b'), 239: ('d732', None)} 4d31375304
+read Gateway by hand, station chosen {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('dfc65000000001003c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 65: ('a621', None), 210: (None, '581b')} 4d31375304
+read Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('00000000000000023c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 220: (None, 'd3be'), 225: ('5c97', None)} 4d31375304
+== FP3.1 full starts with it
+read handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('dfc65000000001003c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 79: ('2d84', None), 220: (None, 'd3be')} 4d31375304
+read Gateway by hand {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('00000000000000023c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 210: (None, '581b'), 239: ('d732', None)} 4d31375304
+read Gateway by hand, station chosen {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('dfc65000000001003c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 65: ('a621', None), 210: (None, '581b')} 4d31375304
+read Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('00000000000000023c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 220: (None, 'd3be'), 225: ('5c97', None)} 4d31375304
+== back: FP3 starts with what full wrote
+read handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway by hand {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway by hand, station chosen {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+== FP3.1 ded starts with it
+read handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('dfc65000000001003c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 79: ('2d84', None), 220: (None, 'd3be')} 4d31375304
+read Gateway by hand {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('00000000000000023c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 210: (None, '581b'), 239: ('d732', None)} 4d31375304
+read Gateway by hand, station chosen {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 2, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('dfc65000000001003c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 65: ('a621', None), 210: (None, '581b')} 4d31375304
+read Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {8: ('00000000000000023c002c013c001e000a00002c0101', 'dfd07800000001003c002c013c001e000a00002c0101'), 220: (None, 'd3be'), 225: ('5c97', None)} 4d31375304
+== back: FP3 starts with what ded wrote
+read handheld, gateway station chosen {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway by hand {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway by hand, station chosen {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 1, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+read Gateway and back to handheld {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after a minute {'role': 0, 'policy': 0, 'mode': 0, 'codec': 0, 'writes': 0, 'sent': 0} | after one change by the operator: changed {} 4d31375304
+
+== upgrade3.py, dedicated
+FP3's record | same bytes as FP3's: True
+   : started, TX inhibit on: role 0 policy 2 why 0
+   : a computer asks for the status: armed False
+   : the operator ends the inhibit: role 1 policy 2 why 1
+   : a minute later: role 1 policy 2 why 1, armed False, sent 0
+dedicated's own record | same bytes as FP3's: True
+   : started, TX inhibit on: role 0 policy 2 why 0
+   : a computer asks for the status: armed False
+   : the operator ends the inhibit: role 1 policy 2 why 1
+   : a minute later: role 1 policy 2 why 1, armed False, sent 0
