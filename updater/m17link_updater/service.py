@@ -12,6 +12,7 @@ from . import view
 from .engine import WRITES, Engine
 from .errors import UpdateError
 from .journal import Journal, TERMINAL
+from .paths import inside
 from .store import Store
 from .tool import FlashTool
 
@@ -28,7 +29,7 @@ class Controller:
     def __init__(self, data_dir=None, tool_root=None, *, port=None, only_label=None, tool=None, **engine_kw):
         self.data_dir = os.path.abspath(data_dir or default_data_dir())
         repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-        if os.path.commonpath([self.data_dir, repo]) == repo and os.path.exists(os.path.join(repo, ".git")):
+        if inside(self.data_dir, repo) and os.path.exists(os.path.join(repo, ".git")):
             raise UpdateError("bad_request", "the data folder holds private files and must be outside the repository")
         self.config = self._config()
         self.tool = tool or FlashTool(tool_root or os.environ.get("M17LINK_RF_TOOL") or self.config.get("tool_root"))

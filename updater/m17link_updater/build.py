@@ -7,6 +7,7 @@ import subprocess
 
 from . import manifest
 from .errors import UpdateError
+from .paths import inside
 
 PROFILES = ("m17link-fp3-full", "m17link-fp3-hd-lab", "m17link-dedicated", "m17link-engineering")
 
@@ -37,7 +38,7 @@ def build(repo, ref, profile, work, store, run=_run):
     if ref.startswith("-"):
         raise UpdateError("bad_request", "not a ref")
     repo, work = os.path.abspath(repo), os.path.abspath(work)
-    if os.path.commonpath([work, repo]) == repo:
+    if inside(work, repo):
         raise UpdateError("bad_request", "build outside the repository")
     commit = run(["git", "rev-parse", "--verify", ref + "^{commit}"], repo).strip()
     tree, out = os.path.join(work, "src-" + commit[:12]), os.path.join(work, f"out-{commit[:12]}-{profile}")
