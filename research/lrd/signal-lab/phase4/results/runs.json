@@ -6,11 +6,11 @@
   "seconds": 11
  },
  "beside": {
-  "command": "python experiments/y5_beside.py beside 6",
+  "command": "python experiments/y5_beside.py beside 60",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
-  "rows": 54,
-  "seconds": 29,
-  "seeds": "0..5, the same samples for all"
+  "rows": 72,
+  "seconds": 132,
+  "seeds": "0..59, the same samples for all"
  },
  "budget": {
   "command": "python experiments/y7_transactions.py budget",
@@ -18,30 +18,49 @@
   "rows": 4,
   "seconds": 0
  },
+ "budget_options": {
+  "command": "python experiments/y7_transactions.py options",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 15,
+  "seconds": 0
+ },
  "joint_cost": {
-  "command": "python experiments/y5_cost.py 1",
+  "command": "python experiments/y5_cost.py 4",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 50,
-  "seconds": 153,
-  "seeds": "0..0, the same samples for every strategy"
+  "seconds": 163,
+  "seeds": "0..3, the same samples for every strategy"
  },
  "joint_pairs": {
-  "command": "python experiments/y5_cost.py 1",
+  "command": "python experiments/y5_cost.py 4",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 50,
-  "seconds": 153
+  "seconds": 163
  },
  "joint_same": {
-  "command": "python experiments/y5_cost.py 1",
+  "command": "python experiments/y5_cost.py 4",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 50,
-  "seconds": 153
+  "seconds": 163
  },
  "joint_states": {
-  "command": "python experiments/y5_cost.py 1",
+  "command": "python experiments/y5_cost.py 4",
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 12,
-  "seconds": 153
+  "seconds": 163
+ },
+ "staged_sense": {
+  "command": "python experiments/y5_beside.py sense 250",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 2,
+  "seconds": 76,
+  "seeds": "0..249, the same samples for both"
+ },
+ "staged_tuning": {
+  "command": "python experiments/y5_beside.py tune",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 7,
+  "seconds": 43
  },
  "transactions_access_0hz": {
   "command": "python experiments/y7_transactions.py run access 0 100",
@@ -55,6 +74,20 @@
   "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
   "rows": 4,
   "seconds": 27,
+  "seeds": "0..99"
+ },
+ "transactions_access_window2s_0hz": {
+  "command": "python experiments/y7_transactions.py run access_window2s 0 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 114,
+  "seeds": "0..99"
+ },
+ "transactions_access_window2s_36hz": {
+  "command": "python experiments/y7_transactions.py run access_window2s 36 100",
+  "contract": "dd8d7de12448d2567f8f840e7c2c1bd8887952f3",
+  "rows": 4,
+  "seconds": 115,
   "seeds": "0..99"
  },
  "transactions_free_0hz": {

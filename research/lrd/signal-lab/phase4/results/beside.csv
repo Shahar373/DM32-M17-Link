@@ -1,55 +1,73 @@
 beside,lrd_dbhz,strategy,runs,lrd_read,median_s_after_the_burst,latest_s,others,rested_blocks,hd_delivered,hd_delivered_without_lrd,m17_packets,m17_packets_without_lrd,ordinary_output_identical
-nothing,24,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-nothing,24,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-nothing,24,C,6,1,0.268,0.268,0,0,0,0,0,0,6
-nothing,35,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-nothing,35,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-nothing,35,C,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, anywhere",24,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, anywhere",24,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, anywhere",24,C,6,1,0.268,0.268,0,7,0,0,0,0,6
-"one message, anywhere",35,A,6,1,0.268,0.268,0,0,6,6,0,0,6
-"one message, anywhere",35,B,6,1,0.268,0.268,0,0,6,6,0,0,6
-"one message, anywhere",35,C,6,1,0.268,0.268,0,48,6,6,0,0,6
-"four messages, anywhere",24,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-"four messages, anywhere",24,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-"four messages, anywhere",24,C,6,1,0.268,0.268,0,5,0,0,0,0,6
-"four messages, anywhere",35,A,6,1,0.268,0.268,0,0,24,24,0,0,6
-"four messages, anywhere",35,B,6,1,0.268,0.268,0,0,24,24,0,0,6
-"four messages, anywhere",35,C,6,1,0.268,0.268,0,173,24,24,0,0,6
-"one message, during the front",24,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, during the front",24,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, during the front",24,C,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, during the front",35,A,6,0.83333,0.268,0.268,0,0,6,6,0,0,6
-"one message, during the front",35,B,6,1,0.268,0.268,0,0,6,6,0,0,6
-"one message, during the front",35,C,6,0.83333,0.268,0.268,0,46,6,6,0,0,6
-"one message, during the decoding",24,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, during the decoding",24,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, during the decoding",24,C,6,1,0.268,0.268,0,0,0,0,0,0,6
-"one message, during the decoding",35,A,6,1,0.268,0.268,0,0,6,6,0,0,6
-"one message, during the decoding",35,B,6,1,0.268,0.268,0,0,6,6,0,0,6
-"one message, during the decoding",35,C,6,1,0.268,0.46,0,38,6,6,0,0,6
-one burst of 1 to 1.7 s,24,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-one burst of 1 to 1.7 s,24,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-one burst of 1 to 1.7 s,24,C,6,1,0.268,0.268,0,22,0,0,0,0,6
-one burst of 1 to 1.7 s,35,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-one burst of 1 to 1.7 s,35,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-one burst of 1 to 1.7 s,35,C,6,1,0.268,0.268,0,247,0,0,0,0,6
-one burst of 2.5 to 3.5 s,24,A,6,0.33333,0.268,0.268,0,0,0,0,0,0,6
-one burst of 2.5 to 3.5 s,24,B,6,0.33333,0.268,0.268,0,0,0,0,0,0,6
-one burst of 2.5 to 3.5 s,24,C,6,0.5,0.268,0.268,0,54,0,0,0,0,6
-one burst of 2.5 to 3.5 s,35,A,6,0.33333,0.268,0.268,0,0,0,0,0,0,6
-one burst of 2.5 to 3.5 s,35,B,6,0.33333,0.268,0.268,0,0,0,0,0,0,6
-one burst of 2.5 to 3.5 s,35,C,6,0,nan,nan,0,526,0,0,0,0,6
-"four messages, 6 dB weaker",24,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-"four messages, 6 dB weaker",24,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-"four messages, 6 dB weaker",24,C,6,1,0.268,0.268,0,0,0,0,0,0,6
-"four messages, 6 dB weaker",35,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-"four messages, 6 dB weaker",35,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-"four messages, 6 dB weaker",35,C,6,1,0.268,0.268,0,0,0,0,0,0,6
-"M17 packets, four",24,A,6,1,0.268,0.268,0,0,0,0,0,0,6
-"M17 packets, four",24,B,6,1,0.268,0.268,0,0,0,0,0,0,6
-"M17 packets, four",24,C,6,1,0.268,0.268,0,0,0,0,0,0,6
-"M17 packets, four",35,A,6,1,0.268,0.268,0,0,0,0,22,22,6
-"M17 packets, four",35,B,6,1,0.268,0.268,0,0,0,0,22,22,6
-"M17 packets, four",35,C,6,1,0.268,0.268,0,0,0,0,22,22,6
+nothing,24,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+nothing,24,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+nothing,24,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+nothing,35,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+nothing,35,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+nothing,35,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+nothing,65,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+nothing,65,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+nothing,65,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, anywhere",24,A,60,1,0.268,0.268,0,0,60,60,0,0,60
+"one message, anywhere",24,B,60,1,0.268,0.268,0,0,60,60,0,0,60
+"one message, anywhere",24,C,60,1,0.268,0.268,0,469,60,60,0,0,60
+"one message, anywhere",35,A,60,1,0.268,0.268,0,0,60,60,0,0,60
+"one message, anywhere",35,B,60,1,0.268,0.268,0,0,60,60,0,0,60
+"one message, anywhere",35,C,60,1,0.268,0.268,0,433,60,60,0,0,60
+"one message, anywhere",65,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, anywhere",65,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, anywhere",65,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+"four messages, anywhere",24,A,60,1,0.268,0.268,0,0,214,214,0,0,60
+"four messages, anywhere",24,B,60,0.98333,0.268,0.268,0,0,214,214,0,0,60
+"four messages, anywhere",24,C,60,1,0.268,0.268,0,1693,214,214,0,0,60
+"four messages, anywhere",35,A,60,1,0.268,0.268,0,0,200,200,0,0,60
+"four messages, anywhere",35,B,60,1,0.268,0.268,0,0,200,200,0,0,60
+"four messages, anywhere",35,C,60,1,0.268,0.268,0,1658,200,200,0,0,60
+"four messages, anywhere",65,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+"four messages, anywhere",65,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+"four messages, anywhere",65,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, during the front",24,A,60,0.68333,0.268,0.268,0,0,60,60,0,0,60
+"one message, during the front",24,B,60,0.71667,0.268,0.268,0,0,60,60,0,0,60
+"one message, during the front",24,C,60,0.81667,0.268,0.268,0,426,60,60,0,0,60
+"one message, during the front",35,A,60,0.81667,0.268,0.268,0,0,60,60,0,0,60
+"one message, during the front",35,B,60,0.86667,0.268,0.268,0,0,60,60,0,0,60
+"one message, during the front",35,C,60,0.83333,0.268,0.268,0,438,60,60,0,0,60
+"one message, during the front",65,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, during the front",65,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, during the front",65,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, during the decoding",24,A,60,1,0.268,0.268,0,0,59,59,0,0,60
+"one message, during the decoding",24,B,60,1,0.268,0.268,0,0,59,59,0,0,60
+"one message, during the decoding",24,C,60,1,0.3,0.524,0,429,59,59,0,0,60
+"one message, during the decoding",35,A,60,1,0.268,0.268,0,0,60,60,0,0,60
+"one message, during the decoding",35,B,60,1,0.268,0.268,0,0,60,60,0,0,60
+"one message, during the decoding",35,C,60,1,0.3,0.524,0,422,60,60,0,0,60
+"one message, during the decoding",65,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, during the decoding",65,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+"one message, during the decoding",65,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 1 to 1.7 s,24,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 1 to 1.7 s,24,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 1 to 1.7 s,24,C,60,1,0.268,0.268,0,2400,0,0,0,0,60
+one burst of 1 to 1.7 s,35,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 1 to 1.7 s,35,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 1 to 1.7 s,35,C,60,1,0.268,0.268,0,2412,0,0,0,0,60
+one burst of 1 to 1.7 s,65,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 1 to 1.7 s,65,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 1 to 1.7 s,65,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 2.5 to 3.5 s,24,A,60,0.23333,0.268,0.268,0,0,0,0,0,0,60
+one burst of 2.5 to 3.5 s,24,B,60,0.31667,0.268,0.268,0,0,0,0,0,0,60
+one burst of 2.5 to 3.5 s,24,C,60,0,nan,nan,0,5485,0,0,0,0,60
+one burst of 2.5 to 3.5 s,35,A,60,0.083333,0.268,0.268,0,0,0,0,0,0,60
+one burst of 2.5 to 3.5 s,35,B,60,0.083333,0.268,0.268,0,0,0,0,0,0,60
+one burst of 2.5 to 3.5 s,35,C,60,0,nan,nan,0,5660,0,0,0,0,60
+one burst of 2.5 to 3.5 s,65,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 2.5 to 3.5 s,65,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+one burst of 2.5 to 3.5 s,65,C,60,1,0.268,0.268,0,0,0,0,0,0,60
+"M17 packets, four",24,A,60,1,0.268,0.268,0,0,0,0,221,221,60
+"M17 packets, four",24,B,60,1,0.268,0.268,0,0,0,0,221,221,60
+"M17 packets, four",24,C,60,1,0.268,0.268,0,0,0,0,221,221,60
+"M17 packets, four",35,A,60,1,0.268,0.268,0,0,0,0,215,215,60
+"M17 packets, four",35,B,60,1,0.268,0.268,0,0,0,0,215,215,60
+"M17 packets, four",35,C,60,1,0.268,0.268,0,0,0,0,215,215,60
+"M17 packets, four",65,A,60,1,0.268,0.268,0,0,0,0,0,0,60
+"M17 packets, four",65,B,60,1,0.268,0.268,0,0,0,0,0,0,60
+"M17 packets, four",65,C,60,1,0.268,0.268,0,0,0,0,0,0,60

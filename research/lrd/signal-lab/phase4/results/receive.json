@@ -7,7 +7,7 @@
    "variant": "none",
    "flash": 689128,
    "ram": 170744,
-   "sha256": "f7c1164a0684b9924d10f502b1f5d3c386a13f318de2189e32c4c7ddb0beadb4",
+   "sha256": "9caa86e855b04b187a403bc278d285cbb3e9183699bed44a71d0cfa1537d0abf",
    "stack_check": true,
    "free": {
     "start": 680,
@@ -33,7 +33,7 @@
    "variant": "receive",
    "flash": 706772,
    "ram": 174344,
-   "sha256": "25bfdaa683e4b1288496f375f05effa8c916dcfbf9b976c7fead91b6d3b5f753",
+   "sha256": "e00a452fd1a631854d59ccd90746302c7e6fe868b8447091b71f1f09ff94fc6a",
    "stack_check": true,
    "free": {
     "start": 680,
@@ -95,7 +95,7 @@
    "variant": "receive, rests during HD DATA",
    "flash": 706804,
    "ram": 174344,
-   "sha256": "dea22130235455455f58d5321ab2bfeeb59c144d4e4ecdd5995cafa8deff6506",
+   "sha256": "0a9aa3027315bb1decdc063f3dfebeec6826872f699889ad9e1f956ac144ae98",
    "stack_check": true,
    "free": {
     "start": 680,
@@ -155,9 +155,9 @@
   },
   {
    "variant": "receive, with timing",
-   "flash": 706928,
+   "flash": 707228,
    "ram": 174480,
-   "sha256": "1211bd955c224e8d16ea0fd76311e85b9d884531a62d16f91af05cb6cefb04a6",
+   "sha256": "3a8d44cddd76046700b8868d21db0e60f9b4aab77c911be3719ef46140aaf872",
    "stack_check": true,
    "free": {
     "start": 680,
@@ -196,7 +196,9 @@
     "lrd_port_on": 8,
     "lrd_port_peers": 36,
     "lrd_port_samples": 360,
+    "lrd_port_stats": 4,
     "lrd_port_take": 214,
+    "lrd_port_view": 138,
     "lrd_pos_get": 272,
     "lrd_run": 184,
     "lrd_samples": 70,
@@ -218,9 +220,9 @@
   },
   {
    "variant": "receive, rests, with timing",
-   "flash": 706960,
+   "flash": 707260,
    "ram": 174480,
-   "sha256": "f3cd663b8bf8cb3df5629f6152d4833268ebe8fca8877dc243d1f908a81f63c7",
+   "sha256": "c48ecdb84b9af57964e71d1e742bdd496bd4a2c1ba42aa30d03bc6fac9d7b73e",
    "stack_check": true,
    "free": {
     "start": 680,
@@ -259,7 +261,9 @@
     "lrd_port_on": 8,
     "lrd_port_peers": 36,
     "lrd_port_samples": 390,
+    "lrd_port_stats": 4,
     "lrd_port_take": 214,
+    "lrd_port_view": 138,
     "lrd_pos_get": 272,
     "lrd_run": 184,
     "lrd_samples": 70,

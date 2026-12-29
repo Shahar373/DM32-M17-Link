@@ -30,7 +30,7 @@ PUBLISHED = {                                                                   
     "m17link-engineering": "94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2",
     "m17link-hd-ref": None}
 SHARED = ("lrd_rx.c", "lrd_code.c", "lrd_msg.c", "lrd_link.c", "lrd50.h", "lrd_tables.h", "lrd_text_tables.h")          # phase 3's files as they are
-OWN = ("lrd_port.c", "lrd_port.h", "lrd_run.c")
+OWN = ("lrd_port.c", "lrd_port.h", "lrd_run.c", "lrd_view.c")
 PATCH = HERE / "lrd-receive-only.patch"
 ON = {"receive": [], "receive, rests during HD DATA": ["REST"], "receive, with timing": ["TIMES"], "receive, rests, with timing": ["REST", "TIMES"]}
 AIR = ("lrd_tx_open", "lrd_tx_tone", "lrd_svc_tx", "lrd_svc_send", "lrd_seal", "lrd_text_put", "lrd_listen", "lrd_wait", "lrd_link_send", "lrd_link_burst_over")   # what only a sender needs
@@ -110,18 +110,36 @@ def check():
                                                         compiler=sh(CROSS + "gcc", "--version").split("\n")[0], profiles=rows), indent=1) + "\n")
 
 
+def patched_checkout(to):
+    """A copy of the candidate's checkout with the overlay's changes to files the project owns (firmware/rf_tree): the build script copies those over the tree
+    before every build, so a change made only in the tree would silently be gone and "switched off" would prove nothing for it"""
+    shutil.copytree(FP31, to, ignore=shutil.ignore_patterns(".git", "_work"))
+    parts, own = re.split(r"(?m)^(?=diff |--- a/)", PATCH.read_text()), []
+    for x in parts:
+        m = re.search(r"^\+\+\+ b/(\S+)", x, re.M)
+        if m and (to / "firmware/rf_tree" / m[1]).exists():
+            own.append(m[1])
+            subprocess.run(["patch", "-p1", "--no-backup-if-mismatch"], cwd=to / "firmware/rf_tree", input=x, text=True, check=True, stdout=subprocess.DEVNULL)
+    return own
+
+
 def disabled():
     old = {r["profile"]: r["sha256"] for r in json.loads((RES / "candidate.json").read_text())["profiles"]}
     apply()
-    rows = []
+    want, copy, rows = tree_state(), WORK / "checkout-with-overlay", []
+    shutil.rmtree(copy, ignore_errors=True)
+    own = patched_checkout(copy)
+    stamp = sh("git", "log", "-1", "--format=%ct", cwd=FP31).strip()                    # the copy has no history: the same commit time, given by hand
     for p in PUBLISHED:
         shutil.rmtree(TREE / "build" / f"m17link-{p}")                                  # nothing left over: every object is made again from the patched tree
         t0 = time.time()
-        r = subprocess.run(["firmware/scripts/build_profiles.sh", p], cwd=FP31, env={**os.environ, "M17LINK_FW_WORK": str(WORK)}, capture_output=True, text=True)
+        r = subprocess.run(["firmware/scripts/build_profiles.sh", p], cwd=copy, env={**os.environ, "M17LINK_FW_WORK": str(WORK), "M17LINK_FW_TREE": str(TREE), "M17LINK_FW_TIME": stamp}, capture_output=True, text=True)
         assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+        assert tree_state() == want, "the build script undid a part of the overlay: this image proves nothing"
         rows.append(dict(profile=p, before=old[p], with_overlay_off=image(p)["sha256"], equal=old[p] == image(p)["sha256"], seconds=round(time.time() - t0)))
         print(rows[-1], flush=True)
-    (RES / "disabled.json").write_text(json.dumps(dict(label="BUILD", revision=PIN, patch_sha256=sha(PATCH), files={n: hashlib.sha256(b).hexdigest() for n, b in files().items()}, profiles=rows), indent=1) + "\n")
+    (RES / "disabled.json").write_text(json.dumps(dict(label="BUILD", revision=PIN, patch_sha256=sha(PATCH), overlay_present_after_every_build=True, changed_in_rf_tree=own, files={n: hashlib.sha256(b).hexdigest() for n, b in files().items()}, profiles=rows), indent=1) + "\n")
+    shutil.rmtree(copy)
     assert all(r["equal"] for r in rows)
 
 

@@ -1,7 +1,11 @@
 {
  "label": "BUILD",
  "revision": "83e6afc93886c21ca086c97ae0d1b973089e3027",
- "patch_sha256": "0cd6e1f039dca51032f36809c86b0e280fca66e7a5991bc41a6ffbbe523e3d7c",
+ "patch_sha256": "8a7dae312a6f744b1cda062107a016249878f0e1e22267c5aa2eee4441876c43",
+ "overlay_present_after_every_build": true,
+ "changed_in_rf_tree": [
+  "core/m17hd/m17hd_view.c"
+ ],
  "files": {
   "core/lrd/lrd_rx.c": "efc843b2e9b69930eb09945f7dfb57902e75632a485d135cda45b67b67fe3a51",
   "core/lrd/lrd_code.c": "384e9642173f291c4867ed458bea9094c6734be65babf5eee819939cd4923e8e",
@@ -13,6 +17,7 @@
   "core/lrd/lrd_port.c": "1306b663b92295ef4f3e4c59c567b7a52267730ef5b8455172cc98e436f82386",
   "core/lrd/lrd_port.h": "6759c1707972f648ecd53b71e2c9bf97f3386e878f7475bf90fa1183f9d3b91e",
   "core/lrd/lrd_run.c": "a546b42641ad9919d7421700e6bf1cf7c2ad012e99b73bebd3d2f0147a71ecd0",
+  "core/lrd/lrd_view.c": "cac84fbff802964df9c24e198cbc23dbb320812b49ed85509a1bd98114b26088",
   "core/lrd/lrd_config.h": "8a33d1381954d303a464de30f515c00a3bcd15203115877f8c68245a839d2798"
  },
  "profiles": [
@@ -21,28 +26,28 @@
    "before": "210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe",
    "with_overlay_off": "210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe",
    "equal": true,
-   "seconds": 14
+   "seconds": 18
   },
   {
    "profile": "m17link-fp3-full",
    "before": "612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf",
    "with_overlay_off": "612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf",
    "equal": true,
-   "seconds": 14
+   "seconds": 17
   },
   {
    "profile": "m17link-engineering",
    "before": "94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2",
    "with_overlay_off": "94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2",
    "equal": true,
-   "seconds": 14
+   "seconds": 18
   },
   {
    "profile": "m17link-hd-ref",
    "before": "fc6bb4a9fd64dd4f58791560cc2fa0775c0c60f243d3a0b79e804abf15b2e88c",
    "with_overlay_off": "fc6bb4a9fd64dd4f58791560cc2fa0775c0c60f243d3a0b79e804abf15b2e88c",
    "equal": true,
-   "seconds": 10
+   "seconds": 13
   }
  ]
 }

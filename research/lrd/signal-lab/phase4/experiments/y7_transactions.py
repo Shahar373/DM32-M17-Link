@@ -2,7 +2,8 @@
 """The proposed time budgets, whole transactions with integration/lrd_svc.c at both ends (k9-tight): access to the channel - ordinary try - fallback burst - blind reception - answer - recognition. All
 formats are open at the receiver. Time counts from "send"; confirmed = the sender's own code says so before the budget is over. SIMULATION; the ordinary try is phase 1's model of HD DATA.
 y7_transactions.py budget                         -> budget.csv: the arithmetic, and how often an access wait leaves no room for the fallback (no signals)
-y7_transactions.py run <name> <doppler,..> [runs] [two]  -> transactions_<name>.csv; name: free | access | strong"""
+y7_transactions.py options                        -> budget_options.csv: what a shorter window or a longer budget would change
+y7_transactions.py run <name> <doppler,..> [runs] [two]  -> transactions_<name>.csv; name: free | access | access_window2s (an option, not adopted) | strong"""
 import sys
 import time
 
@@ -34,6 +35,24 @@ def budget():
         rows.append(dict(kind=k, bits=bits, tones=n, budget_s=whole, ordinary_s=ORDINARY, burst_s=burst, turnaround_s=.55, answer_s=2.88, planned_end_s=ORDINARY + KEY + burst + .55 + 2.88, latest_start_s=room, spare_s=room - ORDINARY,
                          fallback_refused_if_window_moves=float((a + ORDINARY + b > room).mean()), fallback_refused_if_window_counts_from_send=float((ORDINARY + b > room).mean()), spare_for_1_percent_s=float(np.quantile(b, .99))))
     save("budget", rows, time.time())
+    show(rows)
+
+
+def options():
+    """How much room makes the refusals go away, and what a shorter window costs the ordinary try. Arithmetic and phase 1's model; nothing here is adopted"""
+    r = np.random.default_rng(2)
+    a, b = SLOT * r.geometric(.25, 200000), SLOT * r.geometric(.25, 200000)
+    rows = []
+    for window in (2.9, 2.6, 2.3, 2., 1.7):
+        ok = {}
+        for lv in (46., 47., 48., 50., 55.):
+            q = np.random.default_rng(3)
+            x = np.full(int(12 / P.STEP_S), lv)
+            ok[lv] = np.mean([np.isfinite(P.exchange(x, x, 56, q, 2, window)[1]) for _ in range(1500)])
+        for more in (0., .5, 1.):
+            room = 3.11 + more
+            rows.append(dict(ordinary_window_s=window, budget_longer_by_s=more, spare_s=room - window, refused_one_wait_counts=float((window + b > room).mean()), refused_both_waits_count=float((a + window + b > room).mean()), **{f"ordinary_confirms_text_at_{q:g}": v for q, v in ok.items()}))
+    save("budget_options", rows, time.time())
     show(rows)
 
 
@@ -107,7 +126,9 @@ def job(a):
 
 
 def part(name, dopplers, n, variant, t0):
-    how = "access" if name == "access" else "free"
+    global ORDINARY
+    how = "access" if name.startswith("access") else "free"
+    ORDINARY = 2. if name == "access_window2s" else ORDINARY                    # the workers are forked after this
     spreads = {0.: (-1.6, -.8, 0., .8, 1.8), 1.: (0., 2., 4., 6., 9.), 10.: (-1., .5, 1.8, 3.2, 5.), 36.: (0., 1.6, 3.2, 4.8, 7.)}
     jobs = [(k, round(GUESS[k] + c, 2) if name != "strong" else c, d, s, how, variant) for k in KINDS for d in dopplers for c in (spreads[d] if name != "strong" else (12., 30., 40., 60.)) for s in range(n)]
     acc, rows = {}, []
@@ -133,6 +154,8 @@ def part(name, dopplers, n, variant, t0):
 if __name__ == "__main__":
     if sys.argv[1] == "budget":
         budget()
+    elif sys.argv[1] == "options":
+        options()
     else:
         v = TWO if sys.argv[-1] == "two" else TIGHT
         B.lib(v)

@@ -1,0 +1,19 @@
+Measuring the processor's load on a radio: what to write down
+=============================================================
+NOT AUTHORIZED YET. No image with these counters has ever been installed on a radio, and this package holds none.
+Somebody must first decide that, for one named radio. This form is for that day.
+
+Radio (model, which one):
+Image: SHA-256, and the revision it was built from:
+Switches: LRD_RX on, LRD_TIMES on, LRD_REST on / off:
+What was on the air (nothing / M17 voice / M17 texts / HD DATA / LRD), how strong, from what:
+Speaker, display, USB, GPS in use:
+
+1. Start the radio. Go to the M17 session. Wait a minute.
+2. Save the debug link's section m17_rx as BEFORE.txt.
+3. Leave it alone for 5 to 25 minutes, not longer: the counters of single milliseconds end at 65535.
+4. Save the section again as AFTER.txt.
+5. CHECK_LOAD.bat BEFORE.txt AFTER.txt
+
+Once with the switch LRD off in the same image as well (state "off"): that is the ordinary modem alone.
+The time includes interruptions by more urgent tasks. "Longest" counts from the start of the radio, not from BEFORE.

@@ -1,51 +1,51 @@
 on_the_air,strategy,stretches,ordinary_receiver_identical_to_host_without_lrd,lrd_done,rested_blocks
-noise,off,1,1,0,0
-noise,A,1,1,0,0
-noise,B,1,1,0,0
-noise,C,1,1,0,0
-noise,B+C,1,1,0,0
-M17 packets,off,1,1,0,0
-M17 packets,A,1,1,0,0
-M17 packets,B,1,1,0,0
-M17 packets,C,1,1,0,0
-M17 packets,B+C,1,1,0,0
-M17 voice,off,1,1,0,0
-M17 voice,A,1,1,0,0
-M17 voice,B,1,1,0,0
-M17 voice,C,1,1,0,0
-M17 voice,B+C,1,1,0,0
-HD text,off,1,1,0,0
-HD text,A,1,1,0,0
-HD text,B,1,1,0,0
-HD text,C,1,1,0,230
-HD text,B+C,1,1,0,230
-HD DATA,off,1,1,0,0
-HD DATA,A,1,1,0,0
-HD DATA,B,1,1,0,0
-HD DATA,C,1,1,0,485
-HD DATA,B+C,1,1,0,485
-HD longest,off,1,1,0,0
-HD longest,A,1,1,0,0
-HD longest,B,1,1,0,0
-HD longest,C,1,1,0,663
-HD longest,B+C,1,1,0,663
-LRD,off,1,1,0,0
-LRD,A,1,1,1,0
-LRD,B,1,1,1,0
-LRD,C,1,1,1,0
-LRD,B+C,1,1,1,0
-LRD and M17 packets,off,1,1,0,0
-LRD and M17 packets,A,1,1,1,0
-LRD and M17 packets,B,1,1,1,0
-LRD and M17 packets,C,1,1,1,0
-LRD and M17 packets,B+C,1,1,1,0
-LRD and HD DATA,off,1,1,0,0
-LRD and HD DATA,A,1,1,0,0
-LRD and HD DATA,B,1,1,0,0
-LRD and HD DATA,C,1,1,1,444
-LRD and HD DATA,B+C,1,1,1,444
-LRD and HD DATA at its end,off,1,1,0,0
-LRD and HD DATA at its end,A,1,1,1,0
-LRD and HD DATA at its end,B,1,1,1,0
-LRD and HD DATA at its end,C,1,1,0,77
-LRD and HD DATA at its end,B+C,1,1,0,77
+noise,off,4,4,0,0
+noise,A,4,4,0,0
+noise,B,4,4,0,0
+noise,C,4,4,0,0
+noise,B+C,4,4,0,0
+M17 packets,off,4,4,0,0
+M17 packets,A,4,4,0,0
+M17 packets,B,4,4,0,0
+M17 packets,C,4,4,0,0
+M17 packets,B+C,4,4,0,0
+M17 voice,off,4,4,0,0
+M17 voice,A,4,4,0,0
+M17 voice,B,4,4,0,0
+M17 voice,C,4,4,0,0
+M17 voice,B+C,4,4,0,0
+HD text,off,4,4,0,0
+HD text,A,4,4,0,0
+HD text,B,4,4,0,0
+HD text,C,4,4,0,987
+HD text,B+C,4,4,0,987
+HD DATA,off,4,4,0,0
+HD DATA,A,4,4,0,0
+HD DATA,B,4,4,0,0
+HD DATA,C,4,4,0,2054
+HD DATA,B+C,4,4,0,2054
+HD longest,off,4,4,0,0
+HD longest,A,4,4,0,0
+HD longest,B,4,4,0,0
+HD longest,C,4,4,0,2582
+HD longest,B+C,4,4,0,2582
+LRD,off,4,4,0,0
+LRD,A,4,4,4,0
+LRD,B,4,4,4,0
+LRD,C,4,4,4,0
+LRD,B+C,4,4,4,0
+LRD and M17 packets,off,4,4,0,0
+LRD and M17 packets,A,4,4,4,0
+LRD and M17 packets,B,4,4,3,0
+LRD and M17 packets,C,4,4,4,0
+LRD and M17 packets,B+C,4,4,3,0
+LRD and HD DATA,off,4,4,0,0
+LRD and HD DATA,A,4,4,2,0
+LRD and HD DATA,B,4,4,2,0
+LRD and HD DATA,C,4,4,3,1892
+LRD and HD DATA,B+C,4,4,2,1892
+LRD and HD DATA at its end,off,4,4,0,0
+LRD and HD DATA at its end,A,4,4,4,0
+LRD and HD DATA at its end,B,4,4,4,0
+LRD and HD DATA at its end,C,4,4,0,310
+LRD and HD DATA at its end,B+C,4,4,0,310

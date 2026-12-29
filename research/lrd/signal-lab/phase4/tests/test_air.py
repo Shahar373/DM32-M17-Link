@@ -5,7 +5,7 @@ import subprocess
 import pytest
 from conftest import P4
 
-FILES = ("Makefile", "config/features.mk", "drivers/modem/hrc7000/hrc7000_air.c", "core/config.h", "core/radio/radio_task.c")
+FILES = ("Makefile", "config/features.mk", "drivers/modem/hrc7000/hrc7000_air.c", "core/config.h", "core/m17hd/m17hd_view.c", "core/radio/radio_task.c")
 
 
 @pytest.fixture(scope="module")

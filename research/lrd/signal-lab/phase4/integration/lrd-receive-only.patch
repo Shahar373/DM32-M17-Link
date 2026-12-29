@@ -100,6 +100,29 @@
  #ifndef CONFIG_M17LINK_STREAM_END
  #define CONFIG_M17LINK_STREAM_END	0	// DM32-M17-Link FP3.1 (overlay 3500): a complete host stream is reported as sent (S8-74)
  #endif
+--- a/core/m17hd/m17hd_view.c
++++ b/core/m17hd/m17hd_view.c
+@@ -18,6 +18,10 @@
+ #include "m17hd_self.h"
+ #endif
+ 
++#if LRD_TIMES
++void lrd_port_view(dl_text_t *t);	// core/lrd/lrd_view.c
++#endif
++
+ static void time_line(dl_text_t *t, const char *name, const m17hd_time_t *v)
+ {
+ 	dl_text(t, "hd.%s_n=%u\nhd.%s_us=%u,%u\n", name, (unsigned)v->n, name, (unsigned)(v->avg16 / 16u), (unsigned)v->max);
+@@ -29,6 +33,9 @@
+ 	const m17hd_voice_stats_t *v = m17hd_voice_stats();
+ 	const m17hd_air_times_t *a = m17hd_air_times();
+ 
++#if LRD_TIMES
++	lrd_port_view(t);	// first: a reply that is full loses its last lines
++#endif
+ 	if (rx != NULL) {
+ 		const m17hd_rx_stats_t *s = &rx->stats;
+ 
 --- a/core/radio/radio_task.c
 +++ b/core/radio/radio_task.c
 @@ -414,7 +414,7 @@
