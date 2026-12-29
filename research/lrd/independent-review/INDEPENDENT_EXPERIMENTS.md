@@ -32,6 +32,29 @@ Parts of `probe_s2.py`: `repro`, `causal` (first opening wins), `detector`, `lin
 
 Each part takes one to two and a half minutes on four cores.
 
+## Phase 3: `scripts/phase3/`
+
+```bash
+git archive 1ee6e93 | tar x -C DIR             # the whole tree: S2's package check needs the licence at its root
+export LRD_S2P3=DIR/research/lrd/signal-lab/phase3 LRD_WORK=/tmp/lrd-review
+python scripts/phase3/service_defects.py
+```
+
+| Script | Question | Whose code | Result |
+|---|---|---|---|
+| `service_defects.py` | F-23 to F-26 | S2's service, unchanged | shown |
+| `race.py`, `race.c` | two tasks on one block, with sanitizers | S2's service, own scheduler | no fault |
+| `answer_timing.py` | how slowly may the task poll? | S2's service | 32 ms safe, 60 ms not quite |
+| `bounds3.py` | the 19 intervals | own arithmetic | all correct |
+| `cycles.py` | cycles an instruction, from upstream's one measurement | S2's emulator, one instruction added | 1.77 |
+| `paired.py sat` | a discriminator that stops | own transmitter, channel, detector; S2's receiver | below |
+| `paired.py other` | folding detectors, gain, deviation | the same | below |
+| `paired.py fade` | 1 Hz fading, C against Python | S2's channel and receivers, new seeds | below |
+| `occupancy.py` | bursts under foreign traffic | S2's receiver, own traffic | only free moments count |
+| `carrier_rule.py` | does the A7 rule pass an unsound radio? | S2's judge, own signals | no |
+
+`paired.py` takes 10 to 30 minutes, `race.py` 40 s, the others about a minute.
+
 ## Limits
 
 * `probe_s2.py`, `exp_false.py` and `exp_payload.py` run S2's code. They show how it behaves, not that it is right. That part rests on the bounds, the detector study and the FP3.1 link.

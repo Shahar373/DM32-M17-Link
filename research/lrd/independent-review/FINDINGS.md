@@ -101,3 +101,58 @@ Paths: `SL` = S2 `research/lrd/signal-lab` at `493fc9f`; `HW` = S1 `research/lrd
 ## Suspected and not confirmed
 
 Hidden 3 dB or wrong noise bandwidth; reused noise; receiver given timing or carrier; look-ahead candidate choice (no effect); S1's non-orthogonal spacing (0.1 to 0.2 dB); FP3.1 made to look bad (the opposite); false confirmations.
+
+# Phase 3: S2 `1ee6e93`, S1 `5c93e880`
+
+`P3` = S2 `research/lrd/signal-lab/phase3`. Context and figures: [PHASE3_REVIEW.md](PHASE3_REVIEW.md). **CRITICAL: none.**
+
+### F-23 HIGH. The same words under the same number are confirmed and never shown
+* Where: `P3/native/lrd_link.c`, `lrd_link_received()`: entries of `seen[]` never age. `P3/docs/ARCHITECTURE.md:44` and `INTEGRATION_HANDOFF.md:59` say a restarted radio loses nothing.
+* Reproduction: `service_defects.py`, HOST: message received, 6 h pass, same words and number again: answered, not shown. 96, 176 and 448 bits.
+* Impact: a false delivery with certainty when a radio that was restarted sends the same words as before under the same number, "OK" as first message of the day for instance, and the other heard fewer than eight others since. Also after 256 messages.
+* Resolution: age limit of 60 to 90 s, longer than any repeat of one message; and a random first number. A test that repeats after the limit. No change of the signal, no radio needed. Confidence high.
+* **Must be repaired before the code runs in any radio that answers or shows text.**
+
+### F-24 MEDIUM. An answer that could not be sent stays due for 28 s
+* Where: `lrd_svc.c`, state after `lrd_link` asks for the transmitter; same script, `stale`.
+* Impact: own messages refused for 28 s; if the transmitter becomes free later, 144 tones (2.9 s) that nobody can hear, on a channel somebody may be using.
+* Resolution: drop the answer 100 ms after it was due.
+
+### F-25 MEDIUM. A burst that cannot end before the deadline is begun
+* Where: `lrd_link_send()` checks nothing when `normal_first` is false; the check exists only after an ordinary try. Same script, `deadline`: 10.0 of 23.4 s sent, result UNKNOWN.
+* Resolution: refuse with NOT_SENT, by the same test that follows an ordinary try.
+
+### F-26 LOW. Two promises to the firmware are written too loosely
+* "Poll at least every 60 ms": with 60 ms of keying the answer is up to 112 ms late, the window ends at 90. Write 32 ms, or let the service subtract the keying time. FP3.1 polls every 25 ms.
+* A gap flag whose stamp lies 1 µs before the expected one costs the burst. Treat up to a few samples of negative gap as none.
+
+### F-27 MEDIUM. The sender's side exists only as doors
+* The trial links `lrd_svc_tx` and calls it from nowhere in the keying path. Stack, timing of the answer, channel access, transmit limit and the PTT during 24 s are therefore neither built nor shown. Receive-only work does not need it.
+
+### F-28 MEDIUM. The carrier test mostly says "undecided" where it should say "failed"
+* Where: S1 `MEASUREMENT_PLAN.md`, "What counts as passed in A7"; `lrdlab/decide.py`. `carrier_rule.py`: unsound receivers never pass, but at 30 dB-Hz most give no line and hence no verdict.
+* Resolution: the rule in [PHASE3_REVIEW.md](PHASE3_REVIEW.md), 10; level 28 to 36 dB-Hz; name the carrier beforehand and watch it with the RSP1B.
+
+### F-29 MEDIUM. S1 and S2 differ on a 0.1 Hz corner: 1.4 dB against 7.1 dB
+* Where: S1 `WAVEFORM_FEASIBILITY.md:44`, `MEASUREMENT_PLAN.md:34`; S2 `P3/docs/HARDWARE_UNCERTAINTY.md`, table. S2's figure is for the receiver that would be built. S1's decision table reads too kindly until corrected.
+
+### F-30 MEDIUM. The processor sum uses too small a modem and passes 30 % with HD DATA
+* Where: `P3/docs/REVIEW_QUESTIONS.md` 224 ff. The 8.5 % was measured on an older modem with the P25 profile. By `cycles.py` today's M17 profile takes about 10.6 %: search 24.6, decoding 27.0, with HD DATA 40 to 43 %.
+* Resolution: S7 decides whether its gate includes HD DATA; if so, the search pauses while an HD frame is decoded, or the gate changes openly. `rx_load` in the prototype.
+
+### F-31 LOW. What the false-event figures cover
+* Correct arithmetic. But k9-tight alone has 4,500 exchanges (below 6.7 in 10,000), and no experiment repeats a message later, so F-23 could not show.
+
+## Earlier findings after phase 3
+
+| Finding | Now |
+|---|---|
+| F-01, F-02 detector unmeasured | **open, hardware.** The lab judge lets no unsound detector pass (F-28 for the wording) |
+| F-03 deviation in steps | smaller by design: tones at ±100 and ±300 Hz, 5 % too high costs nothing, 5 % too low 1.8 dB. The Hz a step on the owner's radios stay open |
+| F-04 memory | **closed** by a build, reproduced |
+| F-05 100 characters | open as a product statement: "ordinary text" |
+| F-06 30 s | partly: the deadline is kept after an ordinary try, not without one (F-25) |
+| F-07 notch, F-13 AFC | **open, hardware**; now the largest known risk (F-29) |
+| F-10 test level | mostly taken over by S1; F-28 remains |
+| F-11 transmit limit, F-12 channel | open; F-12 is now measured, see occupancy |
+| F-14 stack | **closed** for the receiving side; F-27 for the sending side |

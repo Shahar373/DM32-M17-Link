@@ -1,0 +1,90 @@
+{
+ "label": "SIMULATION",
+ "s2": "1ee6e93",
+ "rows": [
+  {
+   "poll_ms": 10,
+   "keying_ms": 0,
+   "off_ms": [
+    -50,
+    -27,
+    -15
+   ],
+   "confirmed": 20,
+   "runs": 20,
+   "shown": 20
+  },
+  {
+   "poll_ms": 10,
+   "keying_ms": 60,
+   "off_ms": [
+    -45,
+    -2,
+    28
+   ],
+   "confirmed": 20,
+   "runs": 20,
+   "shown": 20
+  },
+  {
+   "poll_ms": 32,
+   "keying_ms": 60,
+   "off_ms": [
+    -13,
+    24,
+    61
+   ],
+   "confirmed": 20,
+   "runs": 20,
+   "shown": 20
+  },
+  {
+   "poll_ms": 60,
+   "keying_ms": 0,
+   "off_ms": [
+    -8,
+    24,
+    54
+   ],
+   "confirmed": 20,
+   "runs": 20,
+   "shown": 20
+  },
+  {
+   "poll_ms": 60,
+   "keying_ms": 30,
+   "off_ms": [
+    -10,
+    37,
+    105
+   ],
+   "confirmed": 20,
+   "runs": 20,
+   "shown": 20
+  },
+  {
+   "poll_ms": 60,
+   "keying_ms": 60,
+   "off_ms": [
+    -5,
+    54,
+    112
+   ],
+   "confirmed": 19,
+   "runs": 20,
+   "shown": 20
+  },
+  {
+   "poll_ms": 100,
+   "keying_ms": 60,
+   "off_ms": [
+    4,
+    60,
+    177
+   ],
+   "confirmed": 20,
+   "runs": 20,
+   "shown": 20
+  }
+ ]
+}

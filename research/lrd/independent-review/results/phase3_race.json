@@ -1,0 +1,40 @@
+{
+ "label": "HOST",
+ "s2": "1ee6e93",
+ "rows": [
+  {
+   "build": "plain",
+   "exit": 0,
+   "blocks": 113470,
+   "tx_chunks": 32576,
+   "preempted_radio_task": 107563,
+   "polls": 816051687,
+   "sent": 43,
+   "unknown": 43,
+   "not_sent": 0,
+   "confirmed_falsely_or_double": 0,
+   "without_result": 0,
+   "shown": 30,
+   "shown_wrong": 0,
+   "off_on": 5,
+   "longest_ms_between_polls": 512
+  },
+  {
+   "build": "sanitizers",
+   "exit": 0,
+   "blocks": 12249,
+   "tx_chunks": 3939,
+   "preempted_radio_task": 13316,
+   "polls": 470816994,
+   "sent": 6,
+   "unknown": 6,
+   "not_sent": 0,
+   "confirmed_falsely_or_double": 0,
+   "without_result": 0,
+   "shown": 6,
+   "shown_wrong": 0,
+   "off_on": 0,
+   "longest_ms_between_polls": 96
+  }
+ ]
+}

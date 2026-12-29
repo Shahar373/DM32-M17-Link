@@ -1,0 +1,24 @@
+{
+ "label": "HOST count, scaled by one upstream HARDWARE figure",
+ "s2": "1ee6e93",
+ "rows": {
+  "instructions_a_block": {
+   "measured P25": 257680,
+   "now P25": 312083,
+   "now M17": 322343
+  },
+  "cycles_an_instruction": 1.77,
+  "s2_assumed": [
+   1.16,
+   1.93
+  ],
+  "ordinary_m17_modem_pct": 10.6,
+  "search_pct": 13.9,
+  "decoding_pct": 16.4,
+  "answer_pct": 12.1,
+  "hd_data_pct": 15.7,
+  "modem_and_search_pct": 24.6,
+  "modem_and_decoding_pct": 27.0,
+  "all_three_with_hd_data_pct": 42.8
+ }
+}

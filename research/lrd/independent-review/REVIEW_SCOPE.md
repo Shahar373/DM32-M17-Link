@@ -18,6 +18,14 @@ Session LRD-S3, independent review of the long range data research. **HOST and S
 The pinned commits were exported with `git archive` and read there; no research branch was changed. The base branch also moved (to `b02e0c5`) during the review; that is FP3.1 work and was not reviewed.
 The findings are about the pinned commits; what phase 2 changes is in the annexes of [S1_S2_RECONCILIATION.md](S1_S2_RECONCILIATION.md).
 
+**Extension, 2026-12-29:**
+
+| | Branch | Commit |
+|---|---|---|
+| S2 phase 3 | `research/lrd-signal-lab` | `1ee6e93b6c0e340a1a68539bfe557910f52bbf72` |
+| S1 phase 3 | `research/lrd-hardware-phy` | `5c93e880` |
+| FP3.1 Candidate 4 | `integration/field-preview-3.1` | `83e6afc93886c21ca086c97ae0d1b973089e3027` |
+
 ## How
 
 1. Expectations written down before opening the reports and committed first (`8410dd3`): [PRIOR_EXPECTATIONS.md](PRIOR_EXPECTATIONS.md).
@@ -31,7 +39,8 @@ The findings are about the pinned commits; what phase 2 changes is in the annexe
 | | |
 |---|---|
 | [DECISION.md](DECISION.md) | the decisions and the figures that may be quoted |
-| [FINDINGS.md](FINDINGS.md) | all findings, by severity |
+| **[PHASE3_REVIEW.md](PHASE3_REVIEW.md)** | **the review of phase 3, question by question** |
+| [FINDINGS.md](FINDINGS.md) | all findings, by severity; phase 3 at the end |
 | [EVIDENCE_MATRIX.md](EVIDENCE_MATRIX.md) | every primary claim and its class |
 | [NUMERICAL_AUDIT.md](NUMERICAL_AUDIT.md), [STATISTICAL_REVIEW.md](STATISTICAL_REVIEW.md) | units, bounds, reproduction, intervals |
 | [PHYSICAL_MODEL_AUDIT.md](PHYSICAL_MODEL_AUDIT.md) | what must be true inside the receiver chip |
@@ -44,6 +53,8 @@ The findings are about the pinned commits; what phase 2 changes is in the annexe
 | [GATE_REVIEW.md](GATE_REVIEW.md) | comments on the gates S7 proposed |
 
 ## Not done
+
+(First review. Phase 3 has since been built with the C-SKY toolchain and fading was repeated; what is missing there is in PHASE3_REVIEW.md.)
 
 * No C-SKY build: memory, stack and cycles are source reading and arithmetic.
 * Fading was not reproduced; S2's fading figures are quoted as theirs.

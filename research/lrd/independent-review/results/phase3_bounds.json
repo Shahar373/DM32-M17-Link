@@ -1,0 +1,202 @@
+{
+ "label": "HOST arithmetic",
+ "s2": "1ee6e93",
+ "hours": 55.0,
+ "windows": 59400,
+ "exchanges": 25450,
+ "k9_tight_exchanges": 4500,
+ "k9_tight_upper": 0.0006654967417599109,
+ "disagree": 0,
+ "rows": [
+  {
+   "group": "taken for a burst",
+   "what": "noise",
+   "events": 56,
+   "out_of": 20.0,
+   "unit": "hour",
+   "lo": 2.1150899091315103,
+   "hi": 3.6360329003792473,
+   "agrees": true
+  },
+  {
+   "group": "taken for a burst",
+   "what": "M17-like, 60 dB-Hz",
+   "events": 15,
+   "out_of": 5.0,
+   "unit": "hour",
+   "lo": 1.6790772265566623,
+   "hi": 4.948043774297169,
+   "agrees": true
+  },
+  {
+   "group": "taken for a burst",
+   "what": "HD-like, 60 dB-Hz",
+   "events": 10,
+   "out_of": 5.0,
+   "unit": "hour",
+   "lo": 0.9590777392264869,
+   "hi": 3.678071208403556,
+   "agrees": true
+  },
+  {
+   "group": "taken for a burst",
+   "what": "M17-like, 40 dB-Hz",
+   "events": 7,
+   "out_of": 5.0,
+   "unit": "hour",
+   "lo": 0.5628726103039732,
+   "hi": 2.8845350723404755,
+   "agrees": true
+  },
+  {
+   "group": "taken for a burst",
+   "what": "voice-like FM, 60 dB-Hz",
+   "events": 1,
+   "out_of": 5.0,
+   "unit": "hour",
+   "lo": 0.005063561596857976,
+   "hi": 1.1143286781877797,
+   "agrees": true
+  },
+  {
+   "group": "taken for a burst",
+   "what": "drifting carrier, 40 dB-Hz",
+   "events": 14,
+   "out_of": 5.0,
+   "unit": "hour",
+   "lo": 1.5307860552601196,
+   "hi": 4.6979242243671155,
+   "agrees": true
+  },
+  {
+   "group": "taken for a burst",
+   "what": "tone FM, 50 dB-Hz",
+   "events": 8,
+   "out_of": 5.0,
+   "unit": "hour",
+   "lo": 0.6907664353497003,
+   "hi": 3.152637844038663,
+   "agrees": true
+  },
+  {
+   "group": "taken for a burst",
+   "what": "other people's LRD, 30 dB-Hz",
+   "events": 851,
+   "out_of": 5.0,
+   "unit": "hour",
+   "lo": 158.95541690001892,
+   "hi": 182.03012966121213,
+   "agrees": true
+  },
+  {
+   "group": "false message",
+   "what": "all of these, 16 pairs known",
+   "events": 0,
+   "out_of": 55.0,
+   "unit": "hour",
+   "lo": 0.0,
+   "hi": 0.054467859519163477,
+   "agrees": true
+  },
+  {
+   "group": "false message",
+   "what": "noise alone, 16 pairs known",
+   "events": 0,
+   "out_of": 20.0,
+   "unit": "hour",
+   "lo": 0.0,
+   "hi": 0.14978661367769958,
+   "agrees": true
+  },
+  {
+   "group": "false message",
+   "what": "a wrong text in a whole exchange",
+   "events": 0,
+   "out_of": 25450.0,
+   "unit": "exchange",
+   "lo": 0.0,
+   "hi": 0.00011770357429850934,
+   "agrees": true
+  },
+  {
+   "group": "false message",
+   "what": "a message shown twice",
+   "events": 0,
+   "out_of": 4350.0,
+   "unit": "exchange",
+   "lo": 0.0,
+   "hi": 0.0006884370043033045,
+   "agrees": true
+  },
+  {
+   "group": "false answer",
+   "what": "a confirmation although the message had not arrived",
+   "events": 0,
+   "out_of": 6983.0,
+   "unit": "exchange",
+   "lo": 0.0,
+   "hi": 0.0004289116104026035,
+   "agrees": true
+  },
+  {
+   "group": "false answer",
+   "what": "noise",
+   "events": 0,
+   "out_of": 40032.0,
+   "unit": "window",
+   "lo": 0.0,
+   "hi": 7.483064013474652e-05,
+   "agrees": true
+  },
+  {
+   "group": "false answer",
+   "what": "answers to other pairs",
+   "events": 0,
+   "out_of": 40128.0,
+   "unit": "window",
+   "lo": 0.0,
+   "hi": 7.465162614682627e-05,
+   "agrees": true
+  },
+  {
+   "group": "false answer",
+   "what": "answers to my other messages",
+   "events": 0,
+   "out_of": 40128.0,
+   "unit": "window",
+   "lo": 0.0,
+   "hi": 7.465162614682627e-05,
+   "agrees": true
+  },
+  {
+   "group": "false answer",
+   "what": "bursts of random tones",
+   "events": 0,
+   "out_of": 40128.0,
+   "unit": "window",
+   "lo": 0.0,
+   "hi": 7.465162614682627e-05,
+   "agrees": true
+  },
+  {
+   "group": "false answer",
+   "what": "all of the four",
+   "events": 0,
+   "out_of": 160416.0,
+   "unit": "window",
+   "lo": 0.0,
+   "hi": 1.8674597929253145e-05,
+   "agrees": true
+  },
+  {
+   "group": "false answer",
+   "what": "traffic of false.csv",
+   "events": 0,
+   "out_of": 59400.0,
+   "unit": "window",
+   "lo": 0.0,
+   "hi": 5.043193152586852e-05,
+   "agrees": true
+  }
+ ]
+}

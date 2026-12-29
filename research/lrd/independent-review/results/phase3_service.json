@@ -1,0 +1,92 @@
+{
+ "label": "HOST",
+ "s2": "1ee6e93",
+ "rows": {
+  "repeat": {
+   "what": "F-23: the sender was restarted, or its counter came round; the same words under the same number, hours later",
+   "result": [
+    {
+     "bits": 96,
+     "first": {
+      "shown": 1,
+      "answered": 1
+     },
+     "six_hours_later": {
+      "shown": 0,
+      "answered": 1
+     }
+    },
+    {
+     "bits": 176,
+     "first": {
+      "shown": 1,
+      "answered": 1
+     },
+     "six_hours_later": {
+      "shown": 0,
+      "answered": 1
+     }
+    },
+    {
+     "bits": 448,
+     "first": {
+      "shown": 1,
+      "answered": 1
+     },
+     "six_hours_later": {
+      "shown": 0,
+      "answered": 1
+     }
+    }
+   ]
+  },
+  "stale": {
+   "what": "F-24: the transmitter is not free when the answer is due",
+   "result": {
+    "answer_waits_s": 28.0,
+    "own_messages_refused": 28,
+    "tones_sent_10_s_late": 144,
+    "window_ms": [
+     -70,
+     90
+    ]
+   }
+  },
+  "deadline": {
+   "what": "F-25: a burst that cannot end before the deadline is begun",
+   "result": {
+    "deadline_s": 10,
+    "burst_s": 23.36,
+    "accepted": true,
+    "on_air_s": 10.0,
+    "result": 3,
+    "unknown": 3
+   }
+  },
+  "jitter": {
+   "what": "F-26: a gap flag whose time stamp lies a hair before the expected one (interrupt latency)",
+   "result": [
+    {
+     "stamp_off_us": -20,
+     "shown": 0
+    },
+    {
+     "stamp_off_us": -1,
+     "shown": 0
+    },
+    {
+     "stamp_off_us": 0,
+     "shown": 1
+    },
+    {
+     "stamp_off_us": 1,
+     "shown": 1
+    },
+    {
+     "stamp_off_us": 20,
+     "shown": 1
+    }
+   ]
+  }
+ }
+}

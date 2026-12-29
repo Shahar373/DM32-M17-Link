@@ -17,3 +17,12 @@ About `docs/fp31/lrd/PLAN.md` at `b39083d` on `integration/field-preview-3.1`, r
 | **G6** | Agree, and quote the gain against FP3.1 at equal time and against S5's robust mode (F-08) |
 
 Folder: the assignment of this session names `research/lrd/independent-review/`; `ownership.json` reserves `research/lrd/review/**`. The rule there needs the other path.
+
+## After phase 3 (2026-12-29)
+
+| Gate | Opinion now |
+|---|---|
+| **G0** | No high finding left that the host cannot close: F-23 is a small repair. F-01, F-02, F-07 belong to G2 |
+| **G2** | level 28 to 36 dB-Hz (a sound receiver stays undecided from 40 up); "no line although the RSP1B sees 30 dB-Hz" must count as failed |
+| **G3** | flash, RAM and stack met by a build on Candidate 4, repeated here. The 30 %: 25 to 27 % estimated without HD DATA, about 43 % with it. Say which is meant |
+| **G5** | add: the same message with the same number an hour later must be shown |

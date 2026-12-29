@@ -1,5 +1,42 @@
 # Decision
 
+## Phase 3: k9-tight at `1ee6e93` on Candidate 4 `83e6afc`
+
+**The receiver is sound code that fits; whether the radio's detector lets it work is still unmeasured. One defect in the service must be repaired before any radio answers or shows an LRD text.** Reasons: [PHASE3_REVIEW.md](PHASE3_REVIEW.md).
+
+| Question | Decision | Conditions |
+|---|---|---|
+| Laboratory preparation | **GO** | on the host only: name the carrier, add the rule of F-28, build the image and package again for the FP3.1 that is installed first, run the 117 package tests that need the image |
+| Diagnostic capture | **CONDITIONAL_GO** | receive-only image, audited; owner approves the flashing of that exact image by checksum; a way back tested first; carrier seen by the RSP1B at 28 to 36 dB-Hz |
+| K9-tight memory reservation | **CONDITIONAL_GO** | 3,872 B as a line in the budget of `m17link-dedicated` only; not linked; void if the carrier test fails; looked at again if another feature needs it |
+| Receive-only integration prototype | **HOLD** | until the carrier test has passed. Then: laboratory profile of its own, F-23 repaired, no transmit call linked, hook `noinline`, poll in the main loop, `rx_load` and stack marks shown. Writing it on the host may begin |
+| Physical measurements | **CONDITIONAL_GO** for receiving, **HOLD** for sending | each with the owner's consent; the carrier test first. Sending waits for F-27, a reviewed transmit limit and a dummy load |
+| Future production implementation | **NO_GO** | F-01, F-02, F-07, F-23 to F-27 and F-30 open; early release (a change of the signal) undecided |
+
+### What would change a decision
+
+1. Carrier test passed on both radios: the prototype becomes CONDITIONAL_GO.
+2. `rx_load` with search, on noise and with HD DATA, and the lowest free stack after hours of use: the figures for S7's gate.
+3. Recorded bursts through the real receiver within 3 dB of the simulation, then 50 messages at each of five levels: production may be discussed.
+
+### To S2
+
+1. F-23 to F-26, with a test for each. 2. Correct ARCHITECTURE.md and INTEGRATION_HANDOFF.md on restarts. 3. After that repeat the exchanges with k9-tight itself, 25,000 if the present bound is to be claimed. 4. Decide early release before the format is called fixed. 5. Fading: pending.
+
+### To S1
+
+1. F-28 and F-29. 2. Name the carrier. 3. Add up the processor with 10.6 %, not 8.5 %.
+
+### To S7
+
+1. Does the 30 % include HD DATA? 2. May the search use about 14 % all the time? 3. The 20 B on `dmr` are Candidate 4's own; any later change there needs the gate.
+
+---
+
+# Phases 1 and 2
+
+The decisions of the first review, for the record. Where they differ, the table above holds.
+
 **The mathematics of S1 and S2 holds. The gain is real in simulation and rests on one unmeasured property of the receiver chip. Measure that before writing a modem.**
 
 Nothing here or in S1 or S2 is a measurement.
