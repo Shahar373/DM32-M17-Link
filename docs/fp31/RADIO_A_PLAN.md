@@ -18,6 +18,8 @@ Source: `83e6afc93886c21ca086c97ae0d1b973089e3027`. Session 8's answers: [GATES_
 | 8 | Back to `b880de69…`, check, forward again | yes | twice 187 | own approval |
 | 9 | ST-02 by reading with signals; then `m17link-dedicated` | yes | | own approval |
 
+**In every step on a radio that is on: a red and green flash of the lamp that nobody caused stops the work.** Step 7: updater and its data both on `C:`, started once before that day (S8-82).
+
 TX inhibit stays on from 3 to the end of 8. No channel edit and no CPS write in that time. "No settings write" cannot be promised: the radio saves channel, zone and volume by itself.
 Record first, by the owner: which cable and PC installed FP3 on A, and what changed on it since.
 

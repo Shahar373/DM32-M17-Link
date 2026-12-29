@@ -10,12 +10,12 @@
 
 **What each cannot show**
 
-- `line_check.py` records commanded states and a person's answers. It measures no voltage. A pulse under about 20 ms is not seen. A restart and sleep of the PC are done by hand after it.
-- `st02_read.py` does not see a write of the value that was already there, nor a value changed and put back between two readings (five readings in ten minutes). It prints how much of each range is zero. The first copy is taken after the radio has started, so a write during the start is missed.
+- `line_check.py` records commanded states and a person's answers about the **lamp and the tone**. It measures no voltage. A pulse under 30 ms is not seen, and is no press. Whether a CH340 under Windows can send the "break" of the second control is not known: if not, it says CANNOT JUDGE.
+- `st02_read.py` does not see a write of the value that was already there, nor a value changed and put back between two readings (five readings in ten minutes). A setting the operator stores looks like a stray write in the sector buffer. It prints how much of each range is zero. The first copy is taken after the radio has started, so a write during the start is missed.
 
 **Against `st02.py`:** the report names the radio, its serial number and the image, and results of another radio or image are not added up; codec 049 is enforced; a merged file of the other radio is refused; `engineering` is accepted besides the installed image; the 256-byte settings buffer is watched as a note.
 
-**Still open for the review:** is a change in the free ranges between start and first reading worth a longer watch; is the chip's serial number (`INFO_CHIP`) really unique on these radios (else the calibration page's hash is to be added); are 20 openings per way enough.
+**After Session 8's first review** ([BENCH_DRAFTS_REVIEW](../s8/BENCH_DRAFTS_REVIEW.md): not yet): lamp and tone instead of the screen, "stuck" as its own answer, the maker's CPS, sleep and restart of the PC in the report, CANNOT JUDGE, Windows only (S8-83); a restart that did not happen is no PASS, the warning about storing a setting, `--app` for `engineering` (S8-84). **Not reviewed again yet.** 20 openings per way are enough for A with the inhibit on, not for the gateway. The serial number is written down in step 4 beside call sign and calibration hash.
 
 ## Tests
 
@@ -23,4 +23,4 @@
 M17LINK_DRAFT_TREE=<built tree of 5ea1b0df> M17LINK_DRAFT_RF=<RadioFoundry clone> python -m pytest -q docs/fp31/bench-drafts/tests
 ```
 
-2026-12-29: 12 passed, against the tree of the installed image. SIMULATION. The pinned debug tool talks to the firmware's own `debuglink_chipreg.c` and `dl_mem.c`; `tests/guard.c` is Session 8's, plus one function for a stray write. Not in CI: the tree is a firmware build.
+2026-12-29: 16 passed, against the tree of the installed image. SIMULATION. The pinned debug tool talks to the firmware's own `debuglink_chipreg.c` and `dl_mem.c`; `tests/guard.c` is Session 8's, plus one function for a stray write. Not in CI: the tree is a firmware build.

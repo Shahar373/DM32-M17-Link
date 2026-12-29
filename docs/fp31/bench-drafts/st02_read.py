@@ -32,6 +32,9 @@ READINGS = 5                                # during each part
 RANGES = (("free range 1", *st02.FREE[0], True), ("free range 2", *st02.FREE[1], True), ("sector buffer", *st02.SECTOR, True),
           ("settings buffer", 0x180055A8, 0x180056A8, False), ("codec tables", *st02.CODEC, False))
 PARTS = {k: v for k, v in st02.PARTS.items() if k not in ("hd_live_listen", "hd_data_listen")}
+PARTS["hd_selftest"] = (True, "nothing", "M17 menu -> HD modes -> the HD self-test. Run it ten times. Select NO other mode and change nothing there: storing a\n"
+                        "   choice goes through the sector buffer and would look like a stray write.")
+SECTOR_ONLY = "only the sector buffer changed: a setting that was stored looks the same. Stop the work and send the report to the review. Do not repeat it until it passes"
 NOW = ["idle", "hd_selftest", "soft_reset"]
 
 
@@ -65,16 +68,36 @@ def compare(was, now):
 
 def identify(link, a, say):
     size, digest = IMAGES[a.image]
-    if f"-MERGED-RADIO-{a.radio}" not in Path(a.merged).name:
-        raise Stop(f"--merged has to be radio {a.radio}'s own merged file")
-    st02.APP_BYTES, st02.APP_SHA256 = size, digest
-    who = st02.identify(link, a.merged, say)
+    if a.app:
+        who = {**bare(link, a.app, size, digest, say), "codec_bytes": "NOT compared: --app holds the application only"}
+    else:
+        who = merged(link, a, size, digest, say)
     if str(who.get("codec")) != CODEC_BUILD:
         raise Stop(f"the codec is {who.get('codec')}, not {CODEC_BUILD}: the ranges are not known to be right")
     uid = "-".join(f"{w:08X}" for w in link.chip()["uid"])
     if uid.replace("-", "").strip("0F") == "":
         raise Stop("the radio gives no serial number: the report could not say which radio it is")
     return {**who, "uid": uid, "radio": a.radio, "image": a.image}
+
+
+def bare(link, path, size, digest, say):
+    image = Path(path).read_bytes()
+    if len(image) != size or hashlib.sha256(image).hexdigest() != digest:
+        raise Stop(f"{Path(path).name} is not the application {digest[:8]}...")
+    say("Comparing the radio's application with the file (one or two minutes)...")
+    for off in range(0, size, 1000):
+        piece = image[off:off + 1000]
+        if link.read_mem(st02.APP_BASE + off, len(piece)) != piece:
+            raise Stop(f"the radio does not run this file: they differ near byte {off}")
+    v = link.version()
+    return {"git": v.get("git"), "codec": v.get("codec"), "app_sha256": digest}
+
+
+def merged(link, a, size, digest, say):
+    if f"-MERGED-RADIO-{a.radio}" not in Path(a.merged).name:
+        raise Stop(f"--merged has to be radio {a.radio}'s own merged file")
+    st02.APP_BYTES, st02.APP_SHA256 = size, digest
+    return {**st02.identify(link, a.merged, say), "codec_bytes": "compared"}
 
 
 def verdict(folder, radio, image):
@@ -110,8 +133,12 @@ def part(name, link, reopen, was, a, ask, say, sleep, clock):
     if name == "soft_reset":
         link.reboot(0, link.chip()["token"])
         link.close()
+        before = clock()
         sleep(8)
         link = reopen()
+        up = int(link.version()["uptime_ms"]) / 1000
+        if up > clock() - before + 3:
+            return "NOT RUN", [f"the radio did not restart: it has been on for {up:.0f} s"], link, was
         now = Ram(link).copy()
         # the codec's tables are copied again and the buffers start empty: only the free ranges are judged
         stop = [w for w in compare(was, now)[0] if w.startswith("free range")]
@@ -135,7 +162,8 @@ def part(name, link, reopen, was, a, ask, say, sleep, clock):
         stop, note = compare(was, now)
         notes += [f"reading {n + 1}: {w}" for w in note]
         if stop:
-            return "FAIL", [f"reading {n + 1}: {w}" for w in stop] + notes, link, now
+            only = [SECTOR_ONLY] if all(w.startswith("sector") for w in stop) else []
+            return "FAIL", [f"reading {n + 1}: {w}" for w in stop] + only + notes, link, now
         was = {**was, **{r[0]: now[r[0]] for r in RANGES if not r[3]}}
     if name in st02.M17_PARTS:
         after = frames()
@@ -155,8 +183,8 @@ def run(a, open_link=None, ask=input, say=print, sleep=time.sleep, clock=time.mo
     bad = [p for p in parts if p not in PARTS]
     if bad:
         raise Stop("unknown part: " + ", ".join(bad) + ". Known: " + ", ".join(PARTS))
-    if not a.port or not a.merged:
-        raise Stop("--port and --merged are needed")
+    if not a.port or bool(a.merged) == bool(a.app):
+        raise Stop("--port and one of --merged and --app are needed")
     if open_link is None:
         tool = st02.debug_tool(a.rf)
         open_link = lambda: tool.DebugLink(a.port)
@@ -167,7 +195,7 @@ def run(a, open_link=None, ask=input, say=print, sleep=time.sleep, clock=time.mo
     link = open_link()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    rec = {"started": time.strftime("%Y-%m-%dT%H:%M:%S"), "method": "read and compare", "radio": None, "parts": {}}
+    rec = {"started": time.strftime("%Y-%m-%dT%H:%M:%S"), "method": "read and compare", "limit": "a write between power-on and the first copy is not seen", "radio": None, "parts": {}}
     path = out / f"st02-read-{a.radio}-{time.strftime('%Y%m%d-%H%M%S')}-{len(list(out.glob('st02-read-*.json'))):02d}.json"
 
     def save():
@@ -208,6 +236,7 @@ def main(argv=None):
     ap.add_argument("--image", required=True, choices=sorted(IMAGES))
     ap.add_argument("--port")
     ap.add_argument("--merged")
+    ap.add_argument("--app", help="the bare application instead (engineering has no merged file). The codec's bytes are then not compared, only its number")
     ap.add_argument("--rf", default="RadioFoundry-m17")
     ap.add_argument("--out", default="st02-read")
     ap.add_argument("--parts", help="comma separated; default: " + ",".join(NOW))

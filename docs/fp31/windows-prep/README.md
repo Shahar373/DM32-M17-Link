@@ -31,4 +31,4 @@ S7, 2026-12-29. One ZIP for the owner: `M17Link-FP31-C4-Windows-Prep.zip`. Start
 
 ## A fault of the candidate found here
 
-**S7-C4-1, P3, S1's code.** On Windows the firmware updater (`python -m m17link_updater`) stops at its start with `ValueError: Paths don't have the same drive` when it lies on another drive than its data folder (`%LOCALAPPDATA%`). `os.path.commonpath` in `service.py`, `Controller.__init__`; `build.py` has the same call. It opens no port and writes nothing. Way round: keep it on `C:`. The package's demonstration is not affected any more. Studio does not use this code. To be corrected after candidate 4.
+**S8-82 (first S7-C4-1), P3, S1's code.** On Windows the firmware updater (`python -m m17link_updater`) stops at its start with `ValueError: Paths don't have the same drive` when it lies on another drive than its data folder (`%LOCALAPPDATA%`). `os.path.commonpath` in `service.py`, `Controller.__init__`; `build.py` has the same call. It opens no port and writes nothing. Way round: keep it on `C:`. The package's demonstration is not affected any more. Studio does not use this code. To be corrected after candidate 4.

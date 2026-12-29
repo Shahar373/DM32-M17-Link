@@ -31,7 +31,7 @@ An approval names one of these hashes. A later commit, even of documents, builds
 | | Subject | Verdict |
 |---|---|---|
 | 1 | Development on a computer | **GO** |
-| 2 | Demonstration on Windows | CONDITIONAL GO |
+| 2 | Demonstration on Windows | **GO** for the package `565e0915…`, cable and radios unplugged ([review](s8/BENCH_DRAFTS_REVIEW.md)) |
 | 3 | Read-only inspection of a radio | CONDITIONAL GO |
 | 4 | ST-02 | **NO-GO for both radios** since 2026-12-29: the program cannot run ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)) |
 | 5 | First controlled installation | **NO-GO** |
@@ -47,7 +47,7 @@ In this order ([HARDWARE_ORDER](HARDWARE_ORDER.md)), each with the owner's own y
 | | Gate | Writes to the radio | Closed when |
 |---|---|---|---|
 | 1 | **The way back exists** | nothing | the file `b880de69…` lies in two places and its hash was read there |
-| 2 | **HW-G2 on radio A**, on a dummy load, TX inhibit on, both controls | nothing | no refusal on the screen while the port is opened in each way, USB pulled, the PC restarted |
+| 2 | **HW-G2 on radio A**, on a dummy load, TX inhibit on, both controls | nothing | no flash of the lamp and no tone while the port is opened in each way, USB pulled, the PC restarted |
 | 3 | **Inspection and fresh backups** | nothing | both memories read twice, equal |
 | 4 | ST-02 by reading, **if the program is ready**: no condition of the first install any more | nothing | no FAIL |
 | 5 | **Rehearsal** with the installed version | 0 sectors: only what differs is written | started, identified, read and compared |

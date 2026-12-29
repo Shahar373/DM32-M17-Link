@@ -106,7 +106,7 @@ def session(fw, tmp_path, monkeypatch):
 
     def go(radio, name="M17Link-FP3-X-MERGED-RADIO-A.bin", which="A", **k):
         (tmp_path / name).write_bytes(FLASH)
-        a = argparse.Namespace(radio=which, image="installed", report=False, parts=k.get("parts"), port="X", merged=str(tmp_path / name), rf="", out=str(tmp_path / "o"), minutes=k.get("minutes", 10))
+        a = argparse.Namespace(radio=which, image="installed", report=False, parts=k.get("parts"), port="X", merged=None if k.get("app") else str(tmp_path / name), app=str(tmp_path / name) if k.get("app") else None, rf="", out=str(tmp_path / "o"), minutes=k.get("minutes", 10))
         said = []
         code = rd.run(a, open_link=lambda: fw[1].DebugLink(s=radio), ask=lambda q: "ST02" if "ST02" in q else k.get("answer", ""), say=said.append, sleep=radio.sleep, clock=lambda: radio.now)
         return code, "\n".join(said)
@@ -160,6 +160,29 @@ def test_wrong_radio_codec_late_start_restart_and_short_run(fw, session):
     assert "idle            SHORT" in session(Radio(fw), parts="idle", minutes=1)[1]
 
 
+def test_a_restart_that_did_not_happen_is_no_pass(fw, session):
+    class Deaf(Radio):
+        def write(self, f):
+            up = self.up
+            Radio.write(self, f)
+            self.up = up if f[2] == self.t.REBOOT else self.up
+    said = session(Deaf(fw), parts="soft_reset")[1]
+    assert "soft_reset      NOT RUN" in said and "did not restart" in said
+
+
+def test_the_bare_application_and_the_sector_buffers_hint(fw, session, tmp_path):
+    r = Radio(fw)
+    r.during = lambda x: poke(fw[0], 0x180057A8, int(x.now) | 1)
+    said = session(r, name="app.bin", app=True, parts="idle")[1]
+    assert "idle            FAIL" in said and "Do not repeat it" in said
+    rec = json.loads(next((tmp_path / "o").glob("*.json")).read_text())
+    assert rec["radio"]["codec_bytes"].startswith("NOT compared") and "stray write" in rd.PARTS["hd_selftest"][2]
+    bad = Radio(fw)
+    bad.write = lambda f, w=bad.write: w(f) if f[2] != fw[1].READ_MEM else bad.out.extend(fw[1].frame(f[2] | 0x80, f[3], b"\0" + f[6:10] + bytes(f[10] | f[11] << 8)))
+    with pytest.raises(rd.Stop, match="does not run this file"):
+        session(bad, name="app.bin", app=True)
+
+
 def zero_uid(s, f):
     if f[2] == s.t.INFO_CHIP:
         s.out += s.t.frame(f[2] | 0x80, f[3], b"\0" + bytes(30) + bytes([s.t.CHIP_HRC7000]))
@@ -199,32 +222,63 @@ class Port:
             Port.log.append(("low", v))
 
 
-def line(tmp_path, refusals, promises=("dummy load", "inhibit on", "approved")):
+GOOD = ["press", "none", "none", "press"] + ["none"] * 7
+ALL = ("dummy load", "inhibit on", "tone on", "approved")
+
+
+def line(tmp_path, signs, promises=ALL):
     Port.log.clear()
-    seen, words, low = iter(refusals), iter(promises), []
+    seen, words, low = iter(signs), iter(promises), []
     ser = types.SimpleNamespace(Serial=Port, serial_for_url=Port)
-    ask = lambda q: next(words) if "Type '" in q else ("yes" if next(seen) else "no") if lc.REFUSAL in q else ""
-    code = lc.run(argparse.Namespace(port="X", radio="A", out=str(tmp_path)), ser, ask=ask, say=lambda s: None, sleep=lambda s: low.append(s) if Port.log and Port.log[-1] == ("low", True) else None)
-    return code, low, json.loads(next(tmp_path.glob("line-*.json")).read_text())
+
+    def ask(q):
+        return next(words) if "Type '" in q else next(seen) if lc.SIGN in q else ""
+    code = lc.run(argparse.Namespace(port="X", radio="A", out=str(tmp_path)), ser, ask=ask, say=lambda s: None,
+                  sleep=lambda s: low.append(s) if Port.log and Port.log[-1] == ("low", True) else None)
+    assert next(seen, None) is None
+    return code, low, record(tmp_path)
 
 
-def test_line_check_good_and_bad(tmp_path):
-    good = [1, 0, 1, 0, 0, 0, 0, 0]
-    code, low, rec = line(tmp_path / "g", good)
-    assert code == 0 and rec["verdict"] == "PASS SO FAR" and low == [0.2]
+def record(p):
+    return json.loads(next(p.glob("line-*.json")).read_text())
+
+
+def test_line_check_good_and_every_bad_step(tmp_path):
+    code, low, rec = line(tmp_path / "g", GOOD)
+    assert code == 2 and rec["verdict"] == "RESTART MISSING" and low == [0.2]
     opens = [e[1:] for e in Port.log if e[0] == "open"]
     assert opens == [(False, False)] * 21 + [(True, True)] * 40 + [(False, False)] and Port.log.count(("close",)) == 62
-    for i in (1, 3, 4, 5, 6, 7):
-        bad = list(good); bad[i] = 1
-        assert line(tmp_path / str(i), bad)[0] == 1
+    for i in [i for i, s in enumerate(GOOD) if s == "none"]:
+        for sign in ("press", "stuck"):
+            bad = list(GOOD)
+            bad[i] = sign
+            code, _, rec = line(tmp_path / f"{i}{sign}", bad)
+            assert code == 1 and rec["verdict"] == "FAIL" and rec["steps"][i]["sign"] == sign
+
+
+def test_line_check_after_the_restart(tmp_path):
+    for sign, want in (("none", "PASS"), ("press", "FAIL"), ("stuck", "FAIL")):
+        d = tmp_path / sign
+        line(d, GOOD)
+        Port.log.clear()
+        a = argparse.Namespace(radio="A", after_restart=str(next(d.glob("line-*.json"))))
+        assert lc.after_restart(a, ask=lambda q: sign, say=lambda s: None) == (want != "PASS") and record(d)["verdict"] == want and not Port.log
+        with pytest.raises(lc.Stop):
+            lc.after_restart(a, ask=lambda q: "none")
 
 
 def test_line_check_without_its_controls_or_promises(tmp_path):
     with pytest.raises(lc.Stop, match="Do not connect"):
-        line(tmp_path / "a", [0])
-    assert not Port.log
+        line(tmp_path / "a", ["none"])
+    assert not Port.log and record(tmp_path / "a")["verdict"] == "CANNOT JUDGE"
     with pytest.raises(lc.Stop, match="cannot judge"):
-        line(tmp_path / "b", [1, 0, 0])
+        line(tmp_path / "b", ["press", "none", "none", "none"])
+    assert record(tmp_path / "b")["verdict"] == "CANNOT JUDGE"
     with pytest.raises(lc.Stop, match="not opened"):
         line(tmp_path / "c", [], promises=("dummy load", "no"))
     assert not Port.log
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the refusal is for other systems")
+def test_line_check_is_for_windows_only(capsys):
+    assert lc.main(["--port", "X", "--radio", "A"]) == 1 and "Windows" in capsys.readouterr().err

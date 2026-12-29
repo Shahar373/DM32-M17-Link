@@ -2,24 +2,31 @@
 # SPDX-License-Identifier: MIT
 """DRAFT, not approved for use: see README.md. The host's half of the check of the cable (HW-G2) that Session 8 described.
 
-The cable's transmit line (TXD) is also the radio's PTT line. The radio is the instrument: with TX inhibit on, a line held low shows a refusal on
-its screen and nothing is sent. This program opens and closes the port the three ways our software does, and once, as the positive control, holds
-TXD low for 200 ms. It sends no byte to the radio and reads none. It cannot see the screen: a person watches, and answers.
+The cable's transmit line (TXD) is also the radio's PTT line. The radio is the instrument: with TX inhibit on, a line held low makes it say
+no: its lamp flashes red and green for 0.6 s and it gives one tone of 0.4 s, however short the press was, and nothing is sent. The words on the
+screen stand only while the line is low, so they are not the sign to watch (S8-83). This program opens and closes the port the three ways our software does, and once, as the positive control, holds
+TXD low for 200 ms. It sends no byte to the radio and reads none. It cannot see the lamp: a person watches, films and answers. Windows only.
 
     py -3.12 line_check.py --port COM4 --radio A
 """
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 LOW_S = 0.2
 TIMES = 20
-REFUSAL = "Did the radio show a refusal"
+SIGN = "What did the radio do"
+SIGNS = """The two signs, on the lamp and by ear, not on the screen:
+  press   the lamp flashes red and green for about half a second, or one short tone. Once is enough
+  stuck   the lamp changes red and green WITHOUT END: the line has been low since power-on
+  none    neither"""
 PROMISES = (
     ("dummy load", "The antenna is off and a dummy load above the radio's highest power is on. Type 'dummy load': "),
     ("inhibit on", "TX inhibit is on and seen on the radio's screen. Type 'inhibit on': "),
+    ("tone on", "The 'TX denied' tone is on, the volume is up, the camera films the LAMP and records sound. Type 'tone on': "),
     ("approved", "The owner approved this check, today, for this radio. Type 'approved': "),
 )
 
@@ -42,36 +49,51 @@ def ways(serial, port):
             ("debug tool: pyserial's default by URL, both raised", lambda: serial.serial_for_url(port, 115200, timeout=0.02)))
 
 
-def yes_no(ask, question):
+def sign(ask):
     while True:
-        a = ask(question + "? (yes/no): ").strip().lower()
-        if a in ("yes", "no"):
-            return a == "yes"
+        a = ask(SIGN + "? (press/stuck/none): ").strip().lower()
+        if a in ("press", "stuck", "none"):
+            return a
 
 
 def run(a, serial, ask=input, say=print, sleep=time.sleep):
     rec = {"radio": a.radio, "port": a.port, "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "steps": [], "verdict": "NOT FINISHED",
-           "note": "the opening states are what the computer commanded, not what the plug did; the radio's screen is the only measurement"}
+           "note": "the opening states are what the computer commanded, not what the plug did; the radio's lamp and tone are the only measurement"}
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"line-{a.radio}-{time.strftime('%Y%m%d-%H%M%S')}.json"
 
-    def note(name, refused, good):
-        rec["steps"].append({"step": name, "refusal_seen": refused, "as_wanted": refused == good})
-        if refused != good:
-            rec["verdict"] = "FAIL"
+    def save():
         path.write_text(json.dumps(rec, indent=1), encoding="utf-8")
-        return refused == good
 
-    say("The port is not open yet. Film the radio's screen from here to the end.")
+    def quiet(name):
+        """a step in which nothing may happen"""
+        got = sign(ask)
+        rec["steps"].append({"step": name, "sign": got, "as_wanted": got == "none"})
+        if got != "none":
+            rec["verdict"] = "FAIL"
+        save()
+
+    def control(name, otherwise):
+        """a step in which the press has to be seen: without it nothing can be judged"""
+        got = sign(ask)
+        rec["steps"].append({"step": name, "sign": got, "as_wanted": got == "press"})
+        if got != "press":
+            rec["verdict"] = "FAIL" if rec["verdict"] == "FAIL" else "CANNOT JUDGE"
+        save()
+        if got != "press":
+            raise Stop(otherwise)
+
+    say("The port is not open yet. Film the radio's lamp, with sound, from here to the end.\n" + SIGNS)
     for word, question in PROMISES:
         if ask(question).strip().lower() != word:
             raise Stop("not confirmed; the port was not opened")
     ask("Control 1. Cable NOT in the radio. Press PTT once, then press Enter. ")
-    if not note("control by hand", yes_no(ask, REFUSAL), True):
-        raise Stop("no refusal from the PTT key: TX inhibit does not work as thought. Do not connect the cable")
-    ask("Switch the radio off, put the cable in the radio, leave its USB end out. Switch the radio on. Then put the USB end in, wait 10 s, press Enter. ")
-    note("USB plugged in", yes_no(ask, REFUSAL), False)
+    control("control by hand", "no refusal from the PTT key: TX inhibit does not work as thought, or the sign cannot be seen. Do not connect the cable")
+    ask("Switch the radio off, put the cable in the radio, leave its USB end out. Switch the radio on, wait 10 s, press Enter. ")
+    quiet("radio on, cable without power")
+    ask("Put the USB end in, wait 10 s, press Enter. ")
+    quiet("USB plugged in")
     three = ways(serial, a.port)
     s = three[0][1]()
     try:
@@ -84,39 +106,64 @@ def run(a, serial, ask=input, say=print, sleep=time.sleep):
         sleep(1)
     finally:
         s.close()
-    if not note("control by cable: TXD low for 200 ms", yes_no(ask, REFUSAL), True):
-        raise Stop("the control by cable showed nothing: 'nothing happened' would prove nothing. This check cannot judge this cable")
+    control("control by cable: TXD low for 200 ms", "the control by cable showed no press: 'nothing happened' would prove nothing. This check cannot judge this cable")
     for name, open_port in three:
-        say(f"\n{name}: {TIMES} times. Watch the screen.")
+        say(f"\n{name}: {TIMES} times. Watch the lamp.")
         for _ in range(TIMES):
             s = open_port()
             sleep(0.3)
             s.close()
             sleep(0.3)
-        note(f"{name}, {TIMES} times", yes_no(ask, REFUSAL), False)
+        quiet(f"{name}, {TIMES} times")
     s = three[0][1]()
     try:
         ask("The port is open. Switch the radio off and on, wait for its home screen, press Enter. ")
-        note("radio switched on with the port open", yes_no(ask, REFUSAL), False)
+        quiet("radio switched on with the port open")
     finally:
         s.close()
     ask("Pull the USB end out and put it back, 5 times, 3 s apart. Press Enter. ")
-    note("USB pulled and put back, 5 times", yes_no(ask, REFUSAL), False)
+    quiet("USB pulled and put back, 5 times")
+    ask("Open the maker's CPS, let it connect and READ the radio, close it. Write nothing. Press Enter. ")
+    quiet("the maker's CPS connects and reads")
+    ask("Let the PC sleep with everything connected, wake it after a minute. Press Enter. ")
+    quiet("PC asleep and awake")
     if rec["verdict"] != "FAIL":
-        rec["verdict"] = "PASS SO FAR"
-        path.write_text(json.dumps(rec, indent=1), encoding="utf-8")
-    say(f"\n{rec['verdict']}. Still by hand: restart the PC with everything connected, let it sleep and wake, and watch the screen. One refusal is a fail."
-        f"\nThis holds for this cable, this PC and this radio, with TX inhibit on. Report: {path}")
-    return 1 if rec["verdict"] == "FAIL" else 0
+        rec["verdict"] = "RESTART MISSING"
+    save()
+    say(f"\n{rec['verdict']}. Last step: restart the PC with everything connected and watch the lamp all the time. Then:\n"
+        f"  py -3.12 line_check.py --radio {a.radio} --after-restart \"{path}\"")
+    return 1 if rec["verdict"] == "FAIL" else 2
+
+
+def after_restart(a, ask=input, say=print):
+    """opens no port"""
+    path = Path(a.after_restart)
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    if rec["radio"] != a.radio or rec["verdict"] != "RESTART MISSING":
+        raise Stop(f"this report is for radio {rec['radio']} and says {rec['verdict']}")
+    say(SIGNS)
+    got = sign(ask)
+    rec["steps"].append({"step": "PC restarted", "sign": got, "as_wanted": got == "none"})
+    rec["verdict"] = "PASS" if got == "none" else "FAIL"
+    path.write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    say(f"{rec['verdict']}, for this cable, this PC and this radio, with TX inhibit on. Not for the gateway. A flash that nobody caused, in any later step, stops the work.")
+    return 0 if got == "none" else 1
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", required=True)
+    ap.add_argument("--port")
     ap.add_argument("--radio", required=True, choices=("A", "B"))
     ap.add_argument("--out", default="line-check")
+    ap.add_argument("--after-restart", metavar="REPORT", help="the last question, after the PC was restarted. Opens no port")
     a = ap.parse_args(argv)
     try:
+        if os.name != "nt":
+            raise Stop("for the owner's Windows computer only: on Linux another program could hold the same port")
+        if a.after_restart:
+            return after_restart(a)
+        if not a.port:
+            raise Stop("--port is needed")
         import serial
         return run(a, serial)
     except Stop as e:
