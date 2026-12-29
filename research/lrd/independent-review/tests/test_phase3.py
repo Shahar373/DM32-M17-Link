@@ -30,3 +30,8 @@ def test_cycles_add_up():
     c = load("cycles"); assert abs(c["cycles_an_instruction"]*c["instructions_a_block"]["measured P25"]/(168e6*.032)-.085) < 5e-4 and abs(c["search_pct"]+c["ordinary_m17_modem_pct"]-c["modem_and_search_pct"]) < .2
 def test_paired_costs():
     s = {q["case"]: q for q in load("saturation")}; assert s["no stop"]["cost_db"] == 0 and 0 < s["300 kHz"]["cost_db"] < s["100 kHz"]["cost_db"] < s["50 kHz"]["cost_db"]
+    f = {q["case"]: q for q in load("saturation_fine")}; assert all(abs(f[k]["cost_db"]-s[k]["cost_db"]) < .3 for k in ("300 kHz", "100 kHz"))
+def test_fading_loss_is_not_chance():
+    f = {q["case"]: q for q in load("fading")}; assert f["k9-tight"]["lo"] > 0 and f["both"]["lo"] < 0 < f["both"]["hi"]
+def test_occupancy_counts():
+    o = load("occupancy"); assert [sum(q[k] for q in o) for k in ("begun_during_another", "of_them_decoded", "begun_on_free", "free_decoded")] == [46, 3, 134, 134]

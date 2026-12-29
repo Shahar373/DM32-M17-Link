@@ -47,13 +47,13 @@ python scripts/phase3/service_defects.py
 | `answer_timing.py` | how slowly may the task poll? | S2's service | 32 ms safe, 60 ms not quite |
 | `bounds3.py` | the 19 intervals | own arithmetic | all correct |
 | `cycles.py` | cycles an instruction, from upstream's one measurement | S2's emulator, one instruction added | 1.77 |
-| `paired.py sat` | a discriminator that stops | own transmitter, channel, detector; S2's receiver | below |
-| `paired.py other` | folding detectors, gain, deviation | the same | below |
-| `paired.py fade` | 1 Hz fading, C against Python | S2's channel and receivers, new seeds | below |
+| `paired.py sat`, `fine` | a discriminator that stops | own transmitter, channel, detector; S2's receiver | 0.9 dB at 300 kHz, 2.5 at 100 |
+| `paired.py other` | folding detectors, gain, deviation | the same | 5 % low costs 2.1 dB |
+| `paired.py fade` | 1 Hz fading, C against Python | S2's channel and receivers, new seeds | 0.72 dB, real |
 | `occupancy.py` | bursts under foreign traffic | S2's receiver, own traffic | only free moments count |
 | `carrier_rule.py` | does the A7 rule pass an unsound radio? | S2's judge, own signals | no |
 
-`paired.py` takes 10 to 30 minutes, `race.py` 40 s, the others about a minute.
+`paired.py` takes 20 to 45 minutes, `race.py` 40 s, the others about a minute.
 
 ## Limits
 

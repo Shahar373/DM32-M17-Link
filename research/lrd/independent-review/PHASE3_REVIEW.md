@@ -10,6 +10,8 @@ LRD-S3, 2026-12-29. **No radio, no SDR, no transmission, no flashing.** Labels: 
 
 Findings F-23 and up are in [FINDINGS.md](FINDINGS.md), decisions in [DECISION.md](DECISION.md), figures in `results/phase3_*.json`, scripts in `scripts/phase3/`.
 
+S2 pushed phase 4A (`984c514e`) while this review was being finished. **It is not reviewed here.** It leaves the receiver and service files of phase 3 unchanged, so F-23 to F-26 hold for it too.
+
 ## Summary
 
 | # | Question | Answer |
@@ -20,7 +22,7 @@ Findings F-23 and up are in [FINDINGS.md](FINDINGS.md), decisions in [DECISION.m
 | 4 | Processor | 24.6 % and 27.0 % with the ordinary modem: under 30 %. **About 43 % when HD DATA comes in: over it.** Estimate |
 | 5 | False delivery, false ACK | none by chance; **one by design, every time its condition holds (F-23)** |
 | 6 | 95 % bounds | all 19 correct; they cover chance only, and k9-tight has 4,500 of the 25,450 exchanges |
-| 7 | Saturation | pending (own run not finished) |
+| 7 | Saturation | confirmed in kind: 0.9 dB at ±300 kHz, **2.5 dB at ±100 kHz** here, against 0.67 and 1.94. Still far from fatal |
 | 8 | 1 Hz fading | **the loss is real:** 0.7 dB (0.3 to 1.1) against Python; two limits in the finder explain about 0.5 of it. Repair is S2's choice, no obstacle |
 | 9 | Occupancy | S2's result confirmed: a burst that begins during a foreign one is lost |
 | 10 | S1's measurement | can decide the main question; **needs one more rule and a named carrier** |
@@ -105,7 +107,18 @@ All 19 intervals in `statistics.csv` were computed again from the beta and gamma
 
 ## 7. Saturation
 
-*Pending: this review's own run has not finished.*
+`paired.py`, SIMULATION: transmitter, channel, noise and detector written for this review, the stop computed exactly along straight lines 2.6 us long, the same noise with and without it; S2's C receiver (k9-tight) behind it. 448-bit bursts, 100 a level, seven levels.
+
+| Detector stops at | S2, dB (95 %) | Here, close levels | Here, first run, coarse levels |
+|---|---:|---:|---:|
+| ±300 kHz | 0.67 (0.56 to 0.78) | **0.89** (0.74 to 1.08) | 0.80 (0.59 to 1.00) |
+| ±100 kHz | 1.94 (1.80 to 2.08) | **2.45** (2.27 to 2.53) | 2.57 (1.96 to 2.85) |
+| ±50 kHz | about 3.4 | | 4.5 (4.3 to 4.6) |
+
+* S2's revision is right in direction and size, and its explanation of the old 3.1 to 3.9 dB (long single tones against an ideal receiver) holds. The older "about 0.5 dB" is withdrawn by S2 itself.
+* At ±100 kHz the two models differ by 0.5 dB, more than their intervals allow. They differ in filter, sample rate and burst; which of these does it was not isolated. **Quote 0.7 to 0.9 and 1.9 to 2.5 dB.** The interval of one simulation does not contain the choice of the model.
+* The lead over LRD-L stays at 6 to 8 dB. Where the radio's detector stops, if it does, is unknown.
+
 
 ### Other detectors, and the scale
 
