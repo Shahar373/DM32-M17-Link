@@ -6,6 +6,7 @@ main{max-width:62rem;margin:0 auto;padding:2rem 1.25rem 4rem}
 h1{font-size:2rem;line-height:1.25;margin:0 0 .5rem;text-wrap:balance}h2{font-size:1.35rem;margin:0 0 .5rem}h3{font-size:1.05rem;margin:1.4rem 0 .3rem}
 p{margin:.5rem 0;max-width:46rem}ol,ul{padding-inline-start:1.5rem}li{margin:.3rem 0;max-width:46rem}
 code,.n{font-family:Consolas,"Courier New",monospace;font-size:.92em}code{direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+td:first-child>code{white-space:nowrap}
 a{color:#0f4f8a}a:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
 .lead{font-size:1.1rem;color:var(--soft)}
 section{margin:2rem 0 0;padding:1.1rem 1.25rem;background:var(--panel);border-inline-start:10px solid var(--c)}

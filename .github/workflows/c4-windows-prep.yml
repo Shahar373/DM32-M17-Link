@@ -80,7 +80,7 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18089694337/zip" > studio.zip
           echo "3c610bae0c9b443e8cde9450b3abab78c2c5f4c1353202eedc80c2de6402c706  studio.zip" | sha256sum -c
-          mkdir studio-art && (cd studio-art && unzip -q ../studio.zip)
+          python -m zipfile -e studio.zip studio-art
       - name: Pack
         run: python docs/fp31/windows-prep/build_package.py --studio studio-art --updater-demo dist/UpdaterDemo --licenses licenses --out out --run "$GITHUB_RUN_ID" | tee "$GITHUB_STEP_SUMMARY"
       - name: Unpack as a person would, and test

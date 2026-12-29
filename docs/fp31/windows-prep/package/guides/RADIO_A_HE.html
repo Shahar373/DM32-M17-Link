@@ -1,1 +1,37 @@
-<!doctype html><title>x</title>
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>התוכנית למכשיר A</title><link rel="stylesheet" href="style.css"></head><body><main>
+<p><a href="../START_HERE_HE.html">חזרה לדף הראשי</a></p>
+<h1>התוכנית למכשיר A, <bdi dir="ltr">SHAHAR-1</bdi></h1>
+<p class="lead">תוכנית בלבד. הבחירה ב־A אינה אישור לבצע אף צעד. מכשיר B ממשיך לשמש ברכב עם FP3.</p>
+<section class="wait"><h2>הסדר</h2><div class="scroll"><table>
+<tr><th></th><th>צעד</th><th>עומס דמה</th><th>נכתב למכשיר</th></tr>
+<tr><td>1</td><td>קובץ השחזור בשני מקומות</td><td>לא</td><td>כלום</td></tr>
+<tr><td>2</td><td>הסתכלות במסכים בלי כבל: גרסה, אות קריאה, תפקיד, חסימת שידור</td><td>לא</td><td>הגדרה אחת, אם צריך להפעיל את החסימה</td></tr>
+<tr><td>3</td><td>בדיקת הכבל. סירוב אחד על המסך בזמן פתיחה או שליפה הוא כישלון</td><td><b>כן</b></td><td>כלום</td></tr>
+<tr><td>4</td><td>זיהוי המכשיר, שני גיבויים זהים של שני הזיכרונות, וקובץ ערוצים</td><td>כן</td><td>כלום</td></tr>
+<tr><td>5</td><td>בדיקת הזיכרון ST-02 בגרסה שרק קוראת, אם תהיה מוכנה</td><td>כן</td><td>כלום</td></tr>
+<tr><td>6</td><td>תרגול: העדכון רץ עם הגרסה שכבר מותקנת</td><td>כן</td><td>0 מקטעים</td></tr>
+<tr><td>7</td><td>התקנה ראשונה: <code>m17link-engineering</code></td><td>כן</td><td>187 מקטעים</td></tr>
+<tr><td>8</td><td>חזרה ל־FP3, בדיקה, ושוב קדימה. זו ההוכחה שהדרך חזרה עובדת</td><td>כן</td><td>פעמיים 187</td></tr>
+<tr><td>9</td><td>ST-02 עם קליטה, ואחריה <code>m17link-dedicated</code> לשימוש יומי</td><td>כן</td><td>לפי אישור</td></tr></table></div>
+<p>מצעד 3 ועד סוף צעד 8 חסימת השידור נשארת פעילה. לא עורכים ערוצים ולא כותבים מתוכנת התכנות.</p></section>
+<section class="files"><h2>איזו גרסה קודם</h2><p><b>ההמלצה: קודם <code>engineering</code>, ואחריה <code>dedicated</code>.</b> בגרסת engineering יש כלי בדיקה שאין בגרסה היומית: בדיקה עצמית של HD וקריאת זיכרון. הדיבור, ההודעות וה־Gateway זהים בשתיהן.</p>
+<div class="scroll"><table><tr><th></th><th>engineering</th><th>dedicated</th><th>fp3-full</th></tr>
+<tr><td>דיבור HD, הודעות ו־HD DATA</td><td>יש</td><td>יש</td><td>יש</td></tr>
+<tr><td>GPS ומיקום</td><td>יש, עם דף לוויינים</td><td>יש, בלי דף לוויינים</td><td>יש, עם דף לוויינים</td></tr>
+<tr><td>Gateway</td><td>תפקיד אוטומטי, וה־PTT של המפעיל קודם</td><td>כמו engineering</td><td>תפקיד ידני, כמו היום</td></tr>
+<tr><td>תפריטים</td><td>עברית, ניווט חדש</td><td>עברית, ניווט חדש</td><td>עברית ואנגלית, כמו היום</td></tr>
+<tr><td>רדיו FM, צלילי איתות, טקסטים ב־DMR</td><td>אין</td><td>אין</td><td>יש רדיו FM וצלילים</td></tr>
+<tr><td>כלי בדיקה</td><td>בדיקת HD עצמית, בדיקת שמע, קריאת זיכרון</td><td>מונים ואבחון בסיסי</td><td>בדיקת HD עצמית, בדיקת שמע, קריאת זיכרון</td></tr>
+<tr><td>מתאים ל</td><td>התקנה ראשונה ובדיקות</td><td>שימוש יומי אחרי הבדיקות</td><td>לא מוצע: בלי היתרונות של FP3.1, ואינו קובץ השחזור</td></tr></table></div>
+<p>אחרי המעבר, ״מכשיר ידני״ הופך ל״אוטומטי״: מחשב שמחובר לכבל יכול לקבל תפקיד Gateway, אבל לא הרשאה לשדר.</p>
+<h3>טביעות האצבע המוקפאות</h3><div class="scroll"><table><tr><th>גרסה</th><th>בתים</th><th>SHA-256</th></tr>
+<tr><td>engineering</td><td>714,160</td><td><code>94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2</code></td></tr>
+<tr><td>dedicated</td><td>689,124</td><td><code>210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe</code></td></tr>
+<tr><td>fp3-full חדש</td><td>764,240</td><td><code>612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf</code></td></tr>
+<tr><td>FP3 שמותקן היום</td><td>764,152</td><td><code>b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be</code></td></tr></table></div></section>
+<section class="stop"><h2>בדיקת הזיכרון ST-02</h2><p>התוכנה שהוכנה לבדיקה <b>לא יכולה לרוץ</b>: היא כותבת תבנית לזיכרון, והקושחה המותקנת חוסמת כל כתיבה מהכבל. החסימה היא הגנה מפני שידור לא רצוי, ולא מסירים אותה. צריך גרסה שרק קוראת ומשווה.</p>
+<p>ההתקנה הראשונה אינה תלויה בבדיקה הזו, כי כלי הצריבה לא משתמש בזיכרון הנבדק. לפני שימוש יומי, עריכת ערוצים וכתיבה מתוכנת התכנות היא נשארת חובה.</p></section>
+<section class="files"><h2>מה יאושר בכתב</h2><ul><li>המכשיר: A, <bdi dir="ltr">SHAHAR-1</bdi>. הצעד, והיום שבו הוא נעשה.</li><li>להתקנה: ה־SHA-256 המלא של הגרסה, והמחשב.</li><li>הסכמה למה שנעלם: אנגלית, רדיו FM, צלילי איתות, דוח קריסה וטקסטים ב־DMR.</li></ul></section>
+</main></body></html>
