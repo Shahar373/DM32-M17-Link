@@ -33,7 +33,7 @@ An approval names one of these hashes. A later commit, even of documents, builds
 | 1 | Development on a computer | **GO** |
 | 2 | Demonstration on Windows | **GO** for the package `055f4c21…`, cable and radios unplugged ([review](s8/BENCH_DRAFTS_REVIEW.md)) |
 | 3 | Read-only inspection of a radio | CONDITIONAL GO |
-| 4 | ST-02 | `st02.py`: NO-GO, it cannot run ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)). By reading, **radio A only: CONDITIONAL GO** for `idle`, `hd_selftest`, `soft_reset` ([conditions](s8/BENCH_DRAFTS_REVIEW.md)). Signal parts and radio B: NO-GO. The [packages](bench-packages/RESULT.md) for HW-G2 and ST-02: demonstration and preflight **GO** for the first bytes; the corrected ones wait for Session 8, and no real run before that ([review](s8/BENCH_PACKAGES_REVIEW.md)) |
+| 4 | ST-02 | `st02.py`: NO-GO, it cannot run ([S8-81](s8/GATES_RADIO_A_REVIEW.md#s8-81)). By reading, **radio A only: CONDITIONAL GO** for `idle`, `hd_selftest`, `soft_reset` ([conditions](s8/BENCH_DRAFTS_REVIEW.md)). Signal parts and radio B: NO-GO. The [packages](bench-packages/RESULT.md) for HW-G2 and ST-02: demonstration and preflight **GO**, the real runs CONDITIONAL GO, each only for the digests that the [review](s8/BENCH_PACKAGES_REVIEW.md) names |
 | 5 | First controlled installation | **NO-GO** |
 | 6 | Gateway on the Raspberry Pi | **NO-GO** |
 | 7 | Writing the codeplug | **NO-GO**, stays disabled |

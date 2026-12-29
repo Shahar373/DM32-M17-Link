@@ -62,7 +62,7 @@ Then `FP3.bat read --radio A --root C:\dm32-a-fp31 --port COM4 --what read1 --ru
 
 | Parts | Nature |
 |---|---|
-| `idle`, `hd_selftest`, `soft_reset` | no signal, no transmission; the last restarts the radio once |
+| `idle`, `hd_selftest`, `soft_reset` | no signal, no transmission; the last restarts the radio once. In `hd_selftest` the operator runs the self-test ten times: a run is finished when all four rows show a result again, the percentage never comes to 100 (S8-90) |
 | `fm_rx`, `dmr_rx` | receive only, a signal that is on the air. With the dummy load on they will hardly receive; an antenna only after the cable's check and with its own yes |
 | `m17_3200_rx`, `m17_1600_rx`, `hd_live_rx`, `hd_data_rx` | radio A receives, but **another station has to transmit**: a transmit approval |
 | `after_tx` | radio A transmits: the transmit stage |

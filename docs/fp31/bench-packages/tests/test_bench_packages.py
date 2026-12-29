@@ -259,6 +259,36 @@ def test_an_interrupted_run_has_to_be_explained(pk, monkeypatch, tmp_path):
     assert line.opened == 0
 
 
+def test_a_flash_that_was_reported_never_ends_as_pass(pk, monkeypatch, tmp_path):
+    """S8-91: a run to its end, RUN again, 'it flashed', and then AFTER_PC_RESTART"""
+    m = pk("hwg2")
+    e, _, o = real_hwg2(m, monkeypatch)
+    f = next((tmp_path / "real").glob("line-A-*.json"))
+    with pytest.raises(m.c.Stop, match="counts as a FAIL"):
+        m.real(Owner(by_itself="yes", Why_was="it flashed").ask, print)
+    monkeypatch.setattr(m.c, "seconds_since_start", lambda: 0)
+    before = f.read_bytes()
+    with pytest.raises(m.c.Stop, match="lamp flashed"):
+        m.after_restart(Owner().ask, print)
+    assert f.read_bytes() == before
+
+
+def test_a_bad_self_test_stops_the_next_real_run(owner_files):
+    m, d, _ = owner_files
+    m.REAL.mkdir(parents=True, exist_ok=True)
+    (m.REAL / "st02-read-1.json").write_text(json.dumps({"radio": {"radio": "A", "image": "installed", "uid": "0"}, "parts": {"hd_selftest": ["PASS", ""]}, "selftest": {"seen": "not good", "runs": 10}}))
+    o = Owner()
+    with pytest.raises(m.c.Stop, match="earlier self-test"):
+        m.real(o.ask, o.say)
+
+
+def test_times_with_a_comma_are_read(pk, tmp_path):
+    m = pk("st02")
+    for ms, seen in (("3,1 2,4 5,0 6,2", "good"), ("3.1, 2.4, 5.0, 6.2", "good"), ("3,2,5,6", "good"), ("20,1 2,4 5,0 6,2", "not good")):
+        o = Owner(The_highest=ms)
+        assert m.SelfTest(types.SimpleNamespace(ask=o.ask), tmp_path).questions()["seen"] == seen, ms
+
+
 def test_no_byte_can_be_sent(pk):
     m = pk("hwg2")
     s = m.guarded(m.Sim().serial, lambda: None).Serial("X")
@@ -392,6 +422,8 @@ def wrong(name, d, rep):
         beside("NOT FINISHED", "2099-01-01T00:00:00")
     elif name == "a fail beside":
         beside("FAIL", "2000-01-01T00:00:00")
+    elif name == "flash noted":
+        line.with_suffix(".why.txt").write_text("FLASH: seen")
     elif name == "no finish":
         line.write_text(json.dumps({k: v for k, v in rep.items() if k != "finished"}))
     elif name == "no record":
@@ -440,7 +472,7 @@ def wrong(name, d, rep):
 
 @pytest.mark.parametrize("name,why", [("image", "not the installed FP3"), ("DEMO", "radio DEMO"), ("B", "radio B"), ("verdict", "RESTART MISSING"), ("steps", "11 of 12"),
                                       ("not json", "not a report"), ("differ", "differ"), ("short", "bytes, not"), ("old", "older than"), ("radio B", "not radio A"),
-                                      ("newer unfinished", "NOT FINISHED"), ("a fail beside", "other.json: FAIL"), ("no finish", "not a report"), ("no record", "no right read.json"),
+                                      ("newer unfinished", "NOT FINISHED"), ("a fail beside", "other.json: FAIL"), ("flash noted", "lamp flashed"), ("no finish", "not a report"), ("no record", "no right read.json"),
                                       ("copied read", "not a second read"), ("overlap", "not two reads"), ("changed since", "about another read"), ("one file twice", "are one file"), ("two pages", "not where radio A")])
 def test_real_st02_needs_right_files(owner_files, name, why):
     m, d, rep = owner_files
@@ -452,7 +484,7 @@ def test_real_st02_needs_right_files(owner_files, name, why):
     assert why in o.text
 
 
-@pytest.mark.parametrize("text", ["COM7", "com4", " COM4 ", '"COM4"', "COM4:", "COM4.json", r"C:\x\COM12", "C:/x/com3.txt", r"\\.\COM12", r"\\?\COM12", "//./COM3", r"\??\COM3", "NUL", "con", "LPT1", r"C:\AUX\a.json", "COM\u00b2"])
+@pytest.mark.parametrize("text", ["COM7", "com4", " COM4 ", '"COM4"', "COM4:", "COM4.json", "C:COM4", "c: com4.txt", r"C:\x\COM12", "C:/x/com3.txt", r"\\.\COM12", r"\\?\COM12", "//./COM3", r"\??\COM3", "NUL", "con", "LPT1", r"C:\AUX\a.json", "COM\u00b2"])
 def test_a_ports_name_is_never_a_file(owner_files, monkeypatch, text):
     m, d, _ = owner_files
     touched = []

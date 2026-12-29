@@ -136,7 +136,7 @@ def typed_path(text):
     """a path typed, pasted or dropped on the window. A name that Windows takes for a device is refused before anything looks at it (S8-86)"""
     t = text.strip().strip('"').strip()
     parts = re.split(r"[\\/]", t)
-    if re.match(r"[\\/]{2}[.?]([\\/]|$)|[\\/]\?\?[\\/]", t) or any(DEVICE.match(p) for p in parts):
+    if re.match(r"[\\/]{2}[.?]([\\/]|$)|[\\/]\?\?[\\/]", t) or any(DEVICE.match(re.sub(r"^\s*[A-Za-z]:", "", p)) for p in parts):
         raise Stop("that is the name of a port or device, not of a file. It was not opened")
     return Path(t)
 
@@ -163,6 +163,12 @@ def check_image(path):
     return "merged"
 
 
+def flash_noted(report):
+    """the owner said that the lamp flashed by itself in this run: it is a FAIL, whatever its verdict says (S8-91)"""
+    why = Path(report).with_suffix(".why.txt")
+    return why.exists() and not why.read_text(encoding="utf-8", errors="replace").startswith("no flash: ")
+
+
 def check_cable_report(path):
     """radio A's finished, good HW-G2 report"""
     p = Path(path)
@@ -177,12 +183,14 @@ def check_cable_report(path):
         raise Stop(f"{p.name} is not a report of the cable's check ({type(e).__name__})")
     if head[:2] != ("A", "PASS") or steps != CABLE_STEPS or not good:
         raise Stop(f"the cable's report is for radio {head[0]} and says {head[1]}, {len(steps)} of {len(CABLE_STEPS)} steps: a full PASS for radio A is needed")
-    for q in p.parent.glob("line-A-*.json"):                # an old PASS beside something newer that is no PASS (S8-89)
+    for q in {p, *p.parent.glob("line-A-*.json")}:                # an old PASS beside something newer that is no PASS (S8-89)
         try:
             o = json.loads(q.read_text(encoding="utf-8"))
             other = (o["verdict"], o["started"])
         except (OSError, ValueError, KeyError, TypeError):
             other = ("unreadable", "9")
+        if flash_noted(q):
+            raise Stop(f"{q.name} has a note that the lamp flashed by itself. That is a FAIL and goes to review first")
         if other[0] == "FAIL" or (other[0] != "PASS" and other[1] > head[3]):
             raise Stop(f"beside this report lies {q.name}: {other[0]}. Both go to review first")
     return {"port": head[2], "finished": end, "sha256": sha(p)}
