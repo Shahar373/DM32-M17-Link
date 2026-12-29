@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # FP3.1: fourth integrated host candidate
 
-2026-12-28. Owner: S7. The source is the commit on `integration/field-preview-3.1` that carries "candidate 4" in [`CANDIDATE_REVISION`](CANDIDATE_REVISION). Its exact hash, CI and long runs are entered here after they have ended.
+2026-12-28. Owner: S7. **The source is `83e6afc93886c21ca086c97ae0d1b973089e3027`**, the second freeze. Commits after it on the branch are documents and evidence. What it means for the owner, on one page: [CANDIDATE_4_READINESS](CANDIDATE_4_READINESS.md).
 
 **A candidate for tests on a computer. Not a release, not approved for a radio; nothing in it has run on a radio or a Raspberry Pi.**
 Candidate 3, `bc210b37b2465fcbeb29774a0993a89e472ce5f1`, stays as it is ([report](CANDIDATE_3.md)).
@@ -80,6 +80,21 @@ Two suites: S4's `tests/sdk/test_messenger_packet_result.py` with a made-up radi
 Without the correction 4 of S7's 10 cases fail with each image.
 **Rest:** a radio whose firmware does not number its packets is never told "sent". Older firmware that numbers them but does not report their end (not the installed one, and none of FP3.1) is believed when it has taken the packet and counted a burst.
 
+## Runs of the frozen source
+
+`83e6afc93886c21ca086c97ae0d1b973089e3027`. Each run read job by job, not only by the state of its workflow.
+
+| | Result |
+|---|---|
+| CI | **ten of ten workflows success**: [ci](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888276), [gateway-ci](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888172), [system-integration](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888270), [sdr-modem](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888320), [hddata](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888514), [datavoice](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888272), [fp3-kit](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888381), [fp31-s1-updater](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888239), [fp31-s2-studio](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888367), [fp31-s3-firmware](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888214) |
+| 30 minutes | [52393921865](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393921865): success, 82 of 82 checks |
+| Two hours | [52402911549](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52402911549): success, 48 of 48 checks |
+| Firmware | four profiles, four equal CI builds each, equal to S7's two and to Session 8's own ([hashes](VALIDATION.md#firmware-builds)) |
+
+**`gateway-ci` needed a second attempt.** In the first, job `sdr-modem` ([162065044670](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888172/job/162065044670)) was **cancelled** at its limit of 45 minutes: `actions/checkout` alone took 22 minutes. Its tests stood at 66 % without a failure. That is an interrupted run and not a pass. The owner re-ran this one job on the same source: [162104227699](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888172/job/162104227699), success, 1,503 passed, 15 skipped, checkout 5 s. The other eight jobs are those of the first attempt. The skips: eleven need the firmware's source, one another job's set-up, one root, one a whole radio, one is covered by another file; the joint tests with the radio ran in `ci`, 17 of 17 and 10 of 10 with each image.
+
+**Not in it:** S4's `c231f2c0`, which came after the freeze. It ends the rest named under S8-80 for older firmware. It goes in with the next change, if there is one.
+
 ## Firmware
 
 | Profile | Flash, of 901,120 | RAM, of 211,456 | Since candidate 3 |
@@ -89,7 +104,7 @@ Without the correction 4 of S7's 10 cases fail with each image.
 | `m17link-engineering` | 714,160 (79.25 %) | 172,240 (81.45 %) | S8-74: +88 / +8 |
 | `m17link-fp3-base` | 710,828 (78.88 %) | 173,320 (81.97 %) | same program |
 
-Free stack is the same as in candidate 3 for every task. SHA-256 of the frozen source: with the runs.
+Free stack is the same as in candidate 3 for every task. SHA-256 of the frozen source: [VALIDATION](VALIDATION.md#firmware-builds).
 
 ## What stands between this and a radio
 

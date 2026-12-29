@@ -7,13 +7,14 @@ Contracts: **`fp31-contracts 6`**. The current integrated host candidate: [CANDI
 
 | Document | What |
 |---|---|
-| **[CANDIDATE_4](CANDIDATE_4.md)** | the current integrated host candidate: candidate 3 with the correction of S8-74 to 76 |
+| **[CANDIDATE_4](CANDIDATE_4.md)** | the current integrated host candidate, `83e6afc9`, accepted by Session 8: candidate 3 with S8-74 to 78 and S8-80 |
+| **[CANDIDATE_4_READINESS](CANDIDATE_4_READINESS.md)** | **one page for the owner:** what is proven, the nine verdicts, the gates before the first installation, the decisions |
 | [CANDIDATE_3](CANDIDATE_3.md) | the third one, kept as it was: corrections of candidate 2, the state of the findings, builds, tests, limits |
 | [CANDIDATE_2](CANDIDATE_2.md) | the second one, kept as it was: contents, features, changes since the first |
 | [CANDIDATE_3_DELTA](CANDIDATE_3_DELTA.md) | what was allowed into candidate 3, how Session 8's findings are handled, and the checklist |
 | [D1_DIRECTION](D1_DIRECTION.md) | attached without permission to transmit: approved direction, open questions, **not implemented** |
 | [CPS_WRITE_STATUS](CPS_WRITE_STATUS.md) | writing the codeplug is disabled; its limits classified |
-| [evidence](evidence/README.md) | the original files of the endurance runs of candidates 2 and 3 |
+| [evidence](evidence/README.md) | the original files of the endurance runs of candidates 2 to 4 |
 | [CANDIDATE](CANDIDATE.md) | the first one, kept as it was, and what hardware must still show |
 | **[REVIEW_PACKAGE](REVIEW_PACKAGE.md)** | evidence package for the independent review (Session 8) |
 | **[s8/INDEPENDENT_REVIEW](s8/INDEPENDENT_REVIEW.md)** | what Session 8 found in candidate 2: nine verdicts, 47 findings. Unedited |

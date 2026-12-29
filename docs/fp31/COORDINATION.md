@@ -2,7 +2,7 @@
 # State of the six sessions
 
 2026-12-27. Owner: S7. Refresh the heads before you rely on a line. "Merged" means read, tested by S7 up to that commit and on `integration/field-preview-3.1`, **not** the later commits on the branch.
-**Candidate 4 is being frozen** ([CANDIDATE_4](CANDIDATE_4.md)): candidate 3 (`bc210b37`, accepted by Session 8 as a host candidate) with S8-74 in both firmware profiles, by the owner's decision of 2026-12-28, and S8-75 and S8-76. Merged since the table below: S4 `6e91ec3c`, S3 `db68b74a`.
+**Candidate 4 is `83e6afc93886c21ca086c97ae0d1b973089e3027`**, accepted by Session 8 on 2026-12-29 as a host candidate ([CANDIDATE_4_READINESS](CANDIDATE_4_READINESS.md)): candidate 3 with S8-74 in both firmware profiles, by the owner's decision, and S8-75 to 78 and S8-80. Merged since the table below: S4 `8c9f3b19`, S3 `8fefcd4a`. Not merged: S4 `c231f2c0`, after the freeze.
 
 | | S1 updater | S2 Studio, CPS | S3 firmware | S4 Gateway | S5 adaptive | S6 maps, analytics |
 |---|---|---|---|---|---|---|
@@ -58,6 +58,7 @@ Hardware: all six are HOST, SIMULATION, SYNTHETIC or BUILD. No FP3.1 code has ru
 | `gateway-ci`, `backend` on arm64, `ff78f93d` ([52151757415](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52151757415)) | S7-8: the joint location test found "a coordinate" in `/telegram` and `/diagnostics` with the display off. Both carry one value, the time of Telegram's last answer, `1798397835.06…`; the search looked for `35.06`. The two routes hold no position (their fields were listed) | test regression, by chance about once in some dozens of runs. **Corrected:** the search does not start inside a time; every other form is still found, with a test of its own. The same in five more tests |
 | `ci`, `messenger-ui`, `ff78f93d` ([52151757400](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52151757400)) | S7-9: "the call is on the air" did not come in the joint test of S8-01. The log does not say why. Reproduced with the same symptom by letting the simulated radio stand still for 1.3 s or more while the call starts: the gateway gets no answer before the stream, sends nothing, marks it failed and does not try again. 128 runs without that were good | intermittent, **the product is right, and that this happened in CI is likely, not proven.** The test now expects it by name and shows it, and a new test holds it: nothing on the air, not later either, until a person sends it again |
 | the same job, `8ca22736` ([52157550640](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52157550640)) | the new test for S7-9 silenced the wire 0.1 s after the request, by the clock. CI was faster, the call had begun, and "outcome unknown" is then the right answer | fault of S7's new test. **Corrected:** it silences exactly the question before the stream, in one process (`test_fp31_s7_silent_radio.py`) |
+| `gateway-ci`, job `sdr-modem`, `83e6afc9`, attempt 1 ([52393888172](https://github.com/Shahar373/DM32-M17-Link/actions/runs/52393888172/job/162065044670)) | cancelled at 45 minutes, 66 %, no failure; `actions/checkout` took 22 of them | infrastructure. Re-run by the owner on the same source: success. S7's GitHub access may not re-run a job |
 
 Nothing was reverted.
 

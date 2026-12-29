@@ -14,7 +14,7 @@ It joins [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md), Session 8's [HARDWARE_RE
 | 3 | Read-only inspection and **first backup**: both memories twice, equal; channels through CPS | B, A | nothing | protects what is there before ST-02 |
 | 4 | **ST-02** | B, then A (A is not approved) | RAM only | accepts today's image alone. After an install it cannot be made up for |
 | 5 | Way back rehearsed: the installed image written over itself and read back | A | application area, the same bytes | the first write of all is one that changes nothing |
-| 6 | **First FP3.1 install**, with the updater, which makes its own fresh backup | A | application area | A is the radio whose loss hurts less; B carries the gateway |
+| 6 | **First FP3.1 install**, with the updater, which makes its own fresh backup | A | application area | A is the radio whose loss hurts less; B carries the gateway. **To be decided in writing before it:** image with full hash, radio, PC. Session 8 proposes `m17link-engineering` first. Step 4 must have been done on the radio that is written, and A is not approved for it |
 | 7 | FP3.1 acceptance on A; then steps 5 and 6 on B; then the gateway | A, B | | the release's own path ends here |
 | 8 | **Laboratory measurements**: two new backups, laboratory image, capture, back, compare | A, then B | application area, twice | see below |
 

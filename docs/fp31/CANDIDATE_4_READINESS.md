@@ -1,0 +1,78 @@
+<!-- SPDX-License-Identifier: MIT -->
+# Candidate 4: is it ready?
+
+S7, 2026-12-29. For the owner. **Source: `83e6afc93886c21ca086c97ae0d1b973089e3027`**, branch `integration/field-preview-3.1`.
+
+**On a computer: yes.** Session 8 accepted it on 2026-12-29 as the host candidate for controlled hardware acceptance ([review](s8/CANDIDATE_4_REVIEW.md)); no open P0, P1 or P2 of this candidate stops it.
+**On a radio or the Raspberry Pi: no.** Nothing in it has run there. Everything below "proof" is HOST, SIMULATION, SYNTHETIC or BUILD, and the acceptance permits no step on a radio.
+
+## Proof
+
+| | Result |
+|---|---|
+| CI | ten of ten workflows success; one job needed a second attempt after a runner fault ([how](CANDIDATE_4.md#runs-of-the-frozen-source)) |
+| Long runs | 30 minutes: 82 of 82 checks. Two hours: 48 of 48 ([values](VALIDATION.md#the-fourth-candidate-83e6afc9), [originals](evidence/README.md)) |
+| Voice from the gateway, S8-74 and S8-77 | real gateway against the whole radio's own code: 17 of 17 with each of the two images |
+| "Sent" in Studio, S8-80 | 10 of 10 with each of the two images |
+| Firmware | the same bytes from CI, S7 and Session 8 |
+
+| Image | SHA-256 |
+|---|---|
+| `m17link-fp3-full` | `612b76f27b3d307e0c0e3950698e150b2ce665079c62b28f4b1eacdfa7ce11cf` |
+| `m17link-dedicated` | `210b4403eeaf18e6514046808ddf3e8acd092a4f3704e7c7093a8c6adfc9e0fe` |
+| `m17link-engineering` | `94be9319e5532a4fb8fbaf59fac1957b36eb023aeea3e217d8b1ac54268041b2` |
+| `m17link-fp3-base` | `6f9357a06268cdd244db37ecf6f6394e9643d5529e4fcbc246d0033e286d3d37` |
+| **way back:** the program in both radios now, `5ea1b0d` | `b880de69ad9a9b1eb62cf09afdf853687028c8a23c3b2dd1771023605e0962be` |
+
+An approval names one of these hashes. A later commit, even of documents, builds other hashes: an image for a radio is built from `83e6afc9` and nothing else.
+
+## Session 8's nine verdicts
+
+| | Subject | Verdict |
+|---|---|---|
+| 1 | Development on a computer | **GO** |
+| 2 | Demonstration on Windows | CONDITIONAL GO |
+| 3 | Read-only inspection of a radio | CONDITIONAL GO |
+| 4 | ST-02 | CONDITIONAL GO for radio B, **NO-GO** for radio A |
+| 5 | First controlled installation | **NO-GO** |
+| 6 | Gateway on the Raspberry Pi | **NO-GO** |
+| 7 | Writing the codeplug | **NO-GO**, stays disabled |
+| 8 | RF in the field | **NO-GO** |
+| 9 | D-1 | CONDITIONAL GO as a design, **NO-GO** for a build |
+
+## Gates before the first installation
+
+In this order ([HARDWARE_ORDER](HARDWARE_ORDER.md)), each with the owner's own yes for one named radio. None was started.
+
+| | Gate | Writes to the radio | Closed when |
+|---|---|---|---|
+| 1 | **The way back exists** | nothing | the file `b880de69…` lies in two places and its hash was read there |
+| 2 | **HW-G2**, the cable alone, then with a radio on a dummy load and TX inhibit on | nothing | opening the port in each of the three ways keys no radio |
+| 3 | **Inspection and fresh backups** | nothing | both memories read twice, equal |
+| 4 | **ST-02** on the radio that will be written first | RAM only | the owner has accepted its result; after an installation it cannot be made up for |
+| 5 | **Way back rehearsed** | application area, the same bytes | the installed image written over itself and read back equal |
+| 6 | **Decision in writing** | – | image with full hash, radio, PC, day |
+
+Then the first installation, and [HARDWARE_ACCEPTANCE](HARDWARE_ACCEPTANCE.md). **For the gateway on the Pi besides:** S8-37, one real installation there.
+
+## Decisions that only the owner can make
+
+1. **Which radio is written first.** The plan says A, the handheld, because B carries the gateway. But A is not approved for ST-02. So: approve ST-02 for A, or write B first. S7 recommends A.
+2. **Is a PARTIAL ST-02 enough?** Its last parts need a transmitter.
+3. **Which image first.** Session 8 proposes `m17link-engineering`. Not decided.
+4. **The first step of all:** HW-G2 with the cable alone. No radio, no image, no write.
+5. **S6's four commits**, which exist in its stopped session only. Not needed for this candidate.
+
+## Known limits
+
+- PTT: the radio's program sees the key only where the hardware lets it; immediate priority of the operator's key is not promised ([FW_PTT_BREAKIN](s3/FW_PTT_BREAKIN.md)).
+- "Sent" means transmitted by this radio through the last frame. "Delivered" is the other station's receipt only.
+- Older firmware that numbers its packets but does not report their end is believed when it has taken a packet and counted a burst (S8-80's rest, accepted by Session 8). The installed program and every FP3.1 image do report it, by source. S4's correction `c231f2c0` came after the freeze: not reviewed, not in it.
+- `m17link-fp3-full` has 1,712 bytes left under its 85 % line.
+- S4 saw one failure in `tests/gateway` once and did not keep its name. It did not come back in seven more runs by S7. The cause is unknown.
+- Open, P3: S8-79. Open on purpose: S8-02 and 04 (D-1), S8-10, 12 and 13 (writing the codeplug).
+- Not shown by anything here: the real flash, the channels across an installation, audio, RF, range.
+
+**Long Range Data is not in it.** No LRD firmware or modem code is on this branch, only documents. The laboratory has its own image, approval and place after the release's own steps ([review](lrd/LAB_PROFILE.md)); it adds no gate here.
+
+**What ends this acceptance:** any change of product source, tests or workflows. Documents and evidence do not.
